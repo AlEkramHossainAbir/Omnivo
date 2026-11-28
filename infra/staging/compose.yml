@@ -37,6 +37,17 @@ x-storage-env: &storage-env
   S3_ACCESS_KEY_ID: omnivo-app
   S3_SECRET_ACCESS_KEY: ${S3_APP_SECRET:?set S3_APP_SECRET in .env}
 
+# What the API and the worker both need for the online shop. The worker needs them too: it writes
+# the shop links in the SMS (shopUrl) and opens the sealed gateway and courier keys.
+x-storefront-env: &storefront-env
+  # A shop's address is <subdomain>.<SHOP_BASE_DOMAIN>. Production: omnivosoft.com. Demo:
+  # demo-shop.omnivosoft.com, so the demo's "View shop" links never lead to production's shops.
+  SHOP_BASE_DOMAIN: ${SHOP_BASE_DOMAIN:?set SHOP_BASE_DOMAIN in .env}
+  # The key the shop's server sends on the order routes. The shop gets the same value below
+  STOREFRONT_SHOP_KEY: ${STOREFRONT_SHOP_KEY:?set STOREFRONT_SHOP_KEY in .env}
+  # Seals the tenants' SSLCommerz passwords and courier keys: 32 bytes in base64
+  CREDENTIALS_KEY: ${CREDENTIALS_KEY:?set CREDENTIALS_KEY in .env}
+
 services:
   db:
     image: postgres:17-alpine
@@ -159,7 +170,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins]
+      <<: [*storage-env, *origins, *storefront-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       REDIS_URL: redis://cache:6379
@@ -194,7 +205,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins]
+      <<: [*storage-env, *origins, *storefront-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       WORKER_DATABASE_URL: postgres://omnivo_worker:${WORKER_DB_PASSWORD}@db:5432/omnivo
@@ -225,34 +236,42 @@ services:
       FILES_HOST: ${FILES_HOST}
       MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST in .env}
       SHOP_HOST: ${SHOP_HOST:?set SHOP_HOST in .env}
+      # The Caddyfile's *.<SHOP_BASE_DOMAIN> block: every tenant's shop
+      SHOP_BASE_DOMAIN: ${SHOP_BASE_DOMAIN:?set SHOP_BASE_DOMAIN in .env}
       SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
 
-  # The online shop (apps/shop). It shows the mock shop (SHOP_SOURCE is not set): its products,
-  # prices and orders are made up, and an order lives in this container's memory only, so a restart
-  # forgets it. Since 26g a workspace can launch a real shop, but it lives at
-  # <subdomain>.<SHOP_BASE_DOMAIN>, and each stack has one fixed SHOP_HOST. Switching to the API needs a
-  # wildcard host (DNS, the tunnel and Caddy) first, then SHOP_SOURCE=api, SHOP_API_URL, SHOP_API_KEY
-  # and the API's SHOP_BASE_DOMAIN and STOREFRONT_SHOP_KEY (the same value as SHOP_API_KEY; step
-  # 27a). Paying online (step 27d) also needs CREDENTIALS_KEY on api and worker: production uses
-  # SSLCommerz (PAYMENT_GATEWAY), and without the key the Online payment card cannot save a store.
-  # Shop couriers (step 28a) need the same key for a courier's API keys. Production books with the
-  # real courier (COURIER_MODE is live), so even the demo's shop books real parcels once one is set.
-  # It needs nothing else in the stack. `web` does not wait for it either:
-  # if the shop fails, the ERP app keeps working and only the shop's address answers 502.
+  # The online shop (apps/shop). SHOP_SOURCE picks its data:
+  # - production: api. Every tenant's launched shop, at <subdomain>.<SHOP_BASE_DOMAIN>
+  #   (nirvorshop.omnivosoft.com), read from the API over the stack's own network. The tunnel's
+  #   *.omnivosoft.com and the Caddyfile's *.<SHOP_BASE_DOMAIN> bring each shop's host here.
+  # - demo: mock. Made-up products and orders at SHOP_HOST (demo-shop.omnivosoft.com); an order
+  #   lives in this container's memory only, so a restart forgets it.
+  # SHOP_API_KEY is the API's STOREFRONT_SHOP_KEY, from the same .env line, so the two never differ
+  # (a different key answers 401 on every order route). Production pays with SSLCommerz
+  # (PAYMENT_GATEWAY) and books real parcels (COURIER_MODE is live).
+  # `web` does not wait for the shop: if it fails, the ERP app keeps working and only the shops
+  # answer 502.
   shop:
     image: ${REGISTRY}/omnivo-shop:${IMAGE_TAG}
     restart: unless-stopped
     logging: *logging
+    environment:
+      SHOP_SOURCE: ${SHOP_SOURCE:?set SHOP_SOURCE in .env (api or mock)}
+      # Read only with SHOP_SOURCE=api
+      SHOP_API_URL: http://api:3000
+      SHOP_API_KEY: ${STOREFRONT_SHOP_KEY:?set STOREFRONT_SHOP_KEY in .env}
     healthcheck:
+      # /health answers on any host without asking the API (src/pages/health.ts). The home page
+      # would not do: with the API source, 127.0.0.1 is no shop and answers 404
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:4321/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+        - "fetch('http://127.0.0.1:4321/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3

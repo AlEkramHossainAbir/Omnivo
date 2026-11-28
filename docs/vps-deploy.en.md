@@ -27,7 +27,8 @@ here. They are in the VPS access sheet and in the `myvps` entry of `~/.ssh/confi
 | `https://api.omnivosoft.com` | `https://demo-api.omnivosoft.com` | The API (`/health` answers `{"status":"ok"}`) |
 | `https://files.omnivosoft.com` | `https://demo-files.omnivosoft.com` | File storage (MinIO). The browser uploads and downloads here with signed links. Only the shop's photos (`/omnivo/storefront/…`) are public |
 | `https://mail.omnivosoft.com` | `https://demo-mail.omnivosoft.com` | Mailpit: every email that stack sends lands here. User `tester`, each stack has its own password |
-| `https://shop.omnivosoft.com` | `https://demo-shop.omnivosoft.com` | The online shop as a demo (the `shop` service). It shows the mock shop, so nothing in it is real, and a deploy forgets its orders |
+| `https://<subdomain>.omnivosoft.com` | (none) | Production: each workspace's real shop (the `shop` service with `SHOP_SOURCE=api`), such as `nirvorshop.omnivosoft.com`, through the wildcard DNS record `*`. See [Workspace shops](#workspace-shops) |
+| `https://shop.omnivosoft.com` | `https://demo-shop.omnivosoft.com` | Production: no shop of its own (`shop` is reserved); the deploy checks `/health` here. Demo: the mock shop (`SHOP_SOURCE=mock`), so nothing in it is real, and a deploy forgets its orders |
 | `https://omnivosoft.com` | `https://demo-site.omnivosoft.com` | The marketing website (`apps/website`). Static files inside the `web` image, served by the same Caddy as the app. On production `www.omnivosoft.com` redirects to it. Search engines are told not to list it while its prices are placeholders |
 
 The website's host is `SITE_HOST` in each stack's `.env` (`omnivosoft.com` in `/srv/omnivo/.env`,
@@ -332,6 +333,40 @@ A new site in the Caddyfile that reads a new `.env` name (like `SHOP_HOST`) need
 **both** `.env` files **before** the deploy. `compose.yml` refuses to start without it, and the
 demo's deploy comes first.
 
+## Workspace shops
+
+In production every workspace that opens its shop gets `https://<subdomain>.omnivosoft.com`. Four
+things make that work:
+
+1. **DNS.** One proxied `CNAME` record named `*` (the whole name is `*.omnivosoft.com`), target
+   `<production tunnel id>.cfargotunnel.com`. It covers every name that has no record of its own.
+   The named records (`app`, `api`, every `demo-*` name) still win, so nothing else moves. The
+   free certificate covers `*.omnivosoft.com`.
+2. **Caddy.** The shop's site is `http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN}`. Caddy matches
+   exact names first, so `app.`, `api.` and the others keep their own sites. The Host header goes
+   to the shop unchanged, and the shop's name is taken from it.
+3. **`.env`.** These lines are in both files:
+
+   | Name | Production | Demo |
+   | --- | --- | --- |
+   | `SHOP_SOURCE` | `api` | `mock` |
+   | `SHOP_BASE_DOMAIN` | `omnivosoft.com` | `demo-shop.omnivosoft.com` |
+   | `STOREFRONT_SHOP_KEY` | `openssl rand -hex 32` | its own `openssl rand -hex 32` |
+   | `CREDENTIALS_KEY` | `openssl rand -base64 32` | its own `openssl rand -base64 32` |
+
+   `compose.yml` gives `STOREFRONT_SHOP_KEY` to the API and, as `SHOP_API_KEY`, to the shop, so the
+   two always match. `CREDENTIALS_KEY` seals the workspaces' SSLCommerz passwords and courier keys.
+   Keep it in the password manager: if it is lost or changed, every saved password and key must be
+   typed again. Do not set `SHOP_PUBLIC_PORT`: in production a shop's address has no port.
+4. **Health check.** The shop's container and `deploy.sh` check `/health`. It answers on any host
+   without asking the API. With the API source, `/` on `127.0.0.1` or on `shop.omnivosoft.com` is
+   no shop and answers 404.
+
+A shopper sees a workspace's shop only after the workspace opens it (Storefront → Shop settings →
+"Open the shop"). A product shows only after "Show in the shop" in its listing. Until a shop opens,
+its address shows "No shop has this address". That is also the quickest check that DNS, the tunnel,
+Caddy, the shop and the API are all connected.
+
 ## Mailpit
 
 No email leaves the server, on either stack. Every email (welcome, invitations, password resets)
@@ -412,13 +447,11 @@ server before many real customers depend on it.
 - **Real email on production.** Production's emails go to Mailpit, so a user never gets an
   invitation or a password reset by themselves. Before real users sign up on their own, add a
   sending service (Amazon SES, Resend or similar) to production only: the demo keeps Mailpit.
-- A real shop. Since 26g a workspace can set up and open a shop in the app (Storefront menu), but
-  the shop addresses still show the mock shop (`SHOP_SOURCE` is not set). A real shop lives at
-  `<subdomain>.<SHOP_BASE_DOMAIN>`, and each stack has one fixed `SHOP_HOST`, so the switch needs a wildcard
-  host first: a DNS record and a tunnel route for the shops' names, and a Caddy site for them. Then the `shop`
-  service gets `SHOP_SOURCE=api` and `SHOP_API_URL=http://api:3000` (inside Docker's network), and the API gets
-  `SHOP_BASE_DOMAIN` (the shops' domain). Until then, the app's "View shop" link points at an address that does
-  not answer. `SHOP_PUBLIC_PORT` stays unset here: in production a shop's address has no port.
+- Real shops on the demo. The demo keeps the mock shop on purpose. Its workspaces' "View shop"
+  links go to `<subdomain>.demo-shop.omnivosoft.com`, which has no DNS record (and a two-level
+  name would get no free certificate anyway).
+- A workspace's shop on its own domain (`www.sunanshop.com`). It needs Cloudflare for SaaS; see
+  [domains.en.md](domains.en.md), "Free for later".
 - A rate limit for the public shop API. `https://api.omnivosoft.com/public/v1/*` answers anyone, with no
   sign-in. Before a real shop opens, add a Cloudflare rate limiting rule for that path (**Security → WAF → Rate
   limiting rules**). The shop's server calls the API inside Docker's network, so the rule never slows the shop.

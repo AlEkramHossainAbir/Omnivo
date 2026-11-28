@@ -160,8 +160,17 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   sets it and stays on Mailpit. The SMS (phone codes) go to Mailpit on both stacks through their own
   `SMS_SMTP_URL` (`SMS_MAIL` in `worker.module.ts`), never to Resend: `<phone>@sms.invalid` would
   bounce and get the account blocked; a production worker without `SMS_SMTP_URL` refuses to start.
-  Runbook: [docs/email-resend.en.md](docs/email-resend.en.md). The shops on both stacks are the mock
-  shop.
+  Runbook: [docs/email-resend.en.md](docs/email-resend.en.md).
+- **Shops (since 2026-11-28):** production serves every workspace's real shop at
+  `<subdomain>.omnivosoft.com` (`SHOP_SOURCE=api`, `SHOP_BASE_DOMAIN=omnivosoft.com`, a proxied `*` DNS
+  record to the production tunnel, the Caddyfile's `*.{$SHOP_BASE_DOMAIN}` site). The demo keeps the mock
+  shop at `demo-shop.omnivosoft.com` (`SHOP_SOURCE=mock`, `SHOP_BASE_DOMAIN=demo-shop.omnivosoft.com`, so
+  its "View shop" links never reach production). Both `.env` files also have `STOREFRONT_SHOP_KEY` (the
+  shop gets it as `SHOP_API_KEY`) and `CREDENTIALS_KEY`. The shop's health check and `deploy.sh` use
+  `/health`, which answers on any host without the API. The demo's host names are reserved shop names
+  (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. A shop on a
+  workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
+  [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
 
 ## App UI design system (approved 2026-09-24)
 

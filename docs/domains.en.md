@@ -30,7 +30,8 @@ DNS page.
 | `https://api.omnivosoft.com` | The API. `https://api.omnivosoft.com/health` answers `{"status":"ok"}` | The app (built into it) |
 | `https://files.omnivosoft.com` | File storage (MinIO): logos, imports, PDFs, through signed links | The browser, by itself |
 | `https://mail.omnivosoft.com` | Mailpit: every email production sends lands here; nothing is really sent yet | You (user `tester`) |
-| `https://shop.omnivosoft.com` | The online shop (`apps/shop`) as a **demo**: mock products and prices, orders kept in memory only (a deploy forgets them), the phone code is always `123456` and no SMS is sent | You and the designer |
+| `https://<subdomain>.omnivosoft.com` | Each workspace's own online shop (`apps/shop` with `SHOP_SOURCE=api`), for example `https://nirvorshop.omnivosoft.com`. One wildcard DNS record (`*`) sends every name that has no record of its own to the production tunnel. A name with no launched shop shows "No shop has this address" | The workspaces' shoppers |
+| `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). Only `/health` is used, by the deploy's check | The deploy |
 | `https://omnivosoft.com` | The marketing website (`apps/website`). Static files in the `web` image. Not listed by search engines yet (placeholder prices) | Visitors |
 | `https://www.omnivosoft.com` | Redirects to `https://omnivosoft.com` | Visitors who type `www` |
 
@@ -42,12 +43,17 @@ DNS page.
 | `https://demo-api.omnivosoft.com` | The demo's API | The demo app (built into it) |
 | `https://demo-files.omnivosoft.com` | The demo's file storage | The browser, by itself |
 | `https://demo-mail.omnivosoft.com` | The demo's Mailpit | You and testers (user `tester`) |
-| `https://demo-shop.omnivosoft.com` | The mock shop of the `dev` code | You, testers and the designer |
+| `https://demo-shop.omnivosoft.com` | The mock shop of the `dev` code (`SHOP_SOURCE=mock`): made-up products, orders kept in memory only. The demo's workspaces get no real shop: their "View shop" link goes to `<subdomain>.demo-shop.omnivosoft.com`, which does not answer | You, testers and the designer |
 | `https://demo-site.omnivosoft.com` | The marketing website of the `dev` code. Its "Sign in" and "Start free trial" go to the demo app | You and the designer |
 
 The names are one level below the domain. Cloudflare's free HTTPS certificate covers
 `*.omnivosoft.com` only, so `api.demo.omnivosoft.com` (two levels) would show a certificate
 error. That is why the demo's names are `demo-api`, `demo-files` and so on.
+
+The demo's names have their own DNS records, and a record with a name always wins over the
+wildcard. So the wildcard never takes a demo address. For the same reason a production shop may not
+be called `demo`, `demo-shop` or any other demo name (`STOREFRONT_RESERVED_SUBDOMAINS` in
+`packages/contracts/src/storefront-admin.ts`): its address would lead to the demo.
 
 The API addresses are also built into the apps and the server settings:
 
@@ -58,7 +64,8 @@ The API addresses are also built into the apps and the server settings:
   `DEMO_APP_URL`. Each is built into its website's pages (`PUBLIC_APP_URL`), for "Sign in" and
   "Start free trial".
 - Each stack's `.env` (`/srv/omnivo/.env`, `/srv/omnivo-demo/.env`) has `APP_HOST`, `API_HOST`,
-  `FILES_HOST`, `MAIL_HOST`, `SHOP_HOST` and `SITE_HOST`.
+  `FILES_HOST`, `MAIL_HOST`, `SHOP_HOST` and `SITE_HOST`, and `SHOP_BASE_DOMAIN`, the end of every
+  workspace's shop address (`omnivosoft.com` in production, `demo-shop.omnivosoft.com` in the demo).
 - Renaming an address means: a new tunnel route in Cloudflare, the `.env` line, the GitHub
   variable, and a new deploy. Do all of them together.
 
@@ -66,7 +73,7 @@ The API addresses are also built into the apps and the server settings:
 
 | Address | Planned use |
 | --- | --- |
-| A tenant's own domain (`shop.acme.com`) | The real online shop, once step 26's public API exists. `shop.omnivosoft.com` is the demo until then |
+| A tenant's own domain (`www.sunanshop.com`) | A workspace's shop on its own domain. Not built yet: it needs Cloudflare for SaaS (custom hostnames), a table of the domains and their status, and the API finding a shop by its whole host. Until then every shop is `<subdomain>.omnivosoft.com` |
 | New server for production | Production on a server of its own, apart from the demo, when many real customers keep their books here |
 
 ## Accounts behind the addresses
