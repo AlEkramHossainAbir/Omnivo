@@ -124,9 +124,13 @@ http://{$FILES_HOST} {
 }
 
 # The online shop: an Astro server that makes each page per request, so Caddy passes every request
-# on. The common block's noindex keeps the demo shop out of search engines, like the rest of
-# staging.
-http://{$SHOP_HOST} {
+# on. Two kinds of host: SHOP_HOST (shop.omnivosoft.com, demo-shop.omnivosoft.com: the demo's mock
+# shop, and the health check) and every tenant's shop, <subdomain>.<SHOP_BASE_DOMAIN>
+# (nirvorshop.omnivosoft.com). Caddy matches exact hosts before a wildcard, so app., api., files.
+# and the rest keep their own blocks. The Host header goes on unchanged: the shop and the API take
+# the shop's name from it. The common block's noindex keeps the shops out of search engines for
+# now; a live tenant's shop will want its own block without it.
+http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
 	import common
 
 	# Built CSS and JS have a hash in their name, like the app's /assets/. The Astro server sends

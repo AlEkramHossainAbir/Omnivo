@@ -26,7 +26,9 @@ import { SHOP_BADGES, SHOP_PAYMENT_METHODS, shopDeliveryZoneSchema } from './sto
 
 // The labels Omnivo uses itself under the shop domain, or may use: staging serves the ERP on
 // app.omnivosoft.com and the API on api.omnivosoft.com, so a shop named "app" would take the ERP's
-// address there. The workspace slugs' list (auth.ts), plus the hosts a file or media server takes
+// address there. The workspace slugs' list (auth.ts), plus the hosts a file or media server takes.
+// The demo-* names are the demo stack's hosts: their own DNS records beat production's
+// *.omnivosoft.com, so a production shop with one of them would never open
 export const STOREFRONT_RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   'admin',
   'api',
@@ -35,6 +37,12 @@ export const STOREFRONT_RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   'auth',
   'blog',
   'cdn',
+  'demo',
+  'demo-api',
+  'demo-files',
+  'demo-mail',
+  'demo-shop',
+  'demo-site',
   'docs',
   'files',
   'help',

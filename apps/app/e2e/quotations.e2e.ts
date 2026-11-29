@@ -82,6 +82,11 @@ test("writes a quotation at the customer's prices, and makes it an order", async
   await expect(page.getByRole('button', { name: 'Customer', exact: true })).toBeDisabled();
   await page.getByLabel('Send from').selectOption({ label: 'MAIN · Main store' });
   await page.getByRole('button', { name: 'Confirm order' }).click();
+  // The list's carton price is ৳5.50 a piece, under the mailers' ৳6.50 average cost: the cost floor
+  // asks first, and the Owner (sales.cost.override) confirms anyway
+  const belowCost = page.getByRole('dialog', { name: 'Below the buying price' });
+  await expect(belowCost.getByText('Line 2 sells below its buying price.')).toBeVisible();
+  await belowCost.getByRole('button', { name: 'Confirm anyway' }).click();
   await expect(page.getByText(/SO-\d{4}-\d{2}-0002 confirmed/)).toBeVisible();
 
   await openFromNav(page, 'Quotations');

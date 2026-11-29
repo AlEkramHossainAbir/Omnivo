@@ -563,8 +563,9 @@ beforeAll(async () => {
   });
   raipura = await addCustomer('Raipura Traders', { creditLimit: '1000' });
 
-  // Opening stock: 10 cases of juice at ৳1,200 a case (৳50 a piece), one lot of Napa at ৳0.80,
-  // 50 packets of biscuits at ৳8
+  // Opening stock: 10 cases of juice at ৳360 a case (৳15 a piece), one lot of Napa at ৳0.80,
+  // 50 packets of biscuits at ৳8. Every sale below is above these costs: the cost floor
+  // (CostFloorService) refuses an order or an invoice that sells for less than its buying price
   const opening = await send('POST', '/stock-adjustments', {
     date: '2026-10-01',
     warehouseId: main.id,
@@ -573,7 +574,7 @@ beforeAll(async () => {
     note: '',
     post: true,
     lines: [
-      openingLine(juice, '10', '1200', { unitId: unitId('case') }),
+      openingLine(juice, '10', '360', { unitId: unitId('case') }),
       openingLine(napa, '120', '0.80', { lotNumber: 'NP24090', expiresOn: '2027-01-31' }),
       openingLine(biscuit, '50', '8'),
     ],
@@ -837,8 +838,8 @@ describe('invoices', () => {
     });
     expect(own.lines.map((item) => item.quantity)).toEqual(['12.0000', '50.0000']);
     expect(await entryLines(own.entry?.id ?? '')).toEqual([
-      ['5110', '640.0000', '0.0000'],
-      ['1150', '0.0000', '640.0000'],
+      ['5110', '220.0000', '0.0000'],
+      ['1150', '0.0000', '220.0000'],
     ]);
     expect(await entryLines(counter.entry?.id ?? '')).toEqual([
       ['1140', '589.0000', '0.0000'],

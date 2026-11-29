@@ -57,7 +57,8 @@ docker compose up -d --remove-orphans --wait
 echo "==> Checking it answers"
 curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$API_HOST/health" >/dev/null
 curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "https://$APP_HOST/" | grep -q '<div id="root">'
-curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "https://$SHOP_HOST/" >/dev/null
+# /health, not /: with the API source SHOP_HOST is no tenant's shop ("shop" is reserved), so / is 404
+curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "https://$SHOP_HOST/health" >/dev/null
 # The site's form must point at the app. If PUBLIC_APP_URL was not passed, it points at localhost
 curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "https://$SITE_HOST/" | grep -qF "$APP_HOST/sign-up"
 

@@ -9,6 +9,9 @@ import { problemResponse } from './server/problem';
 // for the shop its host names), and stops a host that is no launched shop before any page runs,
 // because every page draws the shop's header and footer and would fail without a shop.
 export const onRequest = defineMiddleware(async (context, next) => {
+  // The health check (pages/health.ts) needs no shop and no API, so it answers before both
+  if (context.url.pathname === '/health') return next();
+
   // Step 27d: Astro's origin check, with the gateway's two paths let through (decision 2). First,
   // so a refused post costs no request to the API
   if (isForbiddenCrossSite(context.request, context.url)) {

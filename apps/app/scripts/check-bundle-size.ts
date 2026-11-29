@@ -24,8 +24,10 @@ import { z } from 'zod';
 // Online payment card, the order's payment tries and the shop's payment routes, which the route
 // table carries) took it to 246.4 KB; the card and the order page stay in their lazy chunks.
 // Step 28b: 255 KB (you chose this). The COD screens' words (28b.5) and the order's four new routes
-// took it to 251.0 KB; the dialogs of what came back are a lazy chunk of their own.
-const INITIAL_BUDGET = 255 * 1024;
+// took it to 251.0 KB; the dialogs of what came back are a lazy chunk of their own. Cost floor and
+// email check: 260 KB (you chose this). The buying price, the cost floor's dialog and the email
+// link page's words took it to 255.5 KB; the email link page is a lazy chunk.
+const INITIAL_BUDGET = 260 * 1024;
 // Step 17d: a lazy chunk is 105 KB for now. Almost every page loads the contracts' whole route
 // table (about 28 KB gz) to call the API, and 17d's three documents grew it enough to push pages
 // that 17d never touched (team, units) over 100 KB. Loading each module's routes with its own
@@ -45,7 +47,9 @@ const INITIAL_BUDGET = 255 * 1024;
 // its cards on their own saved only 4 KB, most of the chunk being the route table and form parts.
 // Step 27b: 155 KB (you chose this). The Shop orders' nine routes grew the route table, and the
 // listing's editor went from 149.8 to 150.8 KB without changing; the orders' own pages are 95–109 KB.
-const CHUNK_BUDGET = 155 * 1024;
+// Cost floor: 160 KB (you chose this). The product costs route and the override fields grew the
+// route table, and the listing's editor went to 155.1 KB without changing.
+const CHUNK_BUDGET = 160 * 1024;
 // Step 19a: everything the service worker downloads the first time, gz (the fonts do not shrink).
 // 1.3 MB at 19a. It is downloaded once per device; a new version downloads only the files that
 // changed.
