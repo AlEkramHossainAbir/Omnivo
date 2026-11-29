@@ -858,6 +858,37 @@ export const ERROR_CODES = [
   // money out of the COD account already, so the payout is voided first
   'payout_voided',
   'receipt_paid_out',
+  // Step 23: the platform's plans (plans.ts). An English name, audience, bullet or badge left empty
+  'plan_text_required',
+  'plan_code_format',
+  'plan_code_taken',
+  // A release has had the product: links and (from step 24) subscriptions name its code
+  'plan_code_locked',
+  // Neither interval has a price, on a product that is not "Talk to us"
+  'plan_price_required',
+  // A price on a "Talk to us" product: the card would say both
+  'plan_price_not_allowed',
+  'plan_entitlement_twice',
+  // A number on a flag (POS: 5)
+  'plan_flag_limit',
+  // MAX_PLAN_PRODUCTS already, archived ones included
+  'plan_too_many',
+  // An archived product is changed or moved, or one that is not archived is restored
+  'plan_archived',
+  'plan_not_archived',
+  // Move up on the first product, or down on the last
+  'plan_move_edge',
+  // Someone published while this person looked at the draft: they reload and look again
+  'plan_release_conflict',
+  // Publishing would change nothing on the website
+  'plan_release_unchanged',
+  // A preview token that is wrong, or more than PLAN_PREVIEW_MINUTES old
+  'plan_preview_invalid',
+  // A staff route with no staff token (a member's token, or none), and a staff member whose role
+  // lacks the route's staff permission. Not permission_missing: its words send a member to the
+  // workspace's owner, and no workspace owner grants a staff role
+  'staff_only',
+  'staff_permission_missing',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

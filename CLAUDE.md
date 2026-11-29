@@ -172,6 +172,30 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
 
+## Platform routes and plans (since 2026-11-29, step 23a)
+
+The Omnivo team's own data (the plans the website sells, the team's people) belongs to no workspace. Guide:
+[docs/step-23a-plans.en.md](docs/step-23a-plans.en.md).
+
+- **`/admin/*` is staff only.** A route there is `auth: 'staff'` with a `staffPermission` in its contract
+  (`STAFF_PERMISSIONS` in `@omnivo/contracts`). The global `StaffGuard` checks it; there is no decorator to forget. A
+  staff token is signed with the same `JWT_SECRET` but has the audience `omnivo-admin` (a member's is `omnivo-api`),
+  no workspace and no role: the guard reads the role from `platform_staff` on every request. 401 `staff_only` means
+  no staff token, 403 `staff_only` a real token of someone not on the team.
+- **Only through `PlatformDb`** (`apps/api/src/platform/platform-db.ts`). `omnivo_app` has no grant on the `plan_*`
+  or `platform_*` tables. `staff()` runs as `omnivo_platform` (reads read only and `REPEATABLE READ`), `publicRead()`
+  as `omnivo_public` (three columns of `plan_releases`), `previewRead()` as `omnivo_platform`, always read only. A new
+  platform table gets its grants for those roles in its migration.
+- **Audit with `platformAudit()`**, into `platform_audit_logs`, never `audit()`: a staff transaction has no tenant,
+  and a staff change must never land in a workspace's log.
+- **Plans:** the tables say `plan_*`, never `catalog_*` ("catalog" is a workspace's units and categories, and the
+  shop's Catalog menu). A price row is never changed or deleted (a trigger): a new price is a new row and the
+  product's pointer moves. Every draft change and every publish takes `lockDraft()` first. Publish copies the whole
+  draft into a `plan_releases` snapshot that never changes; the website reads only the newest release. The feature
+  keys are fixed in `PLAN_FEATURE_KEYS`; nothing is gated by them until step 24 (`can()`, `limit()`).
+- 23b (the Admin console, `apps/admin`) and 23c (the website's pricing from `/public/v1/plans`, CDN cache and purge)
+  are not built yet; until then nobody can sign in as staff.
+
 ## Pending work (to do later)
 
 Features we agreed to build later. Nothing here is built yet. When I ask what is left, what to do next or what I
@@ -184,6 +208,38 @@ it from this list once it is done.
   once (store only the token's hash, like share links), that the answer never says whether an email has an
   account, a rate limit per email and per address, and that a reset signs out every other session and device
   (and what that means for the device's sealed copy and PIN). Production email goes through Resend.
+- **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
+  sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
+  is built. Steps:
+  - Delete the whole `<a href="/track">` block and its comment in `apps/shop/src/components/Header.astro` (the
+    last item of the right-hand `div`). It is one element for desktop and phone, so this removes both buttons, and
+    the cart button becomes the last item on the right. Delete it rather than add `hidden`: a hidden link stays in
+    the HTML, and the `md:`/`lg:` classes on it would show it again.
+  - Remove `User02Icon` from the file's `@hugeicons/core-free-icons` import, or lint fails on an unused import.
+  - Fix the comments that name the account button: the one above `interface Props` ("cart and account") and the
+    one above the search `form` ("the cart and account buttons come later in the markup").
+  - Keep the key `shop.header.account` in `packages/i18n/src/locales/shop/en.ts` and `bn.ts`: nothing checks for
+    unused keys, and the customer account uses it again.
+  - No e2e test clicks the button (they `page.goto('/track')`), so none should break. Run
+    `pnpm --filter @omnivo/shop typecheck`, lint and the shop's e2e tests after.
+  - Point to decide: after this, `/track` (the way back for a lost SMS) is linked only from the SMS and the broken
+    tracking link page (`apps/shop/src/pages/t/[token].astro`). Whether the footer gets a fixed "Track order" link
+    next to the text pages (a change to the footer's design, so decide it first).
+  - Once done, the header text under "Storefront components" already says the button is hidden; remove this item.
+- **Customer account in the shop (added 2026-11-29):** a shopper signs in to the shop and sees their own orders and
+  details. Today the shop has no sign-in: checkout is a guest checkout, `/order/[no]` opens only in the browser that
+  placed the order (a cookie), and `/track` needs the order number and the phone. The header's account button
+  (`User02`, which only opened `/track`) is hidden until this is built (see the item above); it comes back with the
+  shopper's name.
+  Build: a sign-in by mobile number with a code by SMS (the shop takes a phone, not an email; the same `SmsSender`
+  and limits as the checkout's phone code), an account page with the shopper's orders (every order with that
+  phone, newest first, each opening the order details and its parcels' tracking), the name, saved delivery
+  addresses that fill the checkout, and sign-out. Points to decide: an account belongs to one shop (one workspace),
+  never shared between tenants' shops; whether orders placed as a guest before the account show up (by the verified
+  phone); how it links to the ERP's customer found by the phone; how long a sign-in lasts (an httpOnly cookie per
+  shop host); guest checkout stays; the rate limits per phone and per address; the tables and grants for the
+  `omnivo_shop` role; deleting an account; and the screens, which Figma does not have yet (they go into "Storefront
+  screens not in Figma" first).
 - **Delete unused workspaces after 3 months (added 2026-11-29):** a scheduled worker job that finds workspaces
   nobody has used for 3 months and deletes them. Points to decide: what "unused" means (no sign-in, no posted
   document, no sync, no shop order), whether a paying or launched-shop workspace is ever deleted, warning emails
@@ -1592,7 +1648,7 @@ and `home_page_mobile` (138:234) at 393px. The frames on the `draft` page are ol
 spacing, radius, colors, icons and copy, at 1440px and (for what the mobile frame shows) at 393px. The only
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
-online" in place of Figma's "Mobile Banking"), the removed Reviews tab, no emoji, one badge style on every screen size, banners as images, and
+online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images, and
 the confirmation's SMS wording.
 
 What still applies from the rest of this file: HugeIcons Stroke Rounded only, no `any`, every string through
@@ -1759,13 +1815,16 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   Figma's bell); its count badge sits over the top-left corner (10px left, 8px up): `brand` fill, 1px `accent`
   border, 4px padding, radius 999, 12px/600 white, "99+" above 99, hidden from screen readers (the button's
   label says "Cart, 3 items"). The account button has `User02` and the name in 16px/600 white (padding 8px 10px
-  8px 8px, gap 4px); without a name it says "Account". Both account buttons open `/track` until the shop
-  has a customer sign-in. Below `md` (Figma `mobile-header`): a 64px `brand` bar,
+  8px 8px, gap 4px); without a name it says "Account". **Hidden for now (agreed 2026-11-29; the code still draws
+  it until the Pending work item "Hide the shop's account button" is done):** the shop has no customer sign-in yet,
+  so neither account button is drawn and the cart button is the last item on the right; it comes back with the
+  customer account (see Pending work). Below `md` (Figma `mobile-header`): a 64px `brand` bar,
   radius 16, padding 12px. Left a 40px `card` menu button (radius 12, 20px `brand` `Menu01`; not in Figma, it
   reaches the category drawer from every page), 8px later the logo (24px mark, wordmark 20px/700 white, 8px apart;
   a long shop name ends in "…"); right
   three 40px `card` buttons 8px apart, radius 12, with 20px `brand` icons: search (`Search01`, opens a search box
-  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`).
+  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`, hidden for now,
+  like the desktop one).
 - **Logo:** the Omnivo mark (two offset rounded squares, see the app's Logo) in place of Figma's bag icon. In the
   header: 36px mark in `accent` on `brand` plus the wordmark 24px/600 white, 4px apart. In the footer: 48px mark
   in `brand` plus the wordmark 32px/600 `brand`, 5px apart (phone: 24px mark, 24px/700, 8px apart). When the

@@ -34,6 +34,19 @@ describe('OpenAPI document', () => {
     expect(logout?.responses['204']).toEqual({ description: 'No content' });
   });
 
+  it("marks the Admin console's routes with the staff token and the staff permission", () => {
+    const publish = document.paths['/admin/plan-releases']?.post;
+    expect(publish?.security).toEqual([{ staffBearer: [] }]);
+    expect(publish).toMatchObject({ 'x-staff-permission': 'platform.plans.publish' });
+    expect(publish).not.toHaveProperty('x-permission');
+    expect(document.components.securitySchemes.staffBearer).toEqual({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
+    expect(document.paths['/public/v1/plans']?.get?.security).toEqual([]);
+  });
+
   it("marks the shop server's routes with its key, and names the key's header", () => {
     expect(document.paths['/public/v1/orders']?.post?.security).toEqual([{ shopKey: [] }]);
     expect(document.paths['/public/v1/shop']?.get?.security).toEqual([]);

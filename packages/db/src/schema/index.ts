@@ -59,3 +59,5 @@ export * from './storefront-coupons.js';
 export * from './storefront-payments.js';
 export * from './storefront-shipping.js';
 export * from './storefront-payouts.js';
+export * from './platform.js';
+export * from './plans.js';

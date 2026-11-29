@@ -260,6 +260,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
         audience: 'omnivo-api',
         ttlSeconds: 15 * 60,
       },
+      // Step 23a: the Admin console's token. The same secret, so no new .env name on the two
+      // stacks; another audience, which jose checks on every verify, so the two never mix
+      staffAccessToken: {
+        secret: e.JWT_SECRET,
+        issuer: e.API_BASE_URL,
+        audience: 'omnivo-admin',
+        ttlSeconds: 15 * 60,
+      },
     },
   };
 }

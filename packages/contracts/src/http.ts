@@ -1,24 +1,18 @@
 import type { z } from 'zod';
 
 import type { PermissionKey } from './permissions.js';
+import type { StaffPermission } from './platform.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 // একটা endpoint-এর পুরো চুক্তি: কোন method আর path, কী পাঠাতে হবে, কী ফেরত আসবে।
 // API এটা দিয়ে রুট বানায় আর যাচাই করে, app এটা দিয়ে request পাঠায়, OpenAPI এটা থেকে লেখা হয়
-export interface RouteDef {
+interface RouteBase {
   method: HttpMethod;
   // Nest আর MSW দুজনেই ":id" লেখে; OpenAPI-তে "{id}" হয়ে যায় (openapi.ts)
   path: `/${string}`;
   // OpenAPI-র এক লাইনের বিবরণ
   summary: string;
-  // 'public' = লগইন ছাড়া; বাকি সব Bearer টোকেন চায় (API-র global AuthGuard)
-  // Step 27a: 'shop' = no login either, but only the shop's own server may call it: it sends the
-  // key in SHOP_KEY_HEADER (storefront.ts), which the API checks before anything else
-  auth: 'public' | 'shop' | 'bearer';
-  // এই কাজে কোন permission লাগে। API-র @Endpoint এখান থেকেই guard বসায় (আলাদা decorator নেই, তাই
-  // চুক্তি আর পাহারা কখনো আলাদা হয় না), আর OpenAPI-তে x-permission হয়ে দেখায়। না থাকলে = শুধু লগইন
-  permission?: PermissionKey;
   status: 200 | 201 | 204;
   params?: z.ZodObject;
   // querystring-এর সব মান string হয়ে আসে — সংখ্যা হলে z.coerce লাগবে
@@ -27,6 +21,32 @@ export interface RouteDef {
   // JSON যেমন তারের উপর যায় ঠিক তেমন (transform ছাড়া); 204 হলে z.void()
   response: z.ZodType;
 }
+
+// A workspace's route, or one with no person behind it
+interface WorkspaceRouteDef extends RouteBase {
+  // 'public' = লগইন ছাড়া; বাকি সব Bearer টোকেন চায় (API-র global AuthGuard)
+  // Step 27a: 'shop' = no login either, but only the shop's own server may call it: it sends the
+  // key in SHOP_KEY_HEADER (storefront.ts), which the API checks before anything else
+  auth: 'public' | 'shop' | 'bearer';
+  // এই কাজে কোন permission লাগে। API-র @Endpoint এখান থেকেই guard বসায় (আলাদা decorator নেই, তাই
+  // চুক্তি আর পাহারা কখনো আলাদা হয় না), আর OpenAPI-তে x-permission হয়ে দেখায়। না থাকলে = শুধু লগইন
+  permission?: PermissionKey;
+  staffPermission?: never;
+}
+
+// Step 23: a route of the Admin console. 'staff' = a staff token (the admin audience, platform.ts),
+// never a workspace member's: a member's token is refused there, and a staff token everywhere else.
+// The permission is required, because every staff route guards something of the whole platform,
+// and it is a staff key, never a workspace one: a workspace role can never grant it
+interface StaffRouteDef extends RouteBase {
+  auth: 'staff';
+  staffPermission: StaffPermission;
+  permission?: never;
+}
+
+// A union, so a route can't mix the two: `permission` on a staff route, or a staff key on a
+// workspace route, is a type error where the route is written
+export type RouteDef = WorkspaceRouteDef | StaffRouteDef;
 
 // runtime-এ কিছু করে না। R extends RouteDef চুক্তির আকার যাচাই করে, আর `const` literal
 // টাইপ ('GET', '/members') ধরে রাখে — নাহলে method হয়ে যেত সাধারণ string

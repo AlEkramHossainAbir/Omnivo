@@ -42,6 +42,10 @@ Do these once, if you need them:
 2. **bKash or bank accounts:** if you take or pay money by bKash, Nagad or a bank, add each one in Accounts →
    Chart of accounts, under "Mobile wallets (bKash, Nagad)" or "Bank accounts". Without them, only cash can be
    picked.
+3. **Opening cash:** go to Accounts → **Opening balances**. Pick your first day on Omnivo, and type the cash in the
+   drawer on "1110 Cash in hand" (Debit), and what each bank or bKash account holds. Click **Post opening
+   balances**. Without this, Omnivo thinks the drawer started empty, so the first payment you make from cash shows
+   as a minus on Home → Overview (for example **-৳3,500** after you pay a supplier).
 
 ## Part 2. Add a product
 
@@ -71,7 +75,7 @@ Go to **Stock → Products → Add product**. The form has four cards.
 ### Versions
 
 Keep **One version** for a normal product. Choose "With variants" only when one product comes in sizes or
-colours, each with its own price (for example, a shirt in S, M, L).
+colours, each with its own price (for example, a shirt in S, M, L). Part 10 shows a full example.
 
 | Field | KitKat example | Notes |
 |---|---|---|
@@ -171,7 +175,7 @@ Use this when you order first and the goods come later, or when a manager must a
 
 **Stock → Adjustments** adds or removes stock without a supplier. Use it only for the stock you already had on the
 first day, or to fix stock after a count. It does not record a purchase, so the supplier, the purchase report and
-what you owe never show it.
+what you owe never show it. Part 10 shows how to enter opening stock with its cost.
 
 ## Part 5. Pay the supplier
 
@@ -317,6 +321,228 @@ click **Open the shop**.
 | Price typed per piece on a box line | The bill is 42 times too small | On a box line, type the price of one box (৳700). |
 | Stock added with an adjustment instead of a bill | No purchase and no supplier record | Use a supplier bill for anything you buy. |
 | A new delivery uses the old lot number | Two expiry dates are mixed | Use a new lot number for each delivery. |
+| Cash paid out before the opening cash is in | "Cash and bank" on the Overview shows a minus, like -৳3,500 | Enter the opening cash first (Part 1, step 3). |
+| Goods sent back to the supplier with Stock → Adjustments, "Damaged" | The goods are booked as a loss, and the supplier never owes you the money | Use Buy → Purchase returns, then a debit note (Part 11). |
+
+## Part 10. A product in two sizes, with stock you already have
+
+This example adds one product that comes in two sizes, then enters the stock that is already on the shelf.
+
+| Size | Bottles on the shelf | Buying price | Sale price |
+|---|---|---|---|
+| COSRX Salicylic 50 ml | 2 | ৳400 | ৳500 |
+| COSRX Salicylic 150 ml | your count | ৳780 | ৳1,000 |
+
+You never type the buying price on the product. Omnivo takes the cost from the document that brings the stock in
+(an adjustment, a goods receipt or a supplier bill), and keeps an average cost for each size.
+
+### 10a. Add the product with two variants
+
+Go to **Stock → Products → Add product**.
+
+**Basics**
+
+| Field | Example | Notes |
+|---|---|---|
+| Name | COSRX Salicylic | Do not put the size in the name. The size goes on the variants. |
+| Code | (leave empty) | |
+| Type | Goods (kept in stock) | |
+| Category | Skin care | Optional. |
+
+**Units and packs**
+
+| Field | Example | Notes |
+|---|---|---|
+| Base unit | pcs | One bottle is one piece. Do not pick ml: with ml, 2 bottles of 50 ml would count as 100 ml of stock. |
+| Packs | none | Add a pack only if you buy or sell them by the box. |
+| Sell in | pcs | |
+| Buy in | pcs | |
+
+**Versions**
+
+1. Choose **With variants**.
+2. Option: `Size`. Values: `50 ml, 150 ml` (separate the values with commas).
+3. Click **Create the variants**. Two rows appear, one for each size.
+4. Fill in each row:
+
+   | Variant | SKU | Barcode | Sale price per pcs |
+   |---|---|---|---|
+   | 50 ml | (leave empty) | scan the bottle | 500 |
+   | 150 ml | (leave empty) | scan the bottle | 1000 |
+
+5. Choose "Includes VAT" or "Before VAT" for the prices. The VAT rate is one for the whole product, so both sizes
+   use the same rate. Choose Exempt if you do not charge VAT.
+
+Each variant has its own SKU, barcode, price and stock. With variants, the barcode and the price are on the
+variant rows, never on a pack.
+
+**Stock tracking**
+
+| Choice | When |
+|---|---|
+| None | The simplest choice. Every bottle is the same. |
+| Batch or lot, with "Batches have an expiry date" ticked | You want to see which bottles expire soon. Then every stock entry asks for a lot number and an expiry date. |
+
+Click **Add product**.
+
+### 10b. Enter the stock you already have
+
+The bottles are already on the shelf, so this is opening stock, not a purchase. Go to
+**Stock → Adjustments → New adjustment**.
+
+| Field | Example |
+|---|---|
+| Warehouse | Main store |
+| Direction | Stock in |
+| Reason | Opening stock |
+
+Add one line for each size:
+
+| Item | Quantity | Cost per pcs |
+|---|---|---|
+| COSRX Salicylic · 50 ml | 2 | 400 |
+| COSRX Salicylic · 150 ml | your count | 780 |
+
+Click **Post adjustment**. Then:
+
+- **Stock → Stock on hand** shows each size on its own row.
+- The average cost is ৳400 for 50 ml and ৳780 for 150 ml.
+- The sales report shows a margin of ৳100 on each 50 ml bottle and ৳220 on each 150 ml bottle.
+
+**Always type the cost.** If the cost box is empty, Omnivo uses the cost the item has now. A new product has no
+cost yet, so its stock would be worth ৳0 and every sale would look like 100% profit.
+
+### 10c. When you buy more
+
+Do not use an adjustment for new stock you buy. Use a supplier bill (Part 4, Way A): pick the size on the line, for
+example "COSRX Salicylic · 150 ml", 6 pcs at ৳780. The bill records the purchase and what you owe, and the average
+cost of that size updates by itself.
+
+### 10d. Sell it
+
+- **POS and invoices:** scan the bottle, or search "COSRX". Each size shows as its own item with its own price.
+- **Online shop:** add each size on its own (**Shop → Catalog → Add to shop**). One shop listing is one variant, so
+  the 50 ml and the 150 ml get one listing each.
+
+## Part 11. Send goods back to the supplier
+
+This part uses the KitKat example again. The 5 boxes (210 pcs) from Rashed are damaged, and Rashed takes them
+back. The bill (৳3,500) is already posted and paid.
+
+Sending goods back takes **two documents**:
+
+| Document | What it does | Where |
+|---|---|---|
+| Purchase return | Takes the goods out of stock. It moves **no money**. | Buy → Purchase returns |
+| Debit note | Takes the money off the bill. Because the bill is paid, the money becomes what the supplier owes **you**. | Buy → Debit notes |
+
+Then you choose what happens to that money:
+
+- **11c.** The supplier pays it back (cash, bKash or bank), or
+- **11d.** You use it to buy other goods from the same supplier.
+
+Do not use Stock → Adjustments with the reason "Damaged" for goods the supplier takes back. An adjustment books the
+goods as a loss, and the supplier never owes you anything. Use an adjustment only for goods that nobody takes back
+(thrown away, broken in your own shop).
+
+### 11a. The purchase return (goods go back)
+
+Go to **Buy → Purchase returns → New return**.
+
+| Field | Example | Notes |
+|---|---|---|
+| Supplier | Rashed | |
+| Date | the day the goods left | |
+| Reason | Damaged | Other reasons: Expired, Wrong item sent, Quality problem, Did not sell, Other. |
+| Sent from warehouse | Main store | Filled in from the goods receipt. |
+
+1. Click **Add from goods receipts** and pick the goods receipt the bill made. Its lines are added.
+2. Change the quantity to what goes back. For all of it: 5 boxes. For part of it: for example 1 box. Under the line
+   you see how much can still go back.
+3. Click **Post return**.
+
+The goods leave Main store at the cost they came in at (৳700 a box). Stock on hand goes down.
+
+If the goods were received but **not billed yet** (Way B in Part 4, before "Make bill"), you are done here: the
+return lowers the purchase order, and the bill you make later bills only what you kept. You do not need a debit
+note.
+
+### 11b. The debit note (the money comes off the bill)
+
+On the posted return's page, click **Write debit note**. Or go to **Buy → Debit notes → New debit note**.
+
+| Field | Example | Notes |
+|---|---|---|
+| Supplier | Rashed | |
+| Bill | the KitKat bill | The debit note takes money off this bill, at the bill's own price and VAT. |
+| Reason | Goods sent back | |
+| Supplier's credit note (Mushak 6.7) | (optional) | The number on the supplier's credit note, if they gave you one. |
+
+1. Click **Add returned goods**. The goods from the return are added at the bill's price: 5 boxes × ৳700 =
+   **৳3,500**.
+2. Click **Post debit note**.
+
+The bill was already paid, so the ৳3,500 can't come off what you owe. It becomes money **Rashed owes you**. On
+Home → Overview, "Owed to suppliers" shows "৳3,500 paid in advance". The debit note's page says "৳3,500 is not
+applied to a bill yet".
+
+If the bill was **not paid yet**, the debit note takes the ৳3,500 off the bill, and you simply pay less (or
+nothing). Steps 11c and 11d are then not needed.
+
+### 11c. Get the money back
+
+Use this when Rashed gives you the money.
+
+1. Open the debit note (Buy → Debit notes) and click **Record money back**. Or go to **Buy → Supplier refunds →
+   Record money back**.
+2. Fill in:
+
+   | Field | Example | Notes |
+   |---|---|---|
+   | Supplier | Rashed | |
+   | Paid back on | the debit note | It shows what is left on it: "৳3,500 left". |
+   | Amount | 3,500 | Up to what is left. Type less if he pays only part now. |
+   | Paid by | Cash (or bKash, bank, cheque) | |
+   | Received into | 1110 Cash in hand (or the bKash or bank account) | |
+   | Reference | (optional) | For example the bKash TrxID or the cheque number. |
+
+3. Click **Save refund**. It is posted at once.
+
+Cash in hand goes up by ৳3,500, and Rashed owes you nothing more. If a cheque bounces later, open the refund and
+click **Void refund**: Rashed then owes the money again.
+
+### 11d. Use the money to buy other goods
+
+Use this when Rashed gives you other goods (or new KitKat) in place of the money. For example, he sends 4 boxes of
+Dairy Milk at ৳900 a box (৳3,600) in place of the damaged KitKat.
+
+1. **Add the new product** if it is not in Omnivo yet (Part 2).
+2. **Post a bill for the new goods** (Part 4, Way A): Buy → Supplier bills → New bill, supplier Rashed, Receive at
+   Main store, the line Dairy Milk, box, 4, ৳900, its lot and expiry. Click **Post bill**. The stock comes in, and
+   you now owe Rashed ৳3,600.
+3. **Apply the debit note to that bill:** open the debit note and click **Apply money**. In the dialog, click
+   **Apply oldest first** (or type ৳3,500 against the new bill), then click **Save**.
+
+   | | Amount |
+   |---|---|
+   | New bill | ৳3,600 |
+   | Debit note applied | − ৳3,500 |
+   | Still to pay | ৳100 |
+
+4. **Pay what is left**, if anything: Buy → Supplier payments → New payment, ৳100 (Part 5).
+
+What if the new goods cost less than the debit note? For example, they cost ৳3,000: the bill shows Paid, and ৳500
+stays on the debit note. Use it on his next bill (**Apply money** again), or take it back in cash (11c).
+
+To replace the damaged goods with **the same product**, do the same: post a new bill for the new KitKat boxes (with
+a new lot number), then apply the debit note to it.
+
+### 11e. Check
+
+- **Stock → Stock on hand:** the damaged goods are gone.
+- **Buy → Debit notes:** the "Not applied" column shows ৳0 once the money is back or used.
+- **Reports → Payables aging:** what you owe Rashed, or what he still owes you ("in advance").
+- **Home → Overview → Cash and bank:** goes up when the money comes back (11c), not when the goods go back.
 
 ## Quick path for the next product
 

@@ -631,6 +631,20 @@
       "when": 1795930528953,
       "tag": "0089_email-verification-rls",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795942462792,
+      "tag": "0090_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795942464881,
+      "tag": "0091_plans-rules",
+      "breakpoints": true
     }
   ]
 }

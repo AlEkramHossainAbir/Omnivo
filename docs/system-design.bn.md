@@ -1003,6 +1003,41 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
 - বড় পরিবর্তনে (দাম কমানো বা বাড়ানো) দ্বিতীয় জনের অনুমোদন (four-eyes) রাখা যায়।
 - পাবলিশের আগে প্রিভিউ বাধ্যতামূলক।
 
+**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console (২৩b) আর ওয়েবসাইটের pricing
+(২৩c) এখনো বাকি, তাই কেউ সাইন ইন করে দাম বদলাতে পারে না; টেস্ট নিজেই staff token বানায়। উপরের পরিকল্পনা থেকে যা
+বদলেছে:
+
+- **নাম `plan_*`, `catalog_*` নয়:** "catalog" আগে থেকেই workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
+  টেবিল `plan_products` (type `plan | module | addon`, নাম ইংরেজি + বাংলা আলাদা কলামে, কার্ডের লাইন JSON-এ, ব্যাজ,
+  `show_on_website`, "Talk to us", `sort_order`, archive), `plan_prices`, `plan_entitlements`, `plan_releases`,
+  `plan_preview_tokens`। কুপন আর `subscriptions` ধাপ ২৪-এ; region আর `publish_at` নেই (শুধু টাকা, BDT)।
+- **দাম:** `plan_prices`-এর রো কখনো বদলায় না বা মোছে না (trigger)। প্রোডাক্ট `month_price_id` আর
+  `year_price_id` দিয়ে নিজের দামের দিকে pointer রাখে (দুই কলামের foreign key, তাই অন্য প্রোডাক্টের দাম ধরা যায় না);
+  দাম বদলালে নতুন রো আর pointer সরে। বছরের দাম নিজের রো; "২ মাস ফ্রি" ওয়েবসাইট হিসাব করবে। `currency` কলাম আছে, মান
+  এখন শুধু `BDT`।
+- **Draft আর release:** `status` কলাম নেই। সব পরিবর্তন একটাই draft-এ যায়; Publish পুরো draft (archive না হওয়া সব
+  প্রোডাক্ট, লুকানোগুলো সহ) একটা release-এ কপি করে: নম্বর ফাঁক ছাড়া বাড়ে, snapshot JSON আর কখনো বদলায় না
+  (trigger)। ওয়েবসাইট শুধু সবশেষ release পড়ে, তাই অর্ধেক পরিবর্তন কখনো দেখায় না। পুরনো release ফেরানো = একই
+  snapshot-এর নতুন release (`restored_from`)। Publish-এ `basedOn` যায়: এর মধ্যে অন্য কেউ publish করলে
+  `plan_release_conflict`, কিছু না বদলালে `plan_release_unchanged`। Draft-এর প্রতিটা লেখা আর publish একটা
+  transaction-level advisory lock নিয়ে একে একে চলে; পড়া `REPEATABLE READ` read only।
+- **Entitlements:** feature key কোডে স্থির (`@omnivo/contracts`-এর `PLAN_FEATURE_KEYS`: `feature.*` flag, `limit.*`
+  সংখ্যা বা আনলিমিটেড), console শুধু মান ঠিক করে। কার্ডের marketing লাইন আলাদা। `can()` আর `limit()` ধাপ ২৪-এ,
+  তার আগে কিছুই gate হয় না।
+- **Staff:** Omnivo টিমের মানুষ সাধারণ `users`, সাথে `platform_staff`-এ একটা রো আর চারটার একটা রোল। তাদের token একই
+  `JWT_SECRET`-এ কিন্তু audience `omnivo-admin` (member-এর `omnivo-api`), workspace নেই, রোলও নেই: `StaffGuard`
+  প্রতিটা request-এ `platform_staff` থেকে রোল পড়ে, তাই রোল সরালে সাথে সাথে বন্ধ। member-এর token staff route খোলে
+  না, staff token workspace route খোলে না।
+- **DB role:** `omnivo_app` এই টেবিলগুলো পড়তেই পারে না। `PlatformDb` প্রতিটা transaction-এ `SET LOCAL ROLE
+  omnivo_platform` করে (console-এর route); ওয়েবসাইটের `GET /public/v1/plans` `omnivo_public` হিসেবে শুধু
+  `plan_releases`-এর তিনটা কলাম পড়ে; preview (`POST /public/v1/plans/preview`, token body-তে, ১৫ মিনিট, DB-তে শুধু
+  hash) `omnivo_platform` হিসেবে কিন্তু সবসময় read only।
+- **Audit:** প্রতিটা পরিবর্তন একই transaction-এ `platform_audit_logs`-এ (`platformAudit()`), workspace-এর
+  `audit_logs`-এ কখনো নয়: এই রো কোনো workspace-এর নয়।
+- **ক্যাশ:** `/public/v1/plans` এখন `no-store`; CDN cache (`s-maxage=300`) আর Publish-এ purge ২৩c-তে।
+
+Guide: [step-23a-plans.en.md](step-23a-plans.en.md)।
+
 ---
 
 ## ১৪. Storefront: টেন্যান্টের পাবলিক অনলাইন শপ ও কুরিয়ার ডেলিভারি

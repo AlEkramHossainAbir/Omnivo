@@ -413,8 +413,25 @@ Partly returned / Returned, bill-এ Partly debited / Debited।
 | ধাপ | কাজ | বিস্তারিত | সময় |
 |---|---|---|---|
 | **২২** | `apps/web` (Astro) | ল্যান্ডিং, ফিচার, ব্লগ/ডক্স (Content Collections), স্ট্যাটিক, Lighthouse ৯৫+, `packages/ui` রিইউজ | ~২ সপ্তাহ |
-| **২৩** | Catalog + `apps/admin` | `catalog` মডিউল (products, **immutable versioned prices**, entitlements, coupons), Admin Panel (Catalog Manager / Support / Finance রোল, MFA), pricing পেজ SSR + CDN cache + publish-এ purge | ~৩ সপ্তাহ |
-| **২৪** | Billing | **Entitlements service** (`can(tenant,'feature.x')`, `limit(tenant,'users')` — কোডে কখনো `if(plan==='growth')` নয়), subscriptions, SSLCommerz/bKash + Stripe, idempotent webhook, dunning (৭ দিন grace → read-only, কখনো ডেটা মুছবেন না) | ~৩ সপ্তাহ |
+| **২৩** | Plan catalog + `apps/admin` | `plans` মডিউল (products, **immutable versioned prices**, entitlements, পুরো draft একসাথে publish হওয়া release), Admin Panel (Super Admin / Catalog Manager / Support / Finance রোল, MFA), pricing পেজ SSR + CDN cache + publish-এ purge | ~৩ সপ্তাহ |
+| **২৪** | Billing | **Entitlements service** (`can(tenant,'feature.x')`, `limit(tenant,'users')` — কোডে কখনো `if(plan==='growth')` নয়), subscriptions, প্ল্যাটফর্মের কুপন আর workspace-এর তালিকা (ধাপ ২৩ থেকে সরানো), SSLCommerz/bKash + Stripe, idempotent webhook, dunning (৭ দিন grace → read-only, কখনো ডেটা মুছবেন না) | ~৩ সপ্তাহ |
+
+ধাপ ২৩ তিন ভাগে (প্রতিটার নিজের guide)। টেবিল আর route-এর নাম "plan", "catalog" নয়: "catalog" আগে থেকেই
+workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
+
+- **২৩a (হয়েছে):** DB আর API। ৭টা টেবিল (`plan_products`, `plan_prices`, `plan_entitlements`, `plan_releases`,
+  `plan_preview_tokens`, `platform_staff`, `platform_audit_logs`), নিজের DB role `omnivo_platform` (`omnivo_app` এই
+  টেবিলগুলো পড়তেই পারে না); দাম কখনো এডিট হয় না (নতুন রো, trigger দিয়ে আটকানো), প্রোডাক্ট শুধু নিজের দামের দিকে
+  pointer রাখে; একটাই draft, Publish পুরো draft-কে একটা immutable snapshot release বানায়, পুরনো release ফেরানো =
+  একই snapshot-এর নতুন release; feature key কোডে স্থির (`feature.pos`, `limit.users` …), মান DB-তে, gating ধাপ ২৪-এ;
+  staff token (একই `JWT_SECRET`, audience `omnivo-admin`), `StaffGuard` প্রতিটা request-এ role পড়ে; `/admin/plans`,
+  `/admin/plan-draft`, `/admin/plan-releases` route, ওয়েবসাইটের জন্য `GET /public/v1/plans` আর ১৫ মিনিটের preview
+  link (`POST /public/v1/plans/preview`)। কেউ এখনো Admin console-এ সাইন ইন করতে পারে না (২৩b)। Guide:
+  [step-23a-plans.en.md](step-23a-plans.en.md)।
+- **২৩b:** `apps/admin`: staff sign-in আর authenticator app (TOTP, বাধ্যতামূলক), প্রথম super admin সার্ভারের
+  কমান্ডে, plan-এর স্ক্রিন, preview আর Publish।
+- **২৩c:** ওয়েবসাইটের pricing অংশ `/public/v1/plans` থেকে, সার্ভারে রেন্ডার, CDN-এ ৫ মিনিট cache আর Publish-এ purge;
+  দুই stack-এ console আর ওয়েবসাইট Cloudflare Access-এর পেছনে; `apps/website/src/data/plans.ts` তখন বাদ।
 
 **দেখবেন:** Admin Panel-এ দাম বদলে Publish চাপলে কয়েক সেকেন্ডে ওয়েবসাইটের pricing পেজে নতুন দাম। কেউ প্ল্যান কিনলে অটো টেন্যান্ট তৈরি হয়ে ওয়েলকাম ইমেইল যায়। 🎉
 
@@ -603,7 +620,7 @@ docs/adr/0002-better-auth-over-external-idp.md   ← ধাপ ০.১-এর �
 - [x] **ধাপ ১৮–১৯** — সিঙ্ক ইঞ্জিন + PWA শেল (অফলাইন, এনক্রিপশন, PIN)
 - [x] **ধাপ ২০** — POS স্ক্রিন
 - [x] **ধাপ ২১** — Reports 🏁 MVP
-- [ ] **ধাপ ২২–২৪** — Website + Admin + Billing
+- [ ] **ধাপ ২২–২৪** — Website + Admin + Billing (২৩a হয়েছে: plan টেবিল, `omnivo_platform`, staff token আর plan-এর API; ২৩b, ২৩c আর ধাপ ২৪ বাকি)
 - [ ] **ধাপ ২৫** — বেটা লঞ্চের প্রস্তুতি 🚀
 - [x] **ধাপ ২৬** — শপের ভিত্তি (২৬a–২৬h: শপের সব স্ক্রিন, পাবলিক API, ERP-র Storefront মেনু, Appearance, Pages, seed; স্টেজিং এখনো মক শপে, wildcard হোস্ট বাকি)
 - [x] **ধাপ ২৭** — চেকআউট ও অর্ডার (২৭a–২৭d: অর্ডার DB-তে, স্টক hold, ফোন কোড SMS-এ, ট্র্যাকিং লিংক, limit; ERP-র Shop orders স্ক্রিন, Sales Order, challan, invoice আর sales return; কুপন; SSLCommerz দিয়ে অনলাইন পেমেন্ট, money receipt আর ফি; আসল SMS provider আর SSLCommerz sandbox দিয়ে যাচাই বাকি)

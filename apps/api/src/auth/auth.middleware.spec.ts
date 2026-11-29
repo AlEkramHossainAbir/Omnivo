@@ -1,7 +1,7 @@
 import { Controller, Get, type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { createAccessTokens } from '@omnivo/auth';
+import { createAccessTokens, createStaffTokens } from '@omnivo/auth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ProblemFilter } from '../common/http/problem.filter.js';
@@ -18,6 +18,8 @@ const tokenConfig = {
   ttlSeconds: 900,
 };
 const tokens = createAccessTokens(tokenConfig);
+// Step 23a: the staff verifier the middleware asks second (another audience)
+const staffTokens = createStaffTokens({ ...tokenConfig, audience: 'omnivo-admin' });
 
 const claims = {
   userId: '0192f0c4-7b6e-7c1a-9d2e-3f4a5b6c7d8e',
@@ -51,7 +53,10 @@ class ProbeController {
 @Module({
   controllers: [ProbeController],
   providers: [
-    { provide: AUTH, useValue: { getPrincipal: tokens.verify } },
+    {
+      provide: AUTH,
+      useValue: { getPrincipal: tokens.verify, getStaffPrincipal: staffTokens.verify },
+    },
     { provide: APP_GUARD, useClass: AuthGuard },
     // AuthGuard AppError ছোড়ে — ফিল্টার ছাড়া Nest সেটাকে অচেনা error ভেবে 500 দিত
     { provide: APP_FILTER, useClass: ProblemFilter },
