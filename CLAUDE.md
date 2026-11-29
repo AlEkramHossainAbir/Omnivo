@@ -172,6 +172,49 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
 
+## Pending work (to do later)
+
+Features we agreed to build later. Nothing here is built yet. When I ask what is left, what to do next or what I
+missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
+it from this list once it is done.
+
+- **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
+  reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
+  on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
+  once (store only the token's hash, like share links), that the answer never says whether an email has an
+  account, a rate limit per email and per address, and that a reset signs out every other session and device
+  (and what that means for the device's sealed copy and PIN). Production email goes through Resend.
+- **Delete unused workspaces after 3 months (added 2026-11-29):** a scheduled worker job that finds workspaces
+  nobody has used for 3 months and deletes them. Points to decide: what "unused" means (no sign-in, no posted
+  document, no sync, no shop order), whether a paying or launched-shop workspace is ever deleted, warning emails
+  to the owner before it happens (for example at 2 months and 1 week before), a grace period where the workspace
+  is suspended first and can be restored, freeing its subdomain and shop address, deleting its files in MinIO,
+  and that books (journal entries, VAT records) may have a legal keep period. It runs on production's real data,
+  so it needs a dry-run mode, an audit record per deletion and a backup before the first real run.
+  **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
+  `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
+  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace, at 30 days, 7 days and
+  1 day before the date. Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
+  Bangla digits, `৩০ নভে, ২০২৬`). The layout has no eyebrow or title yet, so `EmailBody` gets an optional
+  `title` (and `eyebrow`) for this email.
+  - English. Subject: "nirvorshop will be deleted on 30 Nov 2026". Eyebrow: "Action required". Title: "Your
+    workspace will be deleted on 30 Nov 2026". Body: "Hi Al Ekram Hossain, nobody has used nirvorshop since 28 Aug
+    2026, so it will be deleted on 30 Nov 2026. After that day every record in it (accounts, stock, customers,
+    files and the online shop) is deleted and cannot be brought back. To keep it, sign in before 30 Nov 2026.
+    Signing in once is enough." Button: "Keep my workspace" (the sign-in page of that workspace; signing in is
+    what keeps it, so the link itself never changes anything). Footer: "You get this email because you are an
+    owner of nirvorshop on Omnivo." and "Thanks, the Omnivo team".
+  - Bangla. Subject: "nirvorshop ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে". Eyebrow: "জরুরি". Title: "আপনার
+    workspace ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে". Body: "Al Ekram Hossain, ২৮ আগ, ২০২৬-এর পর থেকে nirvorshop
+    কেউ ব্যবহার করেননি, তাই এটা ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে। ওই দিনের পর এর সব তথ্য (হিসাব, স্টক,
+    কাস্টমার, ফাইল আর অনলাইন শপ) মুছে যাবে, আর ফেরত আনা যাবে না। রাখতে চাইলে ৩০ নভে, ২০২৬-এর আগে সাইন ইন
+    করুন। একবার সাইন ইন করলেই হবে।" Button: "Workspace রাখুন". Footer: "আপনি Omnivo-তে nirvorshop-এর একজন
+    owner বলে এই ইমেইল পেয়েছেন।" and "ধন্যবাদ, Omnivo টিম".
+  - Only once billing exists (build plan step 23) and the workspace's plan has lapsed, add "If its plan has
+    ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
+  - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
+    people, so they go through `escapeHtml` (the layout already does it).
+
 ## App UI design system (approved 2026-09-24)
 
 Every screen in the ERP app, Admin console and auth flows (login, sign-up) uses this
