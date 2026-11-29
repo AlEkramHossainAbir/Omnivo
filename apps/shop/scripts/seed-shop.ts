@@ -34,8 +34,9 @@ import { PAGES } from './seed-words';
 const API_URL = process.env.SEED_API_URL ?? 'http://localhost:3000';
 // The dev stack's Mailpit, where the sign-up's email link lands (infra/docker/docker-compose.yml)
 const MAIL_URL = process.env.SEED_MAIL_URL ?? 'http://localhost:8025';
-// Also the shop's subdomain: http://demo-shop.localhost:4321
-const SLUG = process.env.SEED_SHOP_SLUG ?? 'demo-shop';
+// Also the shop's subdomain: http://sample-shop.localhost:4321. Not demo-shop: that name is the
+// demo stack's host, so STOREFRONT_RESERVED_SUBDOMAINS refuses it
+const SLUG = process.env.SEED_SHOP_SLUG ?? 'sample-shop';
 
 // The owner the seed signs up. A made-up person and a .test address (a domain that never
 // receives mail), printed at the end so the developer can sign in
@@ -364,7 +365,7 @@ async function main(): Promise<void> {
     console.log(
       `\nThe workspace "${SLUG}" is there already, so nothing was changed.\n` +
         `Sign in to it as ${OWNER.email} / ${OWNER.password}, or make another one:\n` +
-        `  SEED_SHOP_SLUG=demo-shop-2 pnpm seed:shop`,
+        `  SEED_SHOP_SLUG=sample-shop-2 pnpm seed:shop`,
     );
     process.exitCode = 1;
     return;

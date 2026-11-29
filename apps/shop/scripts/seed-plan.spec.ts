@@ -111,13 +111,13 @@ describe('the photos', () => {
 describe('the shop', () => {
   it('settings pass the first save', () => {
     const parsed = createStorefrontSettingsInputSchema.safeParse(
-      settingsBody('demo-shop', randomUUID()),
+      settingsBody('sample-shop', randomUUID()),
     );
     expect(parsed.error?.issues).toBeUndefined();
   });
 
   it('settings ask for Cash on Delivery only (Pay online needs a saved gateway, step 27d)', () => {
-    expect(settingsBody('demo-shop', randomUUID()).paymentMethods).toEqual(['cod']);
+    expect(settingsBody('sample-shop', randomUUID()).paymentMethods).toEqual(['cod']);
   });
 
   it('categories come after their parent and pass the form', () => {
