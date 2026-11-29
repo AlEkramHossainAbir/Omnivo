@@ -41,6 +41,7 @@ import { ReportScheduleRunHandler } from '../reports/report-schedule-run.handler
 import { ReportScheduleSweep } from '../reports/report-schedule-sweep.js';
 import { BalanceAccess } from '../sales/balance-access.js';
 import { CreditService } from '../sales/credit.service.js';
+import { CostFloorService } from '../sales/cost-floor.service.js';
 import { CustomersService } from '../sales/customers.service.js';
 import { DeliveriesService } from '../sales/deliveries.service.js';
 import { InvoicesService } from '../sales/invoices.service.js';
@@ -166,6 +167,9 @@ export class WorkerModule implements OnApplicationShutdown {
         CreditService,
         BalanceAccess,
         PermissionService,
+        // The cost floor check of SalesOrdersService and InvoicesService. A shop order has no
+        // member, so it never asks a permission: PermissionService above is all it needs
+        CostFloorService,
         // Step 27d: the money receipt of a paid try, and the sweep's look at the gateway before it
         // drops an unpaid online order
         { provide: PAYMENTS_CONFIG, useValue: config.payments },

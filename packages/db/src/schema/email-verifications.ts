@@ -5,7 +5,9 @@ import { users } from './users.js';
 
 // The link that confirms a new owner's email address. One row per person, made at sign-up (or at a
 // sign-in of an account that has none, see AuthService.login), and kept after it is used:
-// verified_at says when. A global table like users (no tenant_id of its own, so no RLS).
+// verified_at says when. It has RLS like every table with a tenant_id (migration 0089): writes and
+// reads in the row's workspace, plus two read-only ways in before the workspace is known, by the
+// link's token hash (app.verification_token_hash) and by the person (app.user_id).
 //
 // The link's token is never stored, only its SHA-256, like an invitation's and a refresh token's:
 // a leaked database dump cannot open anyone's account.

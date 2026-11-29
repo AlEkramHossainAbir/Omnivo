@@ -434,8 +434,9 @@ beforeAll(async () => {
     ],
   });
 
-  // Opening stock: 10 cases of juice at ৳1,200 a case (৳50 a piece), Napa in two lots at ৳0.80,
-  // two phones at ৳18,000
+  // Opening stock: 10 cases of juice at ৳360 a case (৳15 a piece), Napa in two lots at ৳0.80,
+  // two phones at ৳18,000. Every sale below is above these costs: the cost floor (CostFloorService)
+  // refuses an order or an invoice that sells for less than its buying price
   const opening = await send('POST', '/stock-adjustments', {
     date: '2026-10-01',
     warehouseId: main.id,
@@ -444,7 +445,7 @@ beforeAll(async () => {
     note: '',
     post: true,
     lines: [
-      openingLine(juice, '10', '1200', { unitId: unitId('case') }),
+      openingLine(juice, '10', '360', { unitId: unitId('case') }),
       openingLine(napa, '120', '0.80', { lotNumber: 'NP24090', expiresOn: '2027-01-31' }),
       openingLine(napa, '100', '0.80', { lotNumber: 'NP24117', expiresOn: '2027-06-30' }),
       openingLine(phone, '2', '18000', { serialNumbers: ['356938035643809', '356938035643817'] }),
@@ -892,16 +893,16 @@ describe('deliveries', () => {
       order: { id: order.id, number: 'SO-2026-27-0001' },
       shippingAddress: 'Bhairab godown\nStation Road, Bhairab, Kishoreganj\n01712-334455',
     });
-    // 48 pieces at ৳50, 100 tablets at ৳0.80, one phone at ৳18,000
+    // 48 pieces at ৳15, 100 tablets at ৳0.80, one phone at ৳18,000
     expect(first.lines.map((item) => [item.baseQuantity, item.value])).toEqual([
-      ['48.0000', '2400.0000'],
+      ['48.0000', '720.0000'],
       ['100.0000', '80.0000'],
       ['1.0000', '18000.0000'],
     ]);
     if (!first.entry) throw new Error('expected a cost of goods sold entry');
     expect(await entryLines(first.entry.id)).toEqual([
-      ['5110', '20480.0000', '0.0000'],
-      ['1150', '0.0000', '20480.0000'],
+      ['5110', '18800.0000', '0.0000'],
+      ['1150', '0.0000', '18800.0000'],
     ]);
 
     order = await orderNow(order.id);
@@ -1119,7 +1120,7 @@ describe('deliveries', () => {
       }),
     );
     expect(counter).toMatchObject({ order: null, status: 'posted', vehicle: 'Customer’s own van' });
-    expect(counter.lines[0]).toMatchObject({ orderLineId: null, value: '300.0000' });
+    expect(counter.lines[0]).toMatchObject({ orderLineId: null, value: '90.0000' });
     // An order line on a delivery without an order is the form's mistake
     const stray = await send(
       'POST',

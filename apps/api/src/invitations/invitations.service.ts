@@ -370,7 +370,10 @@ export class InvitationsService {
       .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, invitationId)));
     // The invitation's link went to this address, so opening it proves the address as well as
     // the sign-up's link would. A person who signed up and never opened that link can now sign in,
-    // so the link it waited for stops (no hash to match). updated_at kept: the profile did not change
+    // so the link it waited for stops: verifyEmail refuses a link once email_verified is true. The
+    // update of email_verifications below reaches the row only when it is in this workspace (RLS,
+    // migration 0089); in any other, email_verified alone stops the link. updated_at kept: the
+    // profile did not change
     await tx
       .update(users)
       .set({ emailVerified: true, updatedAt: sql`${users.updatedAt}` })

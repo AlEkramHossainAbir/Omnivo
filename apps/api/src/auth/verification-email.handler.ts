@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { EMAIL_VERIFICATION_TTL_HOURS, verifyEmailLink } from '@omnivo/contracts';
-import { type Db, emailVerifications, tenants, users } from '@omnivo/db';
+import { emailVerifications, tenants, users } from '@omnivo/db';
 import { and, eq } from 'drizzle-orm';
 
 import type { EventHandler, OutboxEvent } from '../common/outbox/outbox.js';
+import type { WithTenant } from '../common/tenant/with-tenant.js';
 import type { WorkerConfig } from '../config.js';
-import { CONFIG, DB } from '../infra/tokens.js';
+import { CONFIG, WITH_TENANT } from '../infra/tokens.js';
 import { MailService } from '../mail/mail.service.js';
 import { verificationEmail } from '../mail/verification-email.js';
 import { newVerificationToken } from './verification-token.js';
@@ -14,12 +15,13 @@ type Event = OutboxEvent<'account.verification_requested'>;
 
 // Emails the link that confirms a new owner's address. Built like InvitationEmailHandler: the
 // token is made HERE, right before sending, so it never sits in the outbox table, in a Redis job or
-// in a backup. email_verifications and users are global tables (no RLS), so the plain connection
-// reads them; the event's tenant is only the workspace the link opens.
+// in a backup. email_verifications has RLS (migration 0089): the row is in the event's tenant (the
+// workspace the link opens, where the event was emitted), and the job runs in it, so withTenant
+// reads it. users and tenants are global tables (no RLS).
 @Injectable()
 export class VerificationEmailHandler implements EventHandler<'account.verification_requested'> {
   constructor(
-    @Inject(DB) private readonly db: Db,
+    @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
     @Inject(CONFIG) private readonly config: WorkerConfig,
     private readonly mail: MailService,
   ) {}
@@ -30,7 +32,7 @@ export class VerificationEmailHandler implements EventHandler<'account.verificat
 
     // Step 1 (own transaction): check there is still something to send, and store the new hash.
     // It must commit BEFORE the email goes out: a link in someone's inbox has to work already.
-    const context = await this.db.transaction(async (tx) => {
+    const context = await this.withTenant(async (tx) => {
       const [row] = await tx
         .select({
           sentAt: emailVerifications.sentAt,
@@ -80,9 +82,11 @@ export class VerificationEmailHandler implements EventHandler<'account.verificat
 
     // Step 3: mark it sent, only if the hash is still ours. If "Send the link again" ran while we
     // were sending, the row waits for a newer link, and must not look sent.
-    await this.db
-      .update(emailVerifications)
-      .set({ sentAt: new Date() })
-      .where(and(eq(emailVerifications.userId, userId), eq(emailVerifications.tokenHash, hash)));
+    await this.withTenant((tx) =>
+      tx
+        .update(emailVerifications)
+        .set({ sentAt: new Date() })
+        .where(and(eq(emailVerifications.userId, userId), eq(emailVerifications.tokenHash, hash))),
+    );
   }
 }

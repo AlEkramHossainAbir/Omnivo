@@ -136,29 +136,38 @@ export class AuthService {
     const hash = hashVerificationToken(token);
     // Which workspace first, so the confirmation, its audit row and the welcome email are one
     // transaction in that tenant. A row's tenant never changes once written, so this read cannot
-    // go stale; the locked read below checks everything else again
-    const [candidate] = await this.db
-      .select({ tenantId: emailVerifications.tenantId })
-      .from(emailVerifications)
-      .where(eq(emailVerifications.tokenHash, hash));
+    // go stale; the locked read below checks everything else again. There is no tenant context
+    // yet, so RLS shows only the row of this hash (verification_by_token, migration 0089)
+    const [candidate] = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.verification_token_hash', ${hash}, true)`);
+      return tx
+        .select({ tenantId: emailVerifications.tenantId })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.tokenHash, hash));
+    });
     if (!candidate) throw verificationLinkInvalid();
 
     const now = new Date();
     const verified = await runWithTenant(candidate.tenantId, () =>
       this.withTenant(async (tx) => {
         // FOR UPDATE: the same link opened twice at once (two tabs, or a mail scanner that opens
-        // links). The second waits, then sees token_hash NULL and gets "no longer works"
+        // links). The second waits, then sees token_hash NULL and gets "no longer works".
+        // users.email_verified false too: an invitation proves the address in the inviter's
+        // workspace, where RLS cannot reach this row (it is in the person's own workspace), so
+        // the link stops here instead (invitations.service.ts)
         const [row] = await tx
           .select({ userId: emailVerifications.userId, sessionId: emailVerifications.sessionId })
           .from(emailVerifications)
+          .innerJoin(users, eq(users.id, emailVerifications.userId))
           .where(
             and(
               eq(emailVerifications.tokenHash, hash),
               isNull(emailVerifications.verifiedAt),
               gt(emailVerifications.expiresAt, now),
+              eq(users.emailVerified, false),
             ),
           )
-          .for('update');
+          .for('update', { of: emailVerifications });
         if (!row) return null;
 
         // token_hash NULL: a link works once
@@ -219,17 +228,25 @@ export class AuthService {
   // "Send the link again". Says nothing about the address: no account, an address confirmed
   // already and a limit reached all end quietly, and the controller answers 204 to all of them
   async resendVerification(email: string): Promise<void> {
-    const [row] = await this.db
-      .select({
-        userId: users.id,
-        emailVerified: users.emailVerified,
-        tenantId: emailVerifications.tenantId,
-        verifiedAt: emailVerifications.verifiedAt,
-      })
+    // users has no RLS (a global table); the person's own link row is read as that person
+    // (own_verification, migration 0089), since the workspace is not known yet
+    const [user] = await this.db
+      .select({ id: users.id, emailVerified: users.emailVerified })
       .from(users)
-      .innerJoin(emailVerifications, eq(emailVerifications.userId, users.id))
       .where(eq(users.email, email));
-    if (!row || row.emailVerified || row.verifiedAt !== null) return;
+    if (!user || user.emailVerified) return;
+    const [link] = await this.withUser(user.id, (tx) =>
+      tx
+        .select({
+          tenantId: emailVerifications.tenantId,
+          verifiedAt: emailVerifications.verifiedAt,
+        })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.userId, user.id)),
+    );
+    // No row: undefined, which is not null, so it ends here too
+    if (link?.verifiedAt !== null) return;
+    const row = { userId: user.id, tenantId: link.tenantId };
     if (!(await this.verificationLimits.take(row.userId))) return;
 
     await runWithTenant(row.tenantId, () =>
@@ -524,10 +541,14 @@ export class AuthService {
   // out. No row at all = an account made by the old code while this version was being deployed:
   // it gets one now, for the workspace this sign-in picked.
   private async sendLinkForSignIn(identity: Identity, pickedTenantId: string): Promise<void> {
-    const [existing] = await this.db
-      .select({ tenantId: emailVerifications.tenantId, sessionId: emailVerifications.sessionId })
-      .from(emailVerifications)
-      .where(eq(emailVerifications.userId, identity.userId));
+    // Read as the person (own_verification, migration 0089): the row may be in another workspace
+    // than the one this sign-in picked
+    const [existing] = await this.withUser(identity.userId, (tx) =>
+      tx
+        .select({ tenantId: emailVerifications.tenantId, sessionId: emailVerifications.sessionId })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.userId, identity.userId)),
+    );
     const tenantId = existing?.tenantId ?? pickedTenantId;
     const send = await this.verificationLimits.take(identity.userId);
 
