@@ -214,6 +214,26 @@ it from this list once it is done.
     ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
   - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
     people, so they go through `escapeHtml` (the layout already does it).
+- **Sell a pack in the shop (added 2026-11-29):** today a shop listing is one variant sold in its base unit only
+  (`storefront_listings_variant_idx`, one listing per variant; order lines priced per base unit), so a product
+  bought and sold by the box (KitKat 2 Finger, 1 box = 42 pcs) can't have a "Box of 42" card in the shop. Build:
+  a listing gets an optional `unit_id` (NULL = the base unit, as today; else one of the product's packs from
+  `product_units`), and the unique key becomes one listing per variant and unit. "Add to shop" gets a "Sell as"
+  select (pcs, box), and its candidates are the (variant, unit) pairs not in the shop yet. The box listing's price
+  is per box: its own price, else the pack price, else the piece price × 42. An order line keeps its unit and
+  factor (`unit_id`, `factor`), and stock is always held, checked and taken out in the base unit (1 box = 42 pcs),
+  so a box sold lowers the pieces and no stock adjustment is ever needed. Existing listings get `unit_id = NULL`;
+  the migration must work with the old code too.
+  **Agreed rule (2026-11-29): a pack shows only while a whole pack is in stock.** With 41 pcs left in the shop's
+  warehouse (5 boxes bought, the rest sold as pieces or boxes), the box listing is not shown in the shop at all
+  (grid, rows, collections, search); only the pieces listing is. It comes back by itself once stock reaches 42
+  again. A shopper can buy at most `floor(stock / 42)` boxes. Every check counts the whole cart in the base unit
+  (1 box + 5 pcs needs 47 pcs), in the quote and again when the order is placed (inside the order's transaction,
+  like the race for the last piece), because the shop's cache can show a box for up to a minute after the stock
+  fell. Points to decide: what the box's own page answers while hidden (page not found, or the page with "Out of
+  stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
+  work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
+  the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
 
 ## App UI design system (approved 2026-09-24)
 
