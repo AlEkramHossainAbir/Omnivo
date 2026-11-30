@@ -9358,6 +9358,20 @@ export const en = {
     staff_only: 'Only the Omnivo team signs in here. Sign in with your staff account.',
     staff_permission_missing:
       'Your staff role can’t do this. Ask a super admin to change your role.',
+    two_step_code_format: 'Type the 6 digits the authenticator app shows.',
+    recovery_code_format: 'Type a recovery code of 12 letters and digits, like 7KQ2-M9XD-4PRT.',
+    two_step_code_wrong:
+      'This code is not right. Type the newest code the app shows. Tries left: {{triesLeft}}.',
+    recovery_code_wrong:
+      'This recovery code does not work. Each code works once. Tries left: {{triesLeft}}.',
+    staff_challenge_ended: 'This sign-in has ended. Sign in again with your password.',
+    staff_sign_in_too_many: 'Too many tries. Wait {{minutes}} minutes, then sign in again.',
+    admin_console_off:
+      'The Admin console is not set up on this server yet. Ask whoever runs the server.',
+    staff_origin_refused: 'Sign in from the Admin console’s own address.',
+    staff_self: 'You can’t change your own staff account here. Ask another super admin.',
+    staff_last_super_admin: 'The team needs at least one super admin. Make someone else one first.',
+    staff_not_found: 'This person is not on the Omnivo team any more. Reload the list.',
   } satisfies Record<ErrorCode, string>,
   ui: {
     dataTable: {

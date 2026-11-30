@@ -193,8 +193,28 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   product's pointer moves. Every draft change and every publish takes `lockDraft()` first. Publish copies the whole
   draft into a `plan_releases` snapshot that never changes; the website reads only the newest release. The feature
   keys are fixed in `PLAN_FEATURE_KEYS`; nothing is gated by them until step 24 (`can()`, `limit()`).
-- 23b (the Admin console, `apps/admin`) and 23c (the website's pricing from `/public/v1/plans`, CDN cache and purge)
-  are not built yet; until then nobody can sign in as staff.
+- **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
+  then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
+  plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a
+  recovery code. The first sign-in sets the app up (QR) and shows 10 recovery codes once (only hashes kept). A
+  sign-in lasts at most 12 hours; the refresh cookie `omnivo_admin_rt` (path `/staff-auth`) lives in its own table
+  `platform_staff_refresh_tokens`. The routes answer only `ADMIN_ORIGIN` (dev `http://localhost:5174`), and wrong
+  passwords and codes count in Redis (5 per email, 20 per address, 15 minutes). Without `ADMIN_ORIGIN` or
+  `CREDENTIALS_KEY` the sign-in answers `503 admin_console_off`. Guide:
+  [docs/step-23b-admin-console.en.md](docs/step-23b-admin-console.en.md).
+- **The team:** people join only by the command on the server, `staff add --email … --role … --password-stdin`
+  (also `staff list` and `staff reset-two-step --email …`; `node dist/staff-cli.js` in `apps/api`, its script
+  `staff`, so build first), which also makes the first super admin. The Team
+  page (`platform.staff.manage`, super admins only) changes roles, removes people and resets their second step;
+  nobody changes their own account there, and the last super admin can't go (the API and a trigger). The audit page
+  needs `platform.audit.read` (Super Admin and Finance). `staffPermission: null` on a route means any staff member.
+- **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
+  Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
+  kept on the device, a sidebar with no module rail: Plans, Publish, Releases, Team, Audit log, Your account. The
+  preview link's button shows only with `VITE_WEBSITE_URL` (the preview page comes in 23c).
+- 23c (the website's pricing from `/public/v1/plans`, CDN cache and purge, the preview page, and deploying the
+  console at `admin.` / `demo-admin.omnivosoft.com` behind Cloudflare Access) is not built yet, so the console runs
+  only in development until then.
 
 ## Pending work (to do later)
 

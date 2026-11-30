@@ -56,6 +56,11 @@ jobs:
       - name: E2E (storefront on its built server)
         run: pnpm --filter @omnivo/shop test:e2e
 
+      # Step 23b.8: the Admin console on MSW's mock API (apps/admin/e2e), like the ERP app's step. Its
+      # own step, so a red run says which app broke; the same browser serves it
+      - name: E2E (Admin console on MSW mocks)
+        run: pnpm test:e2e --filter=@omnivo/admin
+
       - name: Build
         run: pnpm build
 

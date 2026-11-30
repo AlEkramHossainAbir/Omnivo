@@ -14,6 +14,8 @@ export const TEST_SHOP_KEY = 'test-shop-key-that-is-at-least-32-bytes';
 // Step 27d: the key that seals gateway passwords in the tests (32 bytes, base64). The gateway is
 // the fake one (PAYMENT_GATEWAY's default outside production)
 export const TEST_CREDENTIALS_KEY = Buffer.alloc(32, 27).toString('base64');
+// Step 23b: the Admin console's address in the tests. A staff sign-in request sends it as Origin
+export const TEST_ADMIN_ORIGIN = 'http://localhost:5174';
 
 // The API's and the worker's jobs' connections in the tests carry these application_names, so a
 // test can tell them apart in pg_stat_activity (lockWaitsOfApi)
@@ -60,6 +62,7 @@ export function testConfig(urls: {
     S3_SECRET_ACCESS_KEY: 'omnivo-dev-secret',
     STOREFRONT_SHOP_KEY: TEST_SHOP_KEY,
     CREDENTIALS_KEY: TEST_CREDENTIALS_KEY,
+    ADMIN_ORIGIN: TEST_ADMIN_ORIGIN,
   });
 }
 

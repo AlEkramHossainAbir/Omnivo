@@ -39,9 +39,16 @@ export function createStaffTokens(config: AccessTokenConfig) {
     );
   }
 
-  async function sign(claims: StaffClaims): Promise<{ token: string; expiresAt: Date }> {
+  // Step 23b: notAfter is when the whole sign-in ends (12 hours after the code). A token made in
+  // the sign-in's last minutes ends with it, not up to 15 minutes later
+  async function sign(
+    claims: StaffClaims,
+    { notAfter }: { notAfter?: Date } = {},
+  ): Promise<{ token: string; expiresAt: Date }> {
     const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = issuedAt + config.ttlSeconds;
+    const ttlEnd = issuedAt + config.ttlSeconds;
+    const expiresAt =
+      notAfter === undefined ? ttlEnd : Math.min(ttlEnd, Math.floor(notAfter.getTime() / 1000));
     const token = await new SignJWT({ sid: claims.sessionId })
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
       .setSubject(claims.userId)

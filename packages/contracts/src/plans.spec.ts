@@ -194,6 +194,22 @@ describe('staff', () => {
     expect(staffRoleCan('support', 'platform.plans.read')).toBe(true);
     expect(staffRoleCan('finance', 'platform.plans.manage')).toBe(false);
   });
+
+  it('lets only super admins manage the team, and super admins and Finance read the audit log', () => {
+    // Step 23b. The team is the key to everything else: a catalog manager who could give
+    // themselves super_admin would make the roles mean nothing
+    expect(STAFF_ROLES.filter((role) => staffRoleCan(role, 'platform.staff.manage'))).toEqual([
+      'super_admin',
+    ]);
+    expect(STAFF_ROLES.filter((role) => staffRoleCan(role, 'platform.audit.read'))).toEqual([
+      'super_admin',
+      'finance',
+    ]);
+  });
+
+  it('gives super admins every staff permission', () => {
+    for (const key of STAFF_PERMISSIONS) expect(staffRoleCan('super_admin', key)).toBe(true);
+  });
 });
 
 describe('routes', () => {
@@ -213,7 +229,13 @@ describe('routes', () => {
   it('gives every staff route a staff permission and never a workspace one', () => {
     for (const route of all) {
       if (route.auth !== 'staff') continue;
-      expect(STAFF_PERMISSIONS).toContain(route.staffPermission);
+      // Step 23b: null (any member of the team) only where the console asks who is signed in;
+      // anywhere else it would open a route to Support that nobody chose to open
+      if (route.staffPermission === null) {
+        expect(`${route.method} ${route.path}`).toBe('GET /admin/me');
+      } else {
+        expect(STAFF_PERMISSIONS).toContain(route.staffPermission);
+      }
       expect('permission' in route).toBe(false);
     }
   });

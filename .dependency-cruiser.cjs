@@ -45,10 +45,13 @@ module.exports = {
       name: 'mocks-only-in-dev',
       severity: 'error',
       comment:
-        'MSW and the mock handlers are dev tools. App code may load them only through the dynamic import in main.tsx, which a production build removes.',
-      from: { path: '^apps/app/src/', pathNot: ['^apps/app/src/mocks/', '\\.spec\\.ts$'] },
+        'MSW and the mock handlers are dev tools. App code (the ERP app and, since step 23b, the Admin console) may load them only through the dynamic import in main.tsx, which a production build removes.',
+      from: {
+        path: '^apps/(app|admin)/src/',
+        pathNot: ['^apps/(app|admin)/src/mocks/', '\\.spec\\.ts$'],
+      },
       to: {
-        path: ['^apps/app/src/mocks/', 'node_modules/msw/'],
+        path: ['^apps/(app|admin)/src/mocks/', 'node_modules/msw/'],
         dependencyTypesNot: ['dynamic-import'],
       },
     },

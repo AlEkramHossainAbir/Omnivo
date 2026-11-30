@@ -152,6 +152,29 @@ describe('shipping config', () => {
   });
 });
 
+// Step 23b: the Admin console is off until its address is set, and its address is an origin
+describe('admin config', () => {
+  const key = Buffer.alloc(32, 7).toString('base64');
+
+  it('has no console until ADMIN_ORIGIN is set', () => {
+    expect(loadConfig(env({})).admin.origin).toBeNull();
+  });
+
+  it('keeps only the origin, so a "/" at the end still matches the browser’s Origin', () => {
+    expect(loadConfig(env({ ADMIN_ORIGIN: 'https://admin.omnivosoft.com/' })).admin.origin).toBe(
+      'https://admin.omnivosoft.com',
+    );
+    expect(loadConfig(env({ ADMIN_ORIGIN: 'http://localhost:5174' })).admin.origin).toBe(
+      'http://localhost:5174',
+    );
+  });
+
+  it("seals the authenticator secrets with the gateway's key", () => {
+    const config = loadConfig(env({ CREDENTIALS_KEY: key }));
+    expect(config.admin.credentialsKey).toBe(config.payments.credentialsKey);
+  });
+});
+
 // Real email: the emails may go to the real email service (Resend), the SMS never do
 describe('mail config', () => {
   // The worker's own values; the rest come from env() above

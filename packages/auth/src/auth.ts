@@ -140,10 +140,15 @@ export function createAuth(options: AuthOptions) {
 
     getPrincipal: accessTokens.verify,
 
-    // Step 23a: only the tests sign one in 23a; 23b's staff sign-in (with its second step) does
-    // after that. No refresh token here: 23b decides how a staff sign-in lasts
-    signStaffToken(claims: StaffClaims): Promise<{ token: string; expiresAt: Date }> {
-      return staffTokens.sign(claims);
+    // Step 23a: only the tests signed one in 23a. Step 23b: the staff sign-in (apps/api/src/staff)
+    // signs one after the second step and on every refresh, capped at the sign-in's end. Its
+    // refresh tokens are not made here: they live in platform_staff_refresh_tokens, which only
+    // omnivo_platform may touch, and this package's database is omnivo_app's
+    signStaffToken(
+      claims: StaffClaims,
+      options?: { notAfter?: Date },
+    ): Promise<{ token: string; expiresAt: Date }> {
+      return staffTokens.sign(claims, options);
     },
 
     getStaffPrincipal: staffTokens.verify,

@@ -1003,9 +1003,8 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
 - বড় পরিবর্তনে (দাম কমানো বা বাড়ানো) দ্বিতীয় জনের অনুমোদন (four-eyes) রাখা যায়।
 - পাবলিশের আগে প্রিভিউ বাধ্যতামূলক।
 
-**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console (২৩b) আর ওয়েবসাইটের pricing
-(২৩c) এখনো বাকি, তাই কেউ সাইন ইন করে দাম বদলাতে পারে না; টেস্ট নিজেই staff token বানায়। উপরের পরিকল্পনা থেকে যা
-বদলেছে:
+**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console এসেছে ২৩b-তে (নিচে);
+ওয়েবসাইটের pricing (২৩c) এখনো বাকি। উপরের পরিকল্পনা থেকে যা বদলেছে:
 
 - **নাম `plan_*`, `catalog_*` নয়:** "catalog" আগে থেকেই workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
   টেবিল `plan_products` (type `plan | module | addon`, নাম ইংরেজি + বাংলা আলাদা কলামে, কার্ডের লাইন JSON-এ, ব্যাজ,
@@ -1037,6 +1036,49 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
 - **ক্যাশ:** `/public/v1/plans` এখন `no-store`; CDN cache (`s-maxage=300`) আর Publish-এ purge ২৩c-তে।
 
 Guide: [step-23a-plans.en.md](step-23a-plans.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৩b, ২০২৬-১১-৩০):** Admin console (`apps/admin`) আর staff sign-in। Deploy (ছবি, Caddy,
+Cloudflare Access) ২৩c-তে, তাই console এখনো শুধু dev-এ চলে। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
+
+- **MFA = নিজের TOTP, Better Auth-এর `twoFactor` plugin নয়:** plugin প্রতিটা email sign-in-এ বসে, তাই টিমের যে
+  মানুষ কোনো workspace-এরও member, তার ERP sign-in ভেঙে যেত। নিজের কোড (`packages/auth`, `node:crypto`, RFC 6238-এর
+  test value দিয়ে যাচাই) শুধু staff-কে ছোঁয়। secret `CREDENTIALS_KEY` দিয়ে sealed, payment gateway-এর password-এর মতো।
+- **দুই ধাপের sign-in (`/staff-auth/*`, সব POST, public):** password ধাপ password আর টিমে আছে কি না দেখে একটা
+  challenge দেয় (DB-তে শুধু hash, ৫ মিনিট, ৫ চেষ্টা); code ধাপ challenge আর ৬ অঙ্কের code (বা recovery code) নিয়ে
+  তবেই token দেয়। ভুল password আর টিমে না থাকা মানুষের ঠিক password একই উত্তর পায় (`invalid_credentials`), তাই
+  console কখনো বলে না ERP account-এর password ঠিক ছিল কি না। একই code দুবার চলে না।
+- **প্রথম sign-in:** QR (আর secret লেখা হিসেবে), app-এর প্রথম code, তারপর ১০টা recovery code একবার দেখানো (DB-তে শুধু
+  SHA-256 hash, প্রতিটা একবার); "I saved these codes" চাপার পরই console খোলে। ফোন হারালে recovery code, বা super
+  admin-এর reset।
+- **Session:** staff token ১৫ মিনিট, httpOnly refresh cookie `omnivo_admin_rt` (path `/staff-auth`,
+  `SameSite=Strict`) দিয়ে নবায়ন; একটা sign-in code-এর পর সর্বোচ্চ ১২ ঘণ্টা ("keep me signed in" নেই), token কখনো
+  তার পরে যায় না। refresh-এর নিজের টেবিল `platform_staff_refresh_tokens` (member-এরটায় workspace লাগে)।
+  আরো টেবিল: `platform_staff_challenges`, `platform_staff_recovery_codes`; `platform_staff`-এ TOTP-এর ৫টা কলাম।
+  `omnivo_app` এগুলো পড়তে পারে না; `omnivo_platform`-এর `sessions`-এ কোনো অধিকার নেই, তাই sign-out আগে refresh রো
+  মোছে, তারপর API session রো `omnivo_app` হিসেবে মোছে।
+- **Origin আর limit:** sign-in route শুধু `ADMIN_ORIGIN` থেকে আসা request-এর উত্তর দেয় (অন্য tenant-এর শপ API-এর
+  same site, তাই শুধু cookie-র `SameSite` যথেষ্ট নয়)। ভুল password আর ভুল code Redis-এ গোনা: ১৫ মিনিটে email প্রতি
+  ৫, address প্রতি ২০। `ADMIN_ORIGIN` বা `CREDENTIALS_KEY` না থাকলে sign-in বন্ধ (`503 admin_console_off`), তাই যে
+  stack-এর `.env`-এ এগুলো নেই সেখানেও API চলে।
+- **টিম:** নতুন মানুষ যোগ হয় শুধু সার্ভারের কমান্ডে: `staff add --email … --role … [--password-stdin]`, `staff
+  list`, `staff reset-two-step --email …` (`apps/api`-এর `node dist/staff-cli.js`); প্রথম super admin-ও এভাবে। Team
+  পেজ (শুধু super admin, `platform.staff.manage`) রোল বদলায় (sign-out হয় না), সরায় আর দ্বিতীয় ধাপ reset করে (দুটোই
+  সব sign-in শেষ করে)। নিজের account সেখানে বদলানো যায় না, আর শেষ super admin সরানো যায় না (API আর একটা trigger
+  দুটোই, advisory lock দিয়ে)।
+- **নতুন permission:** `platform.staff.manage` (শুধু Super Admin) আর `platform.audit.read` (Super Admin আর Finance)।
+  `GET /admin/me`-এর `staffPermission: null` = টিমের যে কেউ।
+- **Audit:** `GET /admin/audit-logs` (`platform_audit_logs`)। টিমের নতুন action: signed in, two-step set up, two-step
+  reset, recovery code used, added, role changed, removed। ভুল চেষ্টা রো হয় না।
+- **Console:** Vite + React + TanStack Router/Query, `@omnivo/ui`, App UI design system; module rail নেই, পাঁচটা
+  link-এর sidebar (Plans, Publish, Releases, Team, Audit log) আর Your account। শুধু online, device-এ কিছু রাখে না;
+  শুধু ইংরেজি (`@omnivo/i18n/admin`), theme OS অনুযায়ী। Publish-এর আগে draft আবার চাওয়া হয় আর dialog প্রতিটা
+  পরিবর্তন দেখায়; এটাই release-এর আগের যাচাই। প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
+  Preview link-এর বোতাম লুকানো থাকে যতক্ষণ console-এ `VITE_WEBSITE_URL` নেই (preview পেজ ২৩c-তে)।
+- **খোলা প্রশ্ন:** সরানো staff-এর নাম audit log-এ দেখা যায় না (API সরানোর সময় নামটা লিখে রাখতে পারে); `@omnivo/ui`-এর
+  input-এর disabled চেহারা নেই, তাই read-only product পেজ টাইপ করার আগে এডিটযোগ্য মনে হয়; ফোনে DataTable-এর card
+  একটা `role="button"`, ভেতরে আরো বোতাম (ERP-তেও)।
+
+Guide: [step-23b-admin-console.en.md](step-23b-admin-console.en.md)।
 
 ---
 

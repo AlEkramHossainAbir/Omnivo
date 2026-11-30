@@ -87,6 +87,11 @@ const envSchema = sharedEnvSchema
     // (openssl rand -base64 32). Left out: the order routes answer 401 to everyone, so a shop with
     // no key set can show its pages but take no orders, and nothing else in the API changes
     STOREFRONT_SHOP_KEY: z.string().min(32).optional(),
+    // Step 23b: the Admin console's own address (apps/admin), e.g. https://admin.omnivosoft.com.
+    // CORS lets it call the API, and the staff sign-in routes answer only a request from it
+    // (decision 5). Left out: the console's sign-in answers admin_console_off, and nothing else
+    // in the API changes, so a stack whose .env has no console yet runs as before
+    ADMIN_ORIGIN: z.url().optional(),
   });
 
 const workerEnvSchema = sharedEnvSchema
@@ -238,6 +243,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the couriers (fake or live) and the same key, for the courier accounts' keys
     shipping: shippingConfig(e, payments),
+    // Step 23b: the Admin console. origin is what a browser sends in Origin: scheme, host and
+    // port, never a path or a "/" at the end, so a .env that writes "https://admin.x.com/" still
+    // matches. The key seals each staff member's authenticator secret, like a gateway password;
+    // the console's sign-in needs both, so either null turns it off
+    admin: {
+      origin: e.ADMIN_ORIGIN === undefined ? null : new URL(e.ADMIN_ORIGIN).origin,
+      credentialsKey: payments.credentialsKey,
+    },
     // Step 26f: the public shop API (storefront/)
     storefront: {
       baseDomain: e.SHOP_BASE_DOMAIN,

@@ -17,6 +17,10 @@ const PLATFORM_TABLES = [
   'plan_preview_tokens',
   'platform_staff',
   'platform_audit_logs',
+  // Step 23b: the staff sign-in's own (0092, 0093)
+  'platform_staff_challenges',
+  'platform_staff_recovery_codes',
+  'platform_staff_refresh_tokens',
 ] as const;
 
 type Role = 'omnivo_platform' | 'omnivo_public' | 'omnivo_shop';
@@ -44,6 +48,8 @@ async function failureOf(run: (sql: postgres.TransactionSql) => Promise<unknown>
 
 const DENIED = '42501'; // insufficient_privilege
 const CHECK = '23514'; // check_violation (0091's triggers raise it)
+// foreign_key_violation: the statement was allowed, and only its made-up ids were refused
+const FOREIGN_KEY = '23503';
 
 beforeAll(async () => {
   pg = await startPostgres();
@@ -184,5 +190,125 @@ describe('a price and a release', () => {
     expect(await fails(() => superuser`DELETE FROM plan_prices`)).toBe(CHECK);
     expect(await fails(() => superuser`UPDATE plan_releases SET note = 'x'`)).toBe(CHECK);
     expect(await fails(() => superuser`DELETE FROM plan_releases`)).toBe(CHECK);
+  });
+});
+
+// Step 23b: the staff sign-in's tables (0093). A refresh token or a challenge is a way into the
+// console, so these say exactly what omnivo_platform may do with each column: what the sign-in and
+// the team page do, nothing more. A grant on the whole table would let a bug move a sign-in's end
+// or give a used code back.
+describe('the staff sign-in’s tables', () => {
+  const as = 'omnivo_platform';
+  const hash = '0'.repeat(64);
+
+  it('let omnivo_platform do what the sign-in does', async () => {
+    const allowed = [
+      'UPDATE platform_staff SET role = role, totp_last_step = 1, last_signed_in_at = now()',
+      'UPDATE platform_staff SET totp_sealed = NULL, totp_key_version = NULL, totp_enabled_at = NULL',
+      'UPDATE platform_staff SET updated_at = now(), updated_by = NULL, version = version + 1',
+      'DELETE FROM platform_staff',
+      'UPDATE platform_staff_challenges SET tries = tries + 1',
+      'DELETE FROM platform_staff_challenges',
+      'UPDATE platform_staff_recovery_codes SET used_at = now()',
+      'DELETE FROM platform_staff_recovery_codes',
+      'UPDATE platform_staff_refresh_tokens SET used_at = now()',
+      'DELETE FROM platform_staff_refresh_tokens',
+    ];
+    for (const statement of allowed) {
+      expect(await failureOf((tx) => tx.unsafe(statement), as), statement).toBeNull();
+    }
+    // An INSERT gets past the grant and stops only at the made-up user and session
+    const inserts = [
+      `INSERT INTO platform_staff_challenges (id, user_id, session_id, token_hash, kind, expires_at)
+       VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), '${hash}', 'code',
+               now() + interval '1 minute')`,
+      `INSERT INTO platform_staff_recovery_codes (id, user_id, code_hash)
+       VALUES (gen_random_uuid(), gen_random_uuid(), '${hash}')`,
+      `INSERT INTO platform_staff_refresh_tokens (id, session_id, user_id, token_hash, expires_at)
+       VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), '${hash}',
+               now() + interval '1 hour')`,
+    ];
+    for (const statement of inserts) {
+      expect(await failureOf((tx) => tx.unsafe(statement), as), statement).toBe(FOREIGN_KEY);
+    }
+  });
+
+  it('never let omnivo_platform move a key, an end, a hash or who made a row', async () => {
+    const refused = [
+      'UPDATE platform_staff SET user_id = gen_random_uuid()',
+      'UPDATE platform_staff SET created_at = now()',
+      'UPDATE platform_staff SET created_by = NULL',
+      'UPDATE platform_staff_challenges SET expires_at = now()',
+      'UPDATE platform_staff_challenges SET token_hash = token_hash',
+      'UPDATE platform_staff_challenges SET kind = kind',
+      'UPDATE platform_staff_challenges SET secret_sealed = NULL',
+      'UPDATE platform_staff_challenges SET user_id = user_id',
+      'UPDATE platform_staff_recovery_codes SET code_hash = code_hash',
+      'UPDATE platform_staff_recovery_codes SET user_id = user_id',
+      'UPDATE platform_staff_refresh_tokens SET expires_at = now()',
+      'UPDATE platform_staff_refresh_tokens SET token_hash = token_hash',
+      'UPDATE platform_staff_refresh_tokens SET session_id = session_id',
+      // Nothing on sessions (mine 43): the console's role must not sign anyone out of the ERP
+      'SELECT id FROM sessions',
+      'DELETE FROM sessions',
+      'UPDATE sessions SET expires_at = now()',
+    ];
+    for (const statement of refused) {
+      expect(await failureOf((tx) => tx.unsafe(statement), as), statement).toBe(DENIED);
+    }
+  });
+
+  it('keep their rules for the superuser too', async () => {
+    const fails = async (run: () => Promise<unknown>) =>
+      run().then(
+        () => null,
+        (error: unknown) => (error instanceof postgres.PostgresError ? error.code : error),
+      );
+    // One person on the team, with a set-up app, a sign-in and a recovery code
+    const [user] = await superuser<{ id: string }[]>`
+      INSERT INTO users (id, email, full_name)
+      VALUES (gen_random_uuid(), 'boss@omnivo.test', 'Al Ekram Hossain') RETURNING id`;
+    if (!user) throw new Error('No user');
+    const [session] = await superuser<{ id: string }[]>`
+      INSERT INTO sessions (id, user_id, token, expires_at)
+      VALUES (gen_random_uuid(), ${user.id}, 'staff-session', now() + interval '1 day')
+      RETURNING id`;
+    if (!session) throw new Error('No session');
+    await superuser`
+      INSERT INTO platform_staff (user_id, role, totp_sealed, totp_key_version, totp_enabled_at,
+                                  totp_last_step)
+      VALUES (${user.id}, 'super_admin', decode(repeat('ab', 40), 'hex'), 1, now(), 100)`;
+    await superuser`
+      INSERT INTO platform_staff_refresh_tokens (id, session_id, user_id, token_hash, expires_at,
+                                                 used_at)
+      VALUES (gen_random_uuid(), ${session.id}, ${user.id}, ${hash}, now() + interval '1 hour',
+              now())`;
+    await superuser`
+      INSERT INTO platform_staff_recovery_codes (id, user_id, code_hash, used_at)
+      VALUES (gen_random_uuid(), ${user.id}, ${hash}, now())`;
+
+    // A used code or refresh token never becomes unused again
+    expect(
+      await fails(() => superuser`UPDATE platform_staff_recovery_codes SET used_at = NULL`),
+    ).toBe(CHECK);
+    expect(
+      await fails(() => superuser`UPDATE platform_staff_refresh_tokens SET used_at = NULL`),
+    ).toBe(CHECK);
+    // The app's step only moves on, until a new setup (a new totp_enabled_at) starts it again
+    expect(await fails(() => superuser`UPDATE platform_staff SET totp_last_step = 99`)).toBe(CHECK);
+    expect(await fails(() => superuser`UPDATE platform_staff SET totp_last_step = NULL`)).toBe(
+      CHECK,
+    );
+    expect(await fails(() => superuser`UPDATE platform_staff SET totp_last_step = 101`)).toBeNull();
+    expect(
+      await fails(
+        () =>
+          superuser`UPDATE platform_staff SET totp_enabled_at = now() + interval '1 second', totp_last_step = 5`,
+      ),
+    ).toBeNull();
+    // The only super admin stays: not by a role change, a DELETE, or the account's cascade
+    expect(await fails(() => superuser`UPDATE platform_staff SET role = 'support'`)).toBe(CHECK);
+    expect(await fails(() => superuser`DELETE FROM platform_staff`)).toBe(CHECK);
+    expect(await fails(() => superuser`DELETE FROM users WHERE id = ${user.id}`)).toBe(CHECK);
   });
 });

@@ -37,10 +37,13 @@ interface WorkspaceRouteDef extends RouteBase {
 // Step 23: a route of the Admin console. 'staff' = a staff token (the admin audience, platform.ts),
 // never a workspace member's: a member's token is refused there, and a staff token everywhere else.
 // The permission is required, because every staff route guards something of the whole platform,
-// and it is a staff key, never a workspace one: a workspace role can never grant it
+// and it is a staff key, never a workspace one: a workspace role can never grant it.
+// Step 23b: null = any member of the team, written out instead of left out, so a route with no
+// permission is a choice someone made, never one they forgot. Only the console's own routes
+// (who am I) take it; a spec keeps it there
 interface StaffRouteDef extends RouteBase {
   auth: 'staff';
-  staffPermission: StaffPermission;
+  staffPermission: StaffPermission | null;
   permission?: never;
 }
 

@@ -262,6 +262,18 @@
     },
     {
       "name": "publicPlans"
+    },
+    {
+      "name": "staffAuth"
+    },
+    {
+      "name": "staffMe"
+    },
+    {
+      "name": "staffTeam"
+    },
+    {
+      "name": "platformAudit"
     }
   ],
   "paths": {
@@ -113041,7 +113053,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -113813,7 +113836,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -114636,7 +114670,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -115363,7 +115408,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -116599,7 +116655,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -117371,7 +117438,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -118194,7 +118272,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -118921,7 +119010,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -120427,7 +120527,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -121199,7 +121310,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -122022,7 +122144,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -122749,7 +122882,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -123985,7 +124129,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -124757,7 +124912,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -125580,7 +125746,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -126307,7 +126484,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -127553,7 +127741,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -128325,7 +128524,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -129148,7 +129358,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -129875,7 +130096,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -131123,7 +131355,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -131895,7 +132138,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -132718,7 +132972,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -133445,7 +133710,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -134691,7 +134967,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -135463,7 +135750,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -136286,7 +136584,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -137013,7 +137322,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -138261,7 +138581,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -139033,7 +139364,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -139856,7 +140198,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -140583,7 +140936,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -141825,7 +142189,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -142597,7 +142972,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -143420,7 +143806,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -144147,7 +144544,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -145589,7 +145997,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -146361,7 +146780,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -147184,7 +147614,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -147911,7 +148352,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -149159,7 +149611,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -149931,7 +150394,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -150754,7 +151228,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -151481,7 +151966,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -152727,7 +153223,18 @@
                             "plan_release_unchanged",
                             "plan_preview_invalid",
                             "staff_only",
-                            "staff_permission_missing"
+                            "staff_permission_missing",
+                            "two_step_code_format",
+                            "recovery_code_format",
+                            "two_step_code_wrong",
+                            "recovery_code_wrong",
+                            "staff_challenge_ended",
+                            "staff_sign_in_too_many",
+                            "admin_console_off",
+                            "staff_origin_refused",
+                            "staff_self",
+                            "staff_last_super_admin",
+                            "staff_not_found"
                           ]
                         },
                         {
@@ -153499,7 +154006,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -154322,7 +154840,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -155049,7 +155578,18 @@
                                   "plan_release_unchanged",
                                   "plan_preview_invalid",
                                   "staff_only",
-                                  "staff_permission_missing"
+                                  "staff_permission_missing",
+                                  "two_step_code_format",
+                                  "recovery_code_format",
+                                  "two_step_code_wrong",
+                                  "recovery_code_wrong",
+                                  "staff_challenge_ended",
+                                  "staff_sign_in_too_many",
+                                  "admin_console_off",
+                                  "staff_origin_refused",
+                                  "staff_self",
+                                  "staff_last_super_admin",
+                                  "staff_not_found"
                                 ]
                               },
                               {
@@ -165970,6 +166510,1070 @@
                     "publishedAt",
                     "preview",
                     "products"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/staff-auth/sign-in": {
+      "post": {
+        "operationId": "staffAuth.signIn",
+        "tags": [
+          "staffAuth"
+        ],
+        "summary": "Check a staff member’s password, and start the two-step check",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "const": "code"
+                        },
+                        "challenge": {
+                          "type": "string",
+                          "minLength": 20,
+                          "maxLength": 128
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "step",
+                        "challenge",
+                        "expiresAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "const": "setup"
+                        },
+                        "challenge": {
+                          "type": "string",
+                          "minLength": 20,
+                          "maxLength": 128
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "secret": {
+                          "type": "string",
+                          "pattern": "^[A-Z2-7]+$"
+                        },
+                        "otpauthUri": {
+                          "type": "string",
+                          "format": "starts_with",
+                          "pattern": "^otpauth:\\/\\/totp\\/.*"
+                        }
+                      },
+                      "required": [
+                        "step",
+                        "challenge",
+                        "expiresAt",
+                        "secret",
+                        "otpauthUri"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/staff-auth/two-step": {
+      "post": {
+        "operationId": "staffAuth.twoStep",
+        "tags": [
+          "staffAuth"
+        ],
+        "summary": "Finish a staff sign-in with the authenticator’s code or a recovery code",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string",
+                        "const": "code"
+                      },
+                      "challenge": {
+                        "type": "string",
+                        "minLength": 20,
+                        "maxLength": 128
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "challenge",
+                      "code"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string",
+                        "const": "recovery"
+                      },
+                      "challenge": {
+                        "type": "string",
+                        "minLength": 20,
+                        "maxLength": 128
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "challenge",
+                      "code"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "accessTokenExpiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "accessTokenExpiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/staff-auth/two-step/setup": {
+      "post": {
+        "operationId": "staffAuth.setUpTwoStep",
+        "tags": [
+          "staffAuth"
+        ],
+        "summary": "Turn two-step on with the new authenticator’s first code, and finish the sign-in",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "challenge",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "accessTokenExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "accessToken",
+                        "accessTokenExpiresAt"
+                      ]
+                    },
+                    "recoveryCodes": {
+                      "minItems": 10,
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "session",
+                    "recoveryCodes"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/staff-auth/refresh": {
+      "post": {
+        "operationId": "staffAuth.refresh",
+        "tags": [
+          "staffAuth"
+        ],
+        "summary": "Rotate the staff refresh cookie and issue a new staff access token",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "accessTokenExpiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "accessTokenExpiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/staff-auth/sign-out": {
+      "post": {
+        "operationId": "staffAuth.signOut",
+        "tags": [
+          "staffAuth"
+        ],
+        "summary": "End the staff sign-in behind the refresh cookie",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/me": {
+      "get": {
+        "operationId": "staffMe.me",
+        "tags": [
+          "staffMe"
+        ],
+        "summary": "The signed-in staff member, their role and what it allows",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Any member of the Omnivo team.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "fullName"
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "super_admin",
+                        "catalog_manager",
+                        "support",
+                        "finance"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "platform.plans.read",
+                          "platform.plans.manage",
+                          "platform.plans.publish",
+                          "platform.staff.manage",
+                          "platform.audit.read"
+                        ]
+                      }
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
+                    },
+                    "sessionExpiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "user",
+                    "role",
+                    "permissions",
+                    "recoveryCodesLeft",
+                    "sessionExpiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/staff": {
+      "get": {
+        "operationId": "staffTeam.list",
+        "tags": [
+          "staffTeam"
+        ],
+        "summary": "The Omnivo team: each person’s role and two-step state",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.staff.manage`.",
+        "x-staff-permission": "platform.staff.manage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "super_admin",
+                              "catalog_manager",
+                              "support",
+                              "finance"
+                            ]
+                          },
+                          "twoStep": {
+                            "type": "string",
+                            "enum": [
+                              "on",
+                              "not_set_up"
+                            ]
+                          },
+                          "recoveryCodesLeft": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10
+                          },
+                          "lastSignedInAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "addedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "email",
+                          "fullName",
+                          "role",
+                          "twoStep",
+                          "recoveryCodesLeft",
+                          "lastSignedInAt",
+                          "addedAt",
+                          "version"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/staff/{userId}/role": {
+      "put": {
+        "operationId": "staffTeam.changeRole",
+        "tags": [
+          "staffTeam"
+        ],
+        "summary": "Give a staff member another role",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.staff.manage`.",
+        "x-staff-permission": "platform.staff.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "super_admin",
+                      "catalog_manager",
+                      "support",
+                      "finance"
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "super_admin",
+                        "catalog_manager",
+                        "support",
+                        "finance"
+                      ]
+                    },
+                    "twoStep": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "not_set_up"
+                      ]
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "email",
+                    "fullName",
+                    "role",
+                    "twoStep",
+                    "recoveryCodesLeft",
+                    "lastSignedInAt",
+                    "addedAt",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/staff/{userId}/reset-two-step": {
+      "post": {
+        "operationId": "staffTeam.resetTwoStep",
+        "tags": [
+          "staffTeam"
+        ],
+        "summary": "Clear a staff member’s authenticator and recovery codes, and sign them out",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.staff.manage`.",
+        "x-staff-permission": "platform.staff.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "super_admin",
+                        "catalog_manager",
+                        "support",
+                        "finance"
+                      ]
+                    },
+                    "twoStep": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "not_set_up"
+                      ]
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "email",
+                    "fullName",
+                    "role",
+                    "twoStep",
+                    "recoveryCodesLeft",
+                    "lastSignedInAt",
+                    "addedAt",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/staff/{userId}/remove": {
+      "post": {
+        "operationId": "staffTeam.remove",
+        "tags": [
+          "staffTeam"
+        ],
+        "summary": "Take someone off the Omnivo team, and sign them out of the console",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.staff.manage`.",
+        "x-staff-permission": "platform.staff.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "operationId": "platformAudit.list",
+        "tags": [
+          "platformAudit"
+        ],
+        "summary": "What the Omnivo team changed on the platform, newest first",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.audit.read`.",
+        "x-staff-permission": "platform.audit.read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plan",
+                "plan_release",
+                "plan_preview",
+                "staff"
+              ]
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "actor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "fullName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "fullName"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changes": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "to": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ]
+                            }
+                          },
+                          "ipAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "entityType",
+                          "entityId",
+                          "actor",
+                          "changes",
+                          "ipAddress",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
                   ]
                 }
               }

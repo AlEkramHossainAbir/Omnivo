@@ -34,6 +34,17 @@ describe('staff tokens', () => {
     expect(principal?.expiresAt.getTime()).toBe(expiresAt.getTime());
   });
 
+  // Step 23b: a token never outlives the sign-in it belongs to
+  it('ends with the sign-in when that comes before the 15 minutes', async () => {
+    const tokens = createStaffTokens(staff);
+    const notAfter = new Date(Math.floor(Date.now() / 1000) * 1000 + 60_000);
+    const { expiresAt } = await tokens.sign(staffClaims, { notAfter });
+    expect(expiresAt.getTime()).toBe(notAfter.getTime());
+    const later = new Date(Date.now() + 60 * 60_000);
+    const { expiresAt: usual } = await tokens.sign(staffClaims, { notAfter: later });
+    expect(usual.getTime()).toBeLessThanOrEqual(Date.now() + staff.ttlSeconds * 1000);
+  });
+
   // The wall between the two (decision 8), both ways, with the same secret
   it("refuses a member's token", async () => {
     const { token } = await createAccessTokens(member).sign(memberClaims);

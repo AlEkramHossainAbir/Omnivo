@@ -38,12 +38,14 @@ export class StaffGuard implements CanActivate {
     if (!staff) {
       throw new AppError(403, 'staff_only', 'This account is not on the Omnivo team.');
     }
-    if (!staffRoleCan(staff.role, route.staffPermission)) {
+    // Step 23b: null = any member of the team (http.ts), so being on the team was the whole check
+    const permission = route.staffPermission;
+    if (permission !== null && !staffRoleCan(staff.role, permission)) {
       throw new AppError(
         403,
         'staff_permission_missing',
-        `Missing staff permission: ${route.staffPermission}.`,
-        { params: { permission: route.staffPermission } },
+        `Missing staff permission: ${permission}.`,
+        { params: { permission } },
       );
     }
     return true;

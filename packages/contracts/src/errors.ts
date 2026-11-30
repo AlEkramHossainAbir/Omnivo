@@ -889,6 +889,28 @@ export const ERROR_CODES = [
   // workspace's owner, and no workspace owner grants a staff role
   'staff_only',
   'staff_permission_missing',
+  // Step 23b: the staff sign-in (staff.ts). A wrong password, or a right one of someone not on the
+  // team, is invalid_credentials like a member's: the console never says that an ERP account's
+  // password was right. A code that is not 6 digits, a recovery code that is not 12 characters
+  'two_step_code_format',
+  'recovery_code_format',
+  // A wrong code for this sign-in (params.triesLeft); at 0 the sign-in ends (the next one below)
+  'two_step_code_wrong',
+  'recovery_code_wrong',
+  // The half-done sign-in is gone: its minutes ran out, its tries ran out, or it was used
+  'staff_challenge_ended',
+  // Too many wrong passwords or codes for this email or from this address (params.minutes)
+  'staff_sign_in_too_many',
+  // The server has no ADMIN_ORIGIN or no CREDENTIALS_KEY, so nobody can sign in to the console
+  'admin_console_off',
+  // A staff sign-in route called from another page than the console (another tenant's shop is
+  // the same site, so the cookie's SameSite alone can't tell)
+  'staff_origin_refused',
+  // The team page: a super admin changes, resets or removes their own account; the last super
+  // admin would go; the person is not on the team (any more)
+  'staff_self',
+  'staff_last_super_admin',
+  'staff_not_found',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

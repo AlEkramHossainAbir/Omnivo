@@ -1,7 +1,9 @@
 import type { ErrorCode } from '@omnivo/contracts';
 
-// যে status গুলো আমরা ইচ্ছা করে পাঠাই — 500 এখানে নেই, সেটা শুধু অপ্রত্যাশিত error থেকে আসে
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429;
+// যে status গুলো আমরা ইচ্ছা করে পাঠাই — 500 এখানে নেই, সেটা শুধু অপ্রত্যাশিত error থেকে আসে।
+// Step 23b: 503 = a part of the API this server is not set up for (admin_console_off): nothing is
+// wrong with the request, and it works once the server's .env has what it needs
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
 
 export interface AppErrorOptions {
   // অনুবাদের ভেতরে বসানোর মান: "You need the {{permissions}} permission"

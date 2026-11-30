@@ -14,3 +14,12 @@ export {
   type StaffTokens,
 } from './staff-token.js';
 export type { RefreshGrant } from './refresh-token.js';
+export {
+  base32Decode,
+  hotp,
+  newTotpSecret,
+  otpauthUri,
+  totpStep,
+  verifyTotp,
+  type TotpOptions,
+} from './totp.js';

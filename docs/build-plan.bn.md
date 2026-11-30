@@ -426,12 +426,19 @@ workspace-এর unit/category আর শপের Catalog মেনু বো�
   একই snapshot-এর নতুন release; feature key কোডে স্থির (`feature.pos`, `limit.users` …), মান DB-তে, gating ধাপ ২৪-এ;
   staff token (একই `JWT_SECRET`, audience `omnivo-admin`), `StaffGuard` প্রতিটা request-এ role পড়ে; `/admin/plans`,
   `/admin/plan-draft`, `/admin/plan-releases` route, ওয়েবসাইটের জন্য `GET /public/v1/plans` আর ১৫ মিনিটের preview
-  link (`POST /public/v1/plans/preview`)। কেউ এখনো Admin console-এ সাইন ইন করতে পারে না (২৩b)। Guide:
-  [step-23a-plans.en.md](step-23a-plans.en.md)।
-- **২৩b:** `apps/admin`: staff sign-in আর authenticator app (TOTP, বাধ্যতামূলক), প্রথম super admin সার্ভারের
-  কমান্ডে, plan-এর স্ক্রিন, preview আর Publish।
+  link (`POST /public/v1/plans/preview`)। Guide: [step-23a-plans.en.md](step-23a-plans.en.md)।
+- **২৩b (হয়েছে):** `apps/admin` (Admin console, dev-এ port 5174, শুধু ইংরেজি, service worker নেই)। দুই ধাপের
+  staff sign-in (`/staff-auth/*`): password-এর পর authenticator app-এর ৬ অঙ্কের code (নিজের TOTP, Better Auth-এর
+  plugin নয়), প্রথমবার QR দিয়ে app সেট করা আর ১০টা recovery code একবার দেখানো; sign-in সর্বোচ্চ ১২ ঘণ্টা, refresh
+  cookie `omnivo_admin_rt`, নিজের টেবিলে; শুধু `ADMIN_ORIGIN` থেকে, ভুল চেষ্টা Redis-এ গোনা। টিমে মানুষ যোগ হয় শুধু
+  সার্ভারের `staff add` কমান্ডে (প্রথম super admin-ও); Team পেজে রোল বদলানো, সরানো আর দ্বিতীয় ধাপ reset (শেষ
+  super admin সরানো যায় না)। স্ক্রিন: Plans (তালিকা, নতুন, এডিট, দামের ইতিহাস), Publish (পরিবর্তনের তালিকা,
+  preview link), Releases (পুরনোটা ফেরানো), Team, Audit log। MSW mock আর Playwright টেস্ট, CI-তে নিজের ধাপ। Deploy
+  এখনো নেই (২৩c)। Guide: [step-23b-admin-console.en.md](step-23b-admin-console.en.md)।
 - **২৩c:** ওয়েবসাইটের pricing অংশ `/public/v1/plans` থেকে, সার্ভারে রেন্ডার, CDN-এ ৫ মিনিট cache আর Publish-এ purge;
-  দুই stack-এ console আর ওয়েবসাইট Cloudflare Access-এর পেছনে; `apps/website/src/data/plans.ts` তখন বাদ।
+  console-এর preview link যে পেজ খোলে (`VITE_WEBSITE_URL`); দুই stack-এ console (`admin.` আর
+  `demo-admin.omnivosoft.com`, নিজের Docker image) Cloudflare Access-এর পেছনে, runbook-এ `staff` কমান্ড;
+  `apps/website/src/data/plans.ts` তখন বাদ।
 
 **দেখবেন:** Admin Panel-এ দাম বদলে Publish চাপলে কয়েক সেকেন্ডে ওয়েবসাইটের pricing পেজে নতুন দাম। কেউ প্ল্যান কিনলে অটো টেন্যান্ট তৈরি হয়ে ওয়েলকাম ইমেইল যায়। 🎉
 
@@ -620,7 +627,7 @@ docs/adr/0002-better-auth-over-external-idp.md   ← ধাপ ০.১-এর �
 - [x] **ধাপ ১৮–১৯** — সিঙ্ক ইঞ্জিন + PWA শেল (অফলাইন, এনক্রিপশন, PIN)
 - [x] **ধাপ ২০** — POS স্ক্রিন
 - [x] **ধাপ ২১** — Reports 🏁 MVP
-- [ ] **ধাপ ২২–২৪** — Website + Admin + Billing (২৩a হয়েছে: plan টেবিল, `omnivo_platform`, staff token আর plan-এর API; ২৩b, ২৩c আর ধাপ ২৪ বাকি)
+- [ ] **ধাপ ২২–২৪** — Website + Admin + Billing (২৩a হয়েছে: plan টেবিল, `omnivo_platform`, staff token আর plan-এর API; ২৩b হয়েছে: `apps/admin`, staff sign-in আর TOTP, plan-এর স্ক্রিন, Publish, Team আর Audit log; ২৩c আর ধাপ ২৪ বাকি)
 - [ ] **ধাপ ২৫** — বেটা লঞ্চের প্রস্তুতি 🚀
 - [x] **ধাপ ২৬** — শপের ভিত্তি (২৬a–২৬h: শপের সব স্ক্রিন, পাবলিক API, ERP-র Storefront মেনু, Appearance, Pages, seed; স্টেজিং এখনো মক শপে, wildcard হোস্ট বাকি)
 - [x] **ধাপ ২৭** — চেকআউট ও অর্ডার (২৭a–২৭d: অর্ডার DB-তে, স্টক hold, ফোন কোড SMS-এ, ট্র্যাকিং লিংক, limit; ERP-র Shop orders স্ক্রিন, Sales Order, challan, invoice আর sales return; কুপন; SSLCommerz দিয়ে অনলাইন পেমেন্ট, money receipt আর ফি; আসল SMS provider আর SSLCommerz sandbox দিয়ে যাচাই বাকি)

@@ -8655,6 +8655,19 @@ export const bn: Messages = {
     staff_only: 'এখানে শুধু Omnivo টিম লগইন করে। আপনার staff অ্যাকাউন্ট দিয়ে লগইন করুন।',
     staff_permission_missing:
       'আপনার staff role দিয়ে এটা করা যায় না। একজন super admin-কে আপনার role বদলাতে বলুন।',
+    two_step_code_format: 'Authenticator app-এ যে ৬টা সংখ্যা দেখাচ্ছে সেটা লিখুন।',
+    recovery_code_format: '১২ অক্ষর আর সংখ্যার একটা recovery code লিখুন, যেমন 7KQ2-M9XD-4PRT।',
+    two_step_code_wrong:
+      'এই code ঠিক না। App-এ সবশেষ যে code দেখাচ্ছে সেটা লিখুন। আর {{triesLeft}} বার চেষ্টা করা যাবে।',
+    recovery_code_wrong:
+      'এই recovery code কাজ করছে না। প্রতিটা code একবারই চলে। আর {{triesLeft}} বার চেষ্টা করা যাবে।',
+    staff_challenge_ended: 'এই সাইন ইন শেষ হয়ে গেছে। পাসওয়ার্ড দিয়ে আবার সাইন ইন করুন।',
+    staff_sign_in_too_many: 'অনেকবার চেষ্টা হয়েছে। {{minutes}} মিনিট পর আবার সাইন ইন করুন।',
+    admin_console_off: 'এই সার্ভারে Admin console এখনো চালু হয়নি। যিনি সার্ভার চালান তাঁকে বলুন।',
+    staff_origin_refused: 'Admin console-এর নিজের ঠিকানা থেকে সাইন ইন করুন।',
+    staff_self: 'নিজের staff অ্যাকাউন্ট এখান থেকে বদলানো যায় না। আরেকজন super admin-কে বলুন।',
+    staff_last_super_admin: 'টিমে অন্তত একজন super admin লাগবে। আগে আরেকজনকে super admin করুন।',
+    staff_not_found: 'এই মানুষটা আর Omnivo টিমে নেই। তালিকা রিলোড করুন।',
   },
   ui: {
     dataTable: {

@@ -47,6 +47,15 @@ describe('OpenAPI document', () => {
     expect(document.paths['/public/v1/plans']?.get?.security).toEqual([]);
   });
 
+  it('says in words that a staff route with no permission is open to the whole team', () => {
+    // Step 23b: no x-staff-permission at all, so no tool reads "null" as a key
+    const me = document.paths['/admin/me']?.get;
+    expect(me?.security).toEqual([{ staffBearer: [] }]);
+    expect(me).not.toHaveProperty('x-staff-permission');
+    expect(me?.description).toBe('Any member of the Omnivo team.');
+    expect(document.paths['/staff-auth/sign-in']?.post?.security).toEqual([]);
+  });
+
   it("marks the shop server's routes with its key, and names the key's header", () => {
     expect(document.paths['/public/v1/orders']?.post?.security).toEqual([{ shopKey: [] }]);
     expect(document.paths['/public/v1/shop']?.get?.security).toEqual([]);

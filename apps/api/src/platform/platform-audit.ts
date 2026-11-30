@@ -10,6 +10,10 @@ export interface PlatformAuditEvent {
   entityType: PlatformAuditEntityType;
   entityId: string;
   changes?: AuditChanges;
+  // Step 23b: who did it, when the request has no staff token to say so: the person signing in
+  // (a public route), or null for the server's command (no person at all). Left out: the staff
+  // member behind the request, as in 23a
+  actorUserId?: string | null;
 }
 
 // Step 23a: a staff member's change, in the platform's own log (decision 11), in the same
@@ -20,7 +24,7 @@ export interface PlatformAuditEvent {
 export async function platformAudit(tx: Transaction, event: PlatformAuditEvent): Promise<void> {
   const request = currentRequest();
   await tx.insert(platformAuditLogs).values({
-    actorUserId: currentStaffId(),
+    actorUserId: event.actorUserId === undefined ? currentStaffId() : event.actorUserId,
     action: event.action,
     entityType: event.entityType,
     entityId: event.entityId,

@@ -42,6 +42,7 @@ import { RolesModule } from './roles/roles.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SetupModule } from './setup/setup.module.js';
+import { StaffModule } from './staff/staff.module.js';
 import { ShopKeyGuard } from './storefront/shop-key.guard.js';
 import { StorefrontModule } from './storefront/storefront.module.js';
 import { SyncModule } from './sync/sync.module.js';
@@ -84,6 +85,8 @@ export class AppModule implements NestModule {
         // Step 23a: the platform's own side: the Admin console's staff and the plans
         PlatformModule,
         PlansModule,
+        // Step 23b: the team's sign-in, the team page and the platform's audit log
+        StaffModule,
       ],
       controllers: [HealthController, ...(config.exposeDocs ? [DocsController] : [])],
       providers: [

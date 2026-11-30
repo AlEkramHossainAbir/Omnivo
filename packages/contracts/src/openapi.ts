@@ -63,10 +63,14 @@ function operation(tag: string, name: string, route: RouteDef) {
     }),
     // Step 23: a staff route's permission is a staff key (platform.ts), named apart so nobody reads
     // it as a workspace role's
-    ...(route.staffPermission !== undefined && {
-      description: `Requires a staff role with \`${route.staffPermission}\`.`,
-      'x-staff-permission': route.staffPermission,
-    }),
+    ...(route.staffPermission !== undefined &&
+      route.staffPermission !== null && {
+        description: `Requires a staff role with \`${route.staffPermission}\`.`,
+        'x-staff-permission': route.staffPermission,
+      }),
+    // Step 23b: null = any member of the team (http.ts). Said in words, with no extension: a tool
+    // that reads x-staff-permission must not take a missing one for "nobody may"
+    ...(route.staffPermission === null && { description: 'Any member of the Omnivo team.' }),
     parameters: [...parameters(route.params, 'path'), ...parameters(route.query, 'query')],
     ...(route.body && {
       requestBody: {
