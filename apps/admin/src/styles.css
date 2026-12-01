@@ -1,0 +1,4 @@
+/* The console's Tailwind entry, like the ERP app's: Tailwind scans this app's files from here, and
+   the tokens, fonts and base styles come from packages/ui (CLAUDE.md → Tailwind wiring) */
+@import 'tailwindcss';
+@import '@omnivo/ui/styles.css';

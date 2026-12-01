@@ -15,6 +15,10 @@
     "./shop": {
       "types": "./dist/shop.d.ts",
       "default": "./dist/shop.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "default": "./dist/admin.js"
     }
   },
   "scripts": {

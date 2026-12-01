@@ -1003,6 +1003,125 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
 - বড় পরিবর্তনে (দাম কমানো বা বাড়ানো) দ্বিতীয় জনের অনুমোদন (four-eyes) রাখা যায়।
 - পাবলিশের আগে প্রিভিউ বাধ্যতামূলক।
 
+**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console এসেছে ২৩b-তে,
+ওয়েবসাইটের pricing আর deploy ২৩c-তে (নিচে)। উপরের পরিকল্পনা থেকে যা বদলেছে:
+
+- **নাম `plan_*`, `catalog_*` নয়:** "catalog" আগে থেকেই workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
+  টেবিল `plan_products` (type `plan | module | addon`, নাম ইংরেজি + বাংলা আলাদা কলামে, কার্ডের লাইন JSON-এ, ব্যাজ,
+  `show_on_website`, "Talk to us", `sort_order`, archive), `plan_prices`, `plan_entitlements`, `plan_releases`,
+  `plan_preview_tokens`। কুপন আর `subscriptions` ধাপ ২৪-এ; region আর `publish_at` নেই (শুধু টাকা, BDT)।
+- **দাম:** `plan_prices`-এর রো কখনো বদলায় না বা মোছে না (trigger)। প্রোডাক্ট `month_price_id` আর
+  `year_price_id` দিয়ে নিজের দামের দিকে pointer রাখে (দুই কলামের foreign key, তাই অন্য প্রোডাক্টের দাম ধরা যায় না);
+  দাম বদলালে নতুন রো আর pointer সরে। বছরের দাম নিজের রো; "২ মাস ফ্রি" ওয়েবসাইট হিসাব করবে। `currency` কলাম আছে, মান
+  এখন শুধু `BDT`।
+- **Draft আর release:** `status` কলাম নেই। সব পরিবর্তন একটাই draft-এ যায়; Publish পুরো draft (archive না হওয়া সব
+  প্রোডাক্ট, লুকানোগুলো সহ) একটা release-এ কপি করে: নম্বর ফাঁক ছাড়া বাড়ে, snapshot JSON আর কখনো বদলায় না
+  (trigger)। ওয়েবসাইট শুধু সবশেষ release পড়ে, তাই অর্ধেক পরিবর্তন কখনো দেখায় না। পুরনো release ফেরানো = একই
+  snapshot-এর নতুন release (`restored_from`)। Publish-এ `basedOn` যায়: এর মধ্যে অন্য কেউ publish করলে
+  `plan_release_conflict`, কিছু না বদলালে `plan_release_unchanged`। Draft-এর প্রতিটা লেখা আর publish একটা
+  transaction-level advisory lock নিয়ে একে একে চলে; পড়া `REPEATABLE READ` read only।
+- **Entitlements:** feature key কোডে স্থির (`@omnivo/contracts`-এর `PLAN_FEATURE_KEYS`: `feature.*` flag, `limit.*`
+  সংখ্যা বা আনলিমিটেড), console শুধু মান ঠিক করে। কার্ডের marketing লাইন আলাদা। `can()` আর `limit()` ধাপ ২৪-এ,
+  তার আগে কিছুই gate হয় না।
+- **Staff:** Omnivo টিমের মানুষ সাধারণ `users`, সাথে `platform_staff`-এ একটা রো আর চারটার একটা রোল। তাদের token একই
+  `JWT_SECRET`-এ কিন্তু audience `omnivo-admin` (member-এর `omnivo-api`), workspace নেই, রোলও নেই: `StaffGuard`
+  প্রতিটা request-এ `platform_staff` থেকে রোল পড়ে, তাই রোল সরালে সাথে সাথে বন্ধ। member-এর token staff route খোলে
+  না, staff token workspace route খোলে না।
+- **DB role:** `omnivo_app` এই টেবিলগুলো পড়তেই পারে না। `PlatformDb` প্রতিটা transaction-এ `SET LOCAL ROLE
+  omnivo_platform` করে (console-এর route); ওয়েবসাইটের `GET /public/v1/plans` `omnivo_public` হিসেবে শুধু
+  `plan_releases`-এর তিনটা কলাম পড়ে; preview (`POST /public/v1/plans/preview`, token body-তে, ১৫ মিনিট, DB-তে শুধু
+  hash) `omnivo_platform` হিসেবে কিন্তু সবসময় read only।
+- **Audit:** প্রতিটা পরিবর্তন একই transaction-এ `platform_audit_logs`-এ (`platformAudit()`), workspace-এর
+  `audit_logs`-এ কখনো নয়: এই রো কোনো workspace-এর নয়।
+- **ক্যাশ:** `/public/v1/plans` নিজে `no-store`; CDN cache (`s-maxage=300`) ওয়েবসাইটের পেজে আর Publish-এ purge
+  ২৩c-তে (নিচে)।
+
+Guide: [step-23a-plans.en.md](step-23a-plans.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৩b, ২০২৬-১১-৩০):** Admin console (`apps/admin`) আর staff sign-in। Deploy (ছবি, Caddy,
+Cloudflare Access) এসেছে ২৩c-তে (নিচে)। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
+
+- **MFA = নিজের TOTP, Better Auth-এর `twoFactor` plugin নয়:** plugin প্রতিটা email sign-in-এ বসে, তাই টিমের যে
+  মানুষ কোনো workspace-এরও member, তার ERP sign-in ভেঙে যেত। নিজের কোড (`packages/auth`, `node:crypto`, RFC 6238-এর
+  test value দিয়ে যাচাই) শুধু staff-কে ছোঁয়। secret `CREDENTIALS_KEY` দিয়ে sealed, payment gateway-এর password-এর মতো।
+- **দুই ধাপের sign-in (`/staff-auth/*`, সব POST, public):** password ধাপ password আর টিমে আছে কি না দেখে একটা
+  challenge দেয় (DB-তে শুধু hash, ৫ মিনিট, ৫ চেষ্টা); code ধাপ challenge আর ৬ অঙ্কের code (বা recovery code) নিয়ে
+  তবেই token দেয়। ভুল password আর টিমে না থাকা মানুষের ঠিক password একই উত্তর পায় (`invalid_credentials`), তাই
+  console কখনো বলে না ERP account-এর password ঠিক ছিল কি না। একই code দুবার চলে না।
+- **প্রথম sign-in:** QR (আর secret লেখা হিসেবে), app-এর প্রথম code, তারপর ১০টা recovery code একবার দেখানো (DB-তে শুধু
+  SHA-256 hash, প্রতিটা একবার); "I saved these codes" চাপার পরই console খোলে। ফোন হারালে recovery code, বা super
+  admin-এর reset।
+- **Session:** staff token ১৫ মিনিট, httpOnly refresh cookie `omnivo_admin_rt` (path `/staff-auth`,
+  `SameSite=Strict`) দিয়ে নবায়ন; একটা sign-in code-এর পর সর্বোচ্চ ১২ ঘণ্টা ("keep me signed in" নেই), token কখনো
+  তার পরে যায় না। refresh-এর নিজের টেবিল `platform_staff_refresh_tokens` (member-এরটায় workspace লাগে)।
+  আরো টেবিল: `platform_staff_challenges`, `platform_staff_recovery_codes`; `platform_staff`-এ TOTP-এর ৫টা কলাম।
+  `omnivo_app` এগুলো পড়তে পারে না; `omnivo_platform`-এর `sessions`-এ কোনো অধিকার নেই, তাই sign-out আগে refresh রো
+  মোছে, তারপর API session রো `omnivo_app` হিসেবে মোছে।
+- **Origin আর limit:** sign-in route শুধু `ADMIN_ORIGIN` থেকে আসা request-এর উত্তর দেয় (অন্য tenant-এর শপ API-এর
+  same site, তাই শুধু cookie-র `SameSite` যথেষ্ট নয়)। ভুল password আর ভুল code Redis-এ গোনা: ১৫ মিনিটে email প্রতি
+  ৫, address প্রতি ২০। `ADMIN_ORIGIN` বা `CREDENTIALS_KEY` না থাকলে sign-in বন্ধ (`503 admin_console_off`), তাই যে
+  stack-এর `.env`-এ এগুলো নেই সেখানেও API চলে।
+- **টিম:** নতুন মানুষ যোগ হয় শুধু সার্ভারের কমান্ডে: `staff add --email … --role … [--password-stdin]`, `staff
+  list`, `staff reset-two-step --email …` (`apps/api`-এর `node dist/staff-cli.js`); প্রথম super admin-ও এভাবে। Team
+  পেজ (শুধু super admin, `platform.staff.manage`) রোল বদলায় (sign-out হয় না), সরায় আর দ্বিতীয় ধাপ reset করে (দুটোই
+  সব sign-in শেষ করে)। নিজের account সেখানে বদলানো যায় না, আর শেষ super admin সরানো যায় না (API আর একটা trigger
+  দুটোই, advisory lock দিয়ে)।
+- **নতুন permission:** `platform.staff.manage` (শুধু Super Admin) আর `platform.audit.read` (Super Admin আর Finance)।
+  `GET /admin/me`-এর `staffPermission: null` = টিমের যে কেউ।
+- **Audit:** `GET /admin/audit-logs` (`platform_audit_logs`)। টিমের নতুন action: signed in, two-step set up, two-step
+  reset, recovery code used, added, role changed, removed। ভুল চেষ্টা রো হয় না।
+- **Console:** Vite + React + TanStack Router/Query, `@omnivo/ui`, App UI design system; module rail নেই, পাঁচটা
+  link-এর sidebar (Plans, Publish, Releases, Team, Audit log) আর Your account। শুধু online, device-এ কিছু রাখে না;
+  শুধু ইংরেজি (`@omnivo/i18n/admin`), theme OS অনুযায়ী। Publish-এর আগে draft আবার চাওয়া হয় আর dialog প্রতিটা
+  পরিবর্তন দেখায়; এটাই release-এর আগের যাচাই। প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
+  Preview link-এর বোতাম লুকানো থাকে যতক্ষণ console-এ `VITE_WEBSITE_URL` নেই (preview পেজ ২৩c-তে, deploy-এ এটা
+  `SITE_URL` build argument থেকে আসে)।
+- **খোলা প্রশ্ন:** সরানো staff-এর নাম audit log-এ দেখা যায় না (API সরানোর সময় নামটা লিখে রাখতে পারে); `@omnivo/ui`-এর
+  input-এর disabled চেহারা নেই, তাই read-only product পেজ টাইপ করার আগে এডিটযোগ্য মনে হয়; ফোনে DataTable-এর card
+  একটা `role="button"`, ভেতরে আরো বোতাম (ERP-তেও)।
+
+Guide: [step-23b-admin-console.en.md](step-23b-admin-console.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৩c, ২০২৬-১২-০১):** ওয়েবসাইটের pricing API থেকে, Publish-এ CDN purge, preview পেজ, আর
+console দুই stack-এ। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
+
+- **ওয়েবসাইট এখন সার্ভার:** `apps/website` আর static নয়: `output: 'server'` (Node adapter, শপের মতো), নিজের
+  container আর image `omnivo-website` (port 4341, `/health`)। প্রতি commit-এ একটা image দুই stack-এর জন্য: app-এর
+  ঠিকানা (`APP_URL`, stack-এর `APP_HOST` থেকে) আর API-এর ঠিকানা (`API_URL`, compose-এর ভেতরে `http://api:3000`)
+  চালুর সময় পড়া হয়, build-এ নয়। `PUBLIC_APP_URL` আর `src/data/plans.ts` বাদ; Caddy এখন সাইটের request সার্ভারে
+  পাঠায়।
+- **দাম পড়া:** প্রতিটা পেজ `GET /public/v1/plans`-এর সবশেষ release চায় (৩ সেকেন্ড)। শেষ ভালো উত্তর মনে রাখা হয়,
+  কিন্তু শুধু API ব্যর্থ হলে ব্যবহারের জন্য (নতুন উত্তরের cache নয়: purge-এর সাথে race হতো)। উত্তর পেলে
+  `s-maxage=300`, পুরনোটা দেখালে ৩০ সেকেন্ড, কিছুই না থাকলে pricing অংশ লুকানো আর ৩০ সেকেন্ড।
+- **যা দেখায়:** plan-গুলো কার্ড; module আর add-on কার্ডের নিচে একটা তালিকা। Yearly switch-এর "২ মাস ফ্রি" pill
+  শুধু তখন যখন সব plan একই পূর্ণ সংখ্যক মাস বাঁচায়, নইলে প্রতিটা কার্ড নিজের সাশ্রয় বলে। নিয়মগুলো
+  `src/data/pricing.ts`-এ (unit test সহ)। "Talk to us"-এর ঠিকানা (`SALES_HREF`) এখনো placeholder।
+- **Purge:** Publish (আর পুরনো release ফেরানো) commit হওয়ার পর API নিজের BullMQ queue `website`-এ job দেয় (job id =
+  release, তাই একবার); outbox নয়, কারণ `outbox_events`-এ workspace লাগে আর release কোনো workspace-এর নয়। worker
+  Cloudflare-কে পেজটা ঠিকানা ধরে মুছতে বলে (4xx = আর চেষ্টা নয়)। worker-এর `SITE_ORIGIN`, `CLOUDFLARE_ZONE_ID` আর
+  `CLOUDFLARE_PURGE_TOKEN` হয় সব থাকবে নয়তো কোনোটা নয়; zone আর token না থাকলে (dev, CI) কিছু মোছে না। Cloudflare
+  HTML নিজে থেকে cache করে না, তাই সাইটের host-এ একটা Cache Rule লাগে, আর query string বাদ দিতে URL Rewrite Rule
+  ("Ignore query string" শুধু পয়সার plan-এ)।
+- **Preview পেজ:** `/pricing/preview#<token>`, ৩D বই ছাড়া, `no-store` আর `noindex`। token `#`-এ থাকে (কোনো সার্ভারের
+  log-এ যায় না), পেজের script সেটা সাইটের নিজের সার্ভারে POST করে (`/pricing/preview/draft`), সার্ভার API-কে
+  জিজ্ঞেস করে pricing অংশ ফেরত দেয়। reload করলে draft-এর সবশেষ অবস্থা; মেয়াদ শেষ হলে নিজের বার্তা। সাইট preview-এর
+  কিছু মনে রাখে না।
+- **Console সার্ভারে:** console-এর ফাইল `web` (Caddy) image-এ (`/srv/admin`), app-এর পাশে, আলাদা image নয়; build
+  argument `ADMIN_URL` আর `SITE_URL` (repository variable `DEMO_/PRODUCTION_ADMIN_URL`, `_SITE_URL`)। `.env`-এ
+  `ADMIN_HOST` (`admin.` / `demo-admin.omnivosoft.com`), API-এর `ADMIN_ORIGIN` সেখান থেকে। console-এর host
+  `/staff-auth/*` আর `/admin/*` API-তে পাঠায়, তাই console নিজের ঠিকানাতেই API ডাকে; API-এর host এগুলোতে 404, তাই
+  staff-এর সব route শুধু Cloudflare Access দিয়ে পৌঁছায়। Access application tunnel-এর hostname-এর আগে বানাতে হয়, আর
+  `deploy.sh` থেমে যায় যদি console `200` দেয় (মানে Access নেই)। `demo-admin` শপের নাম হিসেবে reserved।
+- **Index:** production-এর `.env`-এ `SITE_INDEXABLE=true` না হওয়া পর্যন্ত সাইট `noindex` (দাম এখনো placeholder)।
+- **টেস্ট আর runbook:** ওয়েবসাইটের প্রথম Playwright suite (fake API, একই build-এর তিনটা সার্ভার: release আছে, কিছু
+  publish হয়নি, API বন্ধ), CI-তে নিজের ধাপ। [vps-deploy.en.md](vps-deploy.en.md)-এ একবারের সেটআপ (আগে demo) আর
+  সার্ভারে `staff` কমান্ড (`docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
+  dist/staff-cli.js …`)।
+- **খোলা প্রশ্ন:** Caddy console-এর host-এ Access-এর token (`Cf-Access-Jwt-Assertion`) যাচাই করে না (tunnel-ই একমাত্র
+  পথ থাকা পর্যন্ত নিরাপদ); প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
+
+Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
+
 ---
 
 ## ১৪. Storefront: টেন্যান্টের পাবলিক অনলাইন শপ ও কুরিয়ার ডেলিভারি

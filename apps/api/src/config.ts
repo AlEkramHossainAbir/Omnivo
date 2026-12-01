@@ -2,6 +2,8 @@ import { hkdfSync } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { WEBSITE_PRICING_PATHS } from './website/website-purge-job.js';
+
 // Both processes (API and worker) read the same .env, but each checks only what it uses. So the
 // worker never holds the JWT secret, and the API never holds the SMTP password.
 const sharedEnvSchema = z.object({
@@ -87,6 +89,11 @@ const envSchema = sharedEnvSchema
     // (openssl rand -base64 32). Left out: the order routes answer 401 to everyone, so a shop with
     // no key set can show its pages but take no orders, and nothing else in the API changes
     STOREFRONT_SHOP_KEY: z.string().min(32).optional(),
+    // Step 23b: the Admin console's own address (apps/admin), e.g. https://admin.omnivosoft.com.
+    // CORS lets it call the API, and the staff sign-in routes answer only a request from it
+    // (decision 5). Left out: the console's sign-in answers admin_console_off, and nothing else
+    // in the API changes, so a stack whose .env has no console yet runs as before
+    ADMIN_ORIGIN: z.url().optional(),
   });
 
 const workerEnvSchema = sharedEnvSchema
@@ -109,6 +116,19 @@ const workerEnvSchema = sharedEnvSchema
     // an account that bounces too much, and then the invitations stop too). Left out: SMTP_URL,
     // outside production only (smsConfig)
     SMS_SMTP_URL: z.url().optional(),
+    // Step 23c: clearing the CDN's copy of the website's pricing page after a release (decision
+    // 3). SITE_ORIGIN is the website's public address (https://omnivosoft.com); the zone and a
+    // token that may only purge that zone's cache come from Cloudflare. The zone and the token
+    // turn it on, and then SITE_ORIGIN is needed too. Without them (development, CI, a stack
+    // whose .env has no token yet) the job does nothing and the CDN's 5 minutes do the work
+    SITE_ORIGIN: z.url().optional(),
+    CLOUDFLARE_ZONE_ID: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/, {
+        message: 'CLOUDFLARE_ZONE_ID is 32 hex digits (the zone overview)',
+      })
+      .optional(),
+    CLOUDFLARE_PURGE_TOKEN: z.string().min(20).optional(),
   });
 
 const DAY = 24 * 60 * 60;
@@ -186,6 +206,30 @@ function smsConfig(e: z.output<typeof workerEnvSchema>) {
   return { mailUrl: e.SMS_SMTP_URL ?? e.SMTP_URL };
 }
 
+// Step 23c: what the worker's website job clears, or null when it clears nothing. The zone and the
+// token switch it on. compose.yml always gives the worker SITE_ORIGIN (it is built from SITE_HOST),
+// so SITE_ORIGIN alone means "no Cloudflare here", not a typo. Half of the pair, or the pair
+// without SITE_ORIGIN, is a typo in .env, and a typo here would only show as prices that take 5
+// minutes to change: the worker refuses to start instead, and says which name is missing
+function websitePurgeConfig(e: z.output<typeof workerEnvSchema>) {
+  const { SITE_ORIGIN: site, CLOUDFLARE_ZONE_ID: zoneId, CLOUDFLARE_PURGE_TOKEN: token } = e;
+  if (zoneId === undefined && token === undefined) return null;
+  if (site === undefined || zoneId === undefined || token === undefined) {
+    const missing = [
+      site === undefined && 'SITE_ORIGIN',
+      zoneId === undefined && 'CLOUDFLARE_ZONE_ID',
+      token === undefined && 'CLOUDFLARE_PURGE_TOKEN',
+    ].filter((name) => name !== false);
+    throw new Error(
+      `Invalid environment — the website's purge needs SITE_ORIGIN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_PURGE_TOKEN together. Missing: ${missing.join(', ')}.`,
+    );
+  }
+  // Whole addresses, as Cloudflare's purge by URL wants them. new URL(…).origin drops a path or a
+  // "/" at the end, so "https://omnivosoft.com/" in .env still clears https://omnivosoft.com/
+  const origin = new URL(site).origin;
+  return { zoneId, token, urls: WEBSITE_PRICING_PATHS.map((path) => new URL(path, origin).href) };
+}
+
 function parseEnv<S extends z.ZodType>(schema: S, env: Record<string, string | undefined>) {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
@@ -238,6 +282,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the couriers (fake or live) and the same key, for the courier accounts' keys
     shipping: shippingConfig(e, payments),
+    // Step 23b: the Admin console. origin is what a browser sends in Origin: scheme, host and
+    // port, never a path or a "/" at the end, so a .env that writes "https://admin.x.com/" still
+    // matches. The key seals each staff member's authenticator secret, like a gateway password;
+    // the console's sign-in needs both, so either null turns it off
+    admin: {
+      origin: e.ADMIN_ORIGIN === undefined ? null : new URL(e.ADMIN_ORIGIN).origin,
+      credentialsKey: payments.credentialsKey,
+    },
     // Step 26f: the public shop API (storefront/)
     storefront: {
       baseDomain: e.SHOP_BASE_DOMAIN,
@@ -258,6 +310,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
         secret: e.JWT_SECRET,
         issuer: e.API_BASE_URL,
         audience: 'omnivo-api',
+        ttlSeconds: 15 * 60,
+      },
+      // Step 23a: the Admin console's token. The same secret, so no new .env name on the two
+      // stacks; another audience, which jose checks on every verify, so the two never mix
+      staffAccessToken: {
+        secret: e.JWT_SECRET,
+        issuer: e.API_BASE_URL,
+        audience: 'omnivo-admin',
         ttlSeconds: 15 * 60,
       },
     },
@@ -287,6 +347,8 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the worker books the API parcels and polls the ones on their way
     shipping: shippingConfig(e, payments),
+    // Step 23c: the CDN purge after a release; null = nothing to clear
+    websitePurge: websitePurgeConfig(e),
     relay: {
       // How long the relay sleeps when it found nothing to publish. One second keeps an invitation
       // email about a second behind the click, for one cheap index read per second.

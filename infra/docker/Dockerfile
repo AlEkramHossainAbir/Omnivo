@@ -1,11 +1,13 @@
 # syntax=docker/dockerfile:1.7
 
-# One Dockerfile, four images (build each with --target):
+# One Dockerfile, five images (build each with --target):
 #   api      the API and the worker (same code, a different command)
 #   migrate  runs the database migrations once per deploy, then exits
-#   web      Caddy: HTTPS in front of everything, and the app's static files
+#   web      Caddy: in front of everything, with the app's and the Admin console's static files
 #   shop     the online shop (apps/shop), an Astro Node server. It reads the mock or the API's
 #            /public/v1 (SHOP_SOURCE); staging still shows the mock (infra/staging/compose.yml)
+#   website  the marketing website (apps/website), an Astro Node server since step 23c. It draws
+#            the pricing section from the API's newest release
 # Build from the repo root: docker build -f infra/docker/Dockerfile --target api .
 
 ARG NODE_IMAGE=node:24.22.2-alpine3.24
@@ -62,15 +64,30 @@ RUN pnpm turbo run build --filter=@omnivo/shop
 RUN pnpm --filter @omnivo/shop deploy --prod /out/shop
 
 # ---------------------------------------------------------------------------------------------
-# website-build: the marketing site, plain static files. Astro writes PUBLIC_APP_URL (where "Sign
-# in" and "Start free trial" go) into the pages at build time. Its default in astro.config.ts is
-# localhost, so a build without the argument would pass and send every visitor to localhost:
-# refuse it here instead.
+# admin-build: the Admin console (apps/admin), static files like the app's. Vite writes two
+# addresses into its JavaScript, so they are build arguments of the target's web image:
+#   ADMIN_URL  the console's own address (https://admin.omnivosoft.com). The console calls the API
+#              there: Caddy passes /staff-auth/* and /admin/* on to the API (decision 9), so the
+#              calls stay behind Cloudflare Access with the page
+#   SITE_URL   the website's address, for the preview link of a draft (decision 5)
+# Both are required. The console's own defaults are a developer's localhost, so a build without
+# them would pass and give the team a console that can't sign in.
+FROM source AS admin-build
+ARG ADMIN_URL
+ARG SITE_URL
+RUN test -n "$ADMIN_URL" || (echo "ADMIN_URL build argument is required" >&2 && exit 1)
+RUN test -n "$SITE_URL" || (echo "SITE_URL build argument is required" >&2 && exit 1)
+ENV VITE_API_URL=${ADMIN_URL} \
+    VITE_WEBSITE_URL=${SITE_URL}
+RUN pnpm turbo run build --filter=@omnivo/admin
+
+# ---------------------------------------------------------------------------------------------
+# website-build: the marketing website's server, built like the shop's. Nothing that differs
+# between the stacks goes into it (decision 1): the app's and the API's addresses are read when it
+# starts (APP_URL, API_URL), so one image of a commit serves both.
 FROM source AS website-build
-ARG PUBLIC_APP_URL
-RUN test -n "$PUBLIC_APP_URL" || (echo "PUBLIC_APP_URL build argument is required" >&2 && exit 1)
-ENV PUBLIC_APP_URL=${PUBLIC_APP_URL}
 RUN pnpm turbo run build --filter=@omnivo/website
+RUN pnpm --filter @omnivo/website deploy --prod /out/website
 
 # ---------------------------------------------------------------------------------------------
 # api: the runtime image for the API and the worker
@@ -107,9 +124,23 @@ EXPOSE 4321
 CMD ["node", "dist/server/entry.mjs"]
 
 # ---------------------------------------------------------------------------------------------
-# web: Caddy with the app's and the marketing site's files baked in. Both are static, so one Caddy
-# serves both and the site needs no container of its own. The Caddyfile comes from the server (a
-# volume), so a change of host names does not need a new image.
+# website: the marketing website's Node server. The same as the shop's image, on its own port
+# (4341, its dev port too). HOST must be 0.0.0.0 for Caddy to reach it.
+FROM ${NODE_IMAGE} AS website
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=4341
+WORKDIR /app
+COPY --from=website-build --chown=node:node /out/website ./
+USER node
+EXPOSE 4341
+CMD ["node", "dist/server/entry.mjs"]
+
+# ---------------------------------------------------------------------------------------------
+# web: Caddy with the app's and the Admin console's files baked in (decision 8). Both are static
+# files, so they need no container of their own. The website is not here any more: since step 23c
+# it is a server (the website image above), and Caddy passes its requests on. The Caddyfile comes
+# from the server (a volume), so a change of host names does not need a new image.
 FROM caddy:2.10.2-alpine AS web
 COPY --from=app-build /repo/apps/app/dist /srv/app
-COPY --from=website-build /repo/apps/website/dist /srv/website
+COPY --from=admin-build /repo/apps/admin/dist /srv/admin

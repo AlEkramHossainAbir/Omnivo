@@ -21,3 +21,7 @@ export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');
 // one per provider that books by API
 export const SHIPPING_CONFIG = Symbol('SHIPPING_CONFIG');
 export const COURIERS = Symbol('COURIERS');
+
+// Step 23c: the worker's Cloudflare purge for the website, or null where none is set up
+// (website/cloudflare-purge.ts)
+export const WEBSITE_PURGER = Symbol('WEBSITE_PURGER');

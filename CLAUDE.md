@@ -130,6 +130,7 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
 | App / API | `demo.omnivosoft.com` / `demo-api.omnivosoft.com` | `app.omnivosoft.com` / `api.omnivosoft.com` |
 | Files / mail / shop | `demo-files`, `demo-mail`, `demo-shop` `.omnivosoft.com` | `files`, `mail`, `shop` `.omnivosoft.com` |
 | Marketing website | `demo-site.omnivosoft.com` | `omnivosoft.com` (`www` redirects to it) |
+| Admin console (behind Cloudflare Access, since step 23c) | `demo-admin.omnivosoft.com` | `admin.omnivosoft.com` |
 | Server folder | `/srv/omnivo-demo` | `/srv/omnivo` |
 | Compose project | `omnivo-demo` | `omnivo-production` (never rename a running stack: a new name starts an empty database) |
 | Tunnel | `omnivo-demo` | `omnivo` |
@@ -148,8 +149,9 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   with the old code too (the old API keeps running while it runs).
 - The workflow is `.github/workflows/deploy.yml` (`target: demo | production`, called from
   `ci.yml`). The `web` image is per target (`omnivo-web:<commit>-<target>`), because the API's
-  address is built into it (`DEMO_API_URL` / `PRODUCTION_API_URL` repository variables). `api`,
-  `migrate` and `shop` are `<commit>` for both. A production deploy refuses a commit not on `main`.
+  address is built into the app and the console's own and the website's into the console
+  (`DEMO_`/`PRODUCTION_` `API_URL`, `ADMIN_URL` and `SITE_URL` repository variables, plus `APP_URL`). `api`,
+  `migrate`, `shop` and `website` are `<commit>` for both. A production deploy refuses a commit not on `main`.
 - Each stack's `.env` has `DEPLOY_TARGET` and `COMPOSE_PROJECT_NAME`; `compose.yml` refuses to start
   without the project name, and `deploy.sh <tag> [target]` refuses a build for the other target.
   A new `.env` name a deploy needs goes into **both** `.env` files first.
@@ -171,6 +173,162 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. A shop on a
   workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
+
+## Platform routes and plans (since 2026-11-29, step 23a)
+
+The Omnivo team's own data (the plans the website sells, the team's people) belongs to no workspace. Guide:
+[docs/step-23a-plans.en.md](docs/step-23a-plans.en.md).
+
+- **`/admin/*` is staff only.** A route there is `auth: 'staff'` with a `staffPermission` in its contract
+  (`STAFF_PERMISSIONS` in `@omnivo/contracts`). The global `StaffGuard` checks it; there is no decorator to forget. A
+  staff token is signed with the same `JWT_SECRET` but has the audience `omnivo-admin` (a member's is `omnivo-api`),
+  no workspace and no role: the guard reads the role from `platform_staff` on every request. 401 `staff_only` means
+  no staff token, 403 `staff_only` a real token of someone not on the team.
+- **Only through `PlatformDb`** (`apps/api/src/platform/platform-db.ts`). `omnivo_app` has no grant on the `plan_*`
+  or `platform_*` tables. `staff()` runs as `omnivo_platform` (reads read only and `REPEATABLE READ`), `publicRead()`
+  as `omnivo_public` (three columns of `plan_releases`), `previewRead()` as `omnivo_platform`, always read only. A new
+  platform table gets its grants for those roles in its migration.
+- **Audit with `platformAudit()`**, into `platform_audit_logs`, never `audit()`: a staff transaction has no tenant,
+  and a staff change must never land in a workspace's log.
+- **Plans:** the tables say `plan_*`, never `catalog_*` ("catalog" is a workspace's units and categories, and the
+  shop's Catalog menu). A price row is never changed or deleted (a trigger): a new price is a new row and the
+  product's pointer moves. Every draft change and every publish takes `lockDraft()` first. Publish copies the whole
+  draft into a `plan_releases` snapshot that never changes; the website reads only the newest release. The feature
+  keys are fixed in `PLAN_FEATURE_KEYS`; nothing is gated by them until step 24 (`can()`, `limit()`).
+- **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
+  then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
+  plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a
+  recovery code. The first sign-in sets the app up (QR) and shows 10 recovery codes once (only hashes kept). A
+  sign-in lasts at most 12 hours; the refresh cookie `omnivo_admin_rt` (path `/staff-auth`) lives in its own table
+  `platform_staff_refresh_tokens`. The routes answer only `ADMIN_ORIGIN` (dev `http://localhost:5174`), and wrong
+  passwords and codes count in Redis (5 per email, 20 per address, 15 minutes). Without `ADMIN_ORIGIN` or
+  `CREDENTIALS_KEY` the sign-in answers `503 admin_console_off`. Guide:
+  [docs/step-23b-admin-console.en.md](docs/step-23b-admin-console.en.md).
+- **The team:** people join only by the command on the server, `staff add --email … --role … --password-stdin`
+  (also `staff list` and `staff reset-two-step --email …`; `node dist/staff-cli.js` in `apps/api`, its script
+  `staff`, so build first), which also makes the first super admin. The Team
+  page (`platform.staff.manage`, super admins only) changes roles, removes people and resets their second step;
+  nobody changes their own account there, and the last super admin can't go (the API and a trigger). The audit page
+  needs `platform.audit.read` (Super Admin and Finance). `staffPermission: null` on a route means any staff member.
+- **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
+  Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
+  kept on the device, a sidebar with no module rail: Plans, Publish, Releases, Team, Audit log, Your account. The
+  preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
+- **The website's pricing (since 2026-12-01, step 23c):** `apps/website` draws its pricing section on every page from
+  the newest release (`GET /public/v1/plans`, 3 s): plans as cards, modules and add-ons as a list under them, the
+  rules in `src/data/pricing.ts`. The page is `s-maxage=300`; the site keeps the last good answer only for when the API
+  fails (30 s then), and with nothing kept hides the section (30 s). After a publish or a restore commits, the API
+  puts a job on its own BullMQ queue `website` (never the outbox: a release has no workspace) and the worker asks
+  Cloudflare to clear the page by its address. The worker's `SITE_ORIGIN`, `CLOUDFLARE_ZONE_ID` and
+  `CLOUDFLARE_PURGE_TOKEN` are all set or none; without the zone and token nothing is cleared (development, CI).
+  Cloudflare keeps HTML only with the Cache Rule on the site's host (and a URL Rewrite Rule drops the query string).
+  The console's preview link opens `/pricing/preview#<token>`: no book, `no-store`, `noindex`; its script POSTs the
+  token to the site's own `/pricing/preview/draft`, which asks the API. Guide:
+  [docs/step-23c-website-and-deploy.en.md](docs/step-23c-website-and-deploy.en.md).
+- **The console on the servers (since 2026-12-01, step 23c):** its files are in the `web` (Caddy) image
+  (`/srv/admin`), built with `ADMIN_URL` and `SITE_URL` (repository variables `DEMO_ADMIN_URL`, `DEMO_SITE_URL`,
+  `PRODUCTION_ADMIN_URL`, `PRODUCTION_SITE_URL`), served on `.env`'s `ADMIN_HOST` (`admin.` /
+  `demo-admin.omnivosoft.com`), which also sets the API's `ADMIN_ORIGIN`. That host passes `/staff-auth/*` and
+  `/admin/*` to the API; the API's own host answers 404 to them, so every staff route is reached only through
+  Cloudflare Access. The Access application is made before the tunnel's hostname (and before the merge into
+  `main`), and `deploy.sh` stops if the console answers `200`. Caddy does not check Access's token itself (open
+  point). On the server, `staff` runs as `docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
+  dist/staff-cli.js …`. Setup: [docs/vps-deploy.en.md](docs/vps-deploy.en.md).
+
+## Pending work (to do later)
+
+Features we agreed to build later. Nothing here is built yet. When I ask what is left, what to do next or what I
+missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
+it from this list once it is done.
+
+- **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
+  reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
+  on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
+  once (store only the token's hash, like share links), that the answer never says whether an email has an
+  account, a rate limit per email and per address, and that a reset signs out every other session and device
+  (and what that means for the device's sealed copy and PIN). Production email goes through Resend.
+- **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
+  sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
+  is built. Steps:
+  - Delete the whole `<a href="/track">` block and its comment in `apps/shop/src/components/Header.astro` (the
+    last item of the right-hand `div`). It is one element for desktop and phone, so this removes both buttons, and
+    the cart button becomes the last item on the right. Delete it rather than add `hidden`: a hidden link stays in
+    the HTML, and the `md:`/`lg:` classes on it would show it again.
+  - Remove `User02Icon` from the file's `@hugeicons/core-free-icons` import, or lint fails on an unused import.
+  - Fix the comments that name the account button: the one above `interface Props` ("cart and account") and the
+    one above the search `form` ("the cart and account buttons come later in the markup").
+  - Keep the key `shop.header.account` in `packages/i18n/src/locales/shop/en.ts` and `bn.ts`: nothing checks for
+    unused keys, and the customer account uses it again.
+  - No e2e test clicks the button (they `page.goto('/track')`), so none should break. Run
+    `pnpm --filter @omnivo/shop typecheck`, lint and the shop's e2e tests after.
+  - Point to decide: after this, `/track` (the way back for a lost SMS) is linked only from the SMS and the broken
+    tracking link page (`apps/shop/src/pages/t/[token].astro`). Whether the footer gets a fixed "Track order" link
+    next to the text pages (a change to the footer's design, so decide it first).
+  - Once done, the header text under "Storefront components" already says the button is hidden; remove this item.
+- **Customer account in the shop (added 2026-11-29):** a shopper signs in to the shop and sees their own orders and
+  details. Today the shop has no sign-in: checkout is a guest checkout, `/order/[no]` opens only in the browser that
+  placed the order (a cookie), and `/track` needs the order number and the phone. The header's account button
+  (`User02`, which only opened `/track`) is hidden until this is built (see the item above); it comes back with the
+  shopper's name.
+  Build: a sign-in by mobile number with a code by SMS (the shop takes a phone, not an email; the same `SmsSender`
+  and limits as the checkout's phone code), an account page with the shopper's orders (every order with that
+  phone, newest first, each opening the order details and its parcels' tracking), the name, saved delivery
+  addresses that fill the checkout, and sign-out. Points to decide: an account belongs to one shop (one workspace),
+  never shared between tenants' shops; whether orders placed as a guest before the account show up (by the verified
+  phone); how it links to the ERP's customer found by the phone; how long a sign-in lasts (an httpOnly cookie per
+  shop host); guest checkout stays; the rate limits per phone and per address; the tables and grants for the
+  `omnivo_shop` role; deleting an account; and the screens, which Figma does not have yet (they go into "Storefront
+  screens not in Figma" first).
+- **Delete unused workspaces after 3 months (added 2026-11-29):** a scheduled worker job that finds workspaces
+  nobody has used for 3 months and deletes them. Points to decide: what "unused" means (no sign-in, no posted
+  document, no sync, no shop order), whether a paying or launched-shop workspace is ever deleted, warning emails
+  to the owner before it happens (for example at 2 months and 1 week before), a grace period where the workspace
+  is suspended first and can be restored, freeing its subdomain and shop address, deleting its files in MinIO,
+  and that books (journal entries, VAT records) may have a legal keep period. It runs on production's real data,
+  so it needs a dry-run mode, an audit record per deletion and a backup before the first real run.
+  **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
+  `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
+  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace, at 30 days, 7 days and
+  1 day before the date. Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
+  Bangla digits, `৩০ নভে, ২০২৬`). The layout has no eyebrow or title yet, so `EmailBody` gets an optional
+  `title` (and `eyebrow`) for this email.
+  - English. Subject: "nirvorshop will be deleted on 30 Nov 2026". Eyebrow: "Action required". Title: "Your
+    workspace will be deleted on 30 Nov 2026". Body: "Hi Al Ekram Hossain, nobody has used nirvorshop since 28 Aug
+    2026, so it will be deleted on 30 Nov 2026. After that day every record in it (accounts, stock, customers,
+    files and the online shop) is deleted and cannot be brought back. To keep it, sign in before 30 Nov 2026.
+    Signing in once is enough." Button: "Keep my workspace" (the sign-in page of that workspace; signing in is
+    what keeps it, so the link itself never changes anything). Footer: "You get this email because you are an
+    owner of nirvorshop on Omnivo." and "Thanks, the Omnivo team".
+  - Bangla. Subject: "nirvorshop ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে". Eyebrow: "জরুরি". Title: "আপনার
+    workspace ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে". Body: "Al Ekram Hossain, ২৮ আগ, ২০২৬-এর পর থেকে nirvorshop
+    কেউ ব্যবহার করেননি, তাই এটা ৩০ নভে, ২০২৬ তারিখে মুছে ফেলা হবে। ওই দিনের পর এর সব তথ্য (হিসাব, স্টক,
+    কাস্টমার, ফাইল আর অনলাইন শপ) মুছে যাবে, আর ফেরত আনা যাবে না। রাখতে চাইলে ৩০ নভে, ২০২৬-এর আগে সাইন ইন
+    করুন। একবার সাইন ইন করলেই হবে।" Button: "Workspace রাখুন". Footer: "আপনি Omnivo-তে nirvorshop-এর একজন
+    owner বলে এই ইমেইল পেয়েছেন।" and "ধন্যবাদ, Omnivo টিম".
+  - Only once billing exists (build plan step 23) and the workspace's plan has lapsed, add "If its plan has
+    ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
+  - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
+    people, so they go through `escapeHtml` (the layout already does it).
+- **Sell a pack in the shop (added 2026-11-29):** today a shop listing is one variant sold in its base unit only
+  (`storefront_listings_variant_idx`, one listing per variant; order lines priced per base unit), so a product
+  bought and sold by the box (KitKat 2 Finger, 1 box = 42 pcs) can't have a "Box of 42" card in the shop. Build:
+  a listing gets an optional `unit_id` (NULL = the base unit, as today; else one of the product's packs from
+  `product_units`), and the unique key becomes one listing per variant and unit. "Add to shop" gets a "Sell as"
+  select (pcs, box), and its candidates are the (variant, unit) pairs not in the shop yet. The box listing's price
+  is per box: its own price, else the pack price, else the piece price × 42. An order line keeps its unit and
+  factor (`unit_id`, `factor`), and stock is always held, checked and taken out in the base unit (1 box = 42 pcs),
+  so a box sold lowers the pieces and no stock adjustment is ever needed. Existing listings get `unit_id = NULL`;
+  the migration must work with the old code too.
+  **Agreed rule (2026-11-29): a pack shows only while a whole pack is in stock.** With 41 pcs left in the shop's
+  warehouse (5 boxes bought, the rest sold as pieces or boxes), the box listing is not shown in the shop at all
+  (grid, rows, collections, search); only the pieces listing is. It comes back by itself once stock reaches 42
+  again. A shopper can buy at most `floor(stock / 42)` boxes. Every check counts the whole cart in the base unit
+  (1 box + 5 pcs needs 47 pcs), in the quote and again when the order is placed (inside the order's transaction,
+  like the race for the last piece), because the shop's cache can show a box for up to a minute after the stock
+  fell. Points to decide: what the box's own page answers while hidden (page not found, or the page with "Out of
+  stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
+  work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
+  the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
 
 ## App UI design system (approved 2026-09-24)
 
@@ -1529,7 +1687,7 @@ and `home_page_mobile` (138:234) at 393px. The frames on the `draft` page are ol
 spacing, radius, colors, icons and copy, at 1440px and (for what the mobile frame shows) at 393px. The only
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
-online" in place of Figma's "Mobile Banking"), the removed Reviews tab, no emoji, one badge style on every screen size, banners as images, and
+online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images, and
 the confirmation's SMS wording.
 
 What still applies from the rest of this file: HugeIcons Stroke Rounded only, no `any`, every string through
@@ -1696,13 +1854,16 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   Figma's bell); its count badge sits over the top-left corner (10px left, 8px up): `brand` fill, 1px `accent`
   border, 4px padding, radius 999, 12px/600 white, "99+" above 99, hidden from screen readers (the button's
   label says "Cart, 3 items"). The account button has `User02` and the name in 16px/600 white (padding 8px 10px
-  8px 8px, gap 4px); without a name it says "Account". Both account buttons open `/track` until the shop
-  has a customer sign-in. Below `md` (Figma `mobile-header`): a 64px `brand` bar,
+  8px 8px, gap 4px); without a name it says "Account". **Hidden for now (agreed 2026-11-29; the code still draws
+  it until the Pending work item "Hide the shop's account button" is done):** the shop has no customer sign-in yet,
+  so neither account button is drawn and the cart button is the last item on the right; it comes back with the
+  customer account (see Pending work). Below `md` (Figma `mobile-header`): a 64px `brand` bar,
   radius 16, padding 12px. Left a 40px `card` menu button (radius 12, 20px `brand` `Menu01`; not in Figma, it
   reaches the category drawer from every page), 8px later the logo (24px mark, wordmark 20px/700 white, 8px apart;
   a long shop name ends in "…"); right
   three 40px `card` buttons 8px apart, radius 12, with 20px `brand` icons: search (`Search01`, opens a search box
-  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`).
+  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`, hidden for now,
+  like the desktop one).
 - **Logo:** the Omnivo mark (two offset rounded squares, see the app's Logo) in place of Figma's bag icon. In the
   header: 36px mark in `accent` on `brand` plus the wordmark 24px/600 white, 4px apart. In the footer: 48px mark
   in `brand` plus the wordmark 32px/600 `brand`, 5px apart (phone: 24px mark, 24px/700, 8px apart). When the
@@ -2020,14 +2181,17 @@ None is chosen yet. The files open in any browser; the Artifact links are privat
 
 Names, BIN, phone numbers and "Free for 14 days" in them are placeholders.
 
-**Chosen (2026-11-26): #2 Halkhata**, built as `apps/website` (`@omnivo/website`, static Astro, port
-4341). Stack confirmed: plain `three` from npm plus the prototype's own scroll-to-step code (no GSAP,
-no R3F). three.js loads with a dynamic import after the text paints, and never with Save-Data; without
+**Chosen (2026-11-26): #2 Halkhata**, built as `apps/website` (`@omnivo/website`, port 4341; static Astro until
+step 23c, now an Astro Node server in its own image `omnivo-website`). Stack confirmed: plain `three` from npm
+plus the prototype's own scroll-to-step code (no GSAP, no R3F). three.js loads with a dynamic import after the text paints, and never with Save-Data; without
 WebGL the page drops the book (`html.no-stage`). The book's pages are canvases drawn at a quality the
 stage picks from the device pixels a page covers (0.75–1.5 × 1024 × 1426), after the fonts load. The
 marketing site alone adds the fonts Atma (handwriting) and Tiro Bangla (the khata's print).
-`PUBLIC_APP_URL` (build time) is where Sign in, Start free trial and the workspace form go.
+`APP_URL` (read when the server starts, from the stack's `APP_HOST`; not a build argument) is where Sign
+in, Start free trial and the workspace form go, and `API_URL` is where the prices come from.
 The story has five pages (accounts, stock, dues, POS, online shop); a new one is a pair in
 `TURNING_PAGES` (`src/scripts/book/pages.ts`) plus a section in `index.astro`. The pricing section
-reads `src/data/plans.ts`: the README's draft plans with **placeholder prices**, UI only. Its buttons
-go to `/sign-up?plan=<id>`, which the app ignores until the plan flow (build plan step 23) is built.
+(`src/components/Pricing.astro`) comes from the API's newest plan release (see "Platform routes and plans");
+`src/data/plans.ts` is gone. The prices in the console are still **placeholders**, so the site stays `noindex`
+until production's `.env` says `SITE_INDEXABLE=true`. Its buttons go to `/sign-up?plan=<code>`, which the app
+ignores until the plan flow (build plan step 24) is built.

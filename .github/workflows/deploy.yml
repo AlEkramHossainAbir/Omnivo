@@ -54,26 +54,32 @@ jobs:
           fetch-depth: 0
 
       # The input is free text on workflow_call, so a typo must stop here, not deploy somewhere
-      # unexpected. The API's address is built into the app, and the app's address into the
-      # marketing site, so both must be set for this target.
+      # unexpected. The web image has three addresses built in: the API's (the app calls it), the
+      # console's own and the website's (the console). The app's is the GitHub environment's link.
+      # All four must be set for this target.
       - name: Check the target
         env:
           TARGET: ${{ inputs.target }}
           API_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_API_URL || vars.DEMO_API_URL }}
           APP_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_APP_URL || vars.DEMO_APP_URL }}
+          ADMIN_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_ADMIN_URL || vars.DEMO_ADMIN_URL }}
+          SITE_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_SITE_URL || vars.DEMO_SITE_URL }}
         run: |
           case "$TARGET" in
             demo|production) ;;
             *) echo "::error::target must be demo or production, not '$TARGET'"; exit 1 ;;
           esac
-          if [ -z "$API_URL" ]; then
-            echo "::error::Set the repository variable ${TARGET^^}_API_URL first"
-            exit 1
-          fi
-          if [ -z "$APP_URL" ]; then
-            echo "::error::Set the repository variable ${TARGET^^}_APP_URL first"
-            exit 1
-          fi
+          # need <name> <value>: the name is the part after DEMO_ or PRODUCTION_
+          need() {
+            if [ -z "$2" ]; then
+              echo "::error::Set the repository variable ${TARGET^^}_$1 first"
+              exit 1
+            fi
+          }
+          need API_URL "$API_URL"
+          need APP_URL "$APP_URL"
+          need ADMIN_URL "$ADMIN_URL"
+          need SITE_URL "$SITE_URL"
 
       # Production runs only what was merged into main. The "Run workflow" button could otherwise
       # send dev (or any branch) to the users.
@@ -101,10 +107,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The four images share their first stages. One builder builds them one after the other, so
+      # The five images share their first stages. One builder builds them one after the other, so
       # the shared stages are built once. The gha cache keeps every stage for the next run. api,
-      # migrate and shop are the same for both targets; when main gets a commit demo already ran,
-      # they come from the cache.
+      # migrate, shop and website are the same for both targets; when main gets a commit demo
+      # already ran, they come from the cache.
       - name: Build and push api
         uses: docker/build-push-action@v6
         with:
@@ -136,11 +142,13 @@ jobs:
           # Vite writes the API's address into the app's JavaScript. It must be https:// plus
           # API_HOST in that stack's .env. So the web image is per target: <commit>-<target>. One
           # tag for both would let the demo's build (pointing at the demo API) replace production's.
-          # The marketing site (in the same image) gets that target's app address the same way, for
-          # its "Sign in" and "Start free trial" links.
+          # The Admin console (in the same image, step 23c) gets that target's addresses the same
+          # way: its own (https:// plus ADMIN_HOST), where it calls the API, and the website's
+          # (https:// plus SITE_HOST), for the preview link.
           build-args: |
             VITE_API_URL=${{ inputs.target == 'production' && vars.PRODUCTION_API_URL || vars.DEMO_API_URL }}
-            PUBLIC_APP_URL=${{ inputs.target == 'production' && vars.PRODUCTION_APP_URL || vars.DEMO_APP_URL }}
+            ADMIN_URL=${{ inputs.target == 'production' && vars.PRODUCTION_ADMIN_URL || vars.DEMO_ADMIN_URL }}
+            SITE_URL=${{ inputs.target == 'production' && vars.PRODUCTION_SITE_URL || vars.DEMO_SITE_URL }}
           tags: ${{ steps.meta.outputs.registry }}/omnivo-web:${{ steps.meta.outputs.tag }}-${{ inputs.target }}
           cache-from: type=gha,scope=deploy
 
@@ -153,6 +161,18 @@ jobs:
           target: shop
           push: true
           tags: ${{ steps.meta.outputs.registry }}/omnivo-shop:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=deploy
+
+      # Step 23c: the website is a server now, so like the shop it needs no build argument: the
+      # app's and the API's addresses are read when it starts (compose.yml)
+      - name: Build and push website
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/Dockerfile
+          target: website
+          push: true
+          tags: ${{ steps.meta.outputs.registry }}/omnivo-website:${{ steps.meta.outputs.tag }}
           cache-from: type=gha,scope=deploy
 
   deploy:

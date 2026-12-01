@@ -8633,6 +8633,41 @@ export const bn: Messages = {
     payout_voided: 'এই পেআউট বাতিল হয়েছে, এটা আর বদলানো যায় না। পেজটা রিলোড করুন।',
     receipt_paid_out:
       'একটা কুরিয়ার পেআউট এই COD-র টাকা ব্যাংকে তুলে দিয়েছে। আগে পেআউটটা বাতিল করুন, তারপর এই রিসিট।',
+    plan_text_required: 'ইংরেজিতে লিখুন। বাংলা পরে দিলেও চলবে।',
+    plan_code_format:
+      '২ থেকে ৪০টা ছোট হাতের অক্ষর, সংখ্যা বা underscore দিন, শুরুতে অক্ষর, যেমন growth বা payroll_addon।',
+    plan_code_taken: 'আরেকটা প্রোডাক্টের এই কোড আছে। অন্য কোড দিন।',
+    plan_code_locked:
+      'এই প্রোডাক্টটা publish হয়েছে, তাই এর কোড আর বদলায় না: লিংক আর subscription এই কোড ধরে।',
+    plan_price_required: 'মাসের বা বছরের দাম দিন, নাহলে “Talk to us” টিক দিন।',
+    plan_price_not_allowed:
+      '“Talk to us” প্রোডাক্টের দাম থাকে না। ঘরটা খালি করুন, নাহলে “Talk to us” তুলে দিন।',
+    plan_entitlement_twice: 'এই ফিচারটা তালিকায় আগেই আছে। দুটোর একটা সরান।',
+    plan_flag_limit: 'এই ফিচার শুধু চালু বা বন্ধ, তাই সংখ্যা নেয় না। ঘরটা খালি করুন।',
+    plan_too_many: 'আর্কাইভ করাগুলো সহ ১০০টা প্রোডাক্ট হয়ে গেছে। নতুন না বানিয়ে একটা বদলান।',
+    plan_archived: 'এই প্রোডাক্টটা আর্কাইভ করা। আগে restore করুন।',
+    plan_not_archived: 'এই প্রোডাক্টটা আর্কাইভ করা নয়। পেজটা রিলোড করুন।',
+    plan_move_edge: 'ওদিকে আর সরানো যায় না: এটা আগে থেকেই শেষ মাথায়।',
+    plan_release_conflict:
+      'আপনি দেখার মধ্যে আরেকজন প্ল্যানগুলো publish করেছেন। রিলোড করে বদলগুলো আবার দেখুন, তারপর publish করুন।',
+    plan_release_unchanged: 'ওয়েবসাইটে এটাই দেখাচ্ছে, তাই publish করার কিছু নেই।',
+    plan_preview_invalid: 'এই preview লিংকের মেয়াদ শেষ। Admin console থেকে নতুন একটা বানান।',
+    staff_only: 'এখানে শুধু Omnivo টিম লগইন করে। আপনার staff অ্যাকাউন্ট দিয়ে লগইন করুন।',
+    staff_permission_missing:
+      'আপনার staff role দিয়ে এটা করা যায় না। একজন super admin-কে আপনার role বদলাতে বলুন।',
+    two_step_code_format: 'Authenticator app-এ যে ৬টা সংখ্যা দেখাচ্ছে সেটা লিখুন।',
+    recovery_code_format: '১২ অক্ষর আর সংখ্যার একটা recovery code লিখুন, যেমন 7KQ2-M9XD-4PRT।',
+    two_step_code_wrong:
+      'এই code ঠিক না। App-এ সবশেষ যে code দেখাচ্ছে সেটা লিখুন। আর {{triesLeft}} বার চেষ্টা করা যাবে।',
+    recovery_code_wrong:
+      'এই recovery code কাজ করছে না। প্রতিটা code একবারই চলে। আর {{triesLeft}} বার চেষ্টা করা যাবে।',
+    staff_challenge_ended: 'এই সাইন ইন শেষ হয়ে গেছে। পাসওয়ার্ড দিয়ে আবার সাইন ইন করুন।',
+    staff_sign_in_too_many: 'অনেকবার চেষ্টা হয়েছে। {{minutes}} মিনিট পর আবার সাইন ইন করুন।',
+    admin_console_off: 'এই সার্ভারে Admin console এখনো চালু হয়নি। যিনি সার্ভার চালান তাঁকে বলুন।',
+    staff_origin_refused: 'Admin console-এর নিজের ঠিকানা থেকে সাইন ইন করুন।',
+    staff_self: 'নিজের staff অ্যাকাউন্ট এখান থেকে বদলানো যায় না। আরেকজন super admin-কে বলুন।',
+    staff_last_super_admin: 'টিমে অন্তত একজন super admin লাগবে। আগে আরেকজনকে super admin করুন।',
+    staff_not_found: 'এই মানুষটা আর Omnivo টিমে নেই। তালিকা রিলোড করুন।',
   },
   ui: {
     dataTable: {

@@ -53,14 +53,23 @@ describe('the shop subdomain', () => {
 
   // app and api are the ERP's and the API's own hosts on staging (app.omnivosoft.com)
   // demo and demo-shop are the demo stack's hosts, whose own DNS records beat the wildcard
-  it.each(['app', 'api', 'www', 'files', 'media', 'shop', 'demo', 'demo-shop'])(
-    'keeps %s for Omnivo',
-    (label) => {
-      expect(errorsOf(storefrontSubdomainSchema.safeParse(label))['']).toEqual([
-        'storefront_subdomain_reserved',
-      ]);
-    },
-  );
+  // admin and demo-admin are the Admin console's hosts (step 23c)
+  it.each([
+    'app',
+    'api',
+    'www',
+    'files',
+    'media',
+    'shop',
+    'demo',
+    'demo-shop',
+    'admin',
+    'demo-admin',
+  ])('keeps %s for Omnivo', (label) => {
+    expect(errorsOf(storefrontSubdomainSchema.safeParse(label))['']).toEqual([
+      'storefront_subdomain_reserved',
+    ]);
+  });
 });
 
 describe('slugs from names', () => {

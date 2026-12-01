@@ -15,16 +15,20 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
 // Step 28a: the tables that keep a sealed secret: the gateway's password (27d) and a courier
-// account's keys. The key is the same; the table is part of each seal's context
-export type SealedTable = 'storefront_payment_gateways' | 'courier_accounts';
+// account's keys. The key is the same; the table is part of each seal's context. Step 23b: a staff
+// member's authenticator secret (platform_staff, and platform_staff_challenges while it is set up:
+// sealed once with platform_staff's context, so its bytes move from the challenge as they are)
+export type SealedTable = 'storefront_payment_gateways' | 'courier_accounts' | 'platform_staff';
 
 // What the seal is tied to, besides the key: the table and the workspace. GCM checks this
 // "additional data" on opening without storing it, so a sealed password copied into another
 // workspace's row (a bug, or someone with database access) fails to open there, and (28a) a
 // courier's keys copied into the gateway's row do not open as a password. The gateway's text is
-// the one 27d wrote, so the passwords sealed before 28a still open
-function contextOf(table: SealedTable, tenantId: string): Buffer {
-  return Buffer.from(`omnivo ${table} ${tenantId}`, 'utf8');
+// the one 27d wrote, so the passwords sealed before 28a still open. Step 23b: the owner is the
+// workspace for a tenant's secret and the person (users.id) for a staff member's; the text is the
+// same, so nothing sealed before opens differently
+function contextOf(table: SealedTable, ownerId: string): Buffer {
+  return Buffer.from(`omnivo ${table} ${ownerId}`, 'utf8');
 }
 
 // One bytea: nonce ‖ tag ‖ ciphertext (27d.2's storefront_payment_gateways_sealed_check counts on
@@ -32,12 +36,12 @@ function contextOf(table: SealedTable, tenantId: string): Buffer {
 export function sealSecret(
   key: CredentialsKey,
   table: SealedTable,
-  tenantId: string,
+  ownerId: string,
   secret: string,
 ): { sealed: Buffer; keyVersion: number } {
   const nonce = randomBytes(NONCE_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key.key, nonce);
-  cipher.setAAD(contextOf(table, tenantId));
+  cipher.setAAD(contextOf(table, ownerId));
   const body = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
   return { sealed: Buffer.concat([nonce, cipher.getAuthTag(), body]), keyVersion: key.version };
 }
@@ -49,14 +53,14 @@ export function sealSecret(
 export function openSecret(
   key: CredentialsKey,
   table: SealedTable,
-  tenantId: string,
+  ownerId: string,
   sealed: Buffer,
   keyVersion: number,
 ): string | null {
   if (keyVersion !== key.version || sealed.length <= NONCE_BYTES + TAG_BYTES) return null;
   try {
     const decipher = createDecipheriv('aes-256-gcm', key.key, sealed.subarray(0, NONCE_BYTES));
-    decipher.setAAD(contextOf(table, tenantId));
+    decipher.setAAD(contextOf(table, ownerId));
     decipher.setAuthTag(sealed.subarray(NONCE_BYTES, NONCE_BYTES + TAG_BYTES));
     return Buffer.concat([
       decipher.update(sealed.subarray(NONCE_BYTES + TAG_BYTES)),

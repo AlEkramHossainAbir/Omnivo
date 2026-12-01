@@ -25,7 +25,11 @@ export function createAdapter(trustProxy = false): FastifyAdapter {
 export async function configureApp(app: NestFastifyApplication, config: Config): Promise<void> {
   await app.register(fastifyCookie);
   app.enableCors({
-    origin: config.appOrigin,
+    // Step 23b: the Admin console is a second page on another address that calls the API with
+    // its cookie. A list, so @fastify/cors answers each with its own origin, never "*" (which a
+    // browser refuses with credentials anyway). No console set up: the ERP's address alone
+    origin:
+      config.admin.origin === null ? config.appOrigin : [config.appOrigin, config.admin.origin],
     methods: CORS_METHODS,
     // cross-origin fetch-এ cookie পাঠাতে/নিতে দুই দিকেই credentials লাগে
     credentials: true,

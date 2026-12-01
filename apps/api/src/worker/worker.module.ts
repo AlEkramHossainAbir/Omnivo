@@ -17,6 +17,7 @@ import {
   RELAY_DB,
   SHIPPING_CONFIG,
   STORAGE_CONFIG,
+  WEBSITE_PURGER,
   WITH_TENANT,
 } from '../infra/tokens.js';
 import { PostingService } from '../journal/posting.service.js';
@@ -72,11 +73,13 @@ import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
 import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
 import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
+import { CloudflarePurger } from '../website/cloudflare-purge.js';
 import { EventHandlers } from './handlers.js';
 import { JobRunner } from './job-runner.js';
 import { OutboxRelay } from './outbox-relay.js';
 import { Queues } from './queues.js';
 import { SmsRunner } from './sms-runner.js';
+import { WebsitePurgeRunner } from './website-purge-runner.js';
 
 // The worker process: no HTTP server, no controllers — the relay and the queue workers. It does
 // not import InfraModule: that one brings the API's things (auth, the permission cache) which the
@@ -200,6 +203,14 @@ export class WorkerModule implements OnApplicationShutdown {
         ValueAccess,
         SmsQueue,
         { provide: REDIS, useFactory: () => new Redis(config.redisUrl, { lazyConnect: true }) },
+        // Step 23c: after a release, clear the website's pricing page from the CDN. null where
+        // .env sets no Cloudflare (development, CI): the runner then only marks the job done
+        {
+          provide: WEBSITE_PURGER,
+          useFactory: () =>
+            config.websitePurge === null ? null : new CloudflarePurger(config.websitePurge),
+        },
+        WebsitePurgeRunner,
       ],
     };
   }

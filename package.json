@@ -12,7 +12,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "lint": "turbo run build --filter=./packages/* && pnpm --filter @omnivo/shop exec astro sync && NODE_OPTIONS=--max-old-space-size=4096 pnpm lint:eslint",
+    "lint": "turbo run build --filter=./packages/* && pnpm --filter @omnivo/shop --filter @omnivo/website exec astro sync && NODE_OPTIONS=--max-old-space-size=4096 pnpm lint:eslint",
     "lint:eslint": "eslint apps/api && eslint apps/app && eslint . --ignore-pattern 'apps/api/**' --ignore-pattern 'apps/app/**'",
     "format": "prettier --check .",
     "format:write": "prettier --write .",

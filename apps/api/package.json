@@ -9,6 +9,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js",
+    "staff": "node dist/staff-cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests --exclude \"**/*.int.spec.ts\"",
     "test:integration": "vitest run --passWithNoTests .int.spec --exclude \"**/*tenant-leak.int.spec.ts\"",

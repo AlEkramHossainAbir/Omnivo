@@ -5,6 +5,7 @@ import { sessions, users, type Db } from '@omnivo/db';
 import { createAccessTokens, type AccessClaims, type AccessTokenConfig } from './access-token.js';
 import { AuthError } from './errors.js';
 import { createIdentityProvider } from './identity.js';
+import { createStaffTokens, type StaffClaims } from './staff-token.js';
 import {
   consumeRefreshToken,
   createRefreshToken,
@@ -18,6 +19,9 @@ export interface AuthOptions {
   baseURL: string;
   sessionTtlSeconds: number;
   accessToken: AccessTokenConfig;
+  // Step 23a: the Admin console's token (staff-token.ts). Its own audience, so neither token opens
+  // the other's routes
+  staffAccessToken: AccessTokenConfig;
 }
 
 // Better Auth-এর session (= একটা ডিভাইসের লগইন); refresh token এর সাথে বাঁধা থাকে
@@ -54,6 +58,7 @@ export function createAuth(options: AuthOptions) {
     sessionTtlSeconds: options.sessionTtlSeconds,
   });
   const accessTokens = createAccessTokens(options.accessToken);
+  const staffTokens = createStaffTokens(options.staffAccessToken);
 
   // Better Auth session token ফেরত দেয়, id না — refresh_tokens.session_id-এর জন্য id লাগবে
   async function identityFromSessionToken(userId: string, token: string): Promise<Identity> {
@@ -134,6 +139,19 @@ export function createAuth(options: AuthOptions) {
     },
 
     getPrincipal: accessTokens.verify,
+
+    // Step 23a: only the tests signed one in 23a. Step 23b: the staff sign-in (apps/api/src/staff)
+    // signs one after the second step and on every refresh, capped at the sign-in's end. Its
+    // refresh tokens are not made here: they live in platform_staff_refresh_tokens, which only
+    // omnivo_platform may touch, and this package's database is omnivo_app's
+    signStaffToken(
+      claims: StaffClaims,
+      options?: { notAfter?: Date },
+    ): Promise<{ token: string; expiresAt: Date }> {
+      return staffTokens.sign(claims, options);
+    },
+
+    getStaffPrincipal: staffTokens.verify,
   };
 }
 

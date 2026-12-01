@@ -15,6 +15,8 @@ import { journalRoutes, ledgerRoutes, openingBalanceRoutes, periodLockRoutes } f
 import { memberRoutes } from './members.js';
 import { notificationRoutes } from './notifications.js';
 import { numberSeriesRoutes } from './numbering.js';
+import { adminPlanReleaseRoutes, adminPlanRoutes, publicPlanRoutes } from './plans.js';
+import { platformAuditRoutes, staffAuthRoutes, staffMeRoutes, staffTeamRoutes } from './staff.js';
 import { meRoutes } from './preferences.js';
 import { reportScheduleRoutes } from './report-schedules.js';
 import { fiscalYearRoutes, reportExportRoutes, reportRoutes } from './reports.js';
@@ -175,6 +177,15 @@ type Routes = Readonly<{
   storefrontPayments: typeof storefrontPaymentRoutes;
   storefrontPayouts: typeof storefrontPayoutRoutes;
   shipping: typeof shippingRoutes;
+  // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
+  adminPlans: typeof adminPlanRoutes;
+  adminPlanReleases: typeof adminPlanReleaseRoutes;
+  publicPlans: typeof publicPlanRoutes;
+  // Step 23b: the staff sign-in, who is signed in, the team and the platform's audit log
+  staffAuth: typeof staffAuthRoutes;
+  staffMe: typeof staffMeRoutes;
+  staffTeam: typeof staffTeamRoutes;
+  platformAudit: typeof platformAuditRoutes;
 }>;
 
 // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
@@ -263,4 +274,11 @@ export const routes: Routes = {
   storefrontPayments: storefrontPaymentRoutes,
   storefrontPayouts: storefrontPayoutRoutes,
   shipping: shippingRoutes,
+  adminPlans: adminPlanRoutes,
+  adminPlanReleases: adminPlanReleaseRoutes,
+  publicPlans: publicPlanRoutes,
+  staffAuth: staffAuthRoutes,
+  staffMe: staffMeRoutes,
+  staffTeam: staffTeamRoutes,
+  platformAudit: platformAuditRoutes,
 };

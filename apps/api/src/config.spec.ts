@@ -20,6 +20,15 @@ function env(extra: Record<string, string>): Record<string, string> {
   };
 }
 
+// The worker's own values; the rest come from env() above
+function workerEnv(extra: Record<string, string>): Record<string, string> {
+  return env({
+    WORKER_DATABASE_URL: 'postgres://omnivo_worker:worker@localhost:5432/omnivo',
+    SMTP_URL: 'smtp://localhost:1025',
+    ...extra,
+  });
+}
+
 describe('storefront config', () => {
   it('serves the photos from the storage bucket in dev, on localhost', () => {
     const { storefront } = loadConfig(env({}));
@@ -152,16 +161,31 @@ describe('shipping config', () => {
   });
 });
 
+// Step 23b: the Admin console is off until its address is set, and its address is an origin
+describe('admin config', () => {
+  const key = Buffer.alloc(32, 7).toString('base64');
+
+  it('has no console until ADMIN_ORIGIN is set', () => {
+    expect(loadConfig(env({})).admin.origin).toBeNull();
+  });
+
+  it('keeps only the origin, so a "/" at the end still matches the browser’s Origin', () => {
+    expect(loadConfig(env({ ADMIN_ORIGIN: 'https://admin.omnivosoft.com/' })).admin.origin).toBe(
+      'https://admin.omnivosoft.com',
+    );
+    expect(loadConfig(env({ ADMIN_ORIGIN: 'http://localhost:5174' })).admin.origin).toBe(
+      'http://localhost:5174',
+    );
+  });
+
+  it("seals the authenticator secrets with the gateway's key", () => {
+    const config = loadConfig(env({ CREDENTIALS_KEY: key }));
+    expect(config.admin.credentialsKey).toBe(config.payments.credentialsKey);
+  });
+});
+
 // Real email: the emails may go to the real email service (Resend), the SMS never do
 describe('mail config', () => {
-  // The worker's own values; the rest come from env() above
-  function workerEnv(extra: Record<string, string>): Record<string, string> {
-    return env({
-      WORKER_DATABASE_URL: 'postgres://omnivo_worker:worker@localhost:5432/omnivo',
-      SMTP_URL: 'smtp://localhost:1025',
-      ...extra,
-    });
-  }
   const resend = 'smtps://resend:re_test_key@smtp.resend.com:465';
 
   it('sends the SMS where the emails go outside production (Mailpit)', () => {
@@ -182,5 +206,64 @@ describe('mail config', () => {
     expect(() => loadWorkerConfig(workerEnv({ NODE_ENV: 'production', SMTP_URL: resend }))).toThrow(
       /SMS_SMTP_URL/,
     );
+  });
+});
+
+// Step 23c: the website's CDN purge after a release. The zone and the token turn it on
+describe('website purge config', () => {
+  const ZONE = '023e105f4ecef8ad9ca31a8372d0c353';
+  const TOKEN = 'Y8wq2m4b1c3d5e6f7g8h9i0jKlMnOpQrStUvWxYz';
+
+  it('clears nothing where no Cloudflare is set up (development, CI)', () => {
+    expect(loadWorkerConfig(workerEnv({})).websitePurge).toBeNull();
+  });
+
+  // compose.yml gives every stack's worker SITE_ORIGIN; a stack with no token yet still starts
+  it('clears nothing with only the site address', () => {
+    expect(
+      loadWorkerConfig(workerEnv({ SITE_ORIGIN: 'https://omnivosoft.com' })).websitePurge,
+    ).toBeNull();
+  });
+
+  it('clears the pricing page by its whole address, without a doubled slash', () => {
+    const config = loadWorkerConfig(
+      workerEnv({
+        SITE_ORIGIN: 'https://omnivosoft.com/',
+        CLOUDFLARE_ZONE_ID: ZONE,
+        CLOUDFLARE_PURGE_TOKEN: TOKEN,
+      }),
+    );
+    expect(config.websitePurge).toEqual({
+      zoneId: ZONE,
+      token: TOKEN,
+      urls: ['https://omnivosoft.com/'],
+    });
+  });
+
+  // A half-set pair would only show as prices that take 5 minutes to change: refused at the start
+  it('refuses a token without its zone and site, and names what is missing', () => {
+    expect(() => loadWorkerConfig(workerEnv({ CLOUDFLARE_PURGE_TOKEN: TOKEN }))).toThrow(
+      /Missing: SITE_ORIGIN, CLOUDFLARE_ZONE_ID\./,
+    );
+  });
+
+  it('refuses a token without its zone when the site address is there', () => {
+    expect(() =>
+      loadWorkerConfig(
+        workerEnv({ SITE_ORIGIN: 'https://omnivosoft.com', CLOUDFLARE_PURGE_TOKEN: TOKEN }),
+      ),
+    ).toThrow(/Missing: CLOUDFLARE_ZONE_ID\./);
+  });
+
+  it('refuses a zone id that is not one', () => {
+    expect(() =>
+      loadWorkerConfig(
+        workerEnv({
+          SITE_ORIGIN: 'https://omnivosoft.com',
+          CLOUDFLARE_ZONE_ID: 'omnivosoft.com',
+          CLOUDFLARE_PURGE_TOKEN: TOKEN,
+        }),
+      ),
+    ).toThrow(/CLOUDFLARE_ZONE_ID/);
   });
 });

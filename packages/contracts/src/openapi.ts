@@ -37,22 +37,40 @@ function parameters(schema: z.ZodObject | undefined, location: 'query' | 'path')
   }));
 }
 
+// খালি array = লগইন লাগে না; নাহলে global Bearer
+// Step 27a: 'shop' routes name the shop server's key, so a reader of the document sees that they
+// are not open to everyone like the 'public' ones. Step 23: 'staff' routes name the Admin console's
+// token, a JWT like the app's but for another audience, so a member's token does not open them.
+// A Record, so a new kind of auth is a type error here until the document can say it
+const SECURITY: Readonly<Record<RouteDef['auth'], Record<string, []>[]>> = {
+  public: [],
+  shop: [{ shopKey: [] }],
+  bearer: [{ bearer: [] }],
+  staff: [{ staffBearer: [] }],
+};
+
 function operation(tag: string, name: string, route: RouteDef) {
   return {
     operationId: `${tag}.${name}`,
     tags: [tag],
     summary: route.summary,
-    // খালি array = লগইন লাগে না; নাহলে global Bearer
-    // Step 27a: 'shop' routes name the shop server's key, so a reader of the document sees that
-    // they are not open to everyone like the 'public' ones
-    security:
-      route.auth === 'public' ? [] : route.auth === 'shop' ? [{ shopKey: [] }] : [{ bearer: [] }],
+    security: SECURITY[route.auth],
     // OpenAPI-র নিজের "কোন permission" ঘর নেই; x- দিয়ে শুরু হওয়া extension যেকোনো tool মেনে নেয়।
     // description-এও লেখা, কারণ Scalar-এর মতো viewer extension দেখায় না
     ...(route.permission !== undefined && {
       description: `Requires the \`${route.permission}\` permission.`,
       'x-permission': route.permission,
     }),
+    // Step 23: a staff route's permission is a staff key (platform.ts), named apart so nobody reads
+    // it as a workspace role's
+    ...(route.staffPermission !== undefined &&
+      route.staffPermission !== null && {
+        description: `Requires a staff role with \`${route.staffPermission}\`.`,
+        'x-staff-permission': route.staffPermission,
+      }),
+    // Step 23b: null = any member of the team (http.ts). Said in words, with no extension: a tool
+    // that reads x-staff-permission must not take a missing one for "nobody may"
+    ...(route.staffPermission === null && { description: 'Any member of the Omnivo team.' }),
     parameters: [...parameters(route.params, 'path'), ...parameters(route.query, 'query')],
     ...(route.body && {
       requestBody: {
@@ -104,6 +122,7 @@ export function buildOpenApiDocument(registry: RouteRegistry, options: OpenApiOp
         // The header's name is written out, not imported from storefront.ts: this file knows only
         // routes, and openapi.spec.ts checks that the two names agree
         shopKey: { type: 'apiKey', in: 'header', name: 'x-shop-key' },
+        staffBearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       },
       schemas: { Problem: jsonSchema(problemSchema, 'output') },
       responses: {

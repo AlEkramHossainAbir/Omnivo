@@ -10,7 +10,8 @@ export default [
   {
     // TanStack Router redirects by throwing its Redirect (a Response, not an Error) from
     // beforeLoad. Allow exactly that type, keep the rule for everything else.
-    files: ['apps/app/**/*.{ts,tsx}'],
+    // Step 23b: the Admin console's router redirects the same way
+    files: ['apps/app/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/only-throw-error': [
         'error',

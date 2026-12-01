@@ -9336,6 +9336,42 @@ export const en = {
     payout_voided: 'This payout is voided and can no longer change. Reload the page.',
     receipt_paid_out:
       'A courier payout paid this COD money out to the bank. Void the payout first, then this receipt.',
+    plan_text_required: 'Type it in English. The Bangla may wait.',
+    plan_code_format:
+      'Use 2 to 40 lower-case letters, digits or underscores, starting with a letter, like growth or payroll_addon.',
+    plan_code_taken: 'Another product has this code. Pick another.',
+    plan_code_locked:
+      'This product was published, so its code can’t change: links and subscriptions name it.',
+    plan_price_required: 'Type a price for a month or a year, or tick “Talk to us”.',
+    plan_price_not_allowed:
+      'A “Talk to us” product has no price. Empty the box, or untick “Talk to us”.',
+    plan_entitlement_twice: 'This feature is in the list already. Remove one of the two.',
+    plan_flag_limit: 'This feature is on or off, so it takes no number. Empty the box.',
+    plan_too_many: 'There are 100 products already, archived ones too. Change one instead.',
+    plan_archived: 'This product is archived. Restore it first.',
+    plan_not_archived: 'This product is not archived. Reload the page.',
+    plan_move_edge: 'It can’t move that way: it is at the end already.',
+    plan_release_conflict:
+      'Someone published the plans while you were looking. Reload, check the changes again, then publish.',
+    plan_release_unchanged: 'The website shows this already, so there is nothing to publish.',
+    plan_preview_invalid: 'This preview link has ended. Make a new one in the Admin console.',
+    staff_only: 'Only the Omnivo team signs in here. Sign in with your staff account.',
+    staff_permission_missing:
+      'Your staff role can’t do this. Ask a super admin to change your role.',
+    two_step_code_format: 'Type the 6 digits the authenticator app shows.',
+    recovery_code_format: 'Type a recovery code of 12 letters and digits, like 7KQ2-M9XD-4PRT.',
+    two_step_code_wrong:
+      'This code is not right. Type the newest code the app shows. Tries left: {{triesLeft}}.',
+    recovery_code_wrong:
+      'This recovery code does not work. Each code works once. Tries left: {{triesLeft}}.',
+    staff_challenge_ended: 'This sign-in has ended. Sign in again with your password.',
+    staff_sign_in_too_many: 'Too many tries. Wait {{minutes}} minutes, then sign in again.',
+    admin_console_off:
+      'The Admin console is not set up on this server yet. Ask whoever runs the server.',
+    staff_origin_refused: 'Sign in from the Admin console’s own address.',
+    staff_self: 'You can’t change your own staff account here. Ask another super admin.',
+    staff_last_super_admin: 'The team needs at least one super admin. Make someone else one first.',
+    staff_not_found: 'This person is not on the Omnivo team any more. Reload the list.',
   } satisfies Record<ErrorCode, string>,
   ui: {
     dataTable: {

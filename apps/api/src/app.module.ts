@@ -31,6 +31,9 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { NumberingModule } from './numbering/numbering.module.js';
 import { PosModule } from './pos/pos.module.js';
 import { PermissionGuard } from './rbac/permission.guard.js';
+import { PlansModule } from './plans/plans.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { StaffGuard } from './platform/staff.guard.js';
 import { ProductsModule } from './products/products.module.js';
 import { PurchaseModule } from './purchase/purchase.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
@@ -39,6 +42,7 @@ import { RolesModule } from './roles/roles.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SetupModule } from './setup/setup.module.js';
+import { StaffModule } from './staff/staff.module.js';
 import { ShopKeyGuard } from './storefront/shop-key.guard.js';
 import { StorefrontModule } from './storefront/storefront.module.js';
 import { SyncModule } from './sync/sync.module.js';
@@ -78,6 +82,11 @@ export class AppModule implements NestModule {
         SyncModule,
         PosModule,
         StorefrontModule,
+        // Step 23a: the platform's own side: the Admin console's staff and the plans
+        PlatformModule,
+        PlansModule,
+        // Step 23b: the team's sign-in, the team page and the platform's audit log
+        StaffModule,
       ],
       controllers: [HealthController, ...(config.exposeDocs ? [DocsController] : [])],
       providers: [
@@ -86,6 +95,9 @@ export class AppModule implements NestModule {
         // Step 27a: "who" for the shop's server: its key, on the 'shop' routes only (→ 401)
         { provide: APP_GUARD, useClass: ShopKeyGuard },
         { provide: APP_GUARD, useClass: PermissionGuard },
+        // Step 23a: "what may this staff member do", on the 'staff' routes only (→ 403). After
+        // AuthGuard, which answered 401 when there was no staff token
+        { provide: APP_GUARD, useClass: StaffGuard },
         // প্রতিটা response চুক্তির schema দিয়ে যাচাই আর অচেনা ফিল্ড ছাঁটাই
         { provide: APP_INTERCEPTOR, useClass: ContractInterceptor },
         // প্রতিটা error একই আকারে: RFC 9457 problem + আমাদের code
