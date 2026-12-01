@@ -20,11 +20,11 @@
 	}
 }
 
-(common) {
+# What every host gets. Step 23c split it from `common` for the website, the one host a search
+# engine may list (decision 11).
+(basics) {
 	encode zstd gzip
 	header {
-		# The app, the API, the files and the mail are not pages for a search engine (both stacks)
-		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
@@ -33,6 +33,13 @@
 		output stdout
 		format json
 	}
+}
+
+(common) {
+	import basics
+	# The app, the API, the files, the mail, the shops and the console are not pages for a search
+	# engine (both stacks)
+	header X-Robots-Tag "noindex, nofollow"
 }
 
 # The app: static files from the image
@@ -58,27 +65,30 @@ http://{$APP_HOST} {
 	}
 }
 
-# The marketing website (apps/website): static files from the image. The common block's noindex
-# keeps it out of search engines while its prices are placeholders. Once they are real, replace
-# `import common` with the same block minus the X-Robots-Tag line.
+# The marketing website (apps/website): since step 23c an Astro server (the website container),
+# like the shop. Each page says itself how long Cloudflare may keep it: the home page 5 minutes
+# (s-maxage=300, or 30 seconds without the pricing section), the preview never (no-store). Caddy
+# passes that header on unchanged.
 http://{$SITE_HOST} {
-	import common
-	root * /srv/website
+	import basics
 
-	# Astro puts every built CSS, JS and font file in /_astro/ with a hash in its name, so they can
-	# be kept for a year, like the app's /assets/
+	# Decision 11: no search engine lists the site until SITE_INDEXABLE is true in .env (compose
+	# makes it false when .env leaves it out). Caddy reads {$…} once, when it reads this file, so
+	# the expression is "false" != "true" or "true" != "true", and a change needs a restart of web
+	# (deploy.sh's `up` does it when .env changed). The preview page says noindex itself too.
+	@hidden expression `"{$SITE_INDEXABLE}" != "true"`
+	header @hidden X-Robots-Tag "noindex, nofollow"
+
+	# Built CSS, JS and fonts have a hash in their name. The Node server sends them with a short
+	# max-age, like the shop's, so header_down gives them a year.
 	handle /_astro/* {
-		header Cache-Control "public, max-age=31536000, immutable"
-		file_server
+		reverse_proxy website:4341 {
+			header_down Cache-Control "public, max-age=31536000, immutable"
+		}
 	}
 
-	# The pages are checked again on each load, so a deploy shows at once. build.format 'file'
-	# writes /pricing as pricing.html (not pricing/index.html), so the .html name is tried second.
-	# No fallback to index.html: a wrong address is a plain 404, not the home page.
 	handle {
-		header Cache-Control "no-cache"
-		try_files {path} {path}.html
-		file_server
+		reverse_proxy website:4341
 	}
 }
 
@@ -91,11 +101,57 @@ http://www.{$SITE_HOST} {
 # The API
 http://{$API_HOST} {
 	import common
-	reverse_proxy api:3000 {
-		# The API (TRUST_PROXY) reads the first address in X-Forwarded-For. Cloudflare adds the
-		# visitor's address after any value the visitor sent, so the first one could be made up.
-		# Replace the header with the one address Cloudflare vouches for.
-		header_up X-Forwarded-For {client_ip}
+
+	# Step 23c (decision 9): the staff's routes are reached only on the console's host, behind
+	# Cloudflare Access. Here they answer 404, as if they did not exist. Both forms of each path:
+	# /admin/* does not match /admin itself.
+	@staff path /staff-auth /staff-auth/* /admin /admin/*
+	handle @staff {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy api:3000 {
+			# The API (TRUST_PROXY) reads the first address in X-Forwarded-For. Cloudflare adds the
+			# visitor's address after any value the visitor sent, so the first one could be made up.
+			# Replace the header with the one address Cloudflare vouches for.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}
+
+# Step 23c: the Admin console (apps/admin). Cloudflare Access stands in front of this host
+# (decision 10): a request reaches the tunnel only after a team member signed in to Access, so
+# nothing here checks who is asking. The console's own sign-in (password and code) still follows.
+http://{$ADMIN_HOST} {
+	import common
+
+	# The console calls the API on its own address (decision 9), so every call carries Access's
+	# cookie like the page, and the console's refresh cookie belongs to this host alone. Only the
+	# staff's paths go on: the ERP's routes are not reachable here.
+	@api path /staff-auth /staff-auth/* /admin /admin/*
+	handle @api {
+		reverse_proxy api:3000 {
+			# As on the API's host: the sign-in counts wrong passwords and codes per address
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	# The console's files, like the app's. Vite's built files have a hash in their name
+	handle /assets/* {
+		root * /srv/admin
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else is the console's index.html (a page of its single-page app: /plans,
+	# /releases/<id>), checked again on each load so a deploy shows at once. The console has no
+	# service worker, so there is no sw.js to keep fresh.
+	handle {
+		root * /srv/admin
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
 	}
 }
 

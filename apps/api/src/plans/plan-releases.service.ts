@@ -23,6 +23,7 @@ import type { Transaction } from '../common/tenant/with-tenant.js';
 import { platformAudit } from '../platform/platform-audit.js';
 import { PlatformDb } from '../platform/platform-db.js';
 import { currentStaffId } from '../platform/staff-context.js';
+import { WebsitePurgeQueue } from '../website/website-purge-queue.js';
 import { planChanges } from './plan-changes.js';
 import { lockDraft } from './plan-draft-lock.js';
 import { readDraftSnapshot, readRelease, readReleaseSummaries } from './plan-read.js';
@@ -62,7 +63,10 @@ function mapped(error: unknown): unknown {
 // contracts). Publish and restore make a release; nothing here changes a product's fields.
 @Injectable()
 export class PlanReleasesService {
-  constructor(private readonly platformDb: PlatformDb) {}
+  constructor(
+    private readonly platformDb: PlatformDb,
+    private readonly website: WebsitePurgeQueue,
+  ) {}
 
   // The draft as Publish would copy it, the release on the website now, and what would change
   draft(): Promise<PlanDraft> {
@@ -136,9 +140,10 @@ export class PlanReleasesService {
     );
   }
 
-  // The draft, whole, as the next release (decision 3)
-  publish(input: PublishPlansInput): Promise<PlanReleaseSummary> {
-    return this.platformDb.staff(async (tx) => {
+  // The draft, whole, as the next release (decision 3). Step 23c: once it has committed, the
+  // website's page is cleared from the CDN, so the new prices show within seconds
+  async publish(input: PublishPlansInput): Promise<PlanReleaseSummary> {
+    const published = await this.platformDb.staff(async (tx) => {
       await lockDraft(tx);
       const live = await readRelease(tx);
       checkBasedOn(live?.summary.number ?? null, input.basedOn);
@@ -174,12 +179,14 @@ export class PlanReleasesService {
       });
       return release;
     });
+    await this.website.released(published.number);
+    return published;
   }
 
   // An earlier release's snapshot again, as the next release. The draft does not change: the
   // console then shows the draft's own changes against the release put back
-  restore(id: string, input: RestorePlanReleaseInput): Promise<PlanReleaseSummary> {
-    return this.platformDb.staff(async (tx) => {
+  async restore(id: string, input: RestorePlanReleaseInput): Promise<PlanReleaseSummary> {
+    const restored = await this.platformDb.staff(async (tx) => {
       await lockDraft(tx);
       const target = await readRelease(tx, id);
       if (!target) throw notFound('Plan release');
@@ -210,6 +217,9 @@ export class PlanReleasesService {
       });
       return release;
     });
+    // As after a publish: the website shows the release put back within seconds
+    await this.website.released(restored.number);
+    return restored;
   }
 }
 

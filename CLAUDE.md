@@ -130,6 +130,7 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
 | App / API | `demo.omnivosoft.com` / `demo-api.omnivosoft.com` | `app.omnivosoft.com` / `api.omnivosoft.com` |
 | Files / mail / shop | `demo-files`, `demo-mail`, `demo-shop` `.omnivosoft.com` | `files`, `mail`, `shop` `.omnivosoft.com` |
 | Marketing website | `demo-site.omnivosoft.com` | `omnivosoft.com` (`www` redirects to it) |
+| Admin console (behind Cloudflare Access, since step 23c) | `demo-admin.omnivosoft.com` | `admin.omnivosoft.com` |
 | Server folder | `/srv/omnivo-demo` | `/srv/omnivo` |
 | Compose project | `omnivo-demo` | `omnivo-production` (never rename a running stack: a new name starts an empty database) |
 | Tunnel | `omnivo-demo` | `omnivo` |
@@ -148,8 +149,9 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   with the old code too (the old API keeps running while it runs).
 - The workflow is `.github/workflows/deploy.yml` (`target: demo | production`, called from
   `ci.yml`). The `web` image is per target (`omnivo-web:<commit>-<target>`), because the API's
-  address is built into it (`DEMO_API_URL` / `PRODUCTION_API_URL` repository variables). `api`,
-  `migrate` and `shop` are `<commit>` for both. A production deploy refuses a commit not on `main`.
+  address is built into the app and the console's own and the website's into the console
+  (`DEMO_`/`PRODUCTION_` `API_URL`, `ADMIN_URL` and `SITE_URL` repository variables, plus `APP_URL`). `api`,
+  `migrate`, `shop` and `website` are `<commit>` for both. A production deploy refuses a commit not on `main`.
 - Each stack's `.env` has `DEPLOY_TARGET` and `COMPOSE_PROJECT_NAME`; `compose.yml` refuses to start
   without the project name, and `deploy.sh <tag> [target]` refuses a build for the other target.
   A new `.env` name a deploy needs goes into **both** `.env` files first.
@@ -211,10 +213,27 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
   kept on the device, a sidebar with no module rail: Plans, Publish, Releases, Team, Audit log, Your account. The
-  preview link's button shows only with `VITE_WEBSITE_URL` (the preview page comes in 23c).
-- 23c (the website's pricing from `/public/v1/plans`, CDN cache and purge, the preview page, and deploying the
-  console at `admin.` / `demo-admin.omnivosoft.com` behind Cloudflare Access) is not built yet, so the console runs
-  only in development until then.
+  preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
+- **The website's pricing (since 2026-12-01, step 23c):** `apps/website` draws its pricing section on every page from
+  the newest release (`GET /public/v1/plans`, 3 s): plans as cards, modules and add-ons as a list under them, the
+  rules in `src/data/pricing.ts`. The page is `s-maxage=300`; the site keeps the last good answer only for when the API
+  fails (30 s then), and with nothing kept hides the section (30 s). After a publish or a restore commits, the API
+  puts a job on its own BullMQ queue `website` (never the outbox: a release has no workspace) and the worker asks
+  Cloudflare to clear the page by its address. The worker's `SITE_ORIGIN`, `CLOUDFLARE_ZONE_ID` and
+  `CLOUDFLARE_PURGE_TOKEN` are all set or none; without the zone and token nothing is cleared (development, CI).
+  Cloudflare keeps HTML only with the Cache Rule on the site's host (and a URL Rewrite Rule drops the query string).
+  The console's preview link opens `/pricing/preview#<token>`: no book, `no-store`, `noindex`; its script POSTs the
+  token to the site's own `/pricing/preview/draft`, which asks the API. Guide:
+  [docs/step-23c-website-and-deploy.en.md](docs/step-23c-website-and-deploy.en.md).
+- **The console on the servers (since 2026-12-01, step 23c):** its files are in the `web` (Caddy) image
+  (`/srv/admin`), built with `ADMIN_URL` and `SITE_URL` (repository variables `DEMO_ADMIN_URL`, `DEMO_SITE_URL`,
+  `PRODUCTION_ADMIN_URL`, `PRODUCTION_SITE_URL`), served on `.env`'s `ADMIN_HOST` (`admin.` /
+  `demo-admin.omnivosoft.com`), which also sets the API's `ADMIN_ORIGIN`. That host passes `/staff-auth/*` and
+  `/admin/*` to the API; the API's own host answers 404 to them, so every staff route is reached only through
+  Cloudflare Access. The Access application is made before the tunnel's hostname (and before the merge into
+  `main`), and `deploy.sh` stops if the console answers `200`. Caddy does not check Access's token itself (open
+  point). On the server, `staff` runs as `docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
+  dist/staff-cli.js …`. Setup: [docs/vps-deploy.en.md](docs/vps-deploy.en.md).
 
 ## Pending work (to do later)
 
@@ -2162,14 +2181,17 @@ None is chosen yet. The files open in any browser; the Artifact links are privat
 
 Names, BIN, phone numbers and "Free for 14 days" in them are placeholders.
 
-**Chosen (2026-11-26): #2 Halkhata**, built as `apps/website` (`@omnivo/website`, static Astro, port
-4341). Stack confirmed: plain `three` from npm plus the prototype's own scroll-to-step code (no GSAP,
-no R3F). three.js loads with a dynamic import after the text paints, and never with Save-Data; without
+**Chosen (2026-11-26): #2 Halkhata**, built as `apps/website` (`@omnivo/website`, port 4341; static Astro until
+step 23c, now an Astro Node server in its own image `omnivo-website`). Stack confirmed: plain `three` from npm
+plus the prototype's own scroll-to-step code (no GSAP, no R3F). three.js loads with a dynamic import after the text paints, and never with Save-Data; without
 WebGL the page drops the book (`html.no-stage`). The book's pages are canvases drawn at a quality the
 stage picks from the device pixels a page covers (0.75–1.5 × 1024 × 1426), after the fonts load. The
 marketing site alone adds the fonts Atma (handwriting) and Tiro Bangla (the khata's print).
-`PUBLIC_APP_URL` (build time) is where Sign in, Start free trial and the workspace form go.
+`APP_URL` (read when the server starts, from the stack's `APP_HOST`; not a build argument) is where Sign
+in, Start free trial and the workspace form go, and `API_URL` is where the prices come from.
 The story has five pages (accounts, stock, dues, POS, online shop); a new one is a pair in
 `TURNING_PAGES` (`src/scripts/book/pages.ts`) plus a section in `index.astro`. The pricing section
-reads `src/data/plans.ts`: the README's draft plans with **placeholder prices**, UI only. Its buttons
-go to `/sign-up?plan=<id>`, which the app ignores until the plan flow (build plan step 23) is built.
+(`src/components/Pricing.astro`) comes from the API's newest plan release (see "Platform routes and plans");
+`src/data/plans.ts` is gone. The prices in the console are still **placeholders**, so the site stays `noindex`
+until production's `.env` says `SITE_INDEXABLE=true`. Its buttons go to `/sign-up?plan=<code>`, which the app
+ignores until the plan flow (build plan step 24) is built.

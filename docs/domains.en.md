@@ -32,8 +32,9 @@ DNS page.
 | `https://mail.omnivosoft.com` | Mailpit: every email production sends lands here; nothing is really sent yet | You (user `tester`) |
 | `https://<subdomain>.omnivosoft.com` | Each workspace's own online shop (`apps/shop` with `SHOP_SOURCE=api`), for example `https://nirvorshop.omnivosoft.com`. One wildcard DNS record (`*`) sends every name that has no record of its own to the production tunnel. A name with no launched shop shows "No shop has this address" | The workspaces' shoppers |
 | `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). Only `/health` is used, by the deploy's check | The deploy |
-| `https://omnivosoft.com` | The marketing website (`apps/website`). Static files in the `web` image. Not listed by search engines yet (placeholder prices) | Visitors |
+| `https://omnivosoft.com` | The marketing website (`apps/website`), its own server (the `website` container) since step 23c. Its pricing section comes from the newest release of the plans; Cloudflare keeps the home page for 5 minutes, and Publish clears it. Not listed by search engines until production's `.env` says `SITE_INDEXABLE=true` | Visitors |
 | `https://www.omnivosoft.com` | Redirects to `https://omnivosoft.com` | Visitors who type `www` |
+| `https://admin.omnivosoft.com` | The Admin console (`apps/admin`): the plans, releases and team. Behind Cloudflare Access (the team's emails only), then the console's own sign-in. Its `/staff-auth/*` and `/admin/*` go to the API; the API's own host answers 404 to them. It reaches the production tunnel through the `*` record (or its own `admin` record) | The Omnivo team |
 
 ### Demo (deployed from `dev`)
 
@@ -44,7 +45,8 @@ DNS page.
 | `https://demo-files.omnivosoft.com` | The demo's file storage | The browser, by itself |
 | `https://demo-mail.omnivosoft.com` | The demo's Mailpit | You and testers (user `tester`) |
 | `https://demo-shop.omnivosoft.com` | The mock shop of the `dev` code (`SHOP_SOURCE=mock`): made-up products, orders kept in memory only. The demo's workspaces get no real shop: their "View shop" link goes to `<subdomain>.demo-shop.omnivosoft.com`, which does not answer | You, testers and the designer |
-| `https://demo-site.omnivosoft.com` | The marketing website of the `dev` code. Its "Sign in" and "Start free trial" go to the demo app | You and the designer |
+| `https://demo-site.omnivosoft.com` | The marketing website of the `dev` code, with the demo's plans. Its "Sign in" and "Start free trial" go to the demo app | You and the designer |
+| `https://demo-admin.omnivosoft.com` | The demo's Admin console, behind its own Cloudflare Access application. Publishing here changes only the demo website's prices | The Omnivo team |
 
 The names are one level below the domain. Cloudflare's free HTTPS certificate covers
 `*.omnivosoft.com` only, so `api.demo.omnivosoft.com` (two levels) would show a certificate
@@ -61,13 +63,21 @@ The API addresses are also built into the apps and the server settings:
   `https://demo-api.omnivosoft.com` is `DEMO_API_URL`. Each is built into its app's JavaScript, so
   changing one needs a new build.
 - `https://app.omnivosoft.com` is `PRODUCTION_APP_URL`, and `https://demo.omnivosoft.com` is
-  `DEMO_APP_URL`. Each is built into its website's pages (`PUBLIC_APP_URL`), for "Sign in" and
-  "Start free trial".
+  `DEMO_APP_URL`: the GitHub environments' links. The website reads its stack's app address when
+  it starts (`APP_URL`, made from `APP_HOST` in `compose.yml`), for "Sign in", "Start free trial"
+  and the plans' buttons. Since step 23c nothing is built into the website.
+- `https://admin.omnivosoft.com` is `PRODUCTION_ADMIN_URL`, and `https://omnivosoft.com` is
+  `PRODUCTION_SITE_URL` (the demo's: `DEMO_ADMIN_URL`, `DEMO_SITE_URL`). Both are built into the
+  console in the `web` image: it calls the API on its own address, and the website's is the start
+  of its preview link.
 - Each stack's `.env` (`/srv/omnivo/.env`, `/srv/omnivo-demo/.env`) has `APP_HOST`, `API_HOST`,
-  `FILES_HOST`, `MAIL_HOST`, `SHOP_HOST` and `SITE_HOST`, and `SHOP_BASE_DOMAIN`, the end of every
-  workspace's shop address (`omnivosoft.com` in production, `demo-shop.omnivosoft.com` in the demo).
+  `FILES_HOST`, `MAIL_HOST`, `SHOP_HOST`, `SITE_HOST` and `ADMIN_HOST`, and `SHOP_BASE_DOMAIN`, the
+  end of every workspace's shop address (`omnivosoft.com` in production, `demo-shop.omnivosoft.com`
+  in the demo).
 - Renaming an address means: a new tunnel route in Cloudflare, the `.env` line, the GitHub
-  variable, and a new deploy. Do all of them together.
+  variable, and a new deploy. Do all of them together. Renaming the console's host also means its
+  Access application; renaming the website's host, the two website rules (the Cache Rule and the
+  URL rewrite).
 
 ## Free for later
 
@@ -80,9 +90,9 @@ The API addresses are also built into the apps and the server settings:
 
 | Service | Where | What it holds |
 | --- | --- | --- |
-| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**) |
+| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**). Since step 23c also: the two Access applications for the consoles (**Zero Trust → Access → Applications**), the website's Cache Rule and URL rewrite rule, and one API token per stack that may only clear the cache (**My Profile → API Tokens**) |
 | GitHub | `github.com/AlEkramHossainAbir/Omnivo` | The code, CI and the deploys (**Actions**), the deploy secrets (repository secrets `VPS_*`), the `demo` and `production` environments |
-| GitHub Container Registry | `ghcr.io/alekramhossainabir/omnivo-api`, `omnivo-migrate`, `omnivo-web`, `omnivo-shop` | The built images the server runs |
+| GitHub Container Registry | `ghcr.io/alekramhossainabir/omnivo-api`, `omnivo-migrate`, `omnivo-web`, `omnivo-shop`, `omnivo-website` | The built images the server runs |
 | The VPS | The VPS access sheet (not in the repo) | The server itself. Only SSH is open |
 
 ## When something changes

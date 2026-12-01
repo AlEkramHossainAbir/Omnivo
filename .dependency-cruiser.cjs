@@ -70,6 +70,10 @@ module.exports = {
           // goes into the outbox table; SmsQueue adds it only after the order's transaction has
           // committed, so the rollback this rule guards against cannot happen to it
           '^apps/api/src/sms/sms-queue\\.ts$',
+          // Step 23c: the second. A release belongs to no workspace, so it has no outbox row to
+          // write (outbox_events.tenant_id is NOT NULL); WebsitePurgeQueue adds its job only after
+          // the release's transaction has committed
+          '^apps/api/src/website/website-purge-queue\\.ts$',
         ],
       },
       to: { path: 'node_modules/bullmq/' },

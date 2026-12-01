@@ -17,6 +17,7 @@ import {
   publicPlanSchema,
   type StaffRole,
 } from '@omnivo/contracts';
+import { Queue } from 'bullmq';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -29,6 +30,7 @@ import {
   type TestRedis,
 } from '../testing/containers.js';
 import { bearer, type SignedIn, signUp } from '../testing/http.js';
+import { WEBSITE_PURGE_JOB, WEBSITE_QUEUE } from '../website/website-purge-job.js';
 
 // Step 23a: the plans API end to end, against a real database (migrations 0090 and 0091 included).
 // The tests in "the draft, publish and the website" run in order and build on each other, like a
@@ -448,6 +450,33 @@ describe('the draft, publish and the website', () => {
     // refused instead of publishing over a release its person never saw
     const answers = await Promise.all([publish(3), publish(3)]);
     expect(answers.map((answer) => answer.statusCode).sort()).toEqual([201, 409]);
+  });
+
+  // Step 23c: every release so far (two publishes, a put back, the publish that won the race) asked
+  // the worker to clear the website's page from the CDN, once each. The refused ones asked nothing.
+  // No worker runs in this test, so the jobs wait in Redis as the API left them
+  it('asks the worker to clear the website once after each release, and never for a refusal', async () => {
+    const queue = new Queue(WEBSITE_QUEUE, { connection: { url: redis.url } });
+    try {
+      const jobs = await queue.getJobs(['waiting', 'delayed', 'active', 'completed', 'failed']);
+      const seen = jobs
+        .map((job) => ({ id: job.id, name: job.name, data: job.data as unknown }))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      expect(seen).toEqual(
+        [1, 2, 3, 4].map((release) => ({
+          id: `purge-release-${String(release)}`,
+          name: WEBSITE_PURGE_JOB,
+          data: { release },
+        })),
+      );
+      // Tries enough to ride out a Cloudflare hiccup, and no more than the CDN's own 5 minutes
+      expect(jobs[0]?.opts).toMatchObject({
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 10_000 },
+      });
+    } finally {
+      await queue.close();
+    }
   });
 
   it('empties both prices for Talk to us in one save, and hides a plan off the website', async () => {

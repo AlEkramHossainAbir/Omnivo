@@ -1,0 +1,83 @@
+---
+// Step 23c (decision 5): the preview page's script posts the link's token here and gets back the
+// pricing section drawn from the draft, or a block that says why not. A partial page: no <html>,
+// no <head>, no Astro scripts, only the section, so the script can put the answer straight into
+// its page. The section is the home page's own component, drawn by the same rules
+// (src/data/pricing.ts), so the preview shows exactly what Publish would put there.
+import { Alert02Icon, LinkBackwardIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
+import { PLAN_PREVIEW_MINUTES, planPreviewInputSchema } from '@omnivo/contracts';
+
+import PreviewState from '../../../components/PreviewState.astro';
+import Pricing from '../../../components/Pricing.astro';
+import { isEmpty, pricingView } from '../../../data/pricing';
+import type { PreviewRead } from '../../../server/preview-reader';
+import { config, previews } from '../../../server/site';
+
+export const partial = true;
+
+// The draft belongs to nobody outside the team: no copy anywhere (the CDN, the browser) and no
+// search engine, whatever the answer
+const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
+
+// Only the page's script asks, and it posts. A GET (someone opening the address) gets nothing to
+// keep: the token never travels in an address
+if (Astro.request.method !== 'POST') {
+  return new Response(null, { status: 405, headers: { ...headers, allow: 'POST' } });
+}
+// JSON only. A plain HTML form cannot send JSON, so no other site can post here from its own
+// page, and Astro's origin check (which looks only at the kinds of body a form can send) has
+// nothing to refuse
+const contentType = Astro.request.headers.get('content-type') ?? '';
+if (!contentType.toLowerCase().startsWith('application/json')) {
+  return new Response(null, { status: 415, headers });
+}
+
+// A body that is not JSON, too large (over the adapter's 8 KB) or without a token of the right
+// length (an address opened with no "#" part) is an ended link. The API is not asked: it would
+// refuse the same token with the same rule
+const body: unknown = await Astro.request.json().catch(() => null);
+const input = planPreviewInputSchema.safeParse(body);
+const read: PreviewRead = input.success
+  ? await previews.read(input.data.token)
+  : { state: 'ended' };
+
+for (const [name, value] of Object.entries(headers)) Astro.response.headers.set(name, value);
+// The status is for logs and tests; the script draws whatever HTML comes back. 404 and 502 keep
+// their body: Astro replaces a page with its error page only when the body is empty. The reason
+// phrase is set too, or the status line would read "404 OK"
+const STATUS = {
+  draft: [200, 'OK'],
+  ended: [404, 'Not Found'],
+  failed: [502, 'Bad Gateway'],
+} as const;
+[Astro.response.status, Astro.response.statusText] = STATUS[read.state];
+
+const view = read.state === 'draft' ? pricingView(read.catalog, config.appUrl) : null;
+---
+
+{view !== null && !isEmpty(view) && <Pricing view={view} />}
+{view !== null && isEmpty(view) && (
+  <PreviewState
+    tone="brand"
+    icon={ViewOffSlashIcon}
+    title="The draft has nothing for the pricing page"
+    text="Every product in it is archived or hidden. In the console, turn on “Show it on the pricing page” for a plan, then reload this page."
+  />
+)}
+{read.state === 'ended' && (
+  <PreviewState
+    tone="crit"
+    icon={LinkBackwardIcon}
+    title="This preview link no longer works"
+    text={`A preview link works for ${String(PLAN_PREVIEW_MINUTES)} minutes. Open a new one with “Preview on the website” on the console’s Publish page.`}
+  />
+)}
+{read.state === 'failed' && (
+  <PreviewState
+    tone="crit"
+    icon={Alert02Icon}
+    title="The draft could not load"
+    text="The website could not get it from the API. Try again in a moment."
+    retry
+  />
+)}

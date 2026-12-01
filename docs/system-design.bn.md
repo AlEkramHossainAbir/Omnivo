@@ -1003,8 +1003,8 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
 - বড় পরিবর্তনে (দাম কমানো বা বাড়ানো) দ্বিতীয় জনের অনুমোদন (four-eyes) রাখা যায়।
 - পাবলিশের আগে প্রিভিউ বাধ্যতামূলক।
 
-**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console এসেছে ২৩b-তে (নিচে);
-ওয়েবসাইটের pricing (২৩c) এখনো বাকি। উপরের পরিকল্পনা থেকে যা বদলেছে:
+**যা বানানো হয়েছে (ধাপ ২৩a, ২০২৬-১১-২৯):** ক্যাটালগের DB আর API। Admin console এসেছে ২৩b-তে,
+ওয়েবসাইটের pricing আর deploy ২৩c-তে (নিচে)। উপরের পরিকল্পনা থেকে যা বদলেছে:
 
 - **নাম `plan_*`, `catalog_*` নয়:** "catalog" আগে থেকেই workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
   টেবিল `plan_products` (type `plan | module | addon`, নাম ইংরেজি + বাংলা আলাদা কলামে, কার্ডের লাইন JSON-এ, ব্যাজ,
@@ -1033,12 +1033,13 @@ Admin Panel দিয়ে দাম বদলানো যায় আর স
   hash) `omnivo_platform` হিসেবে কিন্তু সবসময় read only।
 - **Audit:** প্রতিটা পরিবর্তন একই transaction-এ `platform_audit_logs`-এ (`platformAudit()`), workspace-এর
   `audit_logs`-এ কখনো নয়: এই রো কোনো workspace-এর নয়।
-- **ক্যাশ:** `/public/v1/plans` এখন `no-store`; CDN cache (`s-maxage=300`) আর Publish-এ purge ২৩c-তে।
+- **ক্যাশ:** `/public/v1/plans` নিজে `no-store`; CDN cache (`s-maxage=300`) ওয়েবসাইটের পেজে আর Publish-এ purge
+  ২৩c-তে (নিচে)।
 
 Guide: [step-23a-plans.en.md](step-23a-plans.en.md)।
 
 **যা বানানো হয়েছে (ধাপ ২৩b, ২০২৬-১১-৩০):** Admin console (`apps/admin`) আর staff sign-in। Deploy (ছবি, Caddy,
-Cloudflare Access) ২৩c-তে, তাই console এখনো শুধু dev-এ চলে। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
+Cloudflare Access) এসেছে ২৩c-তে (নিচে)। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
 
 - **MFA = নিজের TOTP, Better Auth-এর `twoFactor` plugin নয়:** plugin প্রতিটা email sign-in-এ বসে, তাই টিমের যে
   মানুষ কোনো workspace-এরও member, তার ERP sign-in ভেঙে যেত। নিজের কোড (`packages/auth`, `node:crypto`, RFC 6238-এর
@@ -1073,12 +1074,53 @@ Cloudflare Access) ২৩c-তে, তাই console এখনো শুধু d
   link-এর sidebar (Plans, Publish, Releases, Team, Audit log) আর Your account। শুধু online, device-এ কিছু রাখে না;
   শুধু ইংরেজি (`@omnivo/i18n/admin`), theme OS অনুযায়ী। Publish-এর আগে draft আবার চাওয়া হয় আর dialog প্রতিটা
   পরিবর্তন দেখায়; এটাই release-এর আগের যাচাই। প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
-  Preview link-এর বোতাম লুকানো থাকে যতক্ষণ console-এ `VITE_WEBSITE_URL` নেই (preview পেজ ২৩c-তে)।
+  Preview link-এর বোতাম লুকানো থাকে যতক্ষণ console-এ `VITE_WEBSITE_URL` নেই (preview পেজ ২৩c-তে, deploy-এ এটা
+  `SITE_URL` build argument থেকে আসে)।
 - **খোলা প্রশ্ন:** সরানো staff-এর নাম audit log-এ দেখা যায় না (API সরানোর সময় নামটা লিখে রাখতে পারে); `@omnivo/ui`-এর
   input-এর disabled চেহারা নেই, তাই read-only product পেজ টাইপ করার আগে এডিটযোগ্য মনে হয়; ফোনে DataTable-এর card
   একটা `role="button"`, ভেতরে আরো বোতাম (ERP-তেও)।
 
 Guide: [step-23b-admin-console.en.md](step-23b-admin-console.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৩c, ২০২৬-১২-০১):** ওয়েবসাইটের pricing API থেকে, Publish-এ CDN purge, preview পেজ, আর
+console দুই stack-এ। উপরের পরিকল্পনা থেকে যা বদলেছে বা যোগ হয়েছে:
+
+- **ওয়েবসাইট এখন সার্ভার:** `apps/website` আর static নয়: `output: 'server'` (Node adapter, শপের মতো), নিজের
+  container আর image `omnivo-website` (port 4341, `/health`)। প্রতি commit-এ একটা image দুই stack-এর জন্য: app-এর
+  ঠিকানা (`APP_URL`, stack-এর `APP_HOST` থেকে) আর API-এর ঠিকানা (`API_URL`, compose-এর ভেতরে `http://api:3000`)
+  চালুর সময় পড়া হয়, build-এ নয়। `PUBLIC_APP_URL` আর `src/data/plans.ts` বাদ; Caddy এখন সাইটের request সার্ভারে
+  পাঠায়।
+- **দাম পড়া:** প্রতিটা পেজ `GET /public/v1/plans`-এর সবশেষ release চায় (৩ সেকেন্ড)। শেষ ভালো উত্তর মনে রাখা হয়,
+  কিন্তু শুধু API ব্যর্থ হলে ব্যবহারের জন্য (নতুন উত্তরের cache নয়: purge-এর সাথে race হতো)। উত্তর পেলে
+  `s-maxage=300`, পুরনোটা দেখালে ৩০ সেকেন্ড, কিছুই না থাকলে pricing অংশ লুকানো আর ৩০ সেকেন্ড।
+- **যা দেখায়:** plan-গুলো কার্ড; module আর add-on কার্ডের নিচে একটা তালিকা। Yearly switch-এর "২ মাস ফ্রি" pill
+  শুধু তখন যখন সব plan একই পূর্ণ সংখ্যক মাস বাঁচায়, নইলে প্রতিটা কার্ড নিজের সাশ্রয় বলে। নিয়মগুলো
+  `src/data/pricing.ts`-এ (unit test সহ)। "Talk to us"-এর ঠিকানা (`SALES_HREF`) এখনো placeholder।
+- **Purge:** Publish (আর পুরনো release ফেরানো) commit হওয়ার পর API নিজের BullMQ queue `website`-এ job দেয় (job id =
+  release, তাই একবার); outbox নয়, কারণ `outbox_events`-এ workspace লাগে আর release কোনো workspace-এর নয়। worker
+  Cloudflare-কে পেজটা ঠিকানা ধরে মুছতে বলে (4xx = আর চেষ্টা নয়)। worker-এর `SITE_ORIGIN`, `CLOUDFLARE_ZONE_ID` আর
+  `CLOUDFLARE_PURGE_TOKEN` হয় সব থাকবে নয়তো কোনোটা নয়; zone আর token না থাকলে (dev, CI) কিছু মোছে না। Cloudflare
+  HTML নিজে থেকে cache করে না, তাই সাইটের host-এ একটা Cache Rule লাগে, আর query string বাদ দিতে URL Rewrite Rule
+  ("Ignore query string" শুধু পয়সার plan-এ)।
+- **Preview পেজ:** `/pricing/preview#<token>`, ৩D বই ছাড়া, `no-store` আর `noindex`। token `#`-এ থাকে (কোনো সার্ভারের
+  log-এ যায় না), পেজের script সেটা সাইটের নিজের সার্ভারে POST করে (`/pricing/preview/draft`), সার্ভার API-কে
+  জিজ্ঞেস করে pricing অংশ ফেরত দেয়। reload করলে draft-এর সবশেষ অবস্থা; মেয়াদ শেষ হলে নিজের বার্তা। সাইট preview-এর
+  কিছু মনে রাখে না।
+- **Console সার্ভারে:** console-এর ফাইল `web` (Caddy) image-এ (`/srv/admin`), app-এর পাশে, আলাদা image নয়; build
+  argument `ADMIN_URL` আর `SITE_URL` (repository variable `DEMO_/PRODUCTION_ADMIN_URL`, `_SITE_URL`)। `.env`-এ
+  `ADMIN_HOST` (`admin.` / `demo-admin.omnivosoft.com`), API-এর `ADMIN_ORIGIN` সেখান থেকে। console-এর host
+  `/staff-auth/*` আর `/admin/*` API-তে পাঠায়, তাই console নিজের ঠিকানাতেই API ডাকে; API-এর host এগুলোতে 404, তাই
+  staff-এর সব route শুধু Cloudflare Access দিয়ে পৌঁছায়। Access application tunnel-এর hostname-এর আগে বানাতে হয়, আর
+  `deploy.sh` থেমে যায় যদি console `200` দেয় (মানে Access নেই)। `demo-admin` শপের নাম হিসেবে reserved।
+- **Index:** production-এর `.env`-এ `SITE_INDEXABLE=true` না হওয়া পর্যন্ত সাইট `noindex` (দাম এখনো placeholder)।
+- **টেস্ট আর runbook:** ওয়েবসাইটের প্রথম Playwright suite (fake API, একই build-এর তিনটা সার্ভার: release আছে, কিছু
+  publish হয়নি, API বন্ধ), CI-তে নিজের ধাপ। [vps-deploy.en.md](vps-deploy.en.md)-এ একবারের সেটআপ (আগে demo) আর
+  সার্ভারে `staff` কমান্ড (`docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
+  dist/staff-cli.js …`)।
+- **খোলা প্রশ্ন:** Caddy console-এর host-এ Access-এর token (`Cf-Access-Jwt-Assertion`) যাচাই করে না (tunnel-ই একমাত্র
+  পথ থাকা পর্যন্ত নিরাপদ); প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
+
+Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
 
 ---
 

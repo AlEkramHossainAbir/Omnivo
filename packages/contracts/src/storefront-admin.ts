@@ -38,6 +38,7 @@ export const STOREFRONT_RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   'blog',
   'cdn',
   'demo',
+  'demo-admin',
   'demo-api',
   'demo-files',
   'demo-mail',

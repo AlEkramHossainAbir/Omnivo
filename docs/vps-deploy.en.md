@@ -29,11 +29,13 @@ here. They are in the VPS access sheet and in the `myvps` entry of `~/.ssh/confi
 | `https://mail.omnivosoft.com` | `https://demo-mail.omnivosoft.com` | Mailpit: every email that stack sends lands here. User `tester`, each stack has its own password |
 | `https://<subdomain>.omnivosoft.com` | (none) | Production: each workspace's real shop (the `shop` service with `SHOP_SOURCE=api`), such as `nirvorshop.omnivosoft.com`, through the wildcard DNS record `*`. See [Workspace shops](#workspace-shops) |
 | `https://shop.omnivosoft.com` | `https://demo-shop.omnivosoft.com` | Production: no shop of its own (`shop` is reserved); the deploy checks `/health` here. Demo: the mock shop (`SHOP_SOURCE=mock`), so nothing in it is real, and a deploy forgets its orders |
-| `https://omnivosoft.com` | `https://demo-site.omnivosoft.com` | The marketing website (`apps/website`). Static files inside the `web` image, served by the same Caddy as the app. On production `www.omnivosoft.com` redirects to it. Search engines are told not to list it while its prices are placeholders |
+| `https://omnivosoft.com` | `https://demo-site.omnivosoft.com` | The marketing website (`apps/website`). Since step 23c a small server of its own (the `website` container), which draws the pricing section from the newest release of the plans. Cloudflare keeps the home page for 5 minutes. On production `www.omnivosoft.com` redirects to it. Search engines are told not to list it until `.env` says `SITE_INDEXABLE=true` (production only, once the prices are real) |
+| `https://admin.omnivosoft.com` | `https://demo-admin.omnivosoft.com` | The Admin console (`apps/admin`): the Omnivo team's plans, releases and people. Files inside the `web` image. Cloudflare Access lets only the team reach it, then the console's own sign-in (password and a code from an authenticator app) follows. See [The website and the Admin console](#the-website-and-the-admin-console) |
 
 The website's host is `SITE_HOST` in each stack's `.env` (`omnivosoft.com` in `/srv/omnivo/.env`,
-`demo-site.omnivosoft.com` in `/srv/omnivo-demo/.env`). It must be there before the first deploy
-that has the website, or `compose.yml` refuses to start. Production's two DNS records (`@` and
+`demo-site.omnivosoft.com` in `/srv/omnivo-demo/.env`), and the console's is `ADMIN_HOST`
+(`admin.omnivosoft.com`, `demo-admin.omnivosoft.com`). Both must be there before the first deploy
+that has them, or `compose.yml` and `deploy.sh` refuse to start. Production's two DNS records (`@` and
 `www`) are made by hand, as in "A new address on a tunnel" below. The demo's one is made by
 `cf tunnel route dns`, with its other names.
 
@@ -127,14 +129,15 @@ docker compose ps
 
 ## Deploys
 
-When CI's checks pass, GitHub Actions ([`deploy.yml`](../.github/workflows/deploy.yml)) builds four
-images (`api`, `migrate`, `web`, `shop`), pushes them to GHCR, logs in to the server as `deploy`
+When CI's checks pass, GitHub Actions ([`deploy.yml`](../.github/workflows/deploy.yml)) builds five
+images (`api`, `migrate`, `web`, `shop`, `website`), pushes them to GHCR, logs in to the server as `deploy`
 over SSH, copies the stack files into that target's folder and runs
 `./deploy.sh <commit> <target>`. Nothing has to be done by hand.
 
-- `api`, `migrate` and `shop` are tagged with the commit and are the same for both targets.
-- `web` has the API's address built into its JavaScript, so it is tagged `<commit>-demo` or
-  `<commit>-production`.
+- `api`, `migrate`, `shop` and `website` are tagged with the commit and are the same for both
+  targets. The website reads the app's address when it starts (`APP_URL` in `compose.yml`).
+- `web` has the API's address built into the app's JavaScript, and the console's own address and
+  the website's built into the console's, so it is tagged `<commit>-demo` or `<commit>-production`.
 - `deploy.sh` refuses a build whose target is not the folder's `DEPLOY_TARGET`.
 - A production deploy refuses a commit that is not on `main`, also from the **Run workflow**
   button.
@@ -149,14 +152,19 @@ GitHub settings it uses:
 | Repository secret | `VPS_SSH_KEY` | The private half of the deploy key. Only GitHub has it |
 | Repository secret | `VPS_KNOWN_HOSTS` | The server's SSH fingerprints |
 | Repository variable | `DEMO_API_URL` | `https://demo-api.omnivosoft.com` (built into the demo app) |
-| Repository variable | `DEMO_APP_URL` | `https://demo.omnivosoft.com` |
+| Repository variable | `DEMO_APP_URL` | `https://demo.omnivosoft.com` (the `demo` environment's link) |
+| Repository variable | `DEMO_ADMIN_URL` | `https://demo-admin.omnivosoft.com` (built into the demo console: it calls the API there) |
+| Repository variable | `DEMO_SITE_URL` | `https://demo-site.omnivosoft.com` (built into the demo console, for the preview link) |
 | Repository variable | `PRODUCTION_API_URL` | `https://api.omnivosoft.com` (built into the production app) |
 | Repository variable | `PRODUCTION_APP_URL` | `https://app.omnivosoft.com` |
+| Repository variable | `PRODUCTION_ADMIN_URL` | `https://admin.omnivosoft.com` |
+| Repository variable | `PRODUCTION_SITE_URL` | `https://omnivosoft.com` |
 | Environments | `demo`, `production` | The deploy history of each. `production` allows only the `main` branch |
 
 The secrets are **repository** secrets, because both stacks are on the same server. The variables
 must be **repository** variables too: the build job has no environment, so it cannot see
-environment variables, and the app would be built without the API's address.
+environment variables, and the app would be built without the API's address. A deploy stops at
+"Check the target" while one of its target's four variables is missing.
 
 To deploy an older build again, run on the server, in that stack's folder:
 `./deploy.sh <full commit hash>`. Every deploy is listed in `deploys.log` in the folder. Or use
@@ -167,6 +175,233 @@ To deploy an older build again, run on the server, in that stack's folder:
 Production sends real email through Resend when its `.env` has `SMTP_URL`; the demo has none and sends
 everything to Mailpit. The SMS stay in Mailpit on both stacks (`SMS_SMTP_URL` in `compose.yml`). Setup,
 checks and fixes: [email-resend.en.md](email-resend.en.md).
+
+## The website and the Admin console
+
+Since step 23c the website and the Admin console work like this, on both stacks:
+
+- **The website is a server.** The `website` container draws each page when it is asked. The home
+  page asks the API (inside Docker's network, `http://api:3000`) for the newest release of the plans
+  and draws the pricing section from it. With no release yet, the section and its menu links are
+  left out. When the API does not answer, the website uses the last answer it got.
+- **Cloudflare keeps the home page for 5 minutes.** The page says so itself
+  (`Cache-Control: public, max-age=0, s-maxage=300`; 30 seconds when the pricing section is missing).
+  So a busy day costs the server almost nothing. The preview page (`/pricing/preview`) is never
+  kept (`no-store`): it shows a draft.
+- **Publish clears that copy.** After a release is published (or an old one is put back), the
+  worker asks Cloudflare to clear `https://<SITE_HOST>/`, and the new price shows within seconds.
+  This needs the purge token below. Without it, nothing is cleared, and the new price shows within
+  5 minutes.
+- **The console is a set of files in the `web` image**, at `ADMIN_HOST`. That host also passes
+  `/staff-auth/*` and `/admin/*` to the API, so the console talks to the API on its own address.
+  The API's own host answers 404 to those paths. So every staff request goes through Cloudflare
+  Access first.
+- **Cloudflare Access stands in front of the console.** Only the team's email addresses get in,
+  with a code Cloudflare sends by email. Then the console asks for its own sign-in (password, then
+  a code from an authenticator app).
+
+### Setting them up (once, step 23c)
+
+Do these steps for the demo, push to `dev`, check the demo, and only then do them for production
+and merge into `main`. The order matters: a deploy stops, and changes nothing, while one of the
+first four steps is missing.
+
+**1. `.env`: the console's host name.** In both files, before the first deploy that has the
+console:
+
+```bash
+deploy$ cd /srv/omnivo-demo && echo 'ADMIN_HOST=demo-admin.omnivosoft.com' >>.env   # demo
+deploy$ cd /srv/omnivo && echo 'ADMIN_HOST=admin.omnivosoft.com' >>.env             # production
+```
+
+Without it, `compose.yml` and `deploy.sh` refuse to start. Leave `SITE_INDEXABLE` out for now
+(see step 8).
+
+**2. GitHub: four repository variables.** The `web` image builds the console with its own address
+(it calls the API there) and the website's (for the preview link):
+
+```bash
+$ gh variable set DEMO_ADMIN_URL --body https://demo-admin.omnivosoft.com
+$ gh variable set DEMO_SITE_URL --body https://demo-site.omnivosoft.com
+$ gh variable set PRODUCTION_ADMIN_URL --body https://admin.omnivosoft.com
+$ gh variable set PRODUCTION_SITE_URL --body https://omnivosoft.com
+```
+
+The old variables `DEMO_APP_URL` and `PRODUCTION_APP_URL` stay: they are the environments' links.
+
+**3. Cloudflare Access: one application per console.** This must exist before the console answers
+on the internet, so do it before the tunnel name (step 4) and, for production, before the merge
+into `main`.
+
+In the Cloudflare dashboard → **Zero Trust → Access → Applications** → **Add an application** →
+**Self-hosted**:
+
+- **Application name:** `Omnivo admin (demo)` or `Omnivo admin (production)`.
+- **Session duration:** 12 hours (the console's own sign-in also lasts at most 12 hours).
+- **Public hostname:** subdomain `demo-admin` (or `admin`), domain `omnivosoft.com`, path empty
+  (the whole host).
+- **Policy:** name `Omnivo team`, action **Allow**, **Include → Emails**: the email address of
+  each team member, the same one they sign in to the console with.
+- **Login methods:** **One-time PIN** (Cloudflare emails a code; nothing else to set up).
+
+Why before anything else: on production, the `*` DNS record already sends `admin.omnivosoft.com`
+to the production tunnel. So the console answers the moment the new build runs, even before
+step 4. Without Access, anyone could open its sign-in page. (They would still need a team
+member's password and code, and the wrong tries are counted and limited, but the page should not
+be public at all.) `deploy.sh` checks it twice: before it pulls the images and again after the
+new build is up, it asks `https://<ADMIN_HOST>/`. Any `2xx` answer means the console is open to
+anyone, and the deploy stops with "the Admin console is open to anyone". The check after `up`
+is the one that counts: if it fails, the new build is already running, so make the Access
+application at once and run the deploy again.
+
+The team is two lists: this Access policy (who may reach the page) and the console's Team page
+(who may sign in, filled by the `staff` command below). Add a new person to both. When someone
+leaves, remove them from both: the Team page ends their console sign-ins at once, and their
+Access session ends after at most 12 hours (or revoke it in **Zero Trust → Users**).
+
+**4. The console's DNS record.** Only the demo needs a new one (`demo-admin` would otherwise go to
+production through `*`, where the name is reserved and answers 404). Production can keep using the
+`*` record, or get its own `admin` record for clarity; both reach the same tunnel.
+
+```bash
+deploy$ cf tunnel login
+deploy$ cf tunnel route dns omnivo-demo demo-admin.omnivosoft.com
+deploy$ cf tunnel route dns omnivo admin.omnivosoft.com            # optional, production
+deploy$ rm /home/deploy/.cloudflared/cert.pem
+```
+
+(`cf` is the function from [A new address on a tunnel](#a-new-address-on-a-tunnel), where the
+by-hand way is too.)
+
+**5. Cloudflare: two rules for the website's cache.** Both rules are for the zone, so each is made
+once and covers both websites. In the dashboard → `omnivosoft.com`:
+
+- **Caching → Cache Rules → Create rule.** Name `Website pages`. **Custom filter expression:**
+  Hostname **is in** `omnivosoft.com` and `demo-site.omnivosoft.com`. **Cache eligibility:**
+  Eligible for cache. **Edge TTL:** "Use cache-control header if present, bypass cache if not".
+  **Browser TTL:** Respect origin. Leave the cache key as it is.
+
+  Cloudflare keeps no HTML page by itself. This rule lets it keep the website's pages, for as
+  long as each page says (`s-maxage`), and nothing that says nothing (`/health`).
+- **Rules → Transform Rules → URL Rewrite → Create rule.** Name `Website home without query`.
+  **Custom filter expression:** Hostname **is in** `omnivosoft.com` and `demo-site.omnivosoft.com`,
+  **and** URI Path **equals** `/`. **Then:** Path **Preserve**; Query **Rewrite to… Static**, with
+  the value **empty**.
+
+  The purge clears the address `https://<SITE_HOST>/`. A link from an advert
+  (`/?utm_source=facebook`) would be a copy of its own at Cloudflare, and the purge would not clear
+  it: its visitors could see the old price for up to 5 minutes. The rewrite takes the query away
+  before the cache, so every `/?…` is the same copy. The browser's address keeps the query, so a
+  script on the page still sees it. (Decision 4 of step 23c planned the cache rule's "Ignore query
+  string" for this. Cloudflare offers that one only on paid plans; this rewrite works on the Free
+  plan. On a paid plan either is fine.)
+
+**6. The purge token (optional, recommended).** Without it, a new price shows within 5 minutes
+instead of seconds.
+
+- The zone id: `omnivosoft.com` → **Overview** → **API** (bottom right) → **Zone ID** (32 hex
+  digits). The same for both stacks.
+- The token: **My Profile → API Tokens → Create Token → Create Custom Token**. Name
+  `omnivo-demo website purge` (one token per stack, so one can be revoked alone). **Permissions:**
+  Zone · Cache Purge · Purge. **Zone Resources:** Include · Specific zone · `omnivosoft.com`. No IP
+  filter (the home IP changes). Cloudflare shows the token once.
+- Put both in that stack's `.env` with `nano .env`, not with `echo`, so the token stays out of
+  the shell's history:
+
+  ```text
+  CLOUDFLARE_ZONE_ID=<the zone id>
+  CLOUDFLARE_PURGE_TOKEN=<the token>
+  ```
+
+  Both or neither: with only one, the worker refuses to start and its log names the missing one.
+  The next deploy uses them, or at once: `docker compose up -d worker`.
+
+**7. Deploy.** Push to `dev` (the demo), check it (step 9), then do steps 1–6 for production and
+merge into `main`. The new `website` container starts with the deploy. On a new stack the website
+shows no pricing section until the first release is published in the console.
+
+**8. Search engines (production only, later).** The website tells search engines not to list it
+while the prices are placeholders. Once the plans and prices in the console are real and
+published, add `SITE_INDEXABLE=true` to `/srv/omnivo/.env` and run `docker compose up -d web`
+(Caddy reads the name when it starts). The demo never sets it.
+
+**9. Checks.** From any computer:
+
+```bash
+$ curl -sI https://demo-site.omnivosoft.com/ | grep -iE '^(cache-control|cf-cache-status|x-robots-tag)'
+```
+
+The first time: `cache-control: public, max-age=0, s-maxage=300`, `cf-cache-status: MISS` (or
+`EXPIRED`), and `x-robots-tag: noindex, nofollow`. Run it again: `HIT`. Then:
+
+- `curl -sI 'https://demo-site.omnivosoft.com/?utm_source=test'` also says `HIT` (the rewrite).
+- `curl -sI https://demo-site.omnivosoft.com/pricing/preview` says `cache-control: no-store`, and
+  `cf-cache-status` is `DYNAMIC` or `BYPASS`, never `HIT`.
+- `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://demo-admin.omnivosoft.com/`
+  prints `302` and an address on `cloudflareaccess.com`.
+- In a browser, `https://demo-admin.omnivosoft.com` asks for your email, then for Cloudflare's code,
+  then shows the console's own sign-in.
+- Publish a release in the console. Within a few seconds the worker's log says so, and the next
+  `curl -sI` of the home page says `MISS` and shows the new price:
+
+  ```bash
+  deploy$ docker compose logs --since 5m worker | grep -i 'pricing page'
+  ```
+
+  "the website's pricing page cleared from the CDN" means it worked. "no CDN purge set up" means
+  step 6 is not done. "website purge … failed" names Cloudflare's answer: a `403` is a token
+  without the Cache Purge right or for another zone.
+
+### When something goes wrong
+
+- **The deploy stops with "the Admin console is open to anyone":** the Access application is
+  missing, or its host name is not exactly `ADMIN_HOST`. Fix it in Zero Trust, then run the deploy
+  again (**Actions → Deploy → Run workflow**, or `./deploy.sh <commit>` on the server).
+- **The deploy stops at "Check the target":** one of the four repository variables of step 2 is
+  missing for that target.
+- **The website has no pricing section:** no release is published yet, or the API is down and the
+  website has never got an answer since it started (`docker compose logs website`).
+- **The console's calls fail after some hours, and a reload fixes it:** the Access session ended
+  (12 hours). The reload signs in to Access again.
+- **The console's sign-in cannot reach the API:** the repository variable `<TARGET>_ADMIN_URL`
+  must be the console's own address (`https://demo-admin.omnivosoft.com`), not the API's. The
+  console calls the API on that address, and the API's own host answers 404 to the staff's paths
+  on purpose. Fix the variable, then deploy again (it is built into the `web` image).
+
+## The Omnivo team (the `staff` command)
+
+People join the console's team only by a command on the server (step 23b). It runs in a one-off
+container of the API's image, with the running API's settings, as the `deploy` user in the
+stack's folder:
+
+```bash
+deploy$ cd /srv/omnivo                    # or /srv/omnivo-demo
+deploy$ export MIGRATOR_DATABASE_URL="postgres://omnivo_migrator:$(grep '^MIGRATOR_DB_PASSWORD=' .env | cut -d= -f2-)@db:5432/omnivo"
+deploy$ read -rs PW                       # type the new person's password, then Enter (nothing shows)
+deploy$ printf '%s' "$PW" | docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api \
+          node dist/staff-cli.js add --email nusrat@example.com --role super_admin --name "Nusrat Jahan" --password-stdin
+deploy$ unset PW MIGRATOR_DATABASE_URL
+```
+
+- `run --rm` starts a new container from the `api` service (the same image and settings as the
+  running API) and removes it after. `--no-deps` leaves the other containers alone: the database
+  is already running.
+- `-T` gives the command no terminal, so the password can come through the pipe.
+  `--password-stdin` reads it from there, so it never appears in the command line, where `ps`
+  and the shell's history would show it.
+- `-e MIGRATOR_DATABASE_URL` with no value passes the shell's own value. Only the migrator role may
+  add someone to the team. The password in `.env` is hex (`openssl rand -hex`), so it needs no
+  escaping in the address.
+- Someone who already has an Omnivo account (the same email in the ERP) keeps their password: leave
+  out `--name`, `--password-stdin` and the pipe.
+- Roles: `super_admin`, `catalog_manager`, `support`, `finance`. The first person must be a
+  `super_admin`; after that, a super admin changes roles on the Team page.
+- The other commands, with the same `export` first: `node dist/staff-cli.js list`, and
+  `node dist/staff-cli.js reset-two-step --email …` for a super admin who lost both the
+  authenticator app and the recovery codes, when no other super admin can reset them.
+
+Then add the same email to the Access policy (step 3 above). The person's first sign-in to the
+console sets up the authenticator app and shows the 10 recovery codes once.
 
 ## Setting up the two stacks (once, 25 Nov 2026)
 
@@ -431,7 +666,8 @@ signed out.
 
 3 GB is small for two stacks. One stack used about 1.3 GB after its first deploy, so the two use
 most of the RAM, with the 2 GB swap as a safety net. The demo's job queue is capped at 128 MB
-(`VALKEY_MAXMEMORY`), production's at 256 MB. Check it now and then:
+(`VALKEY_MAXMEMORY`), production's at 256 MB. Step 23c added one more Node server per stack (the
+`website` container), next to the shop's. Check it now and then:
 
 ```bash
 ssh myvps 'free -h; sudo docker stats --no-stream'
@@ -457,3 +693,7 @@ server before many real customers depend on it.
   limiting rules**). The shop's server calls the API inside Docker's network, so the rule never slows the shop.
 - Off-site backups and uptime monitoring.
 - A production server of its own, apart from the demo.
+- A check of Cloudflare Access's token at Caddy. Access lets only the team reach the console's host,
+  but Caddy does not check the `Cf-Access-Jwt-Assertion` header itself. Today that is safe,
+  because the tunnel is the only way in to the server. It would matter if the server ever got an
+  open web port.

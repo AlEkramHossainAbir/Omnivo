@@ -1,0 +1,131 @@
+---
+// Step 23c: the pricing section, drawn from a release (index.astro) or, from part 3, a preview's
+// draft. Every string comes worked out from src/data/pricing.ts; this file only places them.
+import { CashierIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+
+import type { PricingView } from '../data/pricing';
+import Icon from './Icon.astro';
+
+interface Props {
+  view: PricingView;
+}
+
+const { view } = Astro.props;
+// One column per plan up to four, two at the middle width: three plans fill the row instead of
+// leaving a hole where a fourth card would be (site.css reads the two values)
+const columns = Math.min(view.plans.length, 4);
+const gridStyle = `--cols: ${String(columns)}; --cols-md: ${String(Math.min(columns, 2))}`;
+---
+
+{/* Not a step of the book: its opaque background covers the fixed book as it scrolls up */}
+<section class="pricing" id="pricing" aria-labelledby="pricing-title">
+  <div class="wrap">
+    <div class="pricing-head">
+      <div class="pricing-intro">
+        <h2 id="pricing-title">Plans for every counter</h2>
+        <p class="body">
+          {view.startsFree && 'Start free. '}Move up when you add people, branches or depots.
+        </p>
+      </div>
+      {/* Monthly / Yearly switches the prices with CSS alone (:has), so it works with no script.
+          The radios are sr-only inside the fieldset, which is relative. Without the switch, the
+          .y lines never show (site.css), and every .m line is complete on its own */}
+      {view.billingSwitch && (
+        <fieldset class="seg">
+          <legend class="sr-only">Billing</legend>
+          <label>
+            <input class="sr-only" type="radio" name="billing" value="monthly" checked />
+            Monthly
+          </label>
+          <label>
+            <input class="sr-only" type="radio" name="billing" value="yearly" id="bill-yearly" />
+            Yearly
+            {view.yearlyPill && <span class="save">{view.yearlyPill}</span>}
+          </label>
+        </fieldset>
+      )}
+    </div>
+    {view.plans.length > 0 && (
+      <ul class="plans" style={gridStyle}>
+        {view.plans.map((plan) => (
+          <li class="plan" data-highlight={plan.highlight ? '' : undefined}>
+            <div class="plan-top">
+              <h3>{plan.name}</h3>
+              {plan.badge !== null && (
+                <span class="pill-brand">
+                  <Icon icon={Tick02Icon} size={13} />
+                  {plan.badge}
+                </span>
+              )}
+            </div>
+            <p class="audience">{plan.audience}</p>
+            <p class="price m">
+              <b>{plan.monthly.amount}</b> {plan.monthly.per}
+            </p>
+            <p class="price y">
+              <b>{plan.yearly.amount}</b> {plan.yearly.per}
+            </p>
+            <p class="billed m">{plan.monthly.billed}</p>
+            <p class="billed y">{plan.yearly.billed}</p>
+            {plan.saves !== null && <p class="saves y">{plan.saves}</p>}
+            <a
+              class:list={['btn', plan.highlight ? 'btn-primary' : 'btn-secondary']}
+              href={plan.button.href}
+            >
+              {plan.button.label}
+            </a>
+            {plan.bullets.length > 0 && (
+              <ul class="features">
+                {plan.bullets.map((bullet) => (
+                  <li>
+                    <Icon icon={Tick02Icon} size={16} />
+                    {bullet}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+    {view.extras.length > 0 && (
+      <div class="extras">
+        <h3 class="extras-title">Modules and add-ons</h3>
+        <ul class="extras-list">
+          {view.extras.map((extra) => (
+            <li class="extra">
+              <div class="extra-main">
+                <p class="extra-name">
+                  {extra.name}
+                  <span class="pill-neutral">{extra.kind}</span>
+                </p>
+                <p class="extra-audience">{extra.audience}</p>
+                {extra.bullets.length > 0 && (
+                  <ul class="extra-bullets">
+                    {extra.bullets.map((bullet) => (
+                      <li>{bullet}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div class="extra-price">
+                <p class="price m">
+                  <b>{extra.monthly.amount}</b> {extra.monthly.per}
+                </p>
+                <p class="price y">
+                  <b>{extra.yearly.amount}</b> {extra.yearly.per}
+                </p>
+                <p class="billed m">{extra.monthly.billed}</p>
+                <p class="billed y">{extra.yearly.billed}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    <p class="pricing-note">
+      <Icon icon={CashierIcon} size={16} />
+      Prices in taka.
+    </p>
+  </div>
+</section>

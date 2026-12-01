@@ -560,6 +560,9 @@ importers:
 
   apps/website:
     dependencies:
+      '@astrojs/node':
+        specifier: ~11.1.11
+        version: 11.1.11(astro@7.4.7(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(supports-color@7.2.0)
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -578,9 +581,18 @@ importers:
       '@hugeicons/core-free-icons':
         specifier: ^4.3.5
         version: 4.3.5
+      '@omnivo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@omnivo/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       astro:
         specifier: ^7.4.7
         version: 7.4.7(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -591,12 +603,21 @@ importers:
       '@omnivo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@playwright/test':
+        specifier: ^1.63.0
+        version: 1.63.0
+      '@types/node':
+        specifier: ^26.6.2
+        version: 26.6.2
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+      vitest:
+        specifier: ^5.0.1
+        version: 5.0.1(@types/node@26.6.2)(msw@2.15.0(@types/node@26.6.2)(typescript@6.0.3))(vite@8.3.6(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/auth:
     dependencies:

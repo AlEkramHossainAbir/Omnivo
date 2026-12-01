@@ -1,0 +1,168 @@
+---
+// Step 23c (decision 5): the console's "Preview on the website" opens this page, with the link's
+// token after the "#" (apps/admin/src/lib/releases.ts, previewUrl). A browser never sends that
+// part of an address to a server, so the token reaches no access log, here or at the CDN. The
+// page itself is the same for everyone and holds no prices: its script reads the token and posts
+// it to pricing/preview/draft.astro, which answers with the draft's pricing section.
+//
+// No 3D book and none of the home page's sections: the team checks the prices, and the book's
+// three.js would only make them wait.
+import '@fontsource-variable/geist';
+import '@fontsource/noto-sans-bengali/400.css';
+import '@fontsource/noto-sans-bengali/500.css';
+import '@fontsource/noto-sans-bengali/600.css';
+import '../../styles/site.css';
+
+import { Alert02Icon, ViewIcon } from '@hugeicons/core-free-icons';
+import { PLAN_PREVIEW_MINUTES } from '@omnivo/contracts';
+
+import Icon from '../../components/Icon.astro';
+import PreviewState from '../../components/PreviewState.astro';
+
+// The page has no prices in it, but it is still nothing to keep or to find: an old copy at the
+// CDN would hide a fix to this page, and a search engine has no use for it
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Pricing preview · Omnivo</title>
+    <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0A0D14" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="logo" href="/" aria-label="Omnivo home">
+          <span class="logo-mark"></span>Omnivo
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <div class="preview-banner">
+        <div class="wrap">
+          <Icon icon={ViewIcon} size={17} />
+          <p>
+            <b>Preview of the draft.</b> Visitors still see the newest release until you publish.
+            Reload to see your latest changes. The link works for {PLAN_PREVIEW_MINUTES} minutes
+            after the console made it.
+          </p>
+        </div>
+      </div>
+
+      {/* The script fills it: first the loading line, then the answer. tabindex lets "Try again"
+          move the focus here, so a keyboard user is not sent back to the top of the page */}
+      <div id="preview-slot" tabindex="-1"></div>
+
+      <noscript>
+        <PreviewState
+          tone="crit"
+          icon={Alert02Icon}
+          title="The preview needs JavaScript"
+          text="The link's token is read in your browser, so that it never lands in a server's log. Turn JavaScript on for this site, then reload."
+        />
+      </noscript>
+
+      <template id="preview-loading">
+        <p class="preview-loading" role="status">
+          Drawing the draft…
+        </p>
+      </template>
+      {/* When the website's own server does not answer, there is no HTML to draw: the script uses
+          this one. The server's answer has its own "could not load" for an API that is down */}
+      <template id="preview-offline">
+        <PreviewState
+          tone="crit"
+          icon={Alert02Icon}
+          title="The draft could not load"
+          text="Your browser could not reach the website. Check the connection, then try again."
+          retry
+        />
+      </template>
+    </main>
+
+    <script>
+      // The answer's HTML, or null when the website's server gave none (no connection, or an
+      // answer that is not the partial, such as a proxy's error page)
+      async function ask(token: string): Promise<string | null> {
+        try {
+          const response = await fetch('/pricing/preview/draft', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'text/html' },
+            body: JSON.stringify({ token }),
+            cache: 'no-store',
+          });
+          const type = response.headers.get('content-type') ?? '';
+          return type.startsWith('text/html') ? await response.text() : null;
+        } catch {
+          return null;
+        }
+      }
+
+      // Takes the elements already found, so nothing below has to ask again whether they exist
+      function startPreview(
+        slot: HTMLElement,
+        loading: HTMLTemplateElement,
+        offline: HTMLTemplateElement,
+      ): void {
+        const show = (template: HTMLTemplateElement): void => {
+          slot.replaceChildren(template.content.cloneNode(true));
+        };
+
+        // Each draw has a number. When a newer one started before this one's answer came (a new
+        // link pasted into this tab), the older answer is dropped instead of drawn over it
+        let latest = 0;
+
+        const draw = async (focus: boolean): Promise<void> => {
+          latest += 1;
+          const mine = latest;
+          show(loading);
+          slot.setAttribute('aria-busy', 'true');
+          // Everything after "#". The token is kept in the address on purpose: a reload draws the
+          // draft again with the team's newest changes, for as long as the link works
+          const html = await ask(window.location.hash.slice(1));
+          if (mine !== latest) return;
+          slot.removeAttribute('aria-busy');
+          if (html === null) {
+            show(offline);
+          } else {
+            // Parsed as an inert document, then moved in: nothing in it runs. The HTML is this
+            // website's own, drawn by Astro, which escapes every word the team typed in the console
+            const page = new DOMParser().parseFromString(html, 'text/html');
+            slot.replaceChildren(...page.body.childNodes);
+          }
+          if (focus) slot.focus();
+        };
+
+        slot.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-retry]')) {
+            void draw(true);
+          }
+        });
+        // A second preview link opened in the same tab changes only the "#" part, which loads no
+        // page: without this, the tab would keep showing the old link's answer
+        window.addEventListener('hashchange', () => {
+          void draw(false);
+        });
+        void draw(false);
+      }
+
+      const slot = document.getElementById('preview-slot');
+      const loading = document.getElementById('preview-loading');
+      const offline = document.getElementById('preview-offline');
+      if (
+        slot &&
+        loading instanceof HTMLTemplateElement &&
+        offline instanceof HTMLTemplateElement
+      ) {
+        startPreview(slot, loading, offline);
+      }
+    </script>
+  </body>
+</html>

@@ -61,6 +61,12 @@ jobs:
       - name: E2E (Admin console on MSW mocks)
         run: pnpm test:e2e --filter=@omnivo/admin
 
+      # Step 23c.4: the marketing website on its built server, against a fake API that runs inside
+      # Playwright's own process (apps/website/e2e), so no API, database or Docker is needed. Its own
+      # step, like the others; the same browser serves it
+      - name: E2E (website on its built server)
+        run: pnpm --filter @omnivo/website test:e2e
+
       - name: Build
         run: pnpm build
 

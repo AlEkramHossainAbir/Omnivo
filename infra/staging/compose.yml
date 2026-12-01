@@ -29,6 +29,9 @@ x-logging: &logging
 # the API, the S3 client and the Caddyfile always agree.
 x-origins: &origins
   APP_ORIGIN: https://${APP_HOST:?set APP_HOST in .env}
+  # Step 23c: the Admin console's address. The staff sign-in answers a browser only from here
+  # (StaffOriginGuard), and the console reaches the API on this same host (Caddyfile)
+  ADMIN_ORIGIN: https://${ADMIN_HOST:?set ADMIN_HOST in .env}
 
 # What the API and the worker both need from file storage
 x-storage-env: &storage-env
@@ -217,12 +220,21 @@ services:
       # stacks: never to the real email service (config.ts refuses production without this line)
       SMS_SMTP_URL: smtp://mail:1025
       MAIL_FROM: ${MAIL_FROM_NAME:-Omnivo} <no-reply@${MAIL_FROM_DOMAIN:?set MAIL_FROM_DOMAIN in .env}>
+      # Step 23c: after a release the worker clears the website's pricing page from Cloudflare's
+      # cache. The page's address is built here, like the others. The zone and the token come from
+      # .env only when it has them: a name with no value is passed on only when .env sets it, and
+      # left out of the container otherwise (an empty value would be refused as a wrong zone id).
+      # Without them the worker clears nothing, and the CDN's own 5 minutes do it
+      SITE_ORIGIN: https://${SITE_HOST:?set SITE_HOST in .env}
+      CLOUDFLARE_ZONE_ID:
+      CLOUDFLARE_PURGE_TOKEN:
     # A deploy waits for the running jobs (a PDF, an export) to finish
     stop_grace_period: 60s
 
   web:
-    # The app has the API's address built into its JavaScript, so each target has its own web
-    # image of the same commit: <commit>-demo or <commit>-production
+    # The app has the API's address built into its JavaScript (and the console its own address and
+    # the website's), so each target has its own web image of the same commit: <commit>-demo or
+    # <commit>-production
     image: ${REGISTRY}/omnivo-web:${IMAGE_TAG}-${DEPLOY_TARGET:?set DEPLOY_TARGET in .env}
     restart: unless-stopped
     logging: *logging
@@ -239,6 +251,10 @@ services:
       # The Caddyfile's *.<SHOP_BASE_DOMAIN> block: every tenant's shop
       SHOP_BASE_DOMAIN: ${SHOP_BASE_DOMAIN:?set SHOP_BASE_DOMAIN in .env}
       SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env}
+      # Step 23c (decision 11): search engines may list the website only when this is true.
+      # Production sets it once the prices are real; the demo never does
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
+      ADMIN_HOST: ${ADMIN_HOST:?set ADMIN_HOST in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -272,6 +288,35 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:4321/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Step 23c: the marketing website (apps/website), a server like the shop. Its home page asks the
+  # API for the newest release of the plans on every request, over the stack's own network, and
+  # Cloudflare keeps the drawn page for 5 minutes. Nothing in the image differs between the stacks:
+  # the two addresses below are read when it starts.
+  # It does not wait for the API: with the API away it draws the page without the pricing section
+  # (or with the last one it got), and asks again on the next request. `web` does not wait for the
+  # website either: if it fails, only the website answers 502.
+  website:
+    image: ${REGISTRY}/omnivo-website:${IMAGE_TAG}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      # Where "Sign in", "Start free trial", the workspace form and the plans' buttons go
+      APP_URL: https://${APP_HOST}
+      # The API as this container reaches it: no Cloudflare, no Caddy
+      API_URL: http://api:3000
+    healthcheck:
+      # /health answers without asking the API (src/pages/health.ts), so an API that is down does
+      # not make the website look unhealthy too
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4341/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3
