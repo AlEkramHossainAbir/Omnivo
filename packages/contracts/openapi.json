@@ -274,6 +274,9 @@
     },
     {
       "name": "platformAudit"
+    },
+    {
+      "name": "billing"
     }
   ],
   "paths": {
@@ -351,6 +354,10 @@
                     "type": "string",
                     "minLength": 8,
                     "maxLength": 128
+                  },
+                  "plan": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,39}$"
                   }
                 },
                 "required": [
@@ -617,6 +624,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -859,6 +867,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1218,6 +1227,7 @@
         ],
         "description": "Requires the `core.user.manage` permission.",
         "x-permission": "core.user.manage",
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "id",
@@ -1690,6 +1700,7 @@
         ],
         "description": "Requires the `core.user.invite` permission.",
         "x-permission": "core.user.invite",
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "id",
@@ -2344,7 +2355,7 @@
                           "maximum": 9007199254740991
                         },
                         "permissions": {
-                          "maxItems": 57,
+                          "maxItems": 58,
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -2358,6 +2369,7 @@
                               "core.branch.manage",
                               "core.audit.read",
                               "core.report.schedule",
+                              "core.billing.manage",
                               "accounting.account.manage",
                               "accounting.journal.read",
                               "accounting.journal.create",
@@ -5053,6 +5065,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "id",
@@ -5087,6 +5100,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "responses": {
           "204": {
@@ -9753,6 +9767,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -13604,6 +13619,7 @@
         ],
         "description": "Requires the `core.report.schedule` permission.",
         "x-permission": "core.report.schedule",
+        "x-plan-feature": "feature.scheduled_reports",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -15977,6 +15993,7 @@
         ],
         "description": "Requires the `core.report.schedule` permission.",
         "x-permission": "core.report.schedule",
+        "x-plan-feature": "feature.scheduled_reports",
         "parameters": [
           {
             "name": "id",
@@ -51931,6 +51948,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "kind",
@@ -53008,6 +53026,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "kind",
@@ -53479,6 +53498,7 @@
         ],
         "description": "Requires the `purchase.supplier.manage` permission.",
         "x-permission": "purchase.supplier.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -54519,6 +54539,7 @@
         ],
         "description": "Requires the `purchase.supplier.manage` permission.",
         "x-permission": "purchase.supplier.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [
           {
             "name": "id",
@@ -55468,6 +55489,7 @@
         ],
         "description": "Requires the `purchase.supplier.manage` permission.",
         "x-permission": "purchase.supplier.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -55798,6 +55820,7 @@
         ],
         "description": "Requires the `core.settings.manage` permission.",
         "x-permission": "core.settings.manage",
+        "x-plan-feature": "feature.approvals",
         "parameters": [
           {
             "name": "document",
@@ -56617,6 +56640,7 @@
         ],
         "description": "Requires the `purchase.requisition.manage` permission.",
         "x-permission": "purchase.requisition.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -60701,6 +60725,7 @@
         ],
         "description": "Requires the `purchase.order.manage` permission.",
         "x-permission": "purchase.order.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -80990,6 +81015,7 @@
         ],
         "description": "Requires the `core.settings.manage` permission.",
         "x-permission": "core.settings.manage",
+        "x-plan-feature": "feature.purchase",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -88155,6 +88181,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -90285,6 +90312,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -92940,6 +92968,7 @@
             "bearer": []
           }
         ],
+        "x-runs-when-read-only": true,
         "parameters": [
           {
             "name": "id",
@@ -93390,6 +93419,7 @@
         ],
         "description": "Requires the `pos.register.manage` permission.",
         "x-permission": "pos.register.manage",
+        "x-plan-feature": "feature.pos",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -94894,6 +94924,7 @@
         ],
         "description": "Requires the `pos.register.manage` permission.",
         "x-permission": "pos.register.manage",
+        "x-plan-feature": "feature.pos",
         "parameters": [
           {
             "name": "id",
@@ -95199,6 +95230,7 @@
         ],
         "description": "Requires the `pos.sale.create` permission.",
         "x-permission": "pos.sale.create",
+        "x-plan-feature": "feature.pos",
         "parameters": [
           {
             "name": "id",
@@ -96928,6 +96960,7 @@
         ],
         "description": "Requires the `pos.register.manage` permission.",
         "x-permission": "pos.register.manage",
+        "x-plan-feature": "feature.pos",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -97291,6 +97324,7 @@
         ],
         "description": "Requires the `pos.register.manage` permission.",
         "x-permission": "pos.register.manage",
+        "x-plan-feature": "feature.pos",
         "parameters": [
           {
             "name": "id",
@@ -104110,6 +104144,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -104938,6 +104973,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -105269,6 +105305,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -106454,6 +106491,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -108080,6 +108118,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [
           {
             "name": "id",
@@ -109727,6 +109766,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -110655,6 +110695,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -113064,7 +113105,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -113847,7 +113892,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -114681,7 +114730,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -115419,7 +115472,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -116666,7 +116723,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -117449,7 +117510,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -118283,7 +118348,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -119021,7 +119090,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -120538,7 +120611,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -121321,7 +121398,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -122155,7 +122236,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -122893,7 +122978,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -124140,7 +124229,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -124923,7 +125016,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -125757,7 +125854,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -126495,7 +126596,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -127752,7 +127857,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -128535,7 +128644,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -129369,7 +129482,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -130107,7 +130224,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -131366,7 +131487,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -132149,7 +132274,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -132983,7 +133112,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -133721,7 +133854,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -134978,7 +135115,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -135761,7 +135902,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -136595,7 +136740,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -137333,7 +137482,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -138592,7 +138745,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -139375,7 +139532,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -140209,7 +140370,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -140947,7 +141112,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -142200,7 +142369,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -142983,7 +143156,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -143817,7 +143994,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -144555,7 +144736,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -146008,7 +146193,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -146791,7 +146980,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -147625,7 +147818,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -148363,7 +148560,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -149622,7 +149823,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -150405,7 +150610,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -151239,7 +151448,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -151977,7 +152190,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -153234,7 +153451,11 @@
                             "staff_origin_refused",
                             "staff_self",
                             "staff_last_super_admin",
-                            "staff_not_found"
+                            "staff_not_found",
+                            "plan_feature_missing",
+                            "plan_limit_reached",
+                            "workspace_read_only",
+                            "shop_not_taking_orders"
                           ]
                         },
                         {
@@ -154017,7 +154238,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -154851,7 +155076,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -155589,7 +155818,11 @@
                                   "staff_origin_refused",
                                   "staff_self",
                                   "staff_last_super_admin",
-                                  "staff_not_found"
+                                  "staff_not_found",
+                                  "plan_feature_missing",
+                                  "plan_limit_reached",
+                                  "workspace_read_only",
+                                  "shop_not_taking_orders"
                                 ]
                               },
                               {
@@ -155987,6 +156220,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -156942,6 +157176,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [
           {
             "name": "id",
@@ -157335,6 +157570,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -160176,6 +160412,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -161883,6 +162120,7 @@
         ],
         "description": "Requires the `storefront.manage` permission.",
         "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
         "parameters": [
           {
             "name": "id",
@@ -167574,6 +167812,245 @@
                   "required": [
                     "items",
                     "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/plan": {
+      "get": {
+        "operationId": "billing.plan",
+        "tags": [
+          "billing"
+        ],
+        "summary": "The workspace's plan, what it gives, and until when",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "trialing",
+                        "active",
+                        "past_due",
+                        "read_only"
+                      ]
+                    },
+                    "periodKind": {
+                      "type": "string",
+                      "enum": [
+                        "trial",
+                        "paid",
+                        "free"
+                      ]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "object",
+                              "properties": {
+                                "en": {
+                                  "type": "string"
+                                },
+                                "bn": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "en",
+                                "bn"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "accessEndsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "graceEndsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chosenPlanCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "entitlements": {
+                      "type": "object",
+                      "properties": {
+                        "features": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "limits": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "features",
+                        "limits"
+                      ]
+                    },
+                    "serverTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "periodKind",
+                    "plan",
+                    "accessEndsAt",
+                    "graceEndsAt",
+                    "chosenPlanCode",
+                    "entitlements",
+                    "serverTime"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/usage": {
+      "get": {
+        "operationId": "billing.usage",
+        "tags": [
+          "billing"
+        ],
+        "summary": "How much of each plan limit the workspace uses",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "used": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "limit": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "used",
+                          "limit"
+                        ]
+                      }
+                    },
+                    "invoiceMonth": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "invoiceMonth"
                   ]
                 }
               }

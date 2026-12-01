@@ -659,6 +659,20 @@
       "when": 1796007975501,
       "tag": "0093_staff-sign-in-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796103163369,
+      "tag": "0094_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796103165003,
+      "tag": "0095_subscriptions-rules",
+      "breakpoints": true
     }
   ]
 }

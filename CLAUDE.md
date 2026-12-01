@@ -194,7 +194,36 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   shop's Catalog menu). A price row is never changed or deleted (a trigger): a new price is a new row and the
   product's pointer moves. Every draft change and every publish takes `lockDraft()` first. Publish copies the whole
   draft into a `plan_releases` snapshot that never changes; the website reads only the newest release. The feature
-  keys are fixed in `PLAN_FEATURE_KEYS`; nothing is gated by them until step 24 (`can()`, `limit()`).
+  keys are fixed in `PLAN_FEATURE_KEYS` (`PLAN_FLAG_KEYS` then `PLAN_LIMIT_KEYS`); since step 24a the API gates by
+  them (below).
+- **A workspace's plan (since 2026-12-01, step 24a):** one row per workspace in `tenant_subscriptions` (RLS, `period_kind`
+  `trial | paid | free`, a copy of the plan's entitlements, never a pointer to a release). `omnivo_app` may only read
+  it; only `omnivo_platform` writes it (through `PlatformDb`), so a workspace's own code can never give it a bigger
+  plan. The status (trialing, active, grace, read only) is worked out from `access_ends_at` and `grace_ends_at` on
+  every read (`subscriptionStatus()`), never stored. A trigger on `tenants` (`tenants_start_trial`) makes the 14-day
+  trial for every new workspace, whatever made it; sign-up sets `app.chosen_plan_code` first (`?plan=` only preselects).
+  A trial gives everything (`TRIAL_ENTITLEMENTS`; its row keeps `[]`). Guide:
+  [docs/step-24a-entitlements.en.md](docs/step-24a-entitlements.en.md).
+  - **Gating lives in the contracts**, never `if (plan === 'growth')`: `PLAN_GATED_ROUTES` and
+    `READ_ONLY_ALLOWED_ROUTES` in `packages/contracts/src/gating.ts`, read by the global `EntitlementGuard` (after
+    `PermissionGuard`). A flag closes only routes that START work (create, restore, launch, claim); reads and routes
+    that finish work stay open. A new create or restore route of a gated feature goes into the list or its spec's
+    `FINISHING` list, or `gating.spec.ts` fails. The POS's sales, shifts and returns in `/sync/push` are never refused
+    for the plan or for read only.
+  - **Limits** are checked with `assertWithinLimit()` (`apps/api/src/billing/plan-limits.ts`) inside the transaction
+    that makes the row, under an advisory lock per workspace and key: users (members + open invitations), branches
+    and registers not archived, invoices posted this month in the workspace's time zone (the shop's Delivered invoice
+    is never refused). A limit not named in the plan is 0, never unlimited; `null` is no limit. Over a limit after a
+    smaller plan, nothing is archived; only new rows are refused.
+  - **Read only** (after the 7 grace days) refuses every non-GET bearer route except `READ_ONLY_ALLOWED_ROUTES` (423
+    `workspace_read_only`); a flag missing is 403 `plan_feature_missing`, a limit 403 `plan_limit_reached`. The shop
+    stops new orders (422 `shop_not_taking_orders`); couriers' news, payment notices and COD go on; scheduled reports
+    skip their run. Nothing is ever deleted for not paying.
+  - The guard and the shop read a cached copy (`EntitlementService`, Redis `t:<tenant>:plan`, 5 minutes); code that
+    writes the row clears it. Limits, approvals and the worker read it in their own transaction
+    (`readWorkspacePlan()`). The hourly `subscriptions.free-plan-sweep` job moves ended trials to the newest release's
+    ৳0 plan (if it has one). Routes: `GET /billing/plan` (any member) and `GET /billing/usage` (`core.billing.manage`).
+    Paying is 24b, the app's screens 24c, the console's Workspaces page and the reminder emails 24d.
 - **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
   then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
   plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a

@@ -11,6 +11,10 @@ export const PERMISSION_KEYS = [
   'core.branch.manage',
   'core.audit.read',
   'core.report.schedule',
+  // Step 24: the workspace's plan: how much of each limit is used, and (24b) paying, changing the
+  // plan and the add-ons. No template gets it: the Owner has every permission, and a plan is the
+  // owner's money
+  'core.billing.manage',
   'accounting.account.manage',
   'accounting.journal.read',
   'accounting.journal.create',
@@ -103,6 +107,7 @@ export const PERMISSION_GROUP_OF = {
   'core.branch.manage': 'workspace',
   'core.audit.read': 'workspace',
   'core.report.schedule': 'workspace',
+  'core.billing.manage': 'workspace',
   'accounting.account.manage': 'accounting',
   'accounting.journal.read': 'accounting',
   'accounting.journal.create': 'accounting',

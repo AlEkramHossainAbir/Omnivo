@@ -906,6 +906,8 @@ local (Docker Compose)  →  preview (প্রতি PR-এ, ঐচ্ছিক
 - **Dunning:** পেমেন্ট ব্যর্থ হলে রিমাইন্ডার (ইমেইল, SMS)। ৭ দিন grace period, তারপর read-only মোড, **কখনো সাথে সাথে ডেটা মুছবেন না।**
 - বিলিং ইভেন্ট (subscription changed, payment failed) webhook দিয়ে আসবে, idempotent handler দিয়ে প্রসেস হবে।
 
+ধাপ ২৪a-তে যা বানানো হয়েছে আর পরিকল্পনা থেকে যা বদলেছে: [১৩.৪](#১৩৪-subscription-gating-আর-read-only-ধাপ-২৪)।
+
 ### ১৩.৩ Product Catalog: Admin Panel থেকে Website নিয়ন্ত্রণ
 
 কাস্টমার (নতুন ব্যবসা) Omnivo-র **ওয়েবসাইট** থেকে প্ল্যান, মডিউল বা অ্যাড-অন কিনবে। ওয়েবসাইটে কোন প্রোডাক্ট দেখাবে, কোনটা লুকানো থাকবে, দাম কত, কোন ক্রমে দেখাবে, "Most Popular" ব্যাজ কোনটায় থাকবে, এসব ঠিক হবে **Omnivo Admin Panel** থেকে। কোড বা ওয়েবসাইট আবার ডিপ্লয় না করেই।
@@ -1121,6 +1123,57 @@ console দুই stack-এ। উপরের পরিকল্পনা থ�
   পথ থাকা পর্যন্ত নিরাপদ); প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
 
 Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
+
+### ১৩.৪ Subscription, gating আর read only (ধাপ ২৪)
+
+**যা বানানো হয়েছে (ধাপ ২৪a, ২০২৬-১২-০১):** ১৩.২-এর entitlements সার্ভিস, ট্রায়াল আর read only, DB আর API-তে।
+পেমেন্ট ২৪b-তে, app-এর স্ক্রিন ২৪c-তে, console-এর Workspaces পেজ আর রিমাইন্ডার ২৪d-তে। উপরের পরিকল্পনা থেকে যা
+বদলেছে বা যোগ হয়েছে:
+
+- **পেমেন্টের ধরন:** আগে থেকে দাম দেওয়া মাস বা বছর; কার্ড রাখা বা নিজে থেকে টাকা কাটা নেই (বাংলাদেশের gateway খুব
+  কম কার্ড রাখে, আর SSLCommerz-এর পেজেই bKash, Nagad, কার্ড আছে)। Stripe, সরাসরি bKash/Nagad আর usage metering
+  পরে। Omnivo-র BIN নেই, তাই রসিদে VAT থাকবে না।
+- **`tenant_subscriptions`:** workspace প্রতি একটা রো (PK `tenant_id`), RLS সহ। `period_kind` `trial | paid | free`,
+  plan-এর product আর দাম, release নম্বর, plan-এর কোড আর নাম (ইংরেজি + বাংলা) কপি, আর `entitlements`: কেনার সময় plan
+  যা দিয়েছিল তার কপি, release-এর pointer নয়, তাই নতুন release কখনো পয়সা দেওয়া workspace-এর ফিচার কাড়ে না। ট্রায়ালের
+  রোতে `[]` থাকে, API `TRIAL_ENTITLEMENTS` (সব) পড়ে। `access_ends_at` আর `grace_ends_at` দুই তারিখ।
+- **কে লেখে:** `omnivo_app` শুধু `SELECT` পায়; লেখে শুধু `omnivo_platform` (`PlatformDb` দিয়ে, নির্দিষ্ট কলামে
+  `UPDATE`, `INSERT`/`DELETE` নেই), তাই workspace-এর নিজের কোডের কোনো bug তাকে বড় plan দিতে পারে না। একটা trigger
+  দেখে যে plan-এর product সত্যিই `plan` টাইপের আর কোড মেলে।
+- **ট্রায়াল:** `tenants`-এ `AFTER INSERT` trigger (`tenants_start_trial`, SECURITY DEFINER) প্রতিটা নতুন workspace-এর
+  জন্য ১৪ দিনের ট্রায়াল আর +৭ দিন grace বানায়, যে কোডই workspace বানাক (deploy-এর সময়ের পুরনো API, seed, টেস্ট)।
+  তাই API কখনো রো-হীন workspace দেখে না। sign-up `tenants`-এর আগে `app.chosen_plan_code` সেট করে; ওয়েবসাইটের
+  `?plan=` শুধু Plan and billing-এ কোনটা আগে দেখাবে সেটা, ভুল কোড হলে খালি। migration আগের সব workspace-কে ৩০ দিনের
+  ট্রায়াল দেয় (+৭ grace)।
+- **অবস্থা তারিখ থেকে:** trialing, active, grace, read only কলামে রাখা হয় না; প্রতিবার `subscriptionStatus()` তারিখ
+  থেকে হিসাব করে, তাই দেরিতে চলা worker কখনো workspace বেশি খোলা বা আগে বন্ধ রাখে না। ট্রায়াল শেষে ঘণ্টায় একবারের job
+  (`subscriptions.free-plan-sweep`) workspace-কে সবশেষ release-এর প্রথম ৳০ plan-এ সরায়; এমন plan না থাকলে grace,
+  তারপর read only।
+- **Gating contracts-এ, permission-এর মতো:** `packages/contracts/src/gating.ts`-এ `PLAN_GATED_ROUTES` (flag প্রতি
+  route-এর তালিকা) আর `READ_ONLY_ALLOWED_ROUTES`, route object দিয়ে (নাম বদলালে type error)। global
+  `EntitlementGuard` (`PermissionGuard`-এর পরে) এগুলো পড়ে। flag শুধু নতুন কাজ শুরুর route বন্ধ করে (নতুন supplier,
+  PO, register, listing, schedule); পড়া আর চলতি কাজ শেষ করা (মাল নেওয়া, বিল দেওয়া, shift বন্ধ, শপের অর্ডার এগোনো,
+  অপেক্ষার approval) খোলা, যাতে plan ছোট হলেও টাকা বা মাল আধাপথে আটকে না থাকে। POS-এর sale, shift আর return
+  (`/sync/push`) কখনো আটকায় না: টাকা ড্রয়ারে আছে। Approvals flag না থাকলে submit কোনো level ছাড়াই approve। OpenAPI-তে
+  `x-plan-feature` আর `x-runs-when-read-only`।
+- **Limit lock দিয়ে:** users (member + খোলা invitation), branch আর register (archive না হওয়া), এই মাসে post হওয়া
+  invoice (workspace-এর time zone-এ) রো বানানোর transaction-এর ভেতরে `pg_advisory_xact_lock` (workspace + key) নিয়ে
+  গোনা, তাই একসাথে দুটো request limit পার হতে পারে না। শপের Delivered-এর invoice কখনো আটকায় না। plan-এ যে limit নেই
+  সেটা ০, আনলিমিটেড নয়; `null` = সীমা নেই। ছোট plan-এ limit-এর বেশি থাকলে কিছু archive বা মোছে না, শুধু নতুন রো আটকায়।
+- **Read only:** GET সবসময় চলে; write-এর মধ্যে শুধু workspace বদলানো, নিজের ভাষা/theme, bell, export আর PDF (ডেটা
+  workspace-এরই), মানুষ, invitation বা device সরানো, আর sync push (POS-এর command নেয়, বাকিগুলো ঘরে না রেখে ফেরায়)।
+  বাকি সব `423 workspace_read_only`। শপ নতুন অর্ডার নেয় না (`422 shop_not_taking_orders`), কিন্তু কুরিয়ারের খবর,
+  পেমেন্টের IPN আর COD চলে; scheduled report-এর পালা বাদ যায় (schedule থাকে)। কিছুই মোছে না।
+- **পড়ার দুই পথ:** guard, sync আর শপ Redis-এ রাখা কপি পড়ে (`EntitlementService`, `t:<tenant>:plan`, ৫ মিনিট), রো
+  বদলানো কোড কপি মোছে। limit, approvals আর worker নিজের transaction-এ পড়ে (`readWorkspacePlan()`)।
+- **Route আর permission:** `GET /billing/plan` (যেকোনো member, `serverTime` সহ) আর `GET /billing/usage`
+  (`core.billing.manage`, Owner-এর কাছে)। নতুন error: `plan_feature_missing` 403, `plan_limit_reached` 403,
+  `workspace_read_only` 423। Migration 0094–0095।
+- **খোলা প্রশ্ন:** ধাপ ২১c-এর একটা bug (`GET /report-schedules` 500 দেয় যখন কোনো schedule-এর branch filter uuid নয়);
+  flag বন্ধ থাকলে draft-এর approval card এখনো level দেখায় (২৪c); POS-এ flag বন্ধ থাকলে device-কে shift শুরু থেকে
+  থামানো ২৪c-তে; টিম ৳০ plan publish না করলে ট্রায়াল শেষে grace তারপর read only।
+
+Guide: [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
 
 ---
 

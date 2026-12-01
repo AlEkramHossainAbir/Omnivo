@@ -44,6 +44,13 @@ import {
   type TestRedis,
   type TestStorage,
 } from '../testing/containers.js';
+import {
+  entitlementsOf,
+  makeTestPlan,
+  type PlanState,
+  readOnlyState,
+  setPlan,
+} from '../testing/billing.js';
 import { bearer, logIn, type SignedIn, signUp } from '../testing/http.js';
 import { lastMailTo } from '../testing/mailpit.js';
 import { joinWithoutRoles } from '../testing/workspace.js';
@@ -904,5 +911,73 @@ describe('Running the schedules', { timeout: 40_000 }, () => {
     );
     expect(await mailsTo(owner)).toBe(before);
     expect(await exportsOf(owner)).toHaveLength(files);
+  });
+});
+
+// Step 24a: a plan without scheduled reports, or a read-only workspace. The sweep hands nothing
+// over, but moves the next run on, so a workspace that pays again gets its next email on time and
+// not a pile of the ones it missed. The schedule itself is not touched: it was not paused by a
+// person, and it sends again by itself once the flag is back. Last in the file: it changes the
+// plan, then puts the trial back
+describe('a plan without scheduled reports', () => {
+  it('hands nothing over, moves the next run on and keeps the last one', async () => {
+    const sweep = worker.get(ReportScheduleSweep);
+    const early = await schedule(trialBalance({ frequency: 'daily', hour: 7 }, [owner.userId]));
+    const handedOver = () =>
+      superuserSql(async (sql) => {
+        const [row] = await sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM outbox_events
+          WHERE type = 'report.schedule_due' AND payload ->> 'scheduleId' = ${early.id}`;
+        return row?.n ?? -1;
+      });
+    // Read from the table, not the list route: "gives up on filters it cannot read" above left a
+    // schedule whose filters the list cannot show
+    const row = () =>
+      superuserSql(async (sql) => {
+        const [found] = await sql<
+          { status: string; next_run_at: Date | null; last_run_at: Date | null }[]
+        >`SELECT status, next_run_at, last_run_at FROM report_schedules WHERE id = ${early.id}`;
+        if (!found) throw new Error('the schedule is gone');
+        return found;
+      });
+    const plan = await superuserSql((sql) => makeTestPlan(sql));
+    // Each state, and how it refuses a new schedule: the flag closes starting one, read only closes
+    // every write. The schedules already there stay either way
+    const states: [state: PlanState, status: number, code: string][] = [
+      [
+        { kind: 'paid', plan, entitlements: entitlementsOf({ flags: ['feature.purchase'] }) },
+        403,
+        'plan_feature_missing',
+      ],
+      [readOnlyState(plan), 423, 'workspace_read_only'],
+    ];
+    try {
+      for (const [state, status, code] of states) {
+        await superuserSql((sql) => setPlan(app, sql, tenantId, state));
+        const before = await row();
+        if (before.next_run_at === null) throw new Error('no next run');
+        // A minute after it was due. Nothing else of this workspace is due by then: the earliest
+        // other schedule runs at 08:00
+        const now = new Date(before.next_run_at.getTime() + 60_000);
+        expect(await sweep.run(now)).toBe(0);
+        expect(await row()).toEqual({
+          status: 'active',
+          next_run_at: nextReportScheduleRun(early.when, TIME_ZONE, now),
+          last_run_at: null,
+        });
+        expect(await handedOver()).toBe(0);
+
+        const refused = await send(
+          'POST',
+          '/report-schedules',
+          trialBalance({ frequency: 'daily', hour: 6 }, [owner.userId]),
+        );
+        expect(refused.statusCode, refused.body).toBe(status);
+        expect(problemOf(refused).code).toBe(code);
+      }
+    } finally {
+      await superuserSql((sql) => setPlan(app, sql, tenantId, { kind: 'trial', endsInDays: 14 }));
+      expect((await send('DELETE', `/report-schedules/${early.id}`)).statusCode).toBe(204);
+    }
   });
 });

@@ -53,6 +53,9 @@ export const PENDING_ORDER_SWEEP = 'storefront-orders.sweep';
 // Step 28a: every 15 minutes, ask the couriers about the parcels on their way (decision 9)
 export const SHIPMENT_POLL = 'storefront-shipments.poll';
 
+// Step 24a: every hour, move the trials that ended to the Free plan (decision 7)
+export const FREE_PLAN_SWEEP = 'subscriptions.free-plan-sweep';
+
 // What a job carries: the outbox row minus its bookkeeping. The job name is the event type.
 // Redis is data from outside this process, so the worker checks this shape before using it.
 export const eventJobDataSchema = z.object({
@@ -167,6 +170,16 @@ export class Queues implements OnApplicationShutdown {
       'storefront-shipments-poll',
       { every: POLL_MS },
       { name: SHIPMENT_POLL },
+    );
+  }
+
+  // Step 24a: the same, for the trial-to-Free sweep. Hourly is enough: the status follows the
+  // dates without it, so a trial that ended at 10:01 is in its grace until the sweep moves it
+  async scheduleFreePlanSweep(): Promise<void> {
+    await this.queues.jobs.upsertJobScheduler(
+      'subscriptions-free-plan-sweep',
+      { every: HOUR_MS },
+      { name: FREE_PLAN_SWEEP },
     );
   }
 

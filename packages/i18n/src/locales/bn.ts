@@ -6804,6 +6804,8 @@ export const bn: Messages = {
       branch: { manage: 'ব্রাঞ্চ যোগ, বদল আর আর্কাইভ' },
       audit: { read: 'অডিট লগ দেখা' },
       report: { schedule: 'রিপোর্ট নিয়মিত ইমেইলে পাঠানো' },
+      // Step 24
+      billing: { manage: 'Plan-এর ব্যবহার দেখা, plan-এর টাকা দেওয়া আর plan বদলানো' },
     },
     accounting: {
       account: { manage: 'অ্যাকাউন্ট যোগ, বদল, আর্কাইভ আর মোছা' },
@@ -8668,6 +8670,14 @@ export const bn: Messages = {
     staff_self: 'নিজের staff অ্যাকাউন্ট এখান থেকে বদলানো যায় না। আরেকজন super admin-কে বলুন।',
     staff_last_super_admin: 'টিমে অন্তত একজন super admin লাগবে। আগে আরেকজনকে super admin করুন।',
     staff_not_found: 'এই মানুষটা আর Omnivo টিমে নেই। তালিকা রিলোড করুন।',
+    // Step 24
+    plan_feature_missing:
+      'আপনার plan-এ এটা নেই। ওয়ার্কস্পেসের মালিক Plan and billing থেকে বড় plan নিতে পারেন।',
+    plan_limit_reached:
+      'আপনার plan-এ এর {{limit}}টা পর্যন্ত চলে। একটা আর্কাইভ করুন, বা ওয়ার্কস্পেসের মালিককে বড় plan নিতে বলুন।',
+    workspace_read_only:
+      'Plan শেষ হয়ে গেছে, তাই এই ওয়ার্কস্পেস এখন শুধু পড়া যায়। পড়া আর export চলবে। মালিক Plan and billing থেকে টাকা দিলে আবার খুলবে।',
+    shop_not_taking_orders: 'এই শপ এখন অর্ডার নিচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
   },
   ui: {
     dataTable: {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { problemSchema } from './errors.js';
+import { planFeatureOf, runsWhenReadOnly } from './gating.js';
 import type { RouteDef } from './http.js';
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
@@ -50,6 +51,11 @@ const SECURITY: Readonly<Record<RouteDef['auth'], Record<string, []>[]>> = {
 };
 
 function operation(tag: string, name: string, route: RouteDef) {
+  // Step 24 (gating.ts): the plan flag the route needs, and whether a write still runs while the
+  // workspace is read only. Extensions only: the description keeps the permission's one sentence
+  const feature = planFeatureOf(route);
+  const readOnlyWrite =
+    route.auth === 'bearer' && route.method !== 'GET' && runsWhenReadOnly(route);
   return {
     operationId: `${tag}.${name}`,
     tags: [tag],
@@ -71,6 +77,8 @@ function operation(tag: string, name: string, route: RouteDef) {
     // Step 23b: null = any member of the team (http.ts). Said in words, with no extension: a tool
     // that reads x-staff-permission must not take a missing one for "nobody may"
     ...(route.staffPermission === null && { description: 'Any member of the Omnivo team.' }),
+    ...(feature !== undefined && { 'x-plan-feature': feature }),
+    ...(readOnlyWrite && { 'x-runs-when-read-only': true }),
     parameters: [...parameters(route.params, 'path'), ...parameters(route.query, 'query')],
     ...(route.body && {
       requestBody: {

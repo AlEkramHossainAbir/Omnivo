@@ -39,6 +39,8 @@ const REFUSALS = {
   shop_payment_no_order: [404, 'No online order waits for its payment in this browser.'],
   shop_payment_tries_used: [422, 'This order has used all its tries.'],
   shop_payment_settled: [409, 'The order is paid, or it is cash on delivery now.'],
+  // Step 24a: the API's answer while the shop's workspace takes no new orders
+  shop_not_taking_orders: [422, 'The shop is not taking orders now.'],
 } as const satisfies Record<ShopRefusalCode, readonly [ProblemStatus, string]>;
 
 // Step 27d: exported for the payment routes (server/payments.ts), which answer the same way

@@ -911,6 +911,14 @@ export const ERROR_CODES = [
   'staff_self',
   'staff_last_super_admin',
   'staff_not_found',
+  // Step 24 (gating.ts). The plan has no such flag on (403, params.feature); a limit is used up
+  // (403, params.limit and params.key); the workspace's plan and its grace ended (423)
+  'plan_feature_missing',
+  'plan_limit_reached',
+  'workspace_read_only',
+  // Step 24a.3: the shop's checkout, while the workspace is read only or its plan has no online
+  // shop (422; the shop's own routes know only their few statuses). Browsing still works
+  'shop_not_taking_orders',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

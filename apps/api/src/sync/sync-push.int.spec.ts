@@ -45,7 +45,9 @@ import {
   type TestPostgres,
   type TestRedis,
 } from '../testing/containers.js';
+import { everythingWith, makeTestPlan, readOnlyState, setPlan } from '../testing/billing.js';
 import { bearer, logIn, type SignedIn, signUp } from '../testing/http.js';
+import { tenantIdOf } from '../testing/storefront.js';
 import { joinWithoutRoles } from '../testing/workspace.js';
 import { SyncLogCleanup } from './sync-log-cleanup.js';
 
@@ -946,5 +948,34 @@ describe('the answers kept', () => {
     // A device that kept a command this long is past the pull's 30 days too, so it starts over
     // with a full pull; if it still sent it, the customer is not made twice
     expect(refusal((await push([old]))[0])).toEqual({ code: 'sync_id_taken' });
+  });
+});
+
+// Step 24a: a workspace whose plan and grace days ended. The device's work waits (decision 8):
+// its refusal is not kept, so Retry on the Sync page sends the same command again once the owner
+// has paid, with no new id. Last in the file: it changes the plan, then puts the trial back
+describe('a read-only workspace', () => {
+  it('keeps a customer made offline waiting, stores no answer, and takes it once paid', async () => {
+    const tenantId = await tenantIdOf(sql, 'meghna-distributors');
+    const plan = await makeTestPlan(sql);
+    // Taken while the workspace was open
+    const before = newCustomer('Kushtia Drug House');
+    accepted((await push([before]))[0]);
+    await setPlan(app, sql, tenantId, readOnlyState(plan));
+    try {
+      const command = newCustomer('Padma Medicine Corner');
+      const [refused, kept] = await push([command, before]);
+      expect(refusal(refused)).toEqual({ code: 'workspace_read_only' });
+      expect(await answerRow(command.id)).toBeNull();
+      expect((await send('GET', `/customers/${command.customerId}`)).statusCode).toBe(404);
+      // A command taken before the workspace closed still gets its true answer
+      accepted(kept);
+
+      await setPlan(app, sql, tenantId, { kind: 'paid', plan, entitlements: everythingWith() });
+      accepted((await push([command]))[0]);
+      expect(await answerRow(command.id)).toMatchObject({ status: 'accepted' });
+    } finally {
+      await setPlan(app, sql, tenantId, { kind: 'trial', endsInDays: 14 });
+    }
   });
 });

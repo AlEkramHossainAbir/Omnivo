@@ -7423,6 +7423,8 @@ export const en = {
       branch: { manage: 'Add, edit and archive branches' },
       audit: { read: 'See the audit log' },
       report: { schedule: 'Email reports on a schedule' },
+      // Step 24
+      billing: { manage: 'See the plan’s usage, and pay for and change the plan' },
     },
     accounting: {
       account: { manage: 'Add, change, archive and delete accounts' },
@@ -9372,6 +9374,16 @@ export const en = {
     staff_self: 'You can’t change your own staff account here. Ask another super admin.',
     staff_last_super_admin: 'The team needs at least one super admin. Make someone else one first.',
     staff_not_found: 'This person is not on the Omnivo team any more. Reload the list.',
+    // Step 24. params.feature = the flag's key; the app names it with billing.features.<key>
+    plan_feature_missing:
+      'Your plan does not include this. The workspace owner can choose a bigger plan on Plan and billing.',
+    // params.limit = the plan's number, params.key = the limit's key
+    plan_limit_reached:
+      'Your plan allows {{limit}} of these. Archive one, or ask the workspace owner for a bigger plan.',
+    workspace_read_only:
+      'This workspace is read only because its plan has ended. You can still read and export. The owner can pay on Plan and billing to open it again.',
+    // The shopper reads this, not the owner: it says nothing about plans or payments
+    shop_not_taking_orders: 'This shop is not taking orders right now. Please try again later.',
   } satisfies Record<ErrorCode, string>,
   ui: {
     dataTable: {
