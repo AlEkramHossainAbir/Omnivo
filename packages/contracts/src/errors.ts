@@ -919,6 +919,31 @@ export const ERROR_CODES = [
   // Step 24a.3: the shop's checkout, while the workspace is read only or its plan has no online
   // shop (422; the shop's own routes know only their few statuses). Browsing still works
   'shop_not_taking_orders',
+  // Step 24b: paying for the plan. The server has no BILLING_STORE_* (503); the plan, an add-on or
+  // its price for that interval is not in the newest release, or is "contact sales" (422); an
+  // add-on on a ৳0 plan, which never ends, so its add-on would have no end either (422)
+  'billing_payments_off',
+  'billing_plan_unavailable',
+  'billing_addons_free_plan',
+  // The same add-on twice in the list (a field error)
+  'billing_addon_twice',
+  // A paid period already waits to start (409, B3); the choice is what the workspace has (409);
+  // the total changed since the quote (409): the page asks for a new quote and shows it
+  'billing_period_ahead',
+  'billing_nothing_to_buy',
+  'billing_quote_changed',
+  // The platform's coupons (BILLING_COUPON_PROBLEMS): the code's shape, no such code (or archived),
+  // before its first day or after its last, every use taken, not for this plan, the workspace had
+  // its first payment or its months already, an add-on top-up
+  'billing_coupon_format',
+  'billing_coupon_unknown',
+  'billing_coupon_not_active',
+  'billing_coupon_used_up',
+  'billing_coupon_not_for_plan',
+  'billing_coupon_used_before',
+  'billing_coupon_not_for_addons',
+  // A form body on a route that takes JSON, or the other way round (415, http.ts bodyType)
+  'unsupported_media_type',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

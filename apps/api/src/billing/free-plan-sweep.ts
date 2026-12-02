@@ -6,7 +6,7 @@ import {
   planSnapshotSchema,
 } from '@omnivo/contracts';
 import { planReleases, tenantSubscriptions } from '@omnivo/db';
-import { and, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 
 import { PlatformDb } from '../platform/platform-db.js';
 import { EntitlementService } from './entitlement.service.js';
@@ -100,6 +100,11 @@ export class FreePlanSweep {
           and(
             eq(tenantSubscriptions.periodKind, 'trial'),
             lte(tenantSubscriptions.accessEndsAt, now),
+            // Step 24b: a trial whose plan was bought (B1) waits for that payment, which the
+            // billing sweep starts. A free plan may not keep a waiting payment
+            // (tenant_subscriptions_paid_check), so moving it here would fail this whole UPDATE,
+            // every workspace's with it
+            isNull(tenantSubscriptions.nextPaymentId),
           ),
         )
         .returning({ tenantId: tenantSubscriptions.tenantId });

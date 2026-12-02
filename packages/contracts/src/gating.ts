@@ -1,5 +1,6 @@
 import { approvalRuleRoutes } from './approvals.js';
 import { authRoutes } from './auth.js';
+import { billingPaymentRoutes } from './billing-payments.js';
 import { deviceRoutes } from './devices.js';
 import { documentOutputRoutes } from './document-output.js';
 import type { RouteDef } from './http.js';
@@ -84,7 +85,9 @@ export const PLAN_GATED_ROUTES = {
 // - taking a person or a device out: the owner of a closed workspace must still be able to stop
 //   someone who left, or a lost phone, from reading the books
 // - the sync push: it decides per command (the POS's commands are always taken, the rest wait)
-// - 24b adds the routes that pay, so a read-only workspace can open itself again
+// - paying (24b): the quote, the checkout and asking about a payment again, so a read-only
+//   workspace can open itself again. The gateway's return and notice are 'public' routes, which
+//   the guard never closes
 export const READ_ONLY_ALLOWED_ROUTES: readonly RouteDef[] = [
   authRoutes.switchTenant,
   meRoutes.updatePreferences,
@@ -98,6 +101,9 @@ export const READ_ONLY_ALLOWED_ROUTES: readonly RouteDef[] = [
   deviceRoutes.revoke,
   syncRoutes.registerDevice,
   syncRoutes.push,
+  billingPaymentRoutes.quote,
+  billingPaymentRoutes.checkout,
+  billingPaymentRoutes.check,
 ];
 
 // The flag a route needs, by the route object the API's @Endpoint holds

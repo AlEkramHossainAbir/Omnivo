@@ -6,6 +6,7 @@ export * from './attachments.js';
 export * from './audit.js';
 export * from './auth.js';
 export * from './billing.js';
+export * from './billing-payments.js';
 export * from './bills.js';
 export * from './branches.js';
 export * from './credit-notes.js';

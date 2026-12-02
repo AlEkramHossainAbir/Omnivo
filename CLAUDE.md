@@ -223,7 +223,35 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
     writes the row clears it. Limits, approvals and the worker read it in their own transaction
     (`readWorkspacePlan()`). The hourly `subscriptions.free-plan-sweep` job moves ended trials to the newest release's
     ৳0 plan (if it has one). Routes: `GET /billing/plan` (any member) and `GET /billing/usage` (`core.billing.manage`).
-    Paying is 24b, the app's screens 24c, the console's Workspaces page and the reminder emails 24d.
+  - **Paying (since 2026-12-02, step 24b):** prepaid months or years on Omnivo's own SSLCommerz store, never a shop's:
+    `BILLING_STORE_ID`, `BILLING_STORE_PASSWORD` and `BILLING_STORE_MODE` (`sandbox | live`) for the API and the
+    worker, all three or none (two of three stop both at start; none = the pay routes answer 503
+    `billing_payments_off` and the rest works). Routes (`core.billing.manage`, all in `READ_ONLY_ALLOWED_ROUTES`):
+    `POST /billing/quote`, `POST /billing/checkout` (sends the quote's `total`; a different fresh total is 409
+    `billing_quote_changed`), `GET /billing/payments`, `GET /billing/payments/:paymentId` and `POST …/check`. The
+    gateway's return and notice are public form routes under `/public/v1/billing/sslcommerz/` (`bodyType: 'form'`; a
+    form on a JSON route, or JSON on a form route, is 415 `unsupported_media_type`); the return answers 303 to the
+    app's `/billing?payment=<id>`. The API never believes the browser: the settle (`billing-settle.ts`) asks the
+    gateway, locks the payment `FOR UPDATE` and applies it in the same tenant transaction, switching to
+    `omnivo_platform` only for the platform's rows (`asPlatform()` / `asApp()`); the member's payment goes to the
+    workspace's own `audit()` (`subscription_payment.started`, `.paid`). The rules are pure functions in
+    `packages/contracts/src/billing-payments.ts` (not `billing.ts`: the first load): a bigger plan (a higher monthly
+    price, or month → year) starts now with the unused days as money off; a smaller plan or fewer add-ons wait for the
+    paid days to end; only one paid period may wait (409 `billing_period_ahead`), and once paid it moves the end dates
+    at once while the plan changes at its start; paying in a trial starts at the trial's end; add-ons end with the
+    plan, and more of them mid-period cost the share of the days left; a total the credit leaves between ৳0.01 and
+    ৳9.99 is charged ৳10, and ৳0 needs no gateway. The platform's coupons (`plan_coupons`, platform only) count a use
+    when it is paid. Tables: `subscription_payments` (RLS, `omnivo_app` SELECT only; a trigger keeps it from being
+    deleted, lets the status only move forward and fixes a paid row), `tenant_subscription_items` (the add-ons) and
+    `subscription_receipt_counters`; migrations 0096–0097. `subscriptions.billing-sweep` (every 5 minutes) starts the
+    due waiting periods and asks the gateway about tries started over 30 minutes ago, then expires them. Code that
+    starts a period clears the cached plan after its commit. A paid payment gets a receipt number with no gap per
+    fiscal year (`OMN-2026-27-00001`); the worker draws its PDF once (step 16's layout, in the payer's language) and
+    emails it to the payer and every owner (outbox `billing.payment_paid`, then `billing.receipt_email`). No refunds
+    (Finance puts a wrong payment right, 24d). Still open: `OMNIVO_SELLER` (`apps/api/src/billing/receipt-seller.ts`)
+    has placeholders, and no payment has run on the real SSLCommerz sandbox (everything ran on the fake gateway).
+    Guide: [docs/step-24b-payments.en.md](docs/step-24b-payments.en.md). The app's screens are 24c, the console's
+    Workspaces, Payments and Coupons pages and the reminder emails 24d.
 - **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
   then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
   plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a

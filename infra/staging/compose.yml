@@ -51,6 +51,16 @@ x-storefront-env: &storefront-env
   # Seals the tenants' SSLCommerz passwords and courier keys: 32 bytes in base64
   CREDENTIALS_KEY: ${CREDENTIALS_KEY:?set CREDENTIALS_KEY in .env}
 
+# Step 24b: Omnivo's own SSLCommerz store, where the workspaces pay for their plan. The API opens
+# its pages; the worker asks it about the tries nobody came back from. Optional: a stack whose .env
+# has none of the three takes no payments (the pay routes answer billing_payments_off), and two of
+# the three stop both processes at start with the missing name. Real passwords only in .env
+x-billing-env: &billing-env
+  BILLING_STORE_ID: ${BILLING_STORE_ID:-}
+  BILLING_STORE_PASSWORD: ${BILLING_STORE_PASSWORD:-}
+  # sandbox (the demo) or live (production, once Omnivo has its live store)
+  BILLING_STORE_MODE: ${BILLING_STORE_MODE:-}
+
 services:
   db:
     image: postgres:17-alpine
@@ -173,7 +183,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       REDIS_URL: redis://cache:6379
@@ -208,7 +218,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       WORKER_DATABASE_URL: postgres://omnivo_worker:${WORKER_DB_PASSWORD}@db:5432/omnivo

@@ -44,9 +44,32 @@ const METHOD = {
 
 const PARTS = ['params', 'query', 'body'] as const;
 
+const FORM_TYPE = 'application/x-www-form-urlencoded';
+
+// Step 24b (decision 39): the body must come the way the contract says. Nest's Fastify adapter
+// reads a form (application/x-www-form-urlencoded) on every route, next to JSON, and a browser may
+// post a form to any address from any site without asking first (no CORS preflight for a form).
+// Until 24b nothing checked which of the two came: a form on another site could post to a JSON
+// route, and the schema would read its fields. Refusing a form on every JSON route shuts that
+// door; refusing JSON on a form route keeps the gateway's routes to the one shape they read. A
+// request with no Content-Type has no body: the body's schema says what is missing (400)
+function assertBodyType(route: RouteDef, request: FastifyRequest): void {
+  const header = request.headers['content-type'];
+  if (header === undefined) return;
+  const isForm = header.split(';')[0]?.trim().toLowerCase() === FORM_TYPE;
+  if (isForm !== (route.bodyType === 'form')) {
+    throw new AppError(
+      415,
+      'unsupported_media_type',
+      route.bodyType === 'form' ? 'Send this route a form.' : 'Send this route JSON.',
+    );
+  }
+}
+
 // request-এর params/query/body চুক্তির schema দিয়ে parse। সব অংশের ভুল একসাথে জমিয়ে একটাই
 // 400 — ফর্মে প্রথম ভুল ঠিক করে আবার জমা দিয়ে পরেরটা জানার দরকার পড়ে না
 function parseInput(route: RouteDef, request: FastifyRequest): Record<string, unknown> {
+  if (route.body) assertBodyType(route, request);
   const input: Record<string, unknown> = {};
   const fieldErrors: Record<string, ErrorCode[]> = {};
   for (const part of PARTS) {

@@ -2,6 +2,9 @@ import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '
 import { createDb, type Db } from '@omnivo/db';
 import { Redis } from 'ioredis';
 
+import { BillingSweep } from '../billing/billing-sweep.js';
+import { BillingReceiptEmailHandler } from '../billing/receipt-email.handler.js';
+import { BillingReceiptFileHandler } from '../billing/receipt-file.handler.js';
 import { EntitlementService } from '../billing/entitlement.service.js';
 import { FreePlanSweep } from '../billing/free-plan-sweep.js';
 import { createWithTenant } from '../common/tenant/with-tenant.js';
@@ -221,6 +224,13 @@ export class WorkerModule implements OnApplicationShutdown {
         PlatformDb,
         EntitlementService,
         FreePlanSweep,
+        // Step 24b: the billing sweep (B8, decision 52). It reads across every workspace as
+        // omnivo_platform (PlatformDb) and writes each one in its own tenant transaction
+        BillingSweep,
+        // Step 24b: a paid payment's receipt, drawn and kept (jobs queue), then emailed (email
+        // queue). Both use the storage and the mail service the documents' jobs already have
+        BillingReceiptFileHandler,
+        BillingReceiptEmailHandler,
       ],
     };
   }

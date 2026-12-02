@@ -167,35 +167,43 @@ describe('tenant_subscriptions', () => {
         'tenant_subscriptions_dates_check',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}'`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}'`,
         CHECK,
         'tenant_subscriptions_plan_copy_check',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
         CHECK,
         'tenant_subscriptions_period_check',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_price_id = '${ADDON_PRICE}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_price_id = '${ADDON_PRICE}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
         FOREIGN_KEY,
         'tenant_subscriptions_plan_price_fk',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${ADDON}', plan_price_id = '${ADDON_PRICE}', plan_code = 'extra_users', plan_name_en = 'Extra users', release_number = 1`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${ADDON}', plan_price_id = '${ADDON_PRICE}', plan_code = 'extra_users', plan_name_en = 'Extra users', release_number = 1`,
         CHECK,
         'tenant_subscriptions_plan_kind',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}', plan_code = 'starter', plan_name_en = 'Growth', release_number = 1`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}', plan_code = 'starter', plan_name_en = 'Growth', release_number = 1`,
         CHECK,
         'tenant_subscriptions_plan_kind',
       ],
       [
-        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 9`,
+        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 9`,
         FOREIGN_KEY,
         'tenant_subscriptions_release_fk',
       ],
+      // 24b.2: a paid period comes with its interval and monthly rank, and a trial has neither.
+      // Every 'paid' case above sets both, so it still fails on its own rule
+      [
+        `period_kind = 'paid', plan_product_id = '${PRODUCT}', plan_price_id = '${PRICE}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
+        CHECK,
+        'tenant_subscriptions_paid_check',
+      ],
+      [`interval = 'month'`, CHECK, 'tenant_subscriptions_paid_check'],
     ];
     for (const [set, code, constraint] of cases) {
       // The SET lists are this file's own constants, never a value from outside the test
@@ -212,7 +220,8 @@ describe('tenant_subscriptions', () => {
           UPDATE tenant_subscriptions
           SET period_kind = 'paid', plan_product_id = ${PRODUCT}, plan_price_id = ${PRICE},
               plan_code = 'growth', plan_name_en = 'Growth', release_number = 1,
-              entitlements = '[{"key":"limit.users","limit":5}]'
+              entitlements = '[{"key":"limit.users","limit":5}]', interval = 'month',
+              plan_rank = 2500
           WHERE tenant_id = ${B}`,
         { role: 'omnivo_platform' },
       ),

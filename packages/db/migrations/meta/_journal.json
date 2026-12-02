@@ -673,6 +673,20 @@
       "when": 1796103165003,
       "tag": "0095_subscriptions-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796182613288,
+      "tag": "0096_subscription-payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796182622698,
+      "tag": "0097_subscription-payments-rules",
+      "breakpoints": true
     }
   ]
 }

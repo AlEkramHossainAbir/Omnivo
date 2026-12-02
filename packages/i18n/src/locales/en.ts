@@ -7612,6 +7612,7 @@ export const en = {
       storefront_payment_gateway: 'Shop payment gateway',
       courier_account: 'Shop couriers',
       storefront_payout: 'Courier payouts',
+      subscription_payment: 'Plan payments',
     },
     columns: {
       when: 'When',
@@ -8019,6 +8020,11 @@ export const en = {
       storefront_payout: {
         created: 'Recorded a courier’s payout',
         voided: 'Voided a courier’s payout',
+      },
+      // Step 24b
+      subscription_payment: {
+        started: 'Started a payment for the plan',
+        paid: 'Paid for the plan',
       },
     },
     // changes-এর ঘরের নাম → লেখা। তালিকায় না থাকলে কাঁচা নামই দেখায় (নতুন সার্ভারের নতুন ঘর)
@@ -9384,6 +9390,26 @@ export const en = {
       'This workspace is read only because its plan has ended. You can still read and export. The owner can pay on Plan and billing to open it again.',
     // The shopper reads this, not the owner: it says nothing about plans or payments
     shop_not_taking_orders: 'This shop is not taking orders right now. Please try again later.',
+    // Step 24b: paying for the plan
+    billing_payments_off:
+      'Paying online is not set up on this server yet. Ask whoever runs the server, or pay by bank transfer.',
+    billing_plan_unavailable:
+      'This plan or add-on can’t be bought now. Reload the page to see the plans on sale today.',
+    billing_addons_free_plan: 'Add-ons come with a paid plan. Choose a paid plan first.',
+    billing_addon_twice: 'This add-on is in the list twice. Change its number instead.',
+    billing_period_ahead:
+      'A paid period already waits to start. You can buy the next one after it begins.',
+    billing_nothing_to_buy: 'You have this plan already. Choose another plan or add-on.',
+    billing_quote_changed:
+      'The price changed while you were deciding. Check the new total, then pay.',
+    billing_coupon_format: 'A coupon code has 3 to 20 letters, digits or hyphens.',
+    billing_coupon_unknown: 'No coupon has this code. Check its spelling.',
+    billing_coupon_not_active: 'This coupon can’t be used today.',
+    billing_coupon_used_up: 'This coupon has been used as many times as it allows.',
+    billing_coupon_not_for_plan: 'This coupon is not for this plan.',
+    billing_coupon_used_before: 'Your workspace has already used what this coupon gives.',
+    billing_coupon_not_for_addons: 'Coupons take money off a plan, not off add-ons bought later.',
+    unsupported_media_type: 'This address takes another kind of request.',
   } satisfies Record<ErrorCode, string>,
   ui: {
     dataTable: {

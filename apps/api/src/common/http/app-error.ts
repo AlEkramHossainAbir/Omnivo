@@ -4,8 +4,9 @@ import type { ErrorCode } from '@omnivo/contracts';
 // Step 23b: 503 = a part of the API this server is not set up for (admin_console_off): nothing is
 // wrong with the request, and it works once the server's .env has what it needs. Step 24a: 423 =
 // the workspace is read only (workspace_read_only): its plan and grace days ended. Not 403, so a
-// client can tell "closed" from "not allowed" by the status alone
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 423 | 429 | 503;
+// client can tell "closed" from "not allowed" by the status alone. Step 24b: 415 = the body came
+// as a form to a route that takes JSON, or the other way round (unsupported_media_type)
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 415 | 422 | 423 | 429 | 503;
 
 export interface AppErrorOptions {
   // অনুবাদের ভেতরে বসানোর মান: "You need the {{permissions}} permission"

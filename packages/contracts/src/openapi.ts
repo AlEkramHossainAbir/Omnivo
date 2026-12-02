@@ -83,20 +83,34 @@ function operation(tag: string, name: string, route: RouteDef) {
     ...(route.body && {
       requestBody: {
         required: true,
-        content: { 'application/json': { schema: jsonSchema(route.body, 'input') } },
+        // Step 24b: a payment gateway's post is a form, not JSON (http.ts bodyType)
+        content: {
+          [route.bodyType === 'form' ? 'application/x-www-form-urlencoded' : 'application/json']: {
+            schema: jsonSchema(route.body, 'input'),
+          },
+        },
       },
     }),
     responses: {
-      [String(route.status)]:
-        route.status === 204
-          ? { description: 'No content' }
-          : {
-              description: 'Success',
-              content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
-            },
+      [String(route.status)]: successResponse(route),
       // প্রতিটা error একই আকারে — তাই প্রতি status আলাদা করে না লিখে একটা default
       default: { $ref: '#/components/responses/Problem' },
     },
+  };
+}
+
+// The answer a route gives when it works. A 303 has no body: the browser follows Location
+function successResponse(route: RouteDef) {
+  if (route.status === 204) return { description: 'No content' };
+  if (route.status === 303) {
+    return {
+      description: 'See other: the browser goes on to Location',
+      headers: { Location: { schema: { type: 'string', format: 'uri' } } },
+    };
+  }
+  return {
+    description: 'Success',
+    content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
   };
 }
 

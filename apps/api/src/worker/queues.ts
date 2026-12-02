@@ -38,6 +38,10 @@ const QUEUE_OF = {
   'storefront.order_confirmed': 'jobs',
   'storefront.payment_paid': 'jobs',
   'storefront.shipment_requested': 'couriers',
+  // Step 24b: the receipt's PDF on the jobs queue, its email on the email queue, so a mail server
+  // that is down never holds back the download on the Plan and billing page
+  'billing.payment_paid': 'jobs',
+  'billing.receipt_email': 'email',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.
@@ -55,6 +59,10 @@ export const SHIPMENT_POLL = 'storefront-shipments.poll';
 
 // Step 24a: every hour, move the trials that ended to the Free plan (decision 7)
 export const FREE_PLAN_SWEEP = 'subscriptions.free-plan-sweep';
+
+// Step 24b: every 5 minutes, start the paid periods whose day came and ask about the payment
+// tries nobody came back from (B8)
+export const BILLING_SWEEP = 'subscriptions.billing-sweep';
 
 // What a job carries: the outbox row minus its bookkeeping. The job name is the event type.
 // Redis is data from outside this process, so the worker checks this shape before using it.
@@ -180,6 +188,18 @@ export class Queues implements OnApplicationShutdown {
       'subscriptions-free-plan-sweep',
       { every: HOUR_MS },
       { name: FREE_PLAN_SWEEP },
+    );
+  }
+
+  // Step 24b: the same, for the billing sweep. Every 5 minutes, like the shop's pending orders: a
+  // paid period starts at most that long after its day (its access was extended when it was paid,
+  // decision 52, so nobody sees grace meanwhile), and a try is expired 30 to 35 minutes after it
+  // was made
+  async scheduleBillingSweep(): Promise<void> {
+    await this.queues.jobs.upsertJobScheduler(
+      'subscriptions-billing-sweep',
+      { every: SWEEP_MS },
+      { name: BILLING_SWEEP },
     );
   }
 

@@ -24,11 +24,15 @@ const FAKE_FEE_PERCENT = '2.5';
 // write would pay for anything.
 export class FakeGateway implements PaymentGateway {
   // On the shop's own address: the return path's origin is the shop's, so the page opens where
-  // the shopper already is, in dev on http://<shop>.localhost:4321
+  // the shopper already is, in dev on http://<shop>.localhost:4321. Step 24b: a subscription
+  // payment names its own page, in the app (fakePageUrl)
   openPage(account: GatewayAccount, request: PaymentPageRequest): Promise<PaymentPage> {
     const problem = fakeProblem(account);
     if (problem !== null) return Promise.resolve({ ok: false, problem });
-    const url = new URL(SHOP_FAKE_GATEWAY_PATH, request.returnUrl);
+    const url =
+      request.fakePageUrl === undefined
+        ? new URL(SHOP_FAKE_GATEWAY_PATH, request.returnUrl)
+        : new URL(request.fakePageUrl);
     url.search = new URLSearchParams({ tranId: request.tranId, amount: request.amount }).toString();
     return Promise.resolve({ ok: true, url: url.toString() });
   }

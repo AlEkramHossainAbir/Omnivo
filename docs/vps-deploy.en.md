@@ -602,6 +602,37 @@ A shopper sees a workspace's shop only after the workspace opens it (Storefront 
 its address shows "No shop has this address". That is also the quickest check that DNS, the tunnel,
 Caddy, the shop and the API are all connected.
 
+## Plan payments (Omnivo's own store)
+
+Since step 24b a workspace pays for its plan on Omnivo's own SSLCommerz store. This is not a
+workspace's shop store: those are typed in the app and sealed with `CREDENTIALS_KEY`. Omnivo's store
+is three names in `.env`, read by the API and the worker (the `x-billing-env` anchor in
+`compose.yml`):
+
+| Name | Production | Demo |
+| --- | --- | --- |
+| `BILLING_STORE_ID` | Omnivo's live store ID | the sandbox store ID |
+| `BILLING_STORE_PASSWORD` | the live store password | the sandbox store password |
+| `BILLING_STORE_MODE` | `live` | `sandbox` |
+
+- **All three or none.** With none, nothing breaks: the pay routes answer `503
+  billing_payments_off`, and the rest of the app works. With only one or two, the API and the worker
+  stop at start and name the missing one, so a deploy fails its health check. That is on purpose.
+- **Today (no SSLCommerz account yet):** leave all three out of both `.env` files. Nobody can pay
+  yet. When the team gets a sandbox store, put it in the demo's `.env` first, pay one plan there, and
+  check that the receipt email arrives in the demo's Mailpit. Only then put the live store into
+  production's `.env`.
+- **Before the first live payment,** fill in Omnivo's name, address and phone in
+  `apps/api/src/billing/receipt-seller.ts` (`OMNIVO_SELLER`). A receipt keeps what it was drawn with.
+- **The gateway's addresses.** SSLCommerz posts back to the API's own host:
+  `https://api.omnivosoft.com/public/v1/billing/sslcommerz/return` and `…/notice` (demo:
+  `demo-api.omnivosoft.com`). The API sends these addresses with every payment, so nothing has to be
+  typed in the SSLCommerz panel. The return then sends the browser to the app's `/billing` page.
+- **Keep the password in the password manager.** Changing it later only needs a new `.env` and
+  `docker compose up -d api worker`; nothing is sealed with it.
+- **Migrations:** 24b adds 0096–0097 (the payments, add-ons, coupons and receipt counter). They work
+  with the old code too, and run at the deploy like every other migration.
+
 ## Mailpit
 
 No email leaves the server, on either stack. Every email (welcome, invitations, password resets)

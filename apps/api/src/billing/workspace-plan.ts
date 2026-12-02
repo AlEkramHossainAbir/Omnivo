@@ -9,8 +9,8 @@ import {
   type WorkspaceEntitlements,
   type WorkspacePlan,
 } from '@omnivo/contracts';
-import { tenantSubscriptions } from '@omnivo/db';
-import { eq } from 'drizzle-orm';
+import { tenantSubscriptionItems, tenantSubscriptions } from '@omnivo/db';
+import { asc, eq } from 'drizzle-orm';
 
 import { AppError } from '../common/http/app-error.js';
 import { getTenantId } from '../common/tenant/tenant-context.js';
@@ -32,12 +32,28 @@ export interface TenantPlan {
 }
 
 type SubscriptionRow = typeof tenantSubscriptions.$inferSelect;
+export type SubscriptionItemRow = typeof tenantSubscriptionItems.$inferSelect;
 
 // The row → what the API works with. A trial keeps no rows of its own (decision 27): it always
 // has everything, TRIAL_ENTITLEMENTS from the code, so a key added later is in every running trial
-// at once. A plan's rows are combined by the contracts' one function; 24b adds the add-ons there.
-export function tenantPlanOf(row: SubscriptionRow): TenantPlan {
-  const rows = row.periodKind === 'trial' ? TRIAL_ENTITLEMENTS : row.entitlements;
+// at once. A plan's rows are combined by the contracts' one function, with the add-ons the
+// workspace bought (step 24b), each counted `quantity` times. A trial has everything already, so
+// its add-ons (none can be bought in a trial today) would add nothing
+export function tenantPlanOf(
+  row: SubscriptionRow,
+  items: readonly SubscriptionItemRow[],
+): TenantPlan {
+  const entitlements =
+    row.periodKind === 'trial'
+      ? combineEntitlements([{ type: 'plan', quantity: 1, entitlements: TRIAL_ENTITLEMENTS }])
+      : combineEntitlements([
+          { type: 'plan', quantity: 1, entitlements: row.entitlements },
+          ...items.map((item) => ({
+            type: item.type,
+            quantity: item.quantity,
+            entitlements: item.entitlements,
+          })),
+        ]);
   return {
     periodKind: row.periodKind,
     plan:
@@ -47,7 +63,7 @@ export function tenantPlanOf(row: SubscriptionRow): TenantPlan {
     accessEndsAt: row.accessEndsAt?.toISOString() ?? null,
     graceEndsAt: row.graceEndsAt?.toISOString() ?? null,
     chosenPlanCode: row.chosenPlanCode,
-    entitlements: combineEntitlements([{ type: 'plan', quantity: 1, entitlements: rows }]),
+    entitlements,
   };
 }
 
@@ -62,7 +78,14 @@ export async function readWorkspacePlan(tx: Transaction): Promise<TenantPlan> {
     .from(tenantSubscriptions)
     .where(eq(tenantSubscriptions.tenantId, tenantId));
   if (!row) throw new Error(`tenant_subscriptions row missing for tenant ${tenantId}`);
-  return tenantPlanOf(row);
+  // Step 24b: the add-ons. omnivo_app may read them (0097), and RLS keeps them to this workspace;
+  // the tenant filter is there too, like every query, so the index is used
+  const items = await tx
+    .select()
+    .from(tenantSubscriptionItems)
+    .where(eq(tenantSubscriptionItems.tenantId, tenantId))
+    .orderBy(asc(tenantSubscriptionItems.code));
+  return tenantPlanOf(row, items);
 }
 
 export function statusOf(plan: TenantPlan, now: Date = new Date()): SubscriptionStatus {

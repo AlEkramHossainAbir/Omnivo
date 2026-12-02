@@ -277,6 +277,9 @@
     },
     {
       "name": "billing"
+    },
+    {
+      "name": "billingPayments"
     }
   ],
   "paths": {
@@ -4201,7 +4204,8 @@
                 "storefront_coupon",
                 "storefront_payment_gateway",
                 "courier_account",
-                "storefront_payout"
+                "storefront_payout",
+                "subscription_payment"
               ]
             }
           },
@@ -113109,7 +113113,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -113896,7 +113915,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -114734,7 +114768,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -115476,7 +115525,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -116727,7 +116791,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -117514,7 +117593,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -118352,7 +118446,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -119094,7 +119203,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -120615,7 +120739,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -121402,7 +121541,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -122240,7 +122394,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -122982,7 +123151,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -124233,7 +124417,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -125020,7 +125219,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -125858,7 +126072,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -126600,7 +126829,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -127861,7 +128105,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -128648,7 +128907,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -129486,7 +129760,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -130228,7 +130517,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -131491,7 +131795,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -132278,7 +132597,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -133116,7 +133450,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -133858,7 +134207,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -135119,7 +135483,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -135906,7 +136285,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -136744,7 +137138,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -137486,7 +137895,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -138749,7 +139173,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -139536,7 +139975,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -140374,7 +140828,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -141116,7 +141585,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -142373,7 +142857,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -143160,7 +143659,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -143998,7 +144512,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -144740,7 +145269,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -146197,7 +146741,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -146984,7 +147543,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -147822,7 +148396,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -148564,7 +149153,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -149827,7 +150431,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -150614,7 +151233,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -151452,7 +152086,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -152194,7 +152843,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -153455,7 +154119,22 @@
                             "plan_feature_missing",
                             "plan_limit_reached",
                             "workspace_read_only",
-                            "shop_not_taking_orders"
+                            "shop_not_taking_orders",
+                            "billing_payments_off",
+                            "billing_plan_unavailable",
+                            "billing_addons_free_plan",
+                            "billing_addon_twice",
+                            "billing_period_ahead",
+                            "billing_nothing_to_buy",
+                            "billing_quote_changed",
+                            "billing_coupon_format",
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons",
+                            "unsupported_media_type"
                           ]
                         },
                         {
@@ -154242,7 +154921,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -155080,7 +155774,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -155822,7 +156531,22 @@
                                   "plan_feature_missing",
                                   "plan_limit_reached",
                                   "workspace_read_only",
-                                  "shop_not_taking_orders"
+                                  "shop_not_taking_orders",
+                                  "billing_payments_off",
+                                  "billing_plan_unavailable",
+                                  "billing_addons_free_plan",
+                                  "billing_addon_twice",
+                                  "billing_period_ahead",
+                                  "billing_nothing_to_buy",
+                                  "billing_quote_changed",
+                                  "billing_coupon_format",
+                                  "billing_coupon_unknown",
+                                  "billing_coupon_not_active",
+                                  "billing_coupon_used_up",
+                                  "billing_coupon_not_for_plan",
+                                  "billing_coupon_used_before",
+                                  "billing_coupon_not_for_addons",
+                                  "unsupported_media_type"
                                 ]
                               },
                               {
@@ -168051,6 +168775,1843 @@
                   "required": [
                     "items",
                     "invoiceMonth"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/quote": {
+      "post": {
+        "operationId": "billingPayments.quote",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "What a plan, its add-ons and a coupon would cost now, and when the days start",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "x-runs-when-read-only": true,
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
+                  },
+                  "addons": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "quantity"
+                      ]
+                    }
+                  },
+                  "couponCode": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9][A-Z0-9-]{2,19}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "planCode",
+                  "interval"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "release": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "renew",
+                        "upgrade",
+                        "downgrade",
+                        "addons"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lines": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "plan",
+                              "module",
+                              "addon"
+                            ]
+                          },
+                          "name": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "bn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "en",
+                              "bn"
+                            ]
+                          },
+                          "interval": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "unitPrice": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          },
+                          "prorated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "type",
+                          "name",
+                          "interval",
+                          "quantity",
+                          "unitPrice",
+                          "amount",
+                          "prorated"
+                        ]
+                      }
+                    },
+                    "subtotal": {
+                      "type": "string"
+                    },
+                    "coupon": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "discount"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "couponProblem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "billing_coupon_unknown",
+                            "billing_coupon_not_active",
+                            "billing_coupon_used_up",
+                            "billing_coupon_not_for_plan",
+                            "billing_coupon_used_before",
+                            "billing_coupon_not_for_addons"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "credit": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "minimumCharge": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "release",
+                    "kind",
+                    "startsAt",
+                    "endsAt",
+                    "lines",
+                    "subtotal",
+                    "coupon",
+                    "couponProblem",
+                    "credit",
+                    "total",
+                    "minimumCharge"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/checkout": {
+      "post": {
+        "operationId": "billingPayments.checkout",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "Start a payment: opens Omnivo's SSLCommerz page for the quoted total",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "x-runs-when-read-only": true,
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
+                  },
+                  "addons": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "quantity"
+                      ]
+                    }
+                  },
+                  "couponCode": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9][A-Z0-9-]{2,19}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "total": {
+                    "type": "string",
+                    "pattern": "^\\d{1,15}(?:\\.\\d{1,4})?$"
+                  }
+                },
+                "required": [
+                  "planCode",
+                  "interval",
+                  "total"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "started",
+                            "not_opened",
+                            "paid",
+                            "failed",
+                            "cancelled",
+                            "expired"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "renew",
+                            "upgrade",
+                            "downgrade",
+                            "addons"
+                          ]
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "sslcommerz",
+                            "none",
+                            "bank_transfer"
+                          ]
+                        },
+                        "release": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "plan": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "object",
+                              "properties": {
+                                "en": {
+                                  "type": "string"
+                                },
+                                "bn": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "en",
+                                "bn"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        "interval": {
+                          "type": "string",
+                          "enum": [
+                            "month",
+                            "year"
+                          ]
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "plan",
+                                  "module",
+                                  "addon"
+                                ]
+                              },
+                              "name": {
+                                "type": "object",
+                                "properties": {
+                                  "en": {
+                                    "type": "string"
+                                  },
+                                  "bn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "en",
+                                  "bn"
+                                ]
+                              },
+                              "interval": {
+                                "type": "string",
+                                "enum": [
+                                  "month",
+                                  "year"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "unitPrice": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              },
+                              "prorated": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "type",
+                              "name",
+                              "interval",
+                              "quantity",
+                              "unitPrice",
+                              "amount",
+                              "prorated"
+                            ]
+                          }
+                        },
+                        "subtotal": {
+                          "type": "string"
+                        },
+                        "discount": {
+                          "type": "string"
+                        },
+                        "couponCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "credit": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "endsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "paidAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "appliedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "paidWith": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "receipt": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "number": {
+                                  "type": "string"
+                                },
+                                "download": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "url": {
+                                          "type": "string",
+                                          "format": "uri"
+                                        },
+                                        "expiresAt": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        }
+                                      },
+                                      "required": [
+                                        "url",
+                                        "expiresAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "number",
+                                "download"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "createdBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "kind",
+                        "method",
+                        "release",
+                        "plan",
+                        "interval",
+                        "lines",
+                        "subtotal",
+                        "discount",
+                        "couponCode",
+                        "credit",
+                        "total",
+                        "startsAt",
+                        "endsAt",
+                        "paidAt",
+                        "appliedAt",
+                        "paidWith",
+                        "receipt",
+                        "createdAt",
+                        "createdBy"
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "payment",
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/payments": {
+      "get": {
+        "operationId": "billingPayments.list",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "The workspace's payments for its plan, newest first",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "started",
+                              "not_opened",
+                              "paid",
+                              "failed",
+                              "cancelled",
+                              "expired"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "start",
+                              "renew",
+                              "upgrade",
+                              "downgrade",
+                              "addons"
+                            ]
+                          },
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "sslcommerz",
+                              "none",
+                              "bank_transfer"
+                            ]
+                          },
+                          "release": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "plan": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "object",
+                                "properties": {
+                                  "en": {
+                                    "type": "string"
+                                  },
+                                  "bn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "en",
+                                  "bn"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name"
+                            ]
+                          },
+                          "interval": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ]
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "plan",
+                                    "module",
+                                    "addon"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    },
+                                    "bn": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "en",
+                                    "bn"
+                                  ]
+                                },
+                                "interval": {
+                                  "type": "string",
+                                  "enum": [
+                                    "month",
+                                    "year"
+                                  ]
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "unitPrice": {
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "type": "string"
+                                },
+                                "prorated": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "type",
+                                "name",
+                                "interval",
+                                "quantity",
+                                "unitPrice",
+                                "amount",
+                                "prorated"
+                              ]
+                            }
+                          },
+                          "subtotal": {
+                            "type": "string"
+                          },
+                          "discount": {
+                            "type": "string"
+                          },
+                          "couponCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "credit": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "endsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "paidAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "appliedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "paidWith": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "receipt": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "string"
+                                  },
+                                  "download": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "url": {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          "expiresAt": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          }
+                                        },
+                                        "required": [
+                                          "url",
+                                          "expiresAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "download"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "createdBy": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "kind",
+                          "method",
+                          "release",
+                          "plan",
+                          "interval",
+                          "lines",
+                          "subtotal",
+                          "discount",
+                          "couponCode",
+                          "credit",
+                          "total",
+                          "startsAt",
+                          "endsAt",
+                          "paidAt",
+                          "appliedAt",
+                          "paidWith",
+                          "receipt",
+                          "createdAt",
+                          "createdBy"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/payments/{paymentId}": {
+      "get": {
+        "operationId": "billingPayments.get",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "One payment, with its receipt once paid",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "not_opened",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "expired"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "renew",
+                        "upgrade",
+                        "downgrade",
+                        "addons"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "sslcommerz",
+                        "none",
+                        "bank_transfer"
+                      ]
+                    },
+                    "release": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "object",
+                          "properties": {
+                            "en": {
+                              "type": "string"
+                            },
+                            "bn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "en",
+                            "bn"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ]
+                    },
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "plan",
+                              "module",
+                              "addon"
+                            ]
+                          },
+                          "name": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "bn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "en",
+                              "bn"
+                            ]
+                          },
+                          "interval": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "unitPrice": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          },
+                          "prorated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "type",
+                          "name",
+                          "interval",
+                          "quantity",
+                          "unitPrice",
+                          "amount",
+                          "prorated"
+                        ]
+                      }
+                    },
+                    "subtotal": {
+                      "type": "string"
+                    },
+                    "discount": {
+                      "type": "string"
+                    },
+                    "couponCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "credit": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "paidAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "appliedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "paidWith": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "receipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "string"
+                            },
+                            "download": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    "expiresAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "url",
+                                    "expiresAt"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "download"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "kind",
+                    "method",
+                    "release",
+                    "plan",
+                    "interval",
+                    "lines",
+                    "subtotal",
+                    "discount",
+                    "couponCode",
+                    "credit",
+                    "total",
+                    "startsAt",
+                    "endsAt",
+                    "paidAt",
+                    "appliedAt",
+                    "paidWith",
+                    "receipt",
+                    "createdAt",
+                    "createdBy"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/billing/payments/{paymentId}/check": {
+      "post": {
+        "operationId": "billingPayments.check",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "Ask the gateway again about a payment that is still started",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `core.billing.manage` permission.",
+        "x-permission": "core.billing.manage",
+        "x-runs-when-read-only": true,
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "not_opened",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "expired"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "renew",
+                        "upgrade",
+                        "downgrade",
+                        "addons"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "sslcommerz",
+                        "none",
+                        "bank_transfer"
+                      ]
+                    },
+                    "release": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "object",
+                          "properties": {
+                            "en": {
+                              "type": "string"
+                            },
+                            "bn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "en",
+                            "bn"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ]
+                    },
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "plan",
+                              "module",
+                              "addon"
+                            ]
+                          },
+                          "name": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "bn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "en",
+                              "bn"
+                            ]
+                          },
+                          "interval": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "unitPrice": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          },
+                          "prorated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "type",
+                          "name",
+                          "interval",
+                          "quantity",
+                          "unitPrice",
+                          "amount",
+                          "prorated"
+                        ]
+                      }
+                    },
+                    "subtotal": {
+                      "type": "string"
+                    },
+                    "discount": {
+                      "type": "string"
+                    },
+                    "couponCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "credit": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "paidAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "appliedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "paidWith": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "receipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "string"
+                            },
+                            "download": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    "expiresAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "url",
+                                    "expiresAt"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "download"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "kind",
+                    "method",
+                    "release",
+                    "plan",
+                    "interval",
+                    "lines",
+                    "subtotal",
+                    "discount",
+                    "couponCode",
+                    "credit",
+                    "total",
+                    "startsAt",
+                    "endsAt",
+                    "paidAt",
+                    "appliedAt",
+                    "paidWith",
+                    "receipt",
+                    "createdAt",
+                    "createdBy"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/billing/sslcommerz/return": {
+      "post": {
+        "operationId": "billingPayments.gatewayReturn",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "SSLCommerz's return: settles the try, then sends the browser to the app",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tran_id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "val_id": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "See other: the browser goes on to Location",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/billing/sslcommerz/notice": {
+      "post": {
+        "operationId": "billingPayments.gatewayNotice",
+        "tags": [
+          "billingPayments"
+        ],
+        "summary": "SSLCommerz's server-to-server notice (IPN) for a payment",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tran_id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "val_id": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "received"
                   ]
                 }
               }

@@ -1127,7 +1127,7 @@ Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
 ### ১৩.৪ Subscription, gating আর read only (ধাপ ২৪)
 
 **যা বানানো হয়েছে (ধাপ ২৪a, ২০২৬-১২-০১):** ১৩.২-এর entitlements সার্ভিস, ট্রায়াল আর read only, DB আর API-তে।
-পেমেন্ট ২৪b-তে, app-এর স্ক্রিন ২৪c-তে, console-এর Workspaces পেজ আর রিমাইন্ডার ২৪d-তে। উপরের পরিকল্পনা থেকে যা
+পেমেন্ট ২৪b-তে (নিচে), app-এর স্ক্রিন ২৪c-তে, console-এর Workspaces পেজ আর রিমাইন্ডার ২৪d-তে। উপরের পরিকল্পনা থেকে যা
 বদলেছে বা যোগ হয়েছে:
 
 - **পেমেন্টের ধরন:** আগে থেকে দাম দেওয়া মাস বা বছর; কার্ড রাখা বা নিজে থেকে টাকা কাটা নেই (বাংলাদেশের gateway খুব
@@ -1174,6 +1174,52 @@ Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
   থামানো ২৪c-তে; টিম ৳০ plan publish না করলে ট্রায়াল শেষে grace তারপর read only।
 
 Guide: [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৪b, ২০২৬-১২-০২):** পেমেন্ট, DB আর API-তে (স্ক্রিন ২৪c-তে)। উপরের ২৪a-র সাথে যা যোগ হয়েছে:
+
+- **Omnivo-র নিজের store:** workspace-এর plan-এর টাকা Omnivo-র নিজের SSLCommerz store-এ যায়, কোনো শপের store-এ নয়।
+  `BILLING_STORE_ID`, `BILLING_STORE_PASSWORD`, `BILLING_STORE_MODE` (`sandbox | live`) API আর worker দুটোতেই, তিনটাই
+  বা একটাও না (দুটো থাকলে দুটো process-ই চালু হওয়ার সময় থামে, নাম বলে)। না থাকলে pay route-গুলো `503
+  billing_payments_off`, বাকি সব চলে। development-এ fake gateway, তাই যেকোনো id চলে।
+- **Route:** `POST /billing/quote` (দাম, credit, কুপন, কোন ধরনের বদল), `POST /billing/checkout` (quote-এর `total` পাঠায়;
+  নতুন হিসাবে আলাদা হলে `409 billing_quote_changed`), `GET /billing/payments`, `GET /billing/payments/:paymentId`, `POST
+  …/check` (started থাকা try নিয়ে gateway-কে আবার জিজ্ঞেস)। সবই `core.billing.manage`, আর সবই
+  `READ_ONLY_ALLOWED_ROUTES`-এ, যাতে read only workspace টাকা দিয়ে খুলতে পারে। gateway-এর return আর notice পাবলিক
+  form route (`/public/v1/billing/sslcommerz/return`, `/notice`, `bodyType: 'form'`; JSON route-এ form বা উল্টোটা
+  `415 unsupported_media_type`); return app-এর `/billing?payment=<id>`-এ 303 দেয়।
+- **ব্রাউজারকে বিশ্বাস নয়:** settle (`billing-settle.ts`) gateway-কে জিজ্ঞেস করে (`val_id`, না হলে `tran_id`), status,
+  amount, currency মেলায়, payment রো `FOR UPDATE` lock করে, আর একই tenant transaction-এ subscription-এ লাগায়।
+  platform-এর রো লেখার সময়টুকু `asPlatform()` দিয়ে `omnivo_platform`, তারপর `asApp()`। return আর notice দুটোই এলে বা
+  একটাই বারবার এলেও একবারই লাগে। member-এর পেমেন্ট workspace-এর নিজের `audit()`-এ (`subscription_payment.started`,
+  `.paid`), `platformAudit()`-এ নয়।
+- **বদলের নিয়ম** (`packages/contracts/src/billing-payments.ts`-এ pure function, first load ছোট রাখতে `billing.ts`-এ
+  নয়): মাসিক হিসাবে দামি plan, বা একই plan মাস থেকে বছর = বড়, সাথে সাথে শুরু, পুরনো plan-এর বাকি দিনের দাম ছাড়
+  (credit); ছোট plan বা কম add-on পয়সা দেওয়া দিন শেষে। একটার বেশি period সামনে অপেক্ষা করতে পারে না (`409
+  billing_period_ahead`)। অপেক্ষার period paid হলেই শেষের তারিখ (access, grace) সাথে সাথে সরে, plan আর entitlements
+  বদলায় তার শুরুতে। ট্রায়ালে টাকা দিলে ট্রায়ালের দিন থাকে, plan শুরু ট্রায়াল শেষে। Add-on plan-এর সাথেই শেষ; মাঝপথে
+  বাড়ালে বাকি দিনের ভাগ। credit বাদে ৳০.০১–৳৯.৯৯ থাকলে ৳১০ (SSLCommerz-এর সর্বনিম্ন); ৳০ হলে gateway ছাড়াই paid।
+  ৳০ plan-এ add-on হয় না (`billing_addons_free_plan`)।
+- **টেবিল (migration 0096–0097):** `subscription_payments` (RLS, `omnivo_app` শুধু `SELECT`, লেখে `omnivo_platform`;
+  যা কেনে তার লাইন আর entitlements-এর কপি `lines`-এ, তাই লাগানোর সময় release পড়তে হয় না; trigger: কখনো মোছে না,
+  status শুধু সামনে যায়, paid চূড়ান্ত, লাগানোর পরে দিন স্থির), `tenant_subscription_items` (add-on, RLS),
+  `plan_coupons` (শুধু platform; আলাদা redemption টেবিল নেই, use গোনা হয় paid-এর সময় কুপনের lock নিয়ে, তাই শেষ
+  use-টা দুজন একসাথে নিলে দুজনেই রাখে), `subscription_receipt_counters` (fiscal year প্রতি, শুধু +১)।
+  `tenant_subscriptions`-এ `interval`, `plan_rank` (কেনার সময়ের মাসিক দাম, পরের release-এর নয়) আর
+  `next_payment_id` (অপেক্ষার period)।
+- **Sweep:** `subscriptions.billing-sweep` প্রতি ৫ মিনিটে, `omnivo_platform` হিসেবে সব workspace জুড়ে: সময় হওয়া
+  অপেক্ষার period শুরু করে, আর ৩০ মিনিটের বেশি started থাকা try নিয়ে gateway-কে জিজ্ঞেস করে, না পেলে expired।
+  period শুরু করা প্রতিটা কোড (quote, checkout, settle, sweep) commit-এর পরে cache-এর plan মোছে।
+- **রসিদ:** paid হলে fiscal year প্রতি ফাঁক ছাড়া নম্বর (`OMN-2026-27-00001`)। outbox `billing.payment_paid`-এ worker
+  একবার PDF আঁকে (ধাপ ১৬-এর `DocumentModel` আর layout, যে টাকা দিয়েছে তার ভাষায়, Asia/Dhaka-র তারিখ, VAT ছাড়া), MinIO-তে
+  রাখে, তারপর `billing.receipt_email` payer আর প্রতিটা owner-কে তাদের ভাষায় একই PDF সহ ইমেইল পাঠায়। payment-এর
+  `receipt.download` signed link; আলাদা PDF route নেই।
+- **খোলা প্রশ্ন:** আসল SSLCommerz sandbox-এ একটাও পেমেন্ট হয়নি (সব fake gateway-এ);
+  `apps/api/src/billing/receipt-seller.ts`-এর `OMNIVO_SELLER` (Omnivo-র নাম, ঠিকানা, ফোন) এখনো placeholder, প্রথম live পেমেন্টের আগে ভরতে
+  হবে; রসিদের PDF এক ভাষায় (payer-এর), প্রত্যেক পাঠকের ভাষায় চাইলে ভাষা প্রতি একটা PDF; period শেষ হওয়ার পরে paid
+  হওয়া পেমেন্ট (কোথাও বসে না) রসিদ পায় কিন্তু তারিখ বদলায় না, API error log করে, Finance ২৪d-তে ঠিক করবে; refund
+  ২৪b-তে নেই।
+
+Guide: [step-24b-payments.en.md](step-24b-payments.en.md)।
 
 ---
 

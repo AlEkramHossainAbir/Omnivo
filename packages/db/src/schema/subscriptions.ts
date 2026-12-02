@@ -1,4 +1,10 @@
-import { PLAN_NAME_MAX, SUBSCRIPTION_PERIOD_KINDS, type PlanEntitlement } from '@omnivo/contracts';
+import {
+  BILLING_ADDON_MAX_QUANTITY,
+  PLAN_INTERVALS,
+  PLAN_NAME_MAX,
+  SUBSCRIPTION_PERIOD_KINDS,
+  type PlanEntitlement,
+} from '@omnivo/contracts';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -6,13 +12,16 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { baseColumns } from '../base-columns.js';
 import { planPrices, planProducts, planReleases } from './plans.js';
+import { subscriptionPayments } from './subscription-payments.js';
 import { tenants } from './tenants.js';
 
 // Step 24a: what each workspace has bought and until when (decisions 3, 4 and 6).
@@ -65,6 +74,14 @@ export const tenantSubscriptions = pgTable(
     graceEndsAt: timestamp('grace_ends_at', { withTimezone: true }),
     // The plan the website's button named at sign-up (?plan=growth). It gives nothing (decision 7)
     chosenPlanCode: text('chosen_plan_code'),
+    // Step 24b. The interval paid for and what the plan cost a month as bought (the payment's
+    // plan_rank): the next payment's "bigger or smaller" (B2) compares with these, not with a
+    // newer release. Both only on a paid period (the check below)
+    interval: text('interval', { enum: PLAN_INTERVALS }),
+    planRank: numeric('plan_rank', { precision: 19, scale: 4 }),
+    // A paid period that waits for this one to end (B3: one at most): a renewal, a downgrade, or
+    // a plan bought in the trial (B1). The sweep starts it when its day comes
+    nextPaymentId: uuid('next_payment_id'),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,
     // A staff member (24d), or NULL when the system changed it (the sweep, a payment). No foreign
@@ -85,6 +102,17 @@ export const tenantSubscriptions = pgTable(
       columns: [table.releaseNumber],
       foreignColumns: [planReleases.number],
     }),
+    // The waiting payment is one of this workspace's own: (tenant_id, next_payment_id) →
+    // subscription_payments (tenant_id, id). NULL skips it (MATCH SIMPLE)
+    foreignKey({
+      name: 'tenant_subscriptions_next_payment_fk',
+      columns: [table.tenantId, table.nextPaymentId],
+      foreignColumns: [subscriptionPayments.tenantId, subscriptionPayments.id],
+    }),
+    // The sweep that starts waiting periods looks only at the rows that have one
+    index('tenant_subscriptions_next_payment_idx')
+      .on(table.nextPaymentId)
+      .where(sql`${table.nextPaymentId} IS NOT NULL`),
     // The reminders (24d) and the trial-to-Free sweep look across every workspace for periods
     // that end soon or have ended. A free plan (NULL) is never in that list
     index('tenant_subscriptions_access_ends_idx')
@@ -140,6 +168,74 @@ export const tenantSubscriptions = pgTable(
     // Only the list's shape; its rows are the release's, which the API checked when it made it
     check(
       'tenant_subscriptions_entitlements_check',
+      sql`jsonb_typeof(${table.entitlements}) = 'array'`,
+    ),
+    // Step 24b: the interval and the rank belong to a paid period, and to it alone. A trial and a
+    // free plan have neither (a free plan's ৳0 is not a rank to compare with). A period waits
+    // only behind one that ends: never behind a free plan
+    check(
+      'tenant_subscriptions_paid_check',
+      sql`(${table.periodKind} = 'paid') = (${table.interval} IS NOT NULL)
+        AND (${table.periodKind} = 'paid') = (${table.planRank} IS NOT NULL)
+        AND (${table.interval} IS NULL OR ${table.interval} IN (${sql.raw(PLAN_INTERVALS.map((interval) => `'${interval}'`).join(', '))}))
+        AND (${table.planRank} IS NULL OR (${table.planRank} >= 0 AND ${table.planRank} < 1000000000000))
+        AND (${table.nextPaymentId} IS NULL OR ${table.periodKind} <> 'free')`,
+    ),
+  ],
+);
+
+// Step 24b: the add-ons and modules a workspace has now, one row per product, beside its plan
+// (B5). The plan's own rows stay in tenant_subscriptions.entitlements; these are added to them by
+// combineEntitlements() (24a's workspace-plan.ts reads both). Each row keeps its product's
+// entitlements as they were bought, like the plan (decision 3).
+//
+// Written only by omnivo_platform, when a payment is applied: an add-ons payment raises the
+// quantities at once, a period's payment replaces the whole list when its days start (so fewer
+// add-ons take effect at the period's end). The ERP reads it, like the subscription
+export const tenantSubscriptionItems = pgTable(
+  'tenant_subscription_items',
+  {
+    // The workspace's subscription, not only the workspace: an item without its subscription row
+    // would be an add-on to nothing
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenantSubscriptions.tenantId),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => planProducts.id),
+    // Copies of the product's, for omnivo_app (it has no right on plan_*). The type is addon or
+    // module, never plan (the check below and 0097's guard)
+    code: text('code').notNull(),
+    type: text('type', { enum: ['addon', 'module'] }).notNull(),
+    nameEn: text('name_en').notNull(),
+    nameBn: text('name_bn'),
+    // "5 more users" × 2: each limit row adds its number this many times (combineEntitlements)
+    quantity: integer('quantity').notNull(),
+    entitlements: jsonb('entitlements').$type<PlanEntitlement[]>().notNull(),
+    createdAt: baseColumns().createdAt,
+    updatedAt: baseColumns().updatedAt,
+  },
+  (table) => [
+    primaryKey({
+      name: 'tenant_subscription_items_pkey',
+      columns: [table.tenantId, table.productId],
+    }),
+    check('tenant_subscription_items_type_check', sql`${table.type} IN ('addon', 'module')`),
+    check(
+      'tenant_subscription_items_code_check',
+      sql`${table.code} ~ ${sql.raw(`'${PLAN_CODE_PATTERN}'`)}`,
+    ),
+    check(
+      'tenant_subscription_items_name_check',
+      sql`char_length(${table.nameEn}) BETWEEN 1 AND ${sql.raw(String(PLAN_NAME_MAX))}
+        AND (${table.nameBn} IS NULL OR char_length(${table.nameBn}) BETWEEN 1 AND ${sql.raw(String(PLAN_NAME_MAX))})`,
+    ),
+    check(
+      'tenant_subscription_items_quantity_check',
+      sql`${table.quantity} BETWEEN 1 AND ${sql.raw(String(BILLING_ADDON_MAX_QUANTITY))}`,
+    ),
+    check(
+      'tenant_subscription_items_entitlements_check',
       sql`jsonb_typeof(${table.entitlements}) = 'array'`,
     ),
   ],

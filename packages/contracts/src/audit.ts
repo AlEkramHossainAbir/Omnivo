@@ -334,6 +334,12 @@ export const AUDIT_ACTIONS = [
   // saved CSV map writes nothing here: it changes no money and no document
   'storefront_payout.created',
   'storefront_payout.voided',
+  // Step 24b: a payment for the plan (entity = subscription_payment). started: a member opened the
+  // gateway's page (the plan, the interval, the total). paid: the money arrived, or a total of ৳0
+  // needed none (the receipt number, how it was paid). In the workspace's own log, never the
+  // platform's: it is the workspace's money and the workspace's plan
+  'subscription_payment.started',
+  'subscription_payment.paid',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -402,6 +408,7 @@ export const AUDIT_ENTITY_TYPES = [
   'storefront_payment_gateway',
   'courier_account',
   'storefront_payout',
+  'subscription_payment',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 

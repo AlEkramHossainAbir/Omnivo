@@ -6979,6 +6979,7 @@ export const bn: Messages = {
       storefront_payment_gateway: 'শপের পেমেন্ট গেটওয়ে',
       courier_account: 'শপের কুরিয়ার',
       storefront_payout: 'কুরিয়ার পেআউট',
+      subscription_payment: 'Plan-এর পেমেন্ট',
     },
     columns: {
       when: 'কখন',
@@ -7374,6 +7375,11 @@ export const bn: Messages = {
       storefront_payout: {
         created: 'কুরিয়ারের একটা পেআউট লিখেছেন',
         voided: 'কুরিয়ারের একটা পেআউট বাতিল করেছেন',
+      },
+      // Step 24b
+      subscription_payment: {
+        started: 'Plan-এর পেমেন্ট শুরু করেছেন',
+        paid: 'Plan-এর টাকা দিয়েছেন',
       },
     },
     fields: {
@@ -8678,6 +8684,26 @@ export const bn: Messages = {
     workspace_read_only:
       'Plan শেষ হয়ে গেছে, তাই এই ওয়ার্কস্পেস এখন শুধু পড়া যায়। পড়া আর export চলবে। মালিক Plan and billing থেকে টাকা দিলে আবার খুলবে।',
     shop_not_taking_orders: 'এই শপ এখন অর্ডার নিচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
+    // Step 24b
+    billing_payments_off:
+      'এই সার্ভারে অনলাইনে টাকা দেওয়া এখনো চালু হয়নি। যিনি সার্ভার চালান তাঁকে বলুন, বা bank transfer করুন।',
+    billing_plan_unavailable:
+      'এই plan বা add-on এখন কেনা যাচ্ছে না। আজকের plan-গুলো দেখতে পেজ রিলোড করুন।',
+    billing_addons_free_plan:
+      'Add-on শুধু টাকার plan-এর সাথে নেওয়া যায়। আগে একটা টাকার plan বেছে নিন।',
+    billing_addon_twice: 'এই add-on তালিকায় দুবার আছে। দুবার না রেখে সংখ্যাটা বদলান।',
+    billing_period_ahead:
+      'টাকা দেওয়া একটা মেয়াদ শুরুর অপেক্ষায় আছে। সেটা শুরু হলে পরেরটা কিনতে পারবেন।',
+    billing_nothing_to_buy: 'এই plan আপনার আগে থেকেই আছে। অন্য plan বা add-on বেছে নিন।',
+    billing_quote_changed: 'আপনি ভাবার মধ্যে দাম বদলে গেছে। নতুন মোট দেখে তারপর টাকা দিন।',
+    billing_coupon_format: 'কুপন কোডে ৩ থেকে ২০টা অক্ষর, সংখ্যা বা হাইফেন থাকে।',
+    billing_coupon_unknown: 'এই কোডের কোনো কুপন নেই। বানান দেখে নিন।',
+    billing_coupon_not_active: 'এই কুপন আজ ব্যবহার করা যাবে না।',
+    billing_coupon_used_up: 'এই কুপন যতবার চলে ততবার ব্যবহার হয়ে গেছে।',
+    billing_coupon_not_for_plan: 'এই কুপন এই plan-এর জন্য নয়।',
+    billing_coupon_used_before: 'এই কুপন যা দেয় আপনার ওয়ার্কস্পেস তা আগেই নিয়েছে।',
+    billing_coupon_not_for_addons: 'কুপন plan-এর দাম থেকে কাটে, পরে কেনা add-on থেকে নয়।',
+    unsupported_media_type: 'এই ঠিকানা অন্য ধরনের request নেয়।',
   },
   ui: {
     dataTable: {

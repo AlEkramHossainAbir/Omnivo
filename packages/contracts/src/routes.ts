@@ -7,6 +7,7 @@ import { attachmentRoutes } from './attachments.js';
 import { auditRoutes } from './audit.js';
 import { authRoutes } from './auth.js';
 import { billingRoutes } from './billing.js';
+import { billingPaymentRoutes } from './billing-payments.js';
 import { billRoutes } from './bills.js';
 import { branchRoutes } from './branches.js';
 import { defineRoute } from './http.js';
@@ -188,6 +189,8 @@ type Routes = Readonly<{
   staffTeam: typeof staffTeamRoutes;
   platformAudit: typeof platformAuditRoutes;
   billing: typeof billingRoutes;
+  // Step 24b: paying for the plan, and SSLCommerz's return and notice
+  billingPayments: typeof billingPaymentRoutes;
 }>;
 
 // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
@@ -284,4 +287,5 @@ export const routes: Routes = {
   staffTeam: staffTeamRoutes,
   platformAudit: platformAuditRoutes,
   billing: billingRoutes,
+  billingPayments: billingPaymentRoutes,
 };

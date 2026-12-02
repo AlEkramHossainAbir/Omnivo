@@ -104,19 +104,24 @@ export async function setPlan(
       SET period_kind = 'trial', plan_product_id = NULL, plan_price_id = NULL,
           release_number = NULL, plan_code = NULL, plan_name_en = NULL, plan_name_bn = NULL,
           entitlements = '[]', access_ends_at = ${ends},
-          grace_ends_at = ${new Date(ends.getTime() + GRACE_DAYS * DAY_MS)}
+          grace_ends_at = ${new Date(ends.getTime() + GRACE_DAYS * DAY_MS)},
+          interval = NULL, plan_rank = NULL, next_payment_id = NULL
       WHERE tenant_id = ${tenantId}`;
   } else {
     const { plan } = state;
     const ends = state.kind === 'paid' ? new Date(now + (state.endsInDays ?? 30) * DAY_MS) : null;
     const grace = ends === null ? null : new Date(ends.getTime() + GRACE_DAYS * DAY_MS);
+    // 24b.2: a paid period has its interval and its monthly rank (tenant_subscriptions_paid_check);
+    // a free plan has neither. The rank's number only matters to 24b's change rules, not here
+    const paid = state.kind === 'paid';
     await sql`
       UPDATE tenant_subscriptions
       SET period_kind = ${state.kind}, plan_product_id = ${plan.productId},
           plan_price_id = ${plan.priceId}, release_number = ${plan.releaseNumber},
           plan_code = ${plan.code}, plan_name_en = 'Business', plan_name_bn = NULL,
           entitlements = ${sql.json(state.entitlements)}, access_ends_at = ${ends},
-          grace_ends_at = ${grace}
+          grace_ends_at = ${grace}, interval = ${paid ? 'month' : null},
+          plan_rank = ${paid ? '2500' : null}, next_payment_id = NULL
       WHERE tenant_id = ${tenantId}`;
   }
   await app.get(EntitlementService).invalidate([tenantId]);
