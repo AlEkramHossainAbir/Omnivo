@@ -58,12 +58,42 @@ console_is_guarded() {
   esac
 }
 
+# Old builds are removed before the pull and again after a deploy. The images either stack runs
+# stay, because an image a container uses is never pruned. 48 hours keeps the last few builds for
+# a quick `./deploy.sh <older commit>`; an older one is pulled from GHCR again.
+prune_old_images() {
+  docker image prune -af --filter "until=48h" >/dev/null
+}
+
 echo "==> Deploying $TAG to $DEPLOY_TARGET ($COMPOSE_PROJECT_NAME)"
 
 # Before anything changes, so a missing Access application stops the deploy while the old build
 # still runs (and the old build has no console to open)
 echo "==> Checking that Cloudflare Access guards the console"
 console_is_guarded
+
+# The pull needs room for five new images, and a full disk fails it half way ("no space left on
+# device", 3 Dec 2026). Pruning only at the end is not enough: a deploy that fails never gets there,
+# so each failed one leaves the next with less room. Every `dev` push brings five new images, so
+# old builds pile up fast on the 30 GB disk.
+echo "==> Making room for the images"
+MIN_FREE_GB=4
+free_gb() {
+  # The images are under /var/lib (containerd's store, or Docker's own on an older setup)
+  df -Pk /var/lib | awk 'NR == 2 { print int($4 / 1048576) }'
+}
+prune_old_images
+if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
+  # Every image no container uses, except those built in the last 2 hours: the other stack may be
+  # deploying at the same moment, with its new images pulled but not started yet
+  echo "    Less than $MIN_FREE_GB GB free, so removing every unused image older than 2 hours"
+  docker image prune -af --filter "until=2h" >/dev/null
+fi
+if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
+  echo "Only $(free_gb) GB is free on the server's disk; the pull needs about $MIN_FREE_GB GB." >&2
+  echo "Nothing was changed. See \"Disk full\" in docs/vps-deploy.en.md." >&2
+  exit 1
+fi
 
 echo "==> Pulling images"
 docker compose --profile tools pull --quiet migrate api worker web shop website
@@ -109,8 +139,7 @@ console_is_guarded
 
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $TAG" >>deploys.log
 
-# Keep the disk from filling up with old builds. The images either stack runs stay, because a
-# running container's image is never pruned.
-docker image prune -af --filter "until=168h" >/dev/null
+# The build this one replaced is not in use any more; it goes once it is 48 hours old
+prune_old_images
 
 echo "==> $DEPLOY_TARGET is on $TAG"

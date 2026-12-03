@@ -709,6 +709,45 @@ If swap is in use most of the time, ask for more RAM, or stop the demo while nob
 can slow production down, because they share the CPU and the disk. Move production to its own
 server before many real customers depend on it.
 
+## Disk full
+
+The disk is 30 GB, and most of it goes to Docker images. Every push to `dev` and every merge into
+`main` brings five new images. `deploy.sh` removes old ones itself:
+
+- Before the pull, it removes the images that no container uses and that were built more than 48
+  hours ago. The images a stack runs are never removed.
+- If less than 4 GB is still free, it also removes every unused image built more than 2 hours ago.
+  It keeps the newest ones, because the other stack may be in the middle of its own deploy.
+- If less than 4 GB is still free after that, it stops before it changes anything, with a message
+  that points here. The old build keeps running.
+- After a good deploy, it removes the 48-hour-old images again.
+
+An older build that was removed is not lost. `./deploy.sh <commit>` pulls it from GHCR again.
+
+The disk filled up once (3 Dec 2026), when the old `deploy.sh` kept images for 7 days and removed
+them only after a good deploy. The pull then failed with `no space left on device`.
+
+To see what uses the disk:
+
+```bash
+ssh myvps 'df -h /; sudo docker system df; sudo du -sh /var/lib/containerd /var/lib/docker /var/log /srv/omnivo*/backups'
+```
+
+To free space by hand:
+
+```bash
+ssh myvps 'sudo docker image prune -af'   # every image no container uses
+ssh myvps 'sudo journalctl --vacuum-size=200M'   # old system logs
+```
+
+**Never run `docker volume prune` or `docker system prune --volumes`.** Both stacks' databases
+and files live in Docker volumes on this server, and these commands can delete them. That
+includes production's data. Container logs are not the problem: `compose.yml` caps each one at
+10 MB.
+
+After freeing space, run the failed deploy again: `gh run rerun <run id> --failed`, or
+**Re-run failed jobs** on the run's page.
+
 ## Not on this server yet
 
 - **Real email on production.** Production's emails go to Mailpit, so a user never gets an
