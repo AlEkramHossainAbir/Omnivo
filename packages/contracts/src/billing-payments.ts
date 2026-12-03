@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { signedUrlSchema } from './attachments.js';
-import type { SubscriptionPeriodKind, SubscriptionStatus } from './billing.js';
+import type { SubscriptionPeriodKind, SubscriptionStatus } from './billing-status.js';
 import { type ErrorCode, errorCode } from './errors.js';
 import { defineRoute, redirectSchema } from './http.js';
 import {

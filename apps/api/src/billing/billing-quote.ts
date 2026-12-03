@@ -241,7 +241,8 @@ export async function priceChoice(
   const items = await itemsOf(tx, tenantId);
   const current: BillingCurrent = {
     periodKind: subscription.periodKind,
-    status: statusOf(tenantPlanOf(subscription, items), now),
+    // Only the status is read here, and it never depends on the waiting period (24c: null)
+    status: statusOf(tenantPlanOf(subscription, items, null), now),
     planCode: subscription.planCode,
     interval: subscription.interval,
     planRank: subscription.planRank,

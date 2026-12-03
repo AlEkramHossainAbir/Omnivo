@@ -21,9 +21,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
+import { PlanLockedNotice } from '../components/plan-parts';
 import { RequisitionOrderPill, RequisitionStatusPill } from '../components/purchase-pills';
 import { useIsoDate, useTenantId, useWarehouses, warehouseLabel } from '../components/stock-parts';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { requisitionsQuery } from '../lib/queries';
 
 const column = dataTableColumns<RequisitionSummary>();
@@ -41,7 +43,10 @@ function isOrderFilter(show: Show): show is RequisitionOrderFilter {
 export function RequisitionsPage() {
   const { t, format } = useLocale();
   const navigate = useNavigate();
-  const canWrite = useCan()('purchase.requisition.manage');
+  // Step 24c (decision C9): without Purchase in the plan the list still opens and its requisitions
+  // still go on; only a new one is closed (the API refuses it, plan_feature_missing)
+  const planOn = usePlanFeature('feature.purchase');
+  const canWrite = useCan()('purchase.requisition.manage') && planOn;
   const isoDate = useIsoDate();
   const { active, byId } = useWarehouses();
   const [show, setShow] = useState<Show>('all');
@@ -132,6 +137,7 @@ export function RequisitionsPage() {
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.purchase" />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 basis-64">
           <Select

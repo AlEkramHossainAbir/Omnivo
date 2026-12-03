@@ -48,6 +48,7 @@ import type { z } from 'zod';
 import { applyApiError, applyCommandError } from '../lib/field-errors';
 import { call } from '../lib/api';
 import { requestSync, type SaveMode, useLocalCopy } from '../lib/local-data';
+import { usePlanReadOnly } from '../lib/plan';
 import { useSyncAge } from '../lib/sync-summary';
 import { rowPath } from '../lib/products';
 import { customerQuery } from '../lib/queries';
@@ -181,7 +182,12 @@ export function CustomerForm({
   // Step 18c (decision 12): 7 days after the last sync the device saves no new work. The form
   // still opens (the person sees what they wanted to change), with no button to save it.
   const age = useSyncAge();
-  const blocked = onDevice && age?.age === 'blocked';
+  // Step 24c (decision C11): a workspace the kept plan says is read only saves nothing on the
+  // device either. The push would be refused (423) and the change would wait for nothing, so the
+  // form says so now, like the 7-day rule, and has no save button
+  const planReadOnly = usePlanReadOnly();
+  const readOnly = onDevice && planReadOnly;
+  const blocked = onDevice && (age?.age === 'blocked' || readOnly);
   const {
     register,
     control,
@@ -303,7 +309,9 @@ export function CustomerForm({
       )}
       {canManage && blocked && (
         <DocumentNotice tone="warn">
-          {t('sync.blockedFormNotice', { days: format.number(SYNC_BLOCK_AFTER_DAYS) })}
+          {readOnly
+            ? t('sync.readOnlyFormNotice')
+            : t('sync.blockedFormNotice', { days: format.number(SYNC_BLOCK_AFTER_DAYS) })}
         </DocumentNotice>
       )}
       <form noValidate onSubmit={(event) => void onSubmit(event)}>

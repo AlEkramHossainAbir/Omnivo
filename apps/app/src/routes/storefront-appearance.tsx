@@ -60,6 +60,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
+import { PlanLockedNotice } from '../components/plan-parts';
 import { ColorInput, ContrastList } from '../components/storefront-color';
 import { LinkPicker } from '../components/storefront-link';
 import {
@@ -78,6 +79,7 @@ import {
 } from '../components/storefront-shop-preview';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
+import { usePlanFeature } from '../lib/plan';
 import type { PhotoState } from '../lib/storefront';
 import { storefrontSetupQuery } from '../lib/storefront';
 import {
@@ -529,6 +531,7 @@ function HomeCard({
   const navigate = useNavigate();
   const updateCache = useAppearanceCache();
   const nameOf = useBlockName();
+  const planOn = usePlanFeature('feature.storefront');
   const room = homeRoom(blocks, {
     banners: STOREFRONT_BANNERS_MAX,
     collections: STOREFRONT_COLLECTIONS_MAX,
@@ -712,29 +715,33 @@ function HomeCard({
             })}
           </ol>
         )}
-        <div className="flex flex-wrap gap-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={room.banner !== 'ok'}
-            onClick={onAddBanner}
-          >
-            <HugeiconsIcon icon={ImageAdd01Icon} size={17} strokeWidth={1.5} />
-            {t('storefront.appearance.home.addBanner')}
-          </Button>
-          {room.collection === 'ok' ? (
-            <Link to="/storefront/appearance/collections/new" className={LINK_BUTTON_SM}>
-              <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
-              {t('storefront.appearance.home.addCollection')}
-            </Link>
-          ) : (
-            <Button variant="secondary" size="sm" disabled>
-              <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
-              {t('storefront.appearance.home.addCollection')}
+        {/* Step 24c (decision C9): a new banner or collection is closed without the shop in the
+            plan; the ones there are still changed, moved and deleted */}
+        {planOn && (
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={room.banner !== 'ok'}
+              onClick={onAddBanner}
+            >
+              <HugeiconsIcon icon={ImageAdd01Icon} size={17} strokeWidth={1.5} />
+              {t('storefront.appearance.home.addBanner')}
             </Button>
-          )}
-        </div>
-        {fullLine !== '' && <p className="text-label text-ink-3">{fullLine}</p>}
+            {room.collection === 'ok' ? (
+              <Link to="/storefront/appearance/collections/new" className={LINK_BUTTON_SM}>
+                <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                {t('storefront.appearance.home.addCollection')}
+              </Link>
+            ) : (
+              <Button variant="secondary" size="sm" disabled>
+                <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                {t('storefront.appearance.home.addCollection')}
+              </Button>
+            )}
+          </div>
+        )}
+        {planOn && fullLine !== '' && <p className="text-label text-ink-3">{fullLine}</p>}
       </div>
     </Card>
   );
@@ -1048,6 +1055,7 @@ function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
 
 export function StorefrontAppearancePage() {
   const { t } = useLocale();
+  const planOn = usePlanFeature('feature.storefront');
   const tenantId = useTenantId();
   const online = useOnline();
   const navigate = useNavigate();
@@ -1071,6 +1079,7 @@ export function StorefrontAppearancePage() {
         }
         actions={shop !== null && <ViewShopLink href={shop.shopUrl} />}
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && (setup.isError || appearance.isError) && (
         <p className="text-body-sm text-crit">{t('storefront.appearance.loadFailed')}</p>

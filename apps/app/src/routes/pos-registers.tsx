@@ -47,9 +47,11 @@ import { type Path, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { failureOf } from '../components/journal-parts';
+import { LimitLine, limitFull, PlanLockedNotice } from '../components/plan-parts';
 import { call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature, usePlanLimit } from '../lib/plan';
 import { posRegistersQuery } from '../lib/pos-queries';
 import { accountsQuery, warehousesQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
@@ -435,6 +437,13 @@ export function PosRegistersPage() {
     ...posRegistersQuery(tenantId, status),
     enabled: me !== null,
   });
+  // Step 24c (decisions C9, C10): a new register needs the POS in the plan, and a place under its
+  // limit. The limit counts the registers not archived (24a), so the line counts the Active tab's
+  // list, whichever tab is open (the same query, from the cache on the Active tab)
+  const planOn = usePlanFeature('feature.pos');
+  const limit = usePlanLimit('limit.pos_registers');
+  const active = useQuery({ ...posRegistersQuery(tenantId, 'active'), enabled: me !== null }).data;
+  const full = active !== undefined && limitFull(limit, active.length);
   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
   const archivedWarehouses = useQuery(warehousesQuery(tenantId, 'archived')).data;
   // Step 20c.7: the form's account selects read the same query (from the cache)
@@ -522,8 +531,11 @@ export function PosRegistersPage() {
         title={t('registers.title')}
         description={t('registers.description')}
         actions={
-          canManage && (
+          canManage &&
+          planOn && (
             <Button
+              // At the limit the button stays, disabled: the line under the header says why
+              disabled={full}
               onClick={() => {
                 setEditing('new');
               }}
@@ -534,6 +546,10 @@ export function PosRegistersPage() {
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.pos" />}
+      {planOn && active !== undefined && (
+        <LimitLine limitKey="limit.pos_registers" limit={limit} used={active.length} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label={t('registers.show')}

@@ -250,8 +250,27 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
     emails it to the payer and every owner (outbox `billing.payment_paid`, then `billing.receipt_email`). No refunds
     (Finance puts a wrong payment right, 24d). Still open: `OMNIVO_SELLER` (`apps/api/src/billing/receipt-seller.ts`)
     has placeholders, and no payment has run on the real SSLCommerz sandbox (everything ran on the fake gateway).
-    Guide: [docs/step-24b-payments.en.md](docs/step-24b-payments.en.md). The app's screens are 24c, the console's
-    Workspaces, Payments and Coupons pages and the reminder emails 24d.
+    Guide: [docs/step-24b-payments.en.md](docs/step-24b-payments.en.md). The console's Workspaces, Payments and
+    Coupons pages and the reminder emails are 24d.
+  - **The app's screens (since 2026-12-03, step 24c):** Setup → Workspace → Plan and billing (`/billing`) and
+    `/billing/plans`, both `core.billing.manage` and online only; the test payment page `/billing/test-payment` (no
+    shell, no sign-in, `noindex`, in every build: on production the API asks SSLCommerz, so a fake `val_id` pays
+    nothing). `GET /billing/plan` also answers `interval` and `nextPeriod` (`{ plan, interval, startsAt } | null`,
+    the paid period that waits), 24c's only API change. The zod-free rules (`subscriptionStatus()`, `hasFeature()`,
+    `limitOf()`, `planNotice()`) are in `packages/contracts/src/billing-status.ts`, for the app's first load. The
+    shell reads the plan once (`apps/app/src/lib/plan.ts`, 5 minutes stale) for the banner and the menu's locks;
+    screens never read the answer's `status`, always `statusIn()` / `planNotice()` with the server's clock
+    (`apps/app/src/lib/plan-rules.ts`, pure). The device keeps the answer sealed (`keepPlan` / `keptPlan` /
+    `planNow` in `packages/sync/src/plan.ts`, table `plan`, Dexie version 9; the newer `serverTime` wins, and
+    `planNow` is never before it, so a clock set back can't undo a status). Nothing kept = everything open: a device
+    is never locked out for having no copy. The POS reads the plan from the copy only (`lib/device-plan.ts`), so the
+    query stays out of its chunks. The app only says early what the API would refuse; the API stays the guard. A
+    menu link names its flag (`feature` in `nav.ts`): its page keeps reads and finishing, hides its "New …" buttons
+    and shows the locked notice; a page that only sets a feature up (Approval levels, the POS's chooser and "Open a
+    shift") shows the locked state. A shift already open goes on. With approvals off, a draft's approval card says
+    submitting approves it (a bill or a supplier payment: posts it). Read only: the banner and the API's 423 text,
+    nothing disabled online; a device-mode form with a kept read-only plan has no save button. Sign-up sends
+    `?plan=` as `plan`. Guide: [docs/step-24c-billing-screens.en.md](docs/step-24c-billing-screens.en.md).
 - **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
   then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
   plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a
@@ -725,6 +744,62 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   has no close button. "A new version of Omnivo is ready. Save what you are working on, then reload." in the tab
   that may reload; "Omnivo was updated in another tab. Reload this tab to keep working." in the others. The app
   never reloads by itself.
+- **Plan banner:** `PlanBanner` from `@omnivo/ui`, drawn by `AppShell`'s `banner` slot: one full-width line above
+  `<main>` (not inside it), edge to edge across the content column with a 1px bottom rule in its tone, 13.5px,
+  padded 10px and the page's gutters (16px / 32px), a 17px icon, a `<section>` landmark labelled "Plan" (never `role="alert"`), no close button, `print:hidden`.
+  Only when there is something to do (`planNotice()`): the trial or the paid days end within 7 days with nothing paid
+  after them (`brand-soft`/`brand`, `Clock01`; from 3 days `warn-bg`/`warn`, `Hourglass`), "Your plan ended on …"
+  (past due, `warn`, `Hourglass`), read only (`crit-bg`/`crit`, `Alert02`). The Free plan and more than 7 days left
+  have none. The action ("Choose a plan", "Pay now", 500, underline on hover) is a link to `/billing/plans` in the
+  banner's own text color, never `brand` on `warn` or `crit`; without `core.billing.manage` the sentence ends "Ask a
+  workspace owner to choose a plan." with no link.
+- **Locked menu link:** a link whose plan flag is off stays in the menu with a 14px `SquareLock02` icon on the right
+  (`aria-hidden`, after the count in one `ml-auto` box; `brand` on the active link) and ", not in your plan" in its
+  accessible name (`NavItem`'s `lockLabel`). The rail's items get no lock.
+- **Locked feature:** `PlanLockedNotice` (`apps/app/src/components/plan-parts.tsx`), a neutral document notice with
+  `SquareLock02` under the page header: "Purchase: requisitions, orders and bills is not in your plan. What was
+  started here can still be opened and finished.", with "See plans" (or "Ask a workspace owner…"). The page's "New …"
+  buttons (and its empty state's) are hidden. `PlanLockedState`, the empty state with a `SquareLock02` tile, takes
+  the place of a page that only sets the feature up (Approval levels, the POS's register chooser and "Open a shift").
+- **Limit line:** `LimitLine` under the page header of Team, Branches and POS registers, 13px `ink-3`: "4 of 5
+  users" (members and open invitations; Branches and registers count the Active ones). At the limit it is
+  `warn`/500 with a 15px `Alert02` and says what frees a place ("Full. Archive a branch to add another."), and
+  the add button stays, disabled. No line when the limit is unknown or none, or when Team's members fill more than
+  one page.
+- **Plan and billing (`/billing`):** the page header with the primary link "Choose a plan" (trial, Free), "Pay for
+  the next period" (ended) or "Change plan"; a return notice when the address has `?payment=<id>` (paid with the
+  receipt's number, `good`; "Checking the payment with SSLCommerz…" while started, which asks `check` once, then
+  every 4 seconds for a minute, then "Check again"; `warn` for failed, cancelled, expired or not opened, with "Try
+  again" to `/billing/plans?from=<id>`); then "Your plan" (the name, a status pill, one sentence of dates, "Then
+  Growth, by the year, from 30 Dec. Already paid." when a period waits, and what it has: each feature with an icon
+  and `sr-only` ", not in your plan" when missing) beside "Usage" (one row per limit, a `brand` bar, "4 of 5" or "4 ·
+  no limit", `warn` "Full" and "Over the limit" pills); then "Payments", a data table (cards on a phone) paged by the
+  server, newest first, not sortable: date, plan and interval, what it did, total, status, receipt ("Download
+  OMN-2026-27-00001", or "Preparing the receipt…" asked every 5 seconds for a minute). Offline: "Needs a connection".
+- **Plan status pills:** Trial (`brand`, `Clock01`), Active (`good`, `CheckmarkCircle02`), Payment due (`warn`,
+  `Hourglass`), Read only (`crit`, `Alert02`).
+- **Plan payment statuses:** Waiting for the payment (`brand`, `Clock01`), Paid (`good`, `CheckmarkCircle02`), Failed
+  (`CreditCardNotAccept`), Cancelled (`CancelCircle`), Expired (`Hourglass`), Page did not open (`Unlink04`), the last
+  four neutral (a refused card is not `crit`). A paid payment whose days have not started has a second `brand` pill,
+  "Starts 30 Dec".
+- **Choosing a plan (`/billing/plans`):** a "Plan and billing" back link, the page header, a Month / Year segmented
+  control, the plan cards from the website's release (`GET /public/v1/plans`) as radio cards in a label (the
+  selectable card's look: name, the badge as a `brand` pill with `Star`, a neutral "Your plan" pill
+  (`CheckmarkCircle02`), the chosen interval's price, "৳2,500 a month, paid yearly" rounded down, the bullets);
+  "Talk to us" and the ৳0 plan are plain cards with no radio. It starts on the `?from=` payment's choice, else
+  `chosenPlanCode`, else the current plan, else the highlighted one. Then the add-ons (a quantity box, 1–100, "Add" /
+  a remove icon button) and a coupon form (an input with `CouponPercent`, "Apply"; Enter applies). Beside them,
+  sticky from `lg`, the price card "What you pay": the lines, "For the days left", the coupon, "Unused days of your
+  plan", the total at 500, when it starts, the coupon's problem in `crit`, and "Pay ৳1,250" (primary, full width;
+  "Change the plan" at ৳0) with "You pay on SSLCommerz’s page…" under it. The quote is asked 300ms after the last
+  change; the old total stays at 60% opacity meanwhile. Pay is disabled while a quote works, after a refusal and
+  while a typed coupon was not taken. `409 billing_quote_changed`: "The price changed" above the new quote; `503
+  billing_payments_off`: "Paying is not open yet", no Pay.
+- **Test payment page (`/billing/test-payment?tranId&amount`):** no shell, the `bg` page with the logo over one
+  centered card (at most 440px, padding 24px, 18px on phones): "Test payment", a `subtle` notice ("This is Omnivo’s test page, not SSLCommerz. No money
+  moves."), Amount and Transaction (`Geist Mono`), and one real form that posts to the API's return path with three
+  submit buttons, each its own `val_id`: "Pay ৳1,250" (primary), "Fail the payment" and "Cancel the payment"
+  (secondary). A link cut short shows one sentence instead.
 - **Install app:** an item in the account menu after My devices (`Download04`), only where the browser can
   install: Chrome and Edge open their own prompt; Safari opens a dialog with its own steps (iPhone and iPad: Share,
   Add to Home Screen; Mac: File, Add to Dock). Hidden in the installed app. "Omnivo is installed" is the toast.

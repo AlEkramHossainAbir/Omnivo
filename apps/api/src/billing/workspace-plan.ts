@@ -1,6 +1,7 @@
 import {
   combineEntitlements,
   type PlanFlagKey,
+  type PlanInterval,
   type PlanLimitKey,
   type SubscriptionPeriodKind,
   subscriptionStatus,
@@ -9,8 +10,8 @@ import {
   type WorkspaceEntitlements,
   type WorkspacePlan,
 } from '@omnivo/contracts';
-import { tenantSubscriptionItems, tenantSubscriptions } from '@omnivo/db';
-import { asc, eq } from 'drizzle-orm';
+import { subscriptionPayments, tenantSubscriptionItems, tenantSubscriptions } from '@omnivo/db';
+import { and, asc, eq } from 'drizzle-orm';
 
 import { AppError } from '../common/http/app-error.js';
 import { getTenantId } from '../common/tenant/tenant-context.js';
@@ -24,6 +25,13 @@ import type { Transaction } from '../common/tenant/with-tenant.js';
 export interface TenantPlan {
   periodKind: SubscriptionPeriodKind;
   plan: { code: string; name: { en: string; bn: string | null } } | null;
+  // Step 24c: the paid period's interval, and the paid period waiting after it (decision C8)
+  interval: PlanInterval | null;
+  nextPeriod: {
+    plan: { code: string; name: { en: string; bn: string | null } };
+    interval: PlanInterval;
+    startsAt: string;
+  } | null;
   // ISO strings, not Dates: the same value goes into Redis as JSON and comes back unchanged
   accessEndsAt: string | null;
   graceEndsAt: string | null;
@@ -33,6 +41,12 @@ export interface TenantPlan {
 
 type SubscriptionRow = typeof tenantSubscriptions.$inferSelect;
 export type SubscriptionItemRow = typeof tenantSubscriptionItems.$inferSelect;
+// Step 24c: what the app is told of the waiting payment (24b's next_payment_id): its plan, as the
+// payment copied it, its interval and when it starts
+export type NextPaymentRow = Pick<
+  typeof subscriptionPayments.$inferSelect,
+  'planCode' | 'planNameEn' | 'planNameBn' | 'interval' | 'startsAt'
+>;
 
 // The row → what the API works with. A trial keeps no rows of its own (decision 27): it always
 // has everything, TRIAL_ENTITLEMENTS from the code, so a key added later is in every running trial
@@ -42,6 +56,7 @@ export type SubscriptionItemRow = typeof tenantSubscriptionItems.$inferSelect;
 export function tenantPlanOf(
   row: SubscriptionRow,
   items: readonly SubscriptionItemRow[],
+  next: NextPaymentRow | null,
 ): TenantPlan {
   const entitlements =
     row.periodKind === 'trial'
@@ -60,6 +75,15 @@ export function tenantPlanOf(
       row.planCode === null || row.planNameEn === null
         ? null
         : { code: row.planCode, name: { en: row.planNameEn, bn: row.planNameBn } },
+    interval: row.interval,
+    nextPeriod:
+      next === null
+        ? null
+        : {
+            plan: { code: next.planCode, name: { en: next.planNameEn, bn: next.planNameBn } },
+            interval: next.interval,
+            startsAt: next.startsAt.toISOString(),
+          },
     accessEndsAt: row.accessEndsAt?.toISOString() ?? null,
     graceEndsAt: row.graceEndsAt?.toISOString() ?? null,
     chosenPlanCode: row.chosenPlanCode,
@@ -85,7 +109,29 @@ export async function readWorkspacePlan(tx: Transaction): Promise<TenantPlan> {
     .from(tenantSubscriptionItems)
     .where(eq(tenantSubscriptionItems.tenantId, tenantId))
     .orderBy(asc(tenantSubscriptionItems.code));
-  return tenantPlanOf(row, items);
+  // Step 24c: the waiting payment, when there is one. omnivo_app reads the payments (0096); the
+  // tenant filter is there with the id, as everywhere. A pointer with no row is impossible (a
+  // foreign key on both columns), so none is simply "nothing waits"
+  let next: NextPaymentRow | null = null;
+  if (row.nextPaymentId !== null) {
+    const [payment] = await tx
+      .select({
+        planCode: subscriptionPayments.planCode,
+        planNameEn: subscriptionPayments.planNameEn,
+        planNameBn: subscriptionPayments.planNameBn,
+        interval: subscriptionPayments.interval,
+        startsAt: subscriptionPayments.startsAt,
+      })
+      .from(subscriptionPayments)
+      .where(
+        and(
+          eq(subscriptionPayments.tenantId, tenantId),
+          eq(subscriptionPayments.id, row.nextPaymentId),
+        ),
+      );
+    next = payment ?? null;
+  }
+  return tenantPlanOf(row, items, next);
 }
 
 export function statusOf(plan: TenantPlan, now: Date = new Date()): SubscriptionStatus {
@@ -98,10 +144,12 @@ export function workspacePlanAnswer(plan: TenantPlan, now: Date = new Date()): W
     status: statusOf(plan, now),
     periodKind: plan.periodKind,
     plan: plan.plan,
+    interval: plan.interval,
     accessEndsAt: plan.accessEndsAt,
     graceEndsAt: plan.graceEndsAt,
     chosenPlanCode: plan.chosenPlanCode,
     entitlements: plan.entitlements,
+    nextPeriod: plan.nextPeriod,
     serverTime: now.toISOString(),
   };
 }

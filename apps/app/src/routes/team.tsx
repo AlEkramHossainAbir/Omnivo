@@ -28,8 +28,10 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useCallback, useMemo, useState } from 'react';
 
 import { InviteForm, useRoleOptions } from '../components/invite-form';
+import { LimitLine, limitFull } from '../components/plan-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { useCan } from '../lib/permissions';
+import { usePlanLimit } from '../lib/plan';
 import { invitationsQuery, membersQuery, rolesQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
 
@@ -418,9 +420,27 @@ type Open =
   | { kind: 'member'; member: Member }
   | { kind: 'invitation'; invitation: Invitation };
 
+// Step 24c (decision C10): how many of the plan's users are taken. The API counts the members and
+// the open invitations (each is a seat promised to someone, 24a), so the page counts the same two
+// lists it shows. The members come a page at a time: with more than one page the number is not
+// known here, and the line is left out (the API still refuses the invitation past the limit)
+function useUsersTaken(): number | undefined {
+  const tenantId = useSession((state) => state.me?.tenant.id) ?? '';
+  const can = useCan();
+  const readable = can('core.user.read') && can('core.user.invite');
+  // The members section's first sort ('name'), so both read the same cache entry
+  const members = useInfiniteQuery({ ...membersQuery(tenantId, 'name'), enabled: readable });
+  const invitations = useQuery({ ...invitationsQuery(tenantId), enabled: readable }).data;
+  if (!members.data || members.hasNextPage || !invitations) return undefined;
+  return members.data.pages.reduce((sum, page) => sum + page.items.length, 0) + invitations.length;
+}
+
 export function TeamPage() {
   const { t } = useLocale();
   const can = useCan();
+  const limit = usePlanLimit('limit.users');
+  const taken = useUsersTaken();
+  const full = taken !== undefined && limitFull(limit, taken);
   const [open, setOpen] = useState<Open>(null);
   const close = () => {
     setOpen(null);
@@ -434,6 +454,8 @@ export function TeamPage() {
         actions={
           can('core.user.invite') && (
             <Button
+              // At the limit the button stays, disabled; the line under the header says why
+              disabled={full}
               onClick={() => {
                 setOpen({ kind: 'invite' });
               }}
@@ -444,6 +466,7 @@ export function TeamPage() {
           )
         }
       />
+      {taken !== undefined && <LimitLine limitKey="limit.users" limit={limit} used={taken} />}
       {can('core.user.invite') && (
         <InvitationsSection
           onOpen={(invitation) => {

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
+import { SUBSCRIPTION_PERIOD_KINDS, SUBSCRIPTION_STATUSES } from './billing-status.js';
 import { defineRoute } from './http.js';
 import {
   localizedTextSchema,
   PLAN_FEATURE_KEYS,
+  PLAN_INTERVALS,
   type PlanEntitlement,
-  type PlanFlagKey,
-  type PlanLimitKey,
   type PlanProductType,
 } from './plans.js';
 
@@ -17,58 +17,9 @@ import {
 // a feature from a workspace that paid for it. The status is never stored: it is worked out from
 // the subscription's dates every time it is read (decision 6), so a worker that runs late or not at
 // all can never leave a workspace open too long or closed too early.
-
-// ---------------------------------------------------------------------------------------------
-// The days (system-design §13.1, §13.2)
-
-// A new workspace tries everything for 14 days, with no card (decision 7)
-export const TRIAL_DAYS = 14;
-// After the paid days (or the trial) end, the workspace keeps working for 7 more days with a
-// warning; then it is read only. Nothing is ever deleted for not paying
-export const GRACE_DAYS = 7;
-
-// ---------------------------------------------------------------------------------------------
-// The period a workspace is in
 //
-// - trial: the first 14 days. No plan; everything is on (TRIAL_ENTITLEMENTS)
-// - paid: days paid for (step 24b). Ends on access_ends_at
-// - free: a plan with a ৳0 price. Never ends, so it has no grace either
-export const SUBSCRIPTION_PERIOD_KINDS = ['trial', 'paid', 'free'] as const;
-export type SubscriptionPeriodKind = (typeof SUBSCRIPTION_PERIOD_KINDS)[number];
-
-// What the workspace may do now, worked out from the dates:
-// - trialing / active: everything its entitlements give
-// - past_due: the same, with a warning, until the grace ends
-// - read_only: it can read, export and pay; every other write is refused (workspace_read_only)
-export const SUBSCRIPTION_STATUSES = ['trialing', 'active', 'past_due', 'read_only'] as const;
-export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
-
-// A Date from the database, or an ISO string from the wire (the app works the status out on the
-// device too, from the copy it keeps)
-type Instant = Date | string;
-
-function msOf(value: Instant): number {
-  return typeof value === 'string' ? Date.parse(value) : value.getTime();
-}
-
-export interface SubscriptionDates {
-  periodKind: SubscriptionPeriodKind;
-  // null = never ends (a free plan)
-  accessEndsAt: Instant | null;
-  // null exactly when accessEndsAt is null (a database check keeps them together)
-  graceEndsAt: Instant | null;
-}
-
-// The one place the status comes from: the API's guard, the answer to the app, the worker's
-// emails and (step 24c) the app's offline copy all call this, so they can never disagree
-export function subscriptionStatus(dates: SubscriptionDates, now: Instant): SubscriptionStatus {
-  const at = msOf(now);
-  if (dates.accessEndsAt === null || at < msOf(dates.accessEndsAt)) {
-    return dates.periodKind === 'trial' ? 'trialing' : 'active';
-  }
-  if (dates.graceEndsAt !== null && at < msOf(dates.graceEndsAt)) return 'past_due';
-  return 'read_only';
-}
+// Step 24c: the days, the status and the rules that need no schema are in billing-status.ts, so
+// the app's first page load can use them without this file's schemas.
 
 // ---------------------------------------------------------------------------------------------
 // What a workspace may do (decision 3)
@@ -84,8 +35,8 @@ export const TRIAL_ENTITLEMENTS: readonly PlanEntitlement[] = PLAN_FEATURE_KEYS.
 }));
 
 // On the wire the keys are plain strings, like me.permissions: a newer server's new key must not
-// break an older app's parse (an installed app updates late). hasFeature() and limitOf() take
-// only the keys this code knows, so every caller is still typed
+// break an older app's parse (an installed app updates late). hasFeature() and limitOf()
+// (billing-status.ts) take only the keys this code knows, so every caller is still typed
 export const workspaceEntitlementsSchema = z.object({
   // The flags that are on
   features: z.array(z.string()),
@@ -93,23 +44,6 @@ export const workspaceEntitlementsSchema = z.object({
   limits: z.record(z.string(), z.number().int().min(0).nullable()),
 });
 export type WorkspaceEntitlements = z.infer<typeof workspaceEntitlementsSchema>;
-
-export function hasFeature(entitlements: WorkspaceEntitlements, key: PlanFlagKey): boolean {
-  return entitlements.features.includes(key);
-}
-
-// A limit the answer does not name is 0: the plan does not include it. Never "no limit": a key
-// left out by a mistake must close a door, not open it
-export function limitOf(entitlements: WorkspaceEntitlements, key: PlanLimitKey): number | null {
-  const value = entitlements.limits[key];
-  return value === undefined ? 0 : value;
-}
-
-// May `adding` more be made when `used` already exist? null = no limit. Used by the API inside the
-// transaction that makes the row, and by the app only to show the "5 of 5 users" line early
-export function withinLimit(limit: number | null, used: number, adding = 1): boolean {
-  return limit === null || used + adding <= limit;
-}
 
 // One bought thing: the plan (always one), or an add-on or module with how many of it
 export interface EntitlementSource {
@@ -169,12 +103,26 @@ export const workspacePlanSchema = z.object({
   periodKind: z.enum(SUBSCRIPTION_PERIOD_KINDS),
   // The plan bought; null in the trial
   plan: z.object({ code: z.string(), name: localizedTextSchema }).nullable(),
+  // Step 24c: by the month or by the year; null in the trial and on a free plan, which have no
+  // paid period. The Plan and billing page starts its Month / Year choice here
+  interval: z.enum(PLAN_INTERVALS).nullable(),
   accessEndsAt: z.iso.datetime().nullable(),
   graceEndsAt: z.iso.datetime().nullable(),
   // The plan the website's button named at sign-up (?plan=growth), or null. It only chooses which
   // plan the Plan and billing page shows first; it gives nothing (decision 7)
   chosenPlanCode: z.string().nullable(),
   entitlements: workspaceEntitlementsSchema,
+  // Step 24c (decision C8): a paid period waiting to start when these days end (24b's
+  // next_payment_id). Every member's app reads it, because the banner must not ask anyone to pay
+  // for days that are paid already. Only what the banner and the page say: the plan, the interval
+  // and when it starts
+  nextPeriod: z
+    .object({
+      plan: z.object({ code: z.string(), name: localizedTextSchema }),
+      interval: z.enum(PLAN_INTERVALS),
+      startsAt: z.iso.datetime(),
+    })
+    .nullable(),
   // The server's clock when it answered, so the app can work the status out again later from the
   // dates without trusting the device's clock alone
   serverTime: z.iso.datetime(),

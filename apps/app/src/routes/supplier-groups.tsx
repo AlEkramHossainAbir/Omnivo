@@ -26,10 +26,12 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { failureOf } from '../components/journal-parts';
+import { PlanLockedNotice } from '../components/plan-parts';
 import { useTenantId } from '../components/supplier-parts';
 import { call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { supplierGroupsQuery } from '../lib/queries';
 
 const column = dataTableColumns<SupplierGroup>();
@@ -149,6 +151,8 @@ export function SupplierGroupsPage() {
   const { t, format } = useLocale();
   const tenantId = useTenantId();
   const canManage = useCan()('purchase.supplier.manage');
+  // Step 24c (decision C9): a new group is closed without Purchase; renaming one stays open
+  const planOn = usePlanFeature('feature.purchase');
   const [editing, setEditing] = useState<Editing>(null);
   const { data, isError } = useQuery(supplierGroupsQuery(tenantId));
 
@@ -179,7 +183,8 @@ export function SupplierGroupsPage() {
         title={t('supplierGroups.title')}
         description={t('supplierGroups.description')}
         actions={
-          canManage && (
+          canManage &&
+          planOn && (
             <Button
               onClick={() => {
                 setEditing('new');
@@ -191,6 +196,7 @@ export function SupplierGroupsPage() {
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.purchase" />}
       {!canManage && <p className="text-body-sm text-ink-3">{t('supplierGroups.readOnly')}</p>}
       {isError && <p className="text-body-sm text-crit">{t('supplierGroups.loadFailed')}</p>}
       {data && (

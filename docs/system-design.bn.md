@@ -1175,7 +1175,7 @@ Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
 
 Guide: [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
 
-**যা বানানো হয়েছে (ধাপ ২৪b, ২০২৬-১২-০২):** পেমেন্ট, DB আর API-তে (স্ক্রিন ২৪c-তে)। উপরের ২৪a-র সাথে যা যোগ হয়েছে:
+**যা বানানো হয়েছে (ধাপ ২৪b, ২০২৬-১২-০২):** পেমেন্ট, DB আর API-তে (স্ক্রিন ২৪c-তে, নিচে)। উপরের ২৪a-র সাথে যা যোগ হয়েছে:
 
 - **Omnivo-র নিজের store:** workspace-এর plan-এর টাকা Omnivo-র নিজের SSLCommerz store-এ যায়, কোনো শপের store-এ নয়।
   `BILLING_STORE_ID`, `BILLING_STORE_PASSWORD`, `BILLING_STORE_MODE` (`sandbox | live`) API আর worker দুটোতেই, তিনটাই
@@ -1220,6 +1220,33 @@ Guide: [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
   ২৪b-তে নেই।
 
 Guide: [step-24b-payments.en.md](step-24b-payments.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৪c, ২০২৬-১২-০৩):** app-এর স্ক্রিন। Migration নেই, `.env`-এ নতুন নাম নেই। ২৪b-র সাথে যা যোগ
+হয়েছে:
+
+- **API-র একমাত্র বদল:** `GET /billing/plan` এখন `interval` আর `nextPeriod` (`{ plan, interval, startsAt } | null`,
+  ২৪b-র `next_payment_id` থেকে) দেয়, যাতে আগে টাকা দেওয়া workspace "এখনই টাকা দিন" না দেখে। cache-এর copy-তে দুটো
+  field বাধ্যতামূলক: deploy-এর আগের Redis key parse-এ ব্যর্থ হয়ে DB থেকে আবার পড়া হয়। পুরনো app নতুন field উপেক্ষা
+  করে।
+- **First load-এর জন্য zod ছাড়া নিয়ম:** `subscriptionStatus()`, `hasFeature()`, `limitOf()`, `withinLimit()` আর নতুন
+  `planNotice()` (banner কখন, কোন রঙে) `packages/contracts/src/billing-status.ts`-এ; `billing.ts` সেগুলো import করে,
+  index দুটোই export করে।
+- **App:** shell একবার plan পড়ে (`lib/plan.ts`, ৫ মিনিট stale, API-র cache-এর মতো) আর banner ও মেনুর তালা সেখান
+  থেকে দেয়। স্ক্রিন কখনো উত্তরের `status` পড়ে না, সবসময় সার্ভারের ঘড়ি দিয়ে আবার হিসাব (`lib/plan-rules.ts`, pure)।
+  app শুধু আগেভাগে বলে API কী ফেরাবে; আসল পাহারা API (403/423)। plan-এর কিছু জানা না থাকলে কিছুই বন্ধ নয়।
+- **Device-এর কপিতে plan:** `packages/sync/src/plan.ts` (`keepPlan`, `keptPlan`, `planNow`), নিজের sealed টেবিল
+  `plan` (Dexie version 9, upgrade বা `SYNC_PROTOCOL` বদল ছাড়া), সার্ভারের সময় আর পাওয়ার সময় সহ। দুই tab একসাথে লিখলে
+  পরের `serverTime` জেতে। `planNow` = device-এর ঘড়ি + সার্ভারের সাথে ফারাক, কখনো `serverTime`-এর আগে নয়, তাই ঘড়ি
+  পিছিয়ে দিলে read only উঠে যায় না। POS শুধু কপি পড়ে (`lib/device-plan.ts`), যাতে TanStack Query তার chunk-এ না আসে।
+  offline-এ device-mode ফর্ম, রাখা plan read only হলে, save দেয় না (push 423 পেত); POS-এর বিক্রি কখনো থামে না।
+- **Gateway-এর বদলে test পেজ:** fake gateway-এর checkout `url` app-এর `/billing/test-payment`, একটা আসল form যা
+  SSLCommerz-এর পেজের মতোই API-র return path-এ POST করে, তাই settle একই কোড চালায়। পেজটা সব build-এ থাকে:
+  production-এ API SSLCommerz-কে জিজ্ঞেস করে, fake `val_id` কিছুই দেয় না।
+- **খোলা প্রশ্ন:** আসল SSLCommerz sandbox-এ পেমেন্ট আর `OMNIVO_SELLER` এখনো বাকি (২৪b থেকে); ট্রায়ালে paid period
+  অপেক্ষায় থাকলেও Plan and billing-এর বোতাম "Choose a plan" বলে; Team-এর সদস্য এক পেজের বেশি হলে limit-এর লাইন দেখায়
+  না (পুরো সংখ্যা API থেকে আনা পরের ধাপে)।
+
+Guide: [step-24c-billing-screens.en.md](step-24c-billing-screens.en.md)।
 
 ---
 

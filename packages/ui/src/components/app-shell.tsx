@@ -1,3 +1,4 @@
+import { SquareLock02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -19,6 +20,8 @@ interface AppShellProps {
   nav: ReactNode;
   // শুধু ডেস্কটপে, সাইডবারের তলায়
   sidebarFooter?: ReactNode;
+  // Step 24c: the plan banner (<PlanBanner>), across the top of the content column on every page
+  banner?: ReactNode;
   children: ReactNode;
 }
 
@@ -33,6 +36,7 @@ export function AppShell({
   sidebarHeader,
   nav,
   sidebarFooter,
+  banner,
   children,
 }: AppShellProps) {
   return (
@@ -73,10 +77,17 @@ export function AppShell({
           </div>
         )}
       </aside>
-      {/* min-w-0: grid-এর ভেতরে চওড়া টেবিল কলামটাকে ঠেলে বড় করতে না পারে — পেজ আড়াআড়ি scroll হয় না */}
-      <main className="min-w-0 px-4 py-6 min-[860px]:px-8 min-[860px]:py-8 print:p-0">
-        {children}
-      </main>
+      {/* min-w-0: grid-এর ভেতরে চওড়া টেবিল কলামটাকে ঠেলে বড় করতে না পারে — পেজ আড়াআড়ি scroll হয় না.
+          Step 24c: the column holds the banner and the page. The banner is outside <main>, so it
+          is not part of any page's content, and it spans the column edge to edge (main's padding
+          would inset it). On a phone the column comes after the top bar, so the banner sits
+          between the menu rows and the page title */}
+      <div className="min-w-0">
+        {banner}
+        <main className="min-w-0 px-4 py-6 min-[860px]:px-8 min-[860px]:py-8 print:p-0">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -131,6 +142,10 @@ interface NavItemProps extends ComponentProps<'a'> {
   count?: number | undefined;
   // CLAUDE.md: কাজ বাকি থাকলে সংখ্যা crit রঙে
   countTone?: 'neutral' | 'crit';
+  // Step 24c (decision C9): the plan does not have this link's feature. The link stays (its pages
+  // still read and finish what was started) with a 14px lock on the right, and these words after
+  // its name for a screen reader ("not in your plan"), so the lock is never a picture alone
+  lockLabel?: string | undefined;
 }
 
 // সাধারণ <a> — app-এ TanStack Router-এর createLink(NavItem) দিয়ে টাইপ-চেকড লিংক বানায়।
@@ -139,6 +154,7 @@ export function NavItem({
   icon,
   count,
   countTone = 'neutral',
+  lockLabel,
   className,
   children,
   ...props
@@ -158,14 +174,33 @@ export function NavItem({
         className="shrink-0 text-ink-3 group-aria-[current=page]:text-brand"
       />
       <span className="truncate">{children}</span>
-      {count !== undefined && (
-        <span
-          className={cn(
-            'ml-auto pl-2 text-caption tabular-nums',
-            countTone === 'crit' ? 'text-crit' : 'text-ink-3',
+      {/* One box on the right for the count and the lock: two ml-auto boxes would share the free
+          space and leave the lock in the middle of the row */}
+      {(count !== undefined || lockLabel !== undefined) && (
+        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+          {count !== undefined && (
+            <span
+              className={cn(
+                'text-caption tabular-nums',
+                countTone === 'crit' ? 'text-crit' : 'text-ink-3',
+              )}
+            >
+              {count}
+            </span>
           )}
-        >
-          {count}
+          {lockLabel !== undefined && (
+            <>
+              <HugeiconsIcon
+                icon={SquareLock02Icon}
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="text-ink-3 group-aria-[current=page]:text-brand"
+              />
+              {/* The comma makes a screen reader pause: "Purchase orders, not in your plan" */}
+              <span className="sr-only">, {lockLabel}</span>
+            </>
+          )}
         </span>
       )}
     </a>

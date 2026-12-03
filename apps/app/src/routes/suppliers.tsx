@@ -22,9 +22,11 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
+import { PlanLockedNotice } from '../components/plan-parts';
 import { useTenantId } from '../components/supplier-parts';
 import { initialsOf } from '../lib/customers';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { supplierGroupsQuery, supplierListQuery } from '../lib/queries';
 import { useSupplierText } from '../lib/suppliers';
 import { useDebounced } from '../lib/use-debounced';
@@ -46,6 +48,10 @@ export function SuppliersPage() {
   const tenantId = useTenantId();
   const can = useCan();
   const canManage = can('purchase.supplier.manage');
+  // Step 24c (decision C9): a new supplier is a purchase's first step, so Purchase in the plan opens
+  // it (PLAN_GATED_ROUTES). Changing one that exists stays open: its bills still come
+  const planOn = usePlanFeature('feature.purchase');
+  const canAdd = canManage && planOn;
   // The column is left out without the permission, instead of a column of dashes
   const canSeeBalance = can('purchase.supplier.balance');
   const text = useSupplierText();
@@ -158,7 +164,7 @@ export function SuppliersPage() {
         title={t('suppliers.emptyTitle')}
         description={t('suppliers.emptyBody')}
         action={
-          canManage &&
+          canAdd &&
           groupId === '' && (
             <Button onClick={() => void navigate({ to: '/suppliers/new' })}>
               <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
@@ -175,7 +181,7 @@ export function SuppliersPage() {
         title={t('suppliers.title')}
         description={t('suppliers.description')}
         actions={
-          canManage && (
+          canAdd && (
             <Button onClick={() => void navigate({ to: '/suppliers/new' })}>
               <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
               {t('suppliers.add')}
@@ -219,6 +225,7 @@ export function SuppliersPage() {
           onChange={setStatus}
         />
       </div>
+      {!planOn && <PlanLockedNotice feature="feature.purchase" />}
       {!canManage && <p className="text-body-sm text-ink-3">{t('suppliers.readOnly')}</p>}
       {isError && <p className="text-body-sm text-crit">{t('suppliers.loadFailed')}</p>}
       {suppliers && (

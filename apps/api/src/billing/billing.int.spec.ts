@@ -216,6 +216,9 @@ describe('a new workspace', () => {
       status: 'trialing',
       periodKind: 'trial',
       plan: null,
+      // Step 24c: no paid period, so no interval, and nothing waits
+      interval: null,
+      nextPeriod: null,
       chosenPlanCode: 'growth',
       accessEndsAt: row.access_ends_at?.toISOString(),
       graceEndsAt: row.grace_ends_at?.toISOString(),

@@ -1,12 +1,12 @@
 // Two kinds of module. The pages of the app import the reads (queries, records, state, problems),
 // the outbox's saves (outbox, overlay, prices; step 18b), the key's code (crypto, keys; step 19b),
 // the POS's register and sale (pos; step 20a), its shift and carts (shift, carts; step 20b), its
-// returns (returns; step 20c), the Overview's kept answer (dashboard; step 21a) and the types: none
-// of them loads Dexie at run time, so a page that searches customers or a form that saves offline
-// stays small. The code that opens the database and syncs (database,
-// copy, apply, push, engine, live, device) brings Dexie, and the app loads it once, lazily, after
-// sign-in. `sideEffects: false` in package.json lets the bundler leave out the modules a chunk
-// does not use.
+// returns (returns; step 20c), the Overview's kept answer (dashboard; step 21a), the workspace's
+// kept plan (plan; step 24c) and the types: none of them loads Dexie at run time, so a page that
+// searches customers or a form that saves offline stays small. The code that opens the database
+// and syncs (database, copy, apply, push, engine, live, device) brings Dexie, and the app loads it
+// once, lazily, after sign-in. `sideEffects: false` in package.json lets the bundler leave out the
+// modules a chunk does not use.
 export { applyPage, type SealedChanges, sealChanges, writeSealed } from './apply.js';
 export {
   dropCart,
@@ -34,12 +34,14 @@ export {
   type DeviceShift,
   type HeldCart,
   type KeptDashboard,
+  type KeptPlan,
   type MirroredTable,
   type NoticeRow,
   type OutboxBody,
   type OutboxEntry,
   type OutboxRow,
   type OutboxStatus,
+  type PlanRow,
   type PosSaleRow,
   type PriceListItemRow,
   type ProductRow,
@@ -112,6 +114,7 @@ export {
   stockOf,
   waitingAtCounter,
 } from './pos.js';
+export { keepPlan, keptPlan, planNow } from './plan.js';
 export { lookUpPrices, productsOfVariants } from './prices.js';
 export {
   dropOldSales,

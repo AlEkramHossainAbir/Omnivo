@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { signUpInputSchema } from './auth.js';
-import {
-  combineEntitlements,
-  hasFeature,
-  limitOf,
-  subscriptionStatus,
-  TRIAL_ENTITLEMENTS,
-  withinLimit,
-} from './billing.js';
+import { combineEntitlements, TRIAL_ENTITLEMENTS } from './billing.js';
+import { hasFeature, limitOf, subscriptionStatus, withinLimit } from './billing-status.js';
 import { PLAN_FEATURE_KEYS, PLAN_FEATURE_KIND, PLAN_FLAG_KEYS, PLAN_LIMIT_KEYS } from './plans.js';
 
 const ends = '2026-12-15T00:00:00.000Z';

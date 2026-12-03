@@ -56,6 +56,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm } from 'react-hook-form';
 
 import { DocumentNotice } from '../components/document-notice';
+import { PlanLockedNotice } from '../components/plan-parts';
 import { GatewayCard } from '../components/storefront-gateway-card';
 import {
   SaveBar,
@@ -66,6 +67,7 @@ import {
 } from '../components/storefront-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
+import { usePlanFeature } from '../lib/plan';
 import { rowPath } from '../lib/products';
 import { warehousesQuery } from '../lib/queries';
 import {
@@ -514,6 +516,9 @@ function LaunchCard({
   onLaunched: (saved: StorefrontSettings) => void;
 }) {
   const { t } = useLocale();
+  // Step 24c (decision C9): opening the shop is closed without the shop in the plan; the page's
+  // notice says why
+  const planOn = usePlanFeature('feature.storefront');
   const [confirming, setConfirming] = useState(false);
   const launch = useMutation({
     mutationFn: (version: number) => call(routes.storefront.launch, { body: { version } }),
@@ -582,7 +587,7 @@ function LaunchCard({
         )}
         <Button
           variant={allDone ? 'primary' : 'secondary'}
-          disabled={shop === null || dirty || !allDone}
+          disabled={shop === null || dirty || !allDone || !planOn}
           className="w-full"
           onClick={() => {
             setConfirming(true);
@@ -655,6 +660,9 @@ function OpenCard({ shop }: { shop: StorefrontSettings }) {
 
 export function StorefrontSettingsPage() {
   const { t } = useLocale();
+  // Step 24c (decision C9): an open shop's settings still save without the shop in the plan (its
+  // orders go on); setting a shop up, opening it and its first gateway are closed
+  const planOn = usePlanFeature('feature.storefront');
   const tenantId = useTenantId();
   const online = useOnline();
   const queryClient = useQueryClient();
@@ -699,6 +707,7 @@ export function StorefrontSettingsPage() {
         }
         actions={shop !== null && <ViewShopLink href={shop.shopUrl} />}
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && isError && (
         <p className="text-body-sm text-crit">{t('storefront.settings.loadFailed')}</p>

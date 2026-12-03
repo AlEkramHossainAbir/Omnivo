@@ -28,10 +28,12 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Path, useFieldArray, useForm } from 'react-hook-form';
 
+import { PlanLockedState } from '../components/plan-parts';
 import { useTenantId } from '../components/supplier-parts';
 import { call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { rowPath } from '../lib/products';
 import { approvalRulesQuery, rolesQuery } from '../lib/queries';
 
@@ -209,8 +211,23 @@ export function ApprovalRulesPage() {
   const { t } = useLocale();
   const tenantId = useTenantId();
   const canManage = useCan()('core.settings.manage');
-  const { data: rules, isError } = useQuery(approvalRulesQuery(tenantId));
-  const roles = useQuery(rolesQuery(tenantId)).data;
+  // Step 24c (decision C9): the page only sets the levels up, and without approvals in the plan
+  // they are not used (a submitted document needs none, 24a). The locked state takes the page's
+  // place; the levels stay saved and come back with a plan that has approvals
+  const planOn = usePlanFeature('feature.approvals');
+  const { data: rules, isError } = useQuery({ ...approvalRulesQuery(tenantId), enabled: planOn });
+  const roles = useQuery({ ...rolesQuery(tenantId), enabled: planOn }).data;
+
+  if (!planOn) {
+    return (
+      <div className="grid max-w-3xl grid-cols-1 gap-5">
+        <PageHeader title={t('approvalRules.title')} description={t('approvalRules.description')} />
+        <Card>
+          <PlanLockedState feature="feature.approvals" />
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="grid max-w-3xl grid-cols-1 gap-5">

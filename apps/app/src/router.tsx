@@ -61,9 +61,19 @@ const publicDocumentRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/public-document'), 'PublicDocumentPage'),
 });
 
+// Step 24c (decision C15): the website's buttons open /sign-up?plan=growth. The code goes along with
+// the sign-up and only chooses which plan the plans page shows first; the API drops a code it does
+// not know. The rule is planCodeSchema's, as a plain regex: this file is in the first page load,
+// and the schema would bring zod's error codes with it
+const PLAN_CODE = /^[a-z][a-z0-9_]{1,39}$/;
+
 const signUpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-up',
+  validateSearch: (search: Record<string, unknown>): { plan?: string } => {
+    const plan = typeof search.plan === 'string' ? search.plan.trim().toLowerCase() : '';
+    return PLAN_CODE.test(plan) ? { plan } : {};
+  },
   beforeLoad: redirectIfSignedIn,
   component: lazyRouteComponent(() => import('./routes/sign-up'), 'SignUpPage'),
 });
@@ -1021,6 +1031,60 @@ const teamRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/team'), 'TeamPage'),
 });
 
+// Step 24c (decision C1): the plan and paying for it. ?payment=<id> is where the gateway's return
+// ends (24b: the API answers 303 to /billing?payment=<id>); it stays in the address, so a reload
+// shows the same payment's notice (C5)
+const billingRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/billing',
+  validateSearch: (search: Record<string, unknown>): { payment?: string } => ({
+    ...(typeof search.payment === 'string' &&
+      UUID.test(search.payment) && { payment: search.payment }),
+  }),
+  component: lazyRouteComponent(() => import('./routes/billing'), 'BillingPage'),
+});
+
+// ?from=<paymentId>: "Try again" after a payment that did not go through starts on that payment's
+// plan, interval and add-ons (C5)
+const billingPlansRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/billing/plans',
+  validateSearch: (search: Record<string, unknown>): { from?: string } => ({
+    ...(typeof search.from === 'string' && UUID.test(search.from) && { from: search.from }),
+  }),
+  component: lazyRouteComponent(() => import('./routes/billing-plans'), 'BillingPlansPage'),
+});
+
+// Step 24c (decision C6): the fake gateway's page (24b B10), in place of SSLCommerz's in development
+// and CI. No shell and no sign-in, like the shop's: the browser arrives from the API's checkout
+// with only the try's id and amount, and posts the answer to the API's return path itself.
+// The path is BILLING_FAKE_GATEWAY_APP_PATH (the API builds the page's address from it), written
+// out: that constant lives in billing-payments.ts, whose schemas would join the first page load.
+// The mock mode's checkout answers a url built from the constant, so the e2e test of paying (24c.5)
+// fails if the two ever differ.
+// Step 24c.5: the router reads every search value as JSON first, so amount=7500 arrives as the
+// number 7500 (and it keeps a value this function leaves out). A number is kept as it came: made
+// text here, the router would write the address again as amount=%227500%22. The page reads both
+// values as text
+function isSearchValue(value: unknown): value is string | number {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
+const billingTestPaymentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/billing/test-payment',
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tranId?: string | number; amount?: string | number } => ({
+    ...(isSearchValue(search.tranId) && { tranId: search.tranId }),
+    ...(isSearchValue(search.amount) && { amount: search.amount }),
+  }),
+  component: lazyRouteComponent(
+    () => import('./routes/billing-test-payment'),
+    'BillingTestPaymentPage',
+  ),
+});
+
 const rolesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/roles',
@@ -1246,6 +1310,7 @@ const devRoutes = import.meta.env.DEV
 const routeTree = rootRoute.addChildren([
   loginRoute,
   signUpRoute,
+  billingTestPaymentRoute,
   inviteRoute,
   verifyEmailRoute,
   publicDocumentRoute,
@@ -1372,6 +1437,8 @@ const routeTree = rootRoute.addChildren([
     supplierRefundRoute,
     customFieldsRoute,
     teamRoute,
+    billingRoute,
+    billingPlansRoute,
     rolesRoute,
     approvalRulesRoute,
     auditLogRoute,

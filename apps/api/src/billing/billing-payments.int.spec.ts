@@ -20,12 +20,14 @@ import {
   sumMoney,
   workspacePlanSchema,
 } from '@omnivo/contracts';
+import type { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { WithTenant } from '../common/tenant/with-tenant.js';
 import type { Config } from '../config.js';
-import { PAYMENT_GATEWAY, WITH_TENANT } from '../infra/tokens.js';
+import { PAYMENT_GATEWAY, REDIS, WITH_TENANT } from '../infra/tokens.js';
 import type { GatewayAccount, PaymentGateway } from '../payments/gateway.js';
 import { PlatformDb } from '../platform/platform-db.js';
 import { createTestApp, testConfig } from '../testing/app.js';
@@ -40,7 +42,7 @@ import { bearer, logIn, type SignedIn, signUp } from '../testing/http.js';
 import { joinWithoutRoles } from '../testing/workspace.js';
 import { fiscalYearOf } from './billing-settle.js';
 import { BillingSweep } from './billing-sweep.js';
-import { EntitlementService } from './entitlement.service.js';
+import { EntitlementService, planCacheKey } from './entitlement.service.js';
 
 // Step 24b: paying for the plan, against a real database, on the fake gateway (B12): the quote and
 // the checkout, SSLCommerz's return and notice, what a paid payment does to the subscription
@@ -620,6 +622,30 @@ describe('paying during the trial (B1, B3)', () => {
     ]);
   });
 
+  it('tells every member of the paid period that waits, even from a 24b cache key (24c, C8)', async () => {
+    const waiting = {
+      plan: { code: 'growth' },
+      interval: 'month',
+      startsAt: trialEnds.toISOString(),
+    };
+    // The trial has no interval of its own; the month is the waiting payment's
+    expect(await planOf(rahman)).toMatchObject({ interval: null, nextPeriod: waiting });
+
+    // A key written by 24b's API has neither field. It must be read again from the database, never
+    // answered without the waiting period (the banner would ask Rahman to pay twice)
+    const cache = app.get<Redis>(REDIS);
+    const key = planCacheKey(await tenantOf(rahman));
+    const raw = await cache.get(key);
+    expect(raw).not.toBeNull();
+    const older = z.record(z.string(), z.unknown()).parse(JSON.parse(raw ?? '{}'));
+    delete older.interval;
+    delete older.nextPeriod;
+    await cache.set(key, JSON.stringify(older));
+    expect(await planOf(rahman)).toMatchObject({ nextPeriod: waiting });
+    // And the key is written again in the new shape
+    expect(JSON.parse((await cache.get(key)) ?? '{}')).toMatchObject({ nextPeriod: waiting });
+  });
+
   it('refuses a second paid period while one waits (B3)', async () => {
     for (const choice of [growth, { planCode: 'starter', interval: 'year' } as const]) {
       const problem = await refused(send(rahman, 'POST', '/billing/quote', choice), 409);
@@ -649,10 +675,13 @@ describe('paying during the trial (B1, B3)', () => {
         { key: 'limit.users', limit: 5 },
       ],
     });
-    // The cached plan was cleared after the commit: the guard reads Growth at once
+    // The cached plan was cleared after the commit: the guard reads Growth at once. Nothing waits
+    // any more: the month is the plan's own now (24c)
     expect(await planOf(rahman)).toMatchObject({
       periodKind: 'paid',
       plan: { code: 'growth' },
+      interval: 'month',
+      nextPeriod: null,
       entitlements: { features: ['feature.pos'], limits: { 'limit.users': 5 } },
     });
     // Started once: the next run finds nothing of Rahman's to start

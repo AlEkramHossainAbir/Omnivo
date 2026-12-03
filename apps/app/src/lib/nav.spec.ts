@@ -1,7 +1,15 @@
 import type { PermissionKey } from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { landingFor, moduleById, moduleOf, visibleModules, waitingIn } from './nav';
+import {
+  landingFor,
+  leafFeature,
+  moduleById,
+  moduleOf,
+  NAV_MODULES,
+  visibleModules,
+  waitingIn,
+} from './nav';
 
 // The person who may do nothing at all: every link with a `show` is hidden, every link without
 // one stays. A role in the app always has more than this, so it is the hardest case for the rail
@@ -125,5 +133,44 @@ describe('waitingIn', () => {
 
   it('is zero for a module with no badge', () => {
     expect(waitingIn(moduleById('stock'), nobody, counts)).toBe(0);
+  });
+});
+
+// Step 24c (decision C9): which links carry a plan flag. A link that finishes work (goods receipts,
+// bills, shop orders, payouts) must never get the lock: the page is how the work gets finished
+describe('plan locks', () => {
+  const locked = new Map<string, string>();
+  for (const module of NAV_MODULES) {
+    for (const section of module.sections) {
+      for (const leaf of section.items) {
+        const feature = leafFeature(leaf);
+        if (feature !== undefined) locked.set(leaf.to, feature);
+      }
+    }
+  }
+
+  it('locks the pages that start work, by their flag', () => {
+    expect(Object.fromEntries(locked)).toEqual({
+      '/pos': 'feature.pos',
+      '/requisitions': 'feature.purchase',
+      '/purchase-orders': 'feature.purchase',
+      '/suppliers': 'feature.purchase',
+      '/supplier-groups': 'feature.purchase',
+      '/storefront/listings': 'feature.storefront',
+      '/storefront/coupons': 'feature.storefront',
+      '/storefront/categories': 'feature.storefront',
+      '/storefront/appearance': 'feature.storefront',
+      '/storefront/settings': 'feature.storefront',
+      '/storefront/couriers': 'feature.storefront',
+      '/reports/schedules': 'feature.scheduled_reports',
+      '/approval-rules': 'feature.approvals',
+      '/pos/registers': 'feature.pos',
+      '/pos/cash-reasons': 'feature.pos',
+    });
+  });
+
+  it('puts Plan and billing and the plans page in Setup', () => {
+    expect(moduleOf('/billing')).toBe('setup');
+    expect(moduleOf('/billing/plans')).toBe('setup');
   });
 });

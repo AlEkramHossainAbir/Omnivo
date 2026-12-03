@@ -36,9 +36,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { LimitLine, limitFull } from '../components/plan-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
+import { usePlanLimit } from '../lib/plan';
 import { branchesQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
 
@@ -204,6 +206,11 @@ export function BranchesPage() {
   const [status, setStatus] = useState<BranchStatus>('active');
   const [editing, setEditing] = useState<Editing>(null);
   const { data, isError } = useQuery({ ...branchesQuery(tenantId, status), enabled: me !== null });
+  // Step 24c (decision C10): the plan's limit counts the branches not archived (24a), so the line
+  // counts the Active tab's list whichever tab is open (the cache serves it on the Active tab)
+  const limit = usePlanLimit('limit.branches');
+  const active = useQuery({ ...branchesQuery(tenantId, 'active'), enabled: me !== null }).data;
+  const full = active !== undefined && limitFull(limit, active.length);
 
   const columns = useMemo(
     () =>
@@ -267,6 +274,8 @@ export function BranchesPage() {
         actions={
           canManage && (
             <Button
+              // At the limit the button stays, disabled; the line under the header says why
+              disabled={full}
               onClick={() => {
                 setEditing('new');
               }}
@@ -277,6 +286,9 @@ export function BranchesPage() {
           )
         }
       />
+      {active !== undefined && (
+        <LimitLine limitKey="limit.branches" limit={limit} used={active.length} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label={t('branches.show')}

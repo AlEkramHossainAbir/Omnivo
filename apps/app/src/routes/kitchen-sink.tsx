@@ -6,6 +6,7 @@ import {
   Medicine02Icon,
   PauseCircleIcon,
   PlusSignIcon,
+  ShoppingCart01Icon,
   ScissorIcon,
   Settings01Icon,
   TShirtIcon,
@@ -29,10 +30,12 @@ import {
   FormField,
   IconButton,
   MoneyInput,
+  NavItem,
   PageHeader,
   parseIsoDate,
   Pill,
   type PillTone,
+  PlanBanner,
   SectionHeader,
   SegmentedControl,
   SelectableCardGroup,
@@ -469,6 +472,35 @@ export function KitchenSinkPage() {
             </Button>
           }
         />
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Plan banner and locked link"
+          subtitle="Step 24c: brand while the days run out, warn when nearly gone, crit when read only"
+        />
+        {/* overflow-hidden: the banner is edge to edge in the shell, so here it meets the card's
+            round corners */}
+        <div className="grid gap-px overflow-hidden">
+          <PlanBanner tone="brand" label="Plan" action={<a href="#plans">Choose a plan</a>}>
+            Your free trial ends in 6 days, on 30 Dec 2026.
+          </PlanBanner>
+          <PlanBanner tone="warn" label="Plan" action={<a href="#plans">Pay now</a>}>
+            Your plan ended on 30 Dec 2026. Pay by 6 Jan 2027 to keep working: after that the
+            workspace is read only.
+          </PlanBanner>
+          <PlanBanner tone="crit" label="Plan">
+            This workspace is read only since 6 Jan 2027. Ask a workspace owner to choose a plan.
+          </PlanBanner>
+        </div>
+        <div className="grid max-w-61 gap-px p-5">
+          <NavItem href="#purchase-orders" icon={ShoppingCart01Icon} lockLabel="not in your plan">
+            Purchase orders
+          </NavItem>
+          <NavItem href="#approvals" icon={Clock01Icon} count={3} countTone="crit">
+            Approvals
+          </NavItem>
+        </div>
       </Card>
 
       <section className="grid gap-3">

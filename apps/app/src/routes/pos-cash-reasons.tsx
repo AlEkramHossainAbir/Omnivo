@@ -45,9 +45,11 @@ import { type Path, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { failureOf } from '../components/journal-parts';
+import { PlanLockedNotice } from '../components/plan-parts';
 import { call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { posCashReasonsQuery } from '../lib/pos-queries';
 import { accountsQuery, stockAccountsQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
@@ -297,6 +299,8 @@ export function PosCashReasonsPage() {
   const me = useSession((state) => state.me);
   const tenantId = me?.tenant.id ?? '';
   const canManage = useCan()('pos.register.manage');
+  // Step 24c (decision C9): a new reason needs the POS in the plan; changing one stays open
+  const planOn = usePlanFeature('feature.pos');
   const [status, setStatus] = useState<ReasonStatus>('active');
   const [editing, setEditing] = useState<Editing>(null);
   const { data, isError } = useQuery({
@@ -356,7 +360,8 @@ export function PosCashReasonsPage() {
         title={t('posCashReasons.title')}
         description={t('posCashReasons.description')}
         actions={
-          canManage && (
+          canManage &&
+          planOn && (
             <Button
               onClick={() => {
                 setEditing('new');
@@ -368,6 +373,7 @@ export function PosCashReasonsPage() {
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.pos" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label={t('posCashReasons.show')}

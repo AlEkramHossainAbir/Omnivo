@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   SUBSCRIPTION_PERIOD_KINDS,
   localizedTextSchema,
+  PLAN_INTERVALS,
   workspaceEntitlementsSchema,
 } from '@omnivo/contracts';
 import type { Redis } from 'ioredis';
@@ -20,10 +21,20 @@ import { readWorkspacePlan, type TenantPlan } from './workspace-plan.js';
 const CACHE_TTL_SECONDS = 300;
 
 // What Redis gives back is data from outside this process: parsed, never cast. A shape that no
-// longer parses (an older deploy wrote it) is read again from the database
+// longer parses (an older deploy wrote it) is read again from the database. Step 24c's two fields
+// are required, so a key 24b's API wrote is such a key: the first read after the deploy goes to
+// the database instead of answering without the waiting period
 const cachedPlanSchema = z.object({
   periodKind: z.enum(SUBSCRIPTION_PERIOD_KINDS),
   plan: z.object({ code: z.string(), name: localizedTextSchema }).nullable(),
+  interval: z.enum(PLAN_INTERVALS).nullable(),
+  nextPeriod: z
+    .object({
+      plan: z.object({ code: z.string(), name: localizedTextSchema }),
+      interval: z.enum(PLAN_INTERVALS),
+      startsAt: z.iso.datetime(),
+    })
+    .nullable(),
   accessEndsAt: z.iso.datetime().nullable(),
   graceEndsAt: z.iso.datetime().nullable(),
   chosenPlanCode: z.string().nullable(),

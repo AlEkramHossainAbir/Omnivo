@@ -1,8 +1,12 @@
 import {
   type MeResponse,
   PERMISSION_KEYS,
+  PLAN_FLAG_KEYS,
+  PLAN_INTERVALS,
+  PLAN_LIMIT_KEYS,
   type Preferences,
   type SetupStatus,
+  SUBSCRIPTION_PERIOD_KINDS,
 } from '@omnivo/contracts';
 import { z } from 'zod';
 
@@ -118,6 +122,67 @@ export function seedsShopPayouts(): boolean {
   } catch {
     return true;
   }
+}
+
+// Step 24c: the workspace's plan. Without a key every workspace is in its trial with 12 days left:
+// everything is on and no banner shows, so the tests of the earlier steps (and `pnpm dev:mock`) see
+// the app as they did before step 24. A test leaves the plan it needs under this key before the app
+// starts (e2e/helpers.ts → withPlan), like a role; the mock's subscription (subscription-data.ts)
+// starts from it the first time a workspace's plan is read.
+export const MOCK_PLAN_KEY = 'omnivo.mock.plan';
+
+// The tries to pay that did not pay, for the payments table and the notices back from the gateway.
+// A paid payment is made by the mock itself: the one that bought the paid days now
+export const MOCK_TRY_STATUSES = [
+  'started',
+  'not_opened',
+  'failed',
+  'cancelled',
+  'expired',
+] as const;
+
+export const mockPlanSchema = z.object({
+  periodKind: z.enum(SUBSCRIPTION_PERIOD_KINDS),
+  // A paid plan's code in the mock's catalog (subscription-data.ts); the trial has none, and a free
+  // period is always the Free plan
+  planCode: z.string().default('starter'),
+  interval: z.enum(PLAN_INTERVALS).default('month'),
+  // When the days end, in days from now: negative = that long ago (the grace days, then read
+  // only). Ignored on a free period, which never ends
+  endsInDays: z.number().default(12),
+  // In place of what the plan gives, until a payment changes the plan: the flags that are on, and
+  // the limits to change (the others stay the plan's)
+  features: z.array(z.enum(PLAN_FLAG_KEYS)).optional(),
+  limits: z.partialRecord(z.enum(PLAN_LIMIT_KEYS), z.number().int().min(0).nullable()).optional(),
+  // The plan the website's button named at sign-up (?plan=growth)
+  chosenPlanCode: z.string().nullable().default(null),
+  // A paid period already waits to start when these days end (the banner then stays away)
+  next: z.boolean().default(false),
+  // Newest first; each gets the id mockPaymentId(index), so a test can open /billing?payment=<id>
+  tries: z.array(z.enum(MOCK_TRY_STATUSES)).default([]),
+  // The server has no SSLCommerz store: the pay routes answer 503 billing_payments_off
+  paymentsOff: z.boolean().default(false),
+});
+// What a test writes (the defaults filled in by the parse)
+export type MockPlan = z.input<typeof mockPlanSchema>;
+
+// The plan a test left, or null for the default trial. A key that does not parse is the default
+// too, like the role's
+export function mockPlan(): z.output<typeof mockPlanSchema> | null {
+  try {
+    const saved = localStorage.getItem(MOCK_PLAN_KEY);
+    if (saved === null) return null;
+    const parsed = mockPlanSchema.safeParse(JSON.parse(saved));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+// The id of a try in the plan's `tries`, the same after every reload. The last part is the index
+// (a valid uuid: version 4, variant 8)
+export function mockPaymentId(index: number): string {
+  return `5e1b0c3a-2d4f-4a6b-8c7d-${String(index).padStart(12, '0')}`;
 }
 
 export function meIn(
