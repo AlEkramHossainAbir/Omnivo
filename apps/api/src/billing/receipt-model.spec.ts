@@ -179,10 +179,13 @@ describe('receiptModelOf', () => {
     expect(() => model({ receiptNo: null, paidAt: null })).toThrow('Only a paid payment');
   });
 
+  // Two PDFs, and the first one loads pdfkit and the fonts. That is about 1.5 s alone, but over 5 s
+  // on a busy CI runner with 38 test files at once (it timed out there on 3 Dec 2026), so it gets
+  // 30 s. The other tests keep the 5 s limit, so a test that really hangs is still caught quickly.
   it('is drawn by the documents’ own PDF writer, in both languages', async () => {
     for (const language of ['en', 'bn'] as const) {
       const bytes = await writeDocumentPdf(model({}, language), null);
       expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
     }
-  });
+  }, 30_000);
 });
