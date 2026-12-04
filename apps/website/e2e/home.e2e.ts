@@ -24,6 +24,10 @@ test('the newest release draws its plans, the add-ons and a Monthly / Yearly swi
   // The CDN keeps the page 5 minutes; Publish clears it before then (decision 2)
   expect(response?.headers()['cache-control']).toBe(FRESH);
 
+  // WebGL is off in these tests (playwright.config.ts), so the page falls back to plain text and
+  // cards. If the flag goes, the book loads again and this says so
+  await expect(page.locator('html')).toHaveClass(/no-stage/);
+
   const pricing = page.locator('#pricing');
   await expect(pricing.getByRole('heading', { name: 'Plans for every counter' })).toBeVisible();
   // A ৳0 plan lets the intro say so
