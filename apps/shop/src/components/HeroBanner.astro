@@ -15,7 +15,7 @@ const { hero } = Astro.props;
 ---
 
 <section
-  class="relative mt-4 h-55 overflow-hidden rounded-2xl md:h-70"
+  class="group/hero relative mt-4 h-55 overflow-hidden rounded-2xl shadow-card md:h-70"
   style={`background-color: ${hero.colors.background}`}
 >
   {/* One <picture>: the browser downloads only the source that matches, never both */}
@@ -25,7 +25,7 @@ const { hero } = Astro.props;
       src={hero.phoneImage.url}
       alt={hero.phoneImage.alt}
       fetchpriority="high"
-      class="absolute inset-0 size-full object-cover md:max-lg:hidden md:inset-auto md:-top-6 md:right-[47px] md:h-[313px] md:w-[522px] md:object-contain"
+      class="absolute inset-0 size-full object-cover transition-transform duration-500 ease-shop group-hover/hero:scale-[1.03] md:max-lg:hidden md:inset-auto md:-top-6 md:right-[47px] md:h-[313px] md:w-[522px] md:object-contain"
     />
   </picture>
   <div class="hero-scrim absolute inset-0 md:hidden"></div>
@@ -56,7 +56,7 @@ const { hero } = Astro.props;
     </div>
     <a
       href={hero.href}
-      class="hidden rounded-full px-6 py-4 text-sf-body font-semibold md:block"
+      class="hidden rounded-full px-6 py-4 text-sf-body font-semibold shadow-card transition-[filter,box-shadow,translate] duration-200 ease-shop hover:-translate-y-0.5 hover:shadow-lift hover:brightness-105 active:translate-y-0 md:block"
       style={`background-color: ${hero.colors.button}; color: ${hero.colors.buttonText}`}
     >
       {hero.buttonLabel}

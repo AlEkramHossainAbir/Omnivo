@@ -32,7 +32,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 
 const button =
-  'flex items-center justify-center rounded-sm font-semibold transition-colors duration-150';
+  'flex items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
 ---
 
 <ShopLayout
@@ -41,7 +41,7 @@ const button =
   title={t('shop.fakeGateway.pageTitle', { shop: shop.name })}
   categories={categories}
 >
-  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 md:mt-9 md:mb-40">
+  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
     <div class="rounded-t-xl bg-cream p-6 text-center">
       <h1 class="trim-text text-sf-title font-semibold">{t('shop.fakeGateway.title')}</h1>
     </div>

@@ -10,14 +10,17 @@ interface Props {
 const { banner } = Astro.props;
 ---
 
-<a href={banner.href} class="mt-4 block overflow-hidden rounded-2xl md:mt-12">
+<a
+  href={banner.href}
+  class="group/banner mt-6 block overflow-hidden rounded-2xl shadow-card transition-shadow duration-300 ease-shop hover:shadow-lift md:mt-12"
+>
   <picture>
     <source media="(min-width: 768px)" srcset={banner.desktopImage.url} />
     <img
       src={banner.phoneImage.url}
       alt={banner.desktopImage.alt}
       loading="lazy"
-      class="h-35 w-full object-cover md:h-70"
+      class="h-35 w-full object-cover transition-transform duration-500 ease-shop group-hover/banner:scale-[1.02] md:h-70"
     />
   </picture>
 </a>

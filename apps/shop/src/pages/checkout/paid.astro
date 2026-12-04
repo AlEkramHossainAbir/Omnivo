@@ -66,7 +66,7 @@ const words = {
 };
 
 const button =
-  'flex items-center justify-center rounded-sm font-semibold transition-colors duration-150';
+  'flex items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
 const primary = `${button} h-16 w-full bg-accent text-[18px] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted`;
 const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-accent aria-disabled:text-muted`;
 ---
@@ -85,7 +85,7 @@ const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-acc
     data-phone={wait.state === 'paid' ? wait.phone : undefined}
   >
     {/* The verify page's card: 560px, the checkout's 4px glass frame and its 160px to the footer */}
-    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 md:mt-9 md:mb-40">
+    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
       <div class="rounded-t-xl bg-cream p-6 text-center">
         <h1 class="trim-text text-sf-title font-semibold">{title}</h1>
       </div>

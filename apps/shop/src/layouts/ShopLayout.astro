@@ -78,13 +78,29 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
     <script>
       import { addToCart } from '../lib/cart';
 
+      // How long a button shows "Added to cart" after a click
+      const ADDED_FOR = 1400;
+      const timers = new WeakMap<HTMLButtonElement, number>();
+
       // One listener for every "Add to cart" on the page, instead of an island per card: a home
       // page has 20 cards, and each island would load React for one click.
       document.addEventListener('click', (event) => {
         if (!(event.target instanceof Element)) return;
         const button = event.target.closest<HTMLButtonElement>('[data-add-to-cart]');
         const listingId = button?.dataset.addToCart;
-        if (listingId) addToCart(listingId);
+        if (!button || !listingId) return;
+        addToCart(listingId);
+
+        // The button answers the click itself (a card's button swaps to a tick and "Added to
+        // cart"). A second click restarts the moment instead of letting the first one end it early
+        button.setAttribute('data-added', '');
+        window.clearTimeout(timers.get(button));
+        timers.set(
+          button,
+          window.setTimeout(() => {
+            button.removeAttribute('data-added');
+          }, ADDED_FOR),
+        );
       });
     </script>
   </body>

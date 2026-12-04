@@ -1,16 +1,16 @@
 ---
-import { Add01Icon } from '@hugeicons/core-free-icons';
+import { Add01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopListing } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../lib/locale';
 import ListingMarks from './ListingMarks.astro';
 
-// CLAUDE.md → Storefront → Product card. Desktop (Figma 37:3174): 243×458, centered, the ribbon on
-// the card's top edge, the picture 54px down. Phone (Figma 138:815): full width, left-aligned, the
-// picture in a 160px box with the ribbon and badge inside it. One "media" box carries the ribbon
-// and badge in both, so they are placed relative to it (ListingMarks, shared with the product page
-// since step 26b).
+// CLAUDE.md → Storefront → Product card. Since the 2026-12-04 polish one layout for both sizes: a
+// 12px-padded card with the picture in a `canvas` box, and the ribbon and the badges ON that box
+// (ListingMarks), not in a 54px strip above it, so the card is about 100px shorter. The info is
+// left-aligned: a price under a name reads faster than a centered column. The whole card is the
+// link (the name's ::after covers it), and the add button sits above that cover.
 interface Props {
   listing: ShopListing;
   locale: ShopLocale;
@@ -22,68 +22,83 @@ const { t } = locale;
 const image = listing.images[0];
 ---
 
-<article class="flex h-full flex-col gap-3 rounded-xl bg-card p-3 md:gap-0 md:overflow-hidden md:rounded-lg md:p-0 md:text-center">
-  <div class="relative h-40 overflow-hidden rounded-lg bg-canvas md:h-auto md:rounded-none md:bg-card md:px-2.5 md:pt-13.5">
-    {/* The picture opens the product page too, as people tap it first. The name is the card's one
-        link for the keyboard and screen readers, so this copy is left out of both */}
+<article
+  class="group/card relative flex h-full flex-col rounded-xl bg-card p-3 shadow-card transition-[box-shadow,translate] duration-200 ease-shop hover:-translate-y-1 hover:shadow-lift focus-within:shadow-lift"
+>
+  <div class="relative h-40 overflow-hidden rounded-lg bg-canvas md:h-auto md:aspect-[6/5]">
     {image && (
-      <a
-        href={`/p/${listing.slug}`}
-        tabindex="-1"
-        aria-hidden="true"
-        class="block size-full md:h-50"
-      >
-        <img
-          src={image.url}
-          alt=""
-          loading="lazy"
-          class="size-full object-contain mix-blend-multiply"
-        />
-      </a>
+      <img
+        src={image.url}
+        alt=""
+        loading="lazy"
+        class:list={[
+          'size-full object-contain p-3 mix-blend-multiply transition-transform duration-300 ease-shop group-hover/card:scale-105',
+          !listing.inStock && 'opacity-50 grayscale',
+        ]}
+      />
     )}
     <ListingMarks listing={listing} locale={locale} />
   </div>
 
-  <div class="flex flex-col gap-1 md:mt-4 md:gap-[23px] md:px-2.5">
-    <div class="flex flex-col gap-1 md:gap-4">
-      {/* Desktop only: Figma trims the desktop text boxes, not the phone ones. The name is clamped
-          to two lines, so it is not trimmed with text-box: a trimmed, clamped box is 36px tall and
-          the top of a third line shows through under the second. Instead the box is exactly two
-          lines (h-10, also the room a one-line name keeps), and the margins take off what the trim
-          would (4px over the cap height, 5px under the baseline at 16/20), so the size and the
-          price sit where Figma has them on every card. text-wrap: wrap, not the headings'
-          balance: Figma fills the first line and breaks where it runs out ("… Lemon / Face Wash") */}
-      <h3 class="line-clamp-2 text-sf-body leading-[19px] font-semibold text-wrap md:-mt-1 md:-mb-[5px] md:h-10 md:leading-5">
-        <a href={`/p/${listing.slug}`} class="hover:underline">
-          {listing.name}
-        </a>
-      </h3>
-      <p class="text-sf-small leading-4 text-muted md:trim-text md:text-sf-meta md:font-semibold">
-        {listing.packSize}
-      </p>
-    </div>
-    <p class="text-[18px] leading-[21px] font-bold text-price tabular-nums md:trim-text md:text-sf-title md:leading-5 md:font-semibold">
-      {locale.money(listing.price)}
+  {/* flex-1 and the price's mt-auto: the name and its pack size stay together at the top, and
+      the price drops to sit over the button, so a row's prices and buttons line up whether a name
+      takes one line or two */}
+  <div class="mt-3 flex flex-1 flex-col">
+    {/* Two lines at most. text-wrap: wrap, not the headings' balance: Figma fills the first
+        line. The link's ::after stretches over the card, so a click anywhere opens the product,
+        while the keyboard and a screen reader still meet one link per card */}
+    <h3 class="line-clamp-2 text-sf-body leading-5 font-semibold text-wrap">
+      <a
+        href={`/p/${listing.slug}`}
+        class="underline-offset-3 decoration-1 group-hover/card:underline after:absolute after:inset-0 after:rounded-xl after:content-['']"
+      >
+        {listing.name}
+      </a>
+    </h3>
+    {listing.packSize !== '' && (
+      <p class="mt-1 text-sf-meta font-medium text-muted">{listing.packSize}</p>
+    )}
+    <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2 tabular-nums">
+      <span class="text-[18px] leading-6 font-bold text-price md:text-[20px] md:font-semibold">
+        {locale.money(listing.price)}
+      </span>
+      {listing.compareAtPrice !== null && (
+        <span class="text-sf-small font-medium text-muted">
+          <span class="sr-only">
+            {t('shop.product.wasPrice', { price: locale.money(listing.compareAtPrice) })}
+          </span>
+          <s aria-hidden="true">{locale.money(listing.compareAtPrice)}</s>
+        </span>
+      )}
     </p>
   </div>
 
-  {/* mt-auto: the button sits at the card's bottom, so a row of cards lines its buttons up */}
-  <div class="mt-auto md:py-6">
+  {/* relative z-10: above the name's stretched link, so it adds instead of opening the page */}
+  <div class="relative z-10 pt-3">
     {listing.inStock ? (
+      // ShopLayout's listener adds it and sets data-added for a moment: the label swaps to a tick
+      // and "Added to cart", so the click is answered on the button the shopper is looking at.
+      // The accessible name stays the aria-label; the cart button's live region says "Added"
       <button
         type="button"
         data-add-to-cart={listing.id}
         aria-label={t('shop.card.addToCartLabel', { name: listing.name })}
-        class="flex h-11 w-full items-center justify-center gap-1 rounded-sm bg-accent pr-4 pl-2.5 text-sf-body font-semibold text-brand transition-colors duration-150 hover:bg-brand hover:text-accent md:mx-auto md:w-[195px]"
+        class="group/add flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-accent pr-4 pl-2.5 text-sf-body font-semibold text-brand transition-[background-color,color,box-shadow,scale] duration-150 ease-shop hover:bg-brand hover:text-accent hover:shadow-lift active:scale-[0.97] data-added:bg-brand data-added:text-accent md:h-10"
       >
-        <HugeiconsIcon icon={Add01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
-        {t('shop.card.addToCart')}
+        <span class="flex items-center gap-1 group-data-added/add:hidden">
+          <HugeiconsIcon icon={Add01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+          {t('shop.card.addToCart')}
+        </span>
+        <span class="hidden items-center gap-1 group-data-added/add:flex">
+          <HugeiconsIcon icon={Tick02Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+          {t('shop.header.added')}
+        </span>
       </button>
     ) : (
       <button
         type="button"
         disabled
-        class="flex h-11 w-full items-center justify-center rounded-sm bg-canvas text-sf-body font-semibold text-muted md:mx-auto md:w-[195px]"
+        class="flex h-11 w-full items-center justify-center rounded-lg bg-canvas text-sf-body font-semibold text-muted md:h-10"
       >
         {t('shop.card.outOfStock')}
       </button>

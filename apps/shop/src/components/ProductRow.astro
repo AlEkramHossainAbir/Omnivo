@@ -20,28 +20,28 @@ const headingId = `row-${collection.id}`;
 ---
 
 <section data-product-row aria-labelledby={headingId} class="mt-4 md:mt-12">
-  <div class="flex h-10 items-center justify-between md:h-[86px] md:border-b md:border-rule md:bg-canvas">
+  <div class="flex h-10 items-center justify-between gap-4 md:h-auto md:border-b md:border-rule md:pb-5">
     <h2
       id={headingId}
-      class="flex items-center gap-2 text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold"
+      class="min-w-0 text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold"
     >
       {collection.title}
       {collection.icon === 'fire' && (
         <HugeiconsIcon
           icon={FireIcon}
           strokeWidth={1.5}
-          className="size-5 text-promo md:size-8"
+          className="ml-2 inline-block size-5 align-[-3px] text-promo md:size-8 md:align-[-4px]"
           aria-hidden="true"
         />
       )}
     </h2>
-    <div class="flex gap-2 md:gap-4">
+    <div class="flex shrink-0 gap-2 md:gap-4">
       <button
         type="button"
         data-row-previous
         disabled
         aria-label={t('shop.home.previous')}
-        class="grid size-10 place-items-center rounded-full bg-card text-brand transition-colors duration-150 enabled:hover:bg-accent disabled:opacity-60"
+        class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
       >
         <HugeiconsIcon icon={ArrowLeft01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -49,14 +49,14 @@ const headingId = `row-${collection.id}`;
         type="button"
         data-row-next
         aria-label={t('shop.home.next')}
-        class="grid size-10 place-items-center rounded-full bg-card text-brand transition-colors duration-150 enabled:hover:bg-accent disabled:opacity-60"
+        class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
       >
         <HugeiconsIcon icon={ArrowRight01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </div>
   </div>
 
-  <ul data-row-track class="row-track mt-4 md:mt-9">
+  <ul data-row-track class="row-track mt-4 md:mt-6">
     {collection.listings.map((listing) => (
       <li class="snap-start">
         <ProductCard listing={listing} locale={locale} />

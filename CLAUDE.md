@@ -1819,13 +1819,28 @@ and `home_page_mobile` (138:234) at 393px. The frames on the `draft` page are ol
 spacing, radius, colors, icons and copy, at 1440px and (for what the mobile frame shows) at 393px. The only
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
-online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images, and
-the confirmation's SMS wording.
+online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images,
+the confirmation's SMS wording, and the 2026-12-04 polish (shadows, hover motion, the product card's layout, the
+sticky header, tighter spacing; see "Storefront elevation and motion").
+
+**Storefront elevation and motion (2026-12-04, approved by the owner; replaces Figma's "no shadows"):**
+- Three shadow tokens in `apps/shop/src/styles/shop.css`, tinted dark teal (`rgb(0 40 40 / …)`), never black:
+  `shadow-card` (every card, chip, arrow, Load More and banner at rest), `shadow-lift` (under the pointer),
+  `shadow-float` (the sticky header, the filter menus). No other shadows.
+- Motion uses `ease-shop` (`cubic-bezier(0.2, 0.7, 0.2, 1)`): colors, borders and shadows 150ms; a product card
+  lifts 4px over 200ms with `shadow-lift`, its photo zooms to 105% over 300ms and its name underlines; banners'
+  pictures zoom to 102–104% over 500ms; buttons and chips sink to 97–98% while pressed (`active:`). Nothing
+  else moves, no bounce. The base layer's `prefers-reduced-motion` rule turns all of it off.
+- "Add to cart" answers on the button: for 1.4s it is `brand` with a `Tick02` and "Added to cart"
+  (`data-added`, set by `ShopLayout`'s one listener; the accessible name does not change), and the cart badge
+  pops once (`cart-bump`, 400ms).
+- Action buttons (add, place order, confirm, checkout, dialogs) are radius 8, not Figma's 4.
 
 What still applies from the rest of this file: HugeIcons Stroke Rounded only, no `any`, every string through
 `t()` (keys under `shop.*`, from `@omnivo/i18n/shop`), money as decimal strings (formatted in browser scripts with `@omnivo/i18n/format`: the
 package's main entry starts i18next with every word, so a browser script never imports it), `cursor: pointer` on
-everything clickable, a visible focus state, 150ms color-only transitions and `prefers-reduced-motion`. Light theme only for now
+everything clickable, a visible focus state, the motion in "Storefront elevation and motion" and
+`prefers-reduced-motion`. Light theme only for now
 (`color-scheme: light`); Figma has no dark design. Pages are Astro with small scripts; the checkout form is the only
 React island, and it gets its words from the server as props (no i18next in the browser). Every page and route reads
 its data from `Astro.locals.source`, which `src/middleware.ts` sets for each request: the mock (the default,
@@ -1967,9 +1982,12 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   buttons. 4px for the add, place-order and confirm buttons and tabs. 999px for the search bar, badges, size chip,
   promo box, apply button, arrows, social circles.
 - **Container:** content is 1280px wide, centered (80px each side at 1440px). Gutters are 32px from `md` and
-  16px on phones; the page never scrolls sideways. No shadows anywhere (Figma has none).
-- **Vertical rhythm (home):** header 20px from the top; 16px from header to hero; 64px from hero to the first
-  section; 48px between sections and banners; 36px from a section title row to its content.
+  16px on phones; the page never scrolls sideways. Shadows only from the three tokens (see "Storefront elevation
+  and motion").
+- **Vertical rhythm (home, since 2026-12-04):** header 20px from the top; 16px from header to hero; 48px from hero
+  to the first section (24px on a phone); 48px between sections and banners; 20px from a section title to the
+  filter row and 24px to the cards; 64px above the footer (the checkout and text-page cards no longer keep 160px
+  under them).
 - **Breakpoints:** Tailwind defaults. Below `md` (768px) the phone layout of `home_page_mobile` applies: 16px
   gutters, 16px from the top to the header and from the header to the hero, 16px between blocks, one product
   card per row. From `xl` (1280px) the desktop frames apply as drawn. Between them the desktop layout is fluid:
@@ -1978,7 +1996,9 @@ phone hero headline is 28px/700 and its line under it 14px/400.
 
 ### Storefront components
 
-- **Header:** a 72px `brand` bar, radius 16. Left: `Menu01` (30px, white; opens the category drawer), then the
+- **Header:** a 72px `brand` bar, radius 16, sticky (8px from the top on a phone, 12px from `md`, `shadow-float`,
+  above the page at `z-30`), so the search and the cart stay in reach. The search box shows a 4px `accent` ring
+  at 45% on focus; the menu button has a `white/10` hover. Left: `Menu01` (30px, white; opens the category drawer), then the
   logo. Center: the search bar, 420×40 `card` pill, placeholder "Search for Cosmetics, Food" 16px/500 `muted`
   at 20px from the left, and a 47×36 `accent` submit inside its right end (right corners round) with a 20px
   `brand` `Search01`. Right, 8px apart: the cart button and the account button, both 42px high, radius 12, 1px
@@ -2015,7 +2035,8 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   own words).
 - **Filter row:** chips 38px high, padding 12px, radius 8, 16px apart, each with a 14px icon 8px after the label
   (`ArrowDown01`, or `FilterHorizontal` for "All Filter"). Selected: `brand` fill, `accent` 16px/500 text and
-  icon. Others: `card` fill, `brand` 16px/400; hover `cream`. "Sort By" sits at the far right: 1px `brand`
+  icon. Others: `card` fill, a 1px `rule` border and `shadow-card` (so a white chip on `canvas` reads as a
+  button), `brand` 16px/400; hover `cream` with a `brand`/30% border. "Sort By" sits at the far right: 1px `brand`
   border, `brand` 16px/500, `FilterHorizontal`. The first chip, "All Categories", is a link to `/c/all` with no
   chevron (Figma draws one). Then the shop's top categories: one with sub-categories has a chevron and opens a menu
   ("All of Cosmetics", then its sub-categories, 16px more indent per level); one without is a link with no chevron.
@@ -2024,7 +2045,7 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   (`cream`) and Apply (`accent`), 44px, radius 4. "Sort By" opens a menu: Newest (the default), Price: low to high,
   Price: high to low, Name: A to Z. A chip whose filter is on is filled like the selected chip, and its name says
   "on" to a screen reader. The menus and the panel are native popovers under their chip (CSS anchor positioning;
-  without it the browser centers them): `card`, 1px `rule`, radius 8, 8px padding, no shadow; a line is 16px
+  without it the browser centers them): `card`, 1px `rule`, radius 12, 8px padding, `shadow-float`; a line is 16px
   `brand`, radius 4, hover `cream`, and the current one is 600 with a 16px `Tick02`. Every choice is in the address
   (`?sort=price_asc&min=100&max=500&stock=1&offer=1`), so a link keeps it; Figma's "Review" chip is
   removed with the reviews. Below `md` (Figma `categories`): the title "All Categories" (20px/700 `brand`), 12px
@@ -2034,34 +2055,35 @@ phone hero headline is 28px/700 and its line under it 14px/400.
 - **Phone "Featured Products":** below `md` the "All Category" grid becomes this block (Figma
   `featured-products`): a row with "Featured Products" (20px/700 `brand`) and "View All" (14px/600 `brand`, a
   link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart.
-- **Section header:** 86px high on `canvas` with a 1px `rule` bottom border. The title (`sf-display`, `brand`)
-  on the left; on the right two 40px round `card` arrow buttons 16px apart (`ArrowLeft01` / `ArrowRight01`,
-  24px `brand`, 8px padding). Hover fills `accent`; the disabled one is at 60% opacity. "Hot & Trending Right
+- **Section header:** the title row with 20px under it and a 1px `rule` bottom border (no fixed 86px, no fill),
+  the cards 24px below. The title (`sf-display`, `brand`) on the left; on the right two 40px round `card` arrow
+  buttons 16px apart (`ArrowLeft01` / `ArrowRight01`, 24px `brand`, 8px padding, 1px `rule` border,
+  `shadow-card`). Hover fills `accent` with `shadow-lift`; the disabled one is at 40% opacity with no shadow. The
+  flame sits inline after the title's last word, so a wrapped title keeps it beside the words. "Hot & Trending Right
   Now" gets a 32px `promo` `Fire` icon 8px after the title instead of the emoji (20px on the phone). Below `md`
   (Figma `section-header`): a 40px row with no background and no rule, the title 20px/700, the arrows 8px apart,
   and the cards 16px below it.
-- **Product card:** 243×458 at desktop, `card`, radius 8, clipped, everything centered. Discount ribbon: a
-  30×40 `price` tag with a zigzag bottom (Figma's "Rectangle 3" vector, downloaded as SVG) at 16px from the left,
-  top 0, with "৳10" / "OFF" (or "10%" / "OFF") in `sf-tag` white on two lines. Badges at the top right (10px
-  in, 7px padding, radius 999, `sf-tag`): `promo` fill with white text ("Most Picked", "Buy 1 Get 1"); a `NEW`
-  badge at the top left is `brand` with `accent` text. Image slot 223×200 at 10px in and 54px down, `card`
-  background, the photo `object-contain` with `mix-blend-mode: multiply`. Info at 270px down, 223px wide: name
-  16px/20px 600 `brand`, two lines then clamped with an ellipsis; 16px below it the pack size (`sf-meta`,
-  `muted`); 23px below that the price 24px/600 `price`. The add button is 195×44, centered, 24px from the
-  card's bottom (390px from its top): `accent` fill, radius 4, padding 10px 16px 10px 10px, `Add01` 24px plus "Add to cart"
-  16px/600 `brand`, 4px apart; hover inverts (`brand` fill, `accent` text and icon). Out of stock: the button is
-  disabled, `canvas` fill, `muted` "Out of Stock", no icon. Between `md` and `xl` the card is fluid (height from
-  content, image slot keeps 223:200, button full width minus 24px each side). Below `md` (Figma `product-card`):
-  full width, radius 12, padding 12px, 12px between its parts, left-aligned. The image box is 160px high, radius
-  8, `canvas`, the photo `object-contain` (Figma shows lifestyle photos with `object-cover`; a listing has
-  packshots, which a crop would cut); the ribbon sits at its top left (8px in) and the badge at its top right
-  (8px in), in the same pill style as desktop (Figma's phone badge is a radius-4 uppercase tag; one style is
-  kept). Info, 4px apart: name 16px/600 `brand` (two lines, then an ellipsis), pack size 14px/400 `muted`,
-  price 18px/700 `price`. The add button is full width, 44px.
+- **Product card (since 2026-12-04):** one layout on every screen size: `card`, radius 12, padding 12px,
+  `shadow-card`, left-aligned. The image box first: `canvas`, radius 8, 160px high on a phone and 6:5 from `md`,
+  the photo `object-contain` with 12px padding and `mix-blend-mode: multiply`. The ribbon and the badges sit ON
+  the image box (`ListingMarks`), never in a strip above it. Discount ribbon: a 30×40 `price` tag with a zigzag
+  bottom (Figma's "Rectangle 3", as the `ribbon-shape` clip-path) on the box's top edge, 8px in (16px from `md`),
+  with "৳10" / "OFF" (or "10%" / "OFF") in `sf-tag` white on two lines. Badges 8px in from the top right (10px
+  from `md`; 7px padding, radius 999, `sf-tag`): `promo` fill with white text ("Most Picked", "Buy 1 Get 1"); a
+  `NEW` badge at the top left (when there is no ribbon) is `brand` with `accent` text. 12px under the box: the
+  name 16px/20px 600 `brand` (two lines, then an ellipsis), 4px under it the pack size (`sf-meta` 500 `muted`).
+  The price (18px/700 on a phone, 20px/600 from `md`, `price`, with the struck `compareAtPrice` in 14px `muted`
+  after it when there is a sale) is pushed down to sit 12px over the button, so a row's prices and buttons line
+  up whether a name takes one line or two. The add button is full width, 44px (40px from `md`), radius 8:
+  `accent` fill, `Add01` 20px plus "Add to cart" 16px/600 `brand`, 4px apart; hover inverts (`brand` fill,
+  `accent` text) with `shadow-lift`. Out of stock: the button is disabled, `canvas` fill, `muted` "Out of Stock",
+  no icon, and the photo is at 50% opacity in grayscale. The whole card is a link to the product (the name's
+  `::after` covers it; the button sits above it at `z-10`), with one link per card for the keyboard.
 - **Product rows (Refresh with Himalaya, Hot & Trending, Diabetic Corner, Related Products):** one row of
   cards that scrolls sideways with snap; the arrows move it by a page. On the phone it shows one card at a time
   (full width); the arrows and a swipe move it by one card.
-- **Load More:** under the last list of a page. `card`, 38px high, padding 12px 16px, radius 8, "Load More"
+- **Load More:** under the last list of a page. `card`, 40px high, padding 12px 20px, radius 8, 1px `rule`
+  border, `shadow-card` (hover `cream`, `shadow-lift`), "Load More"
   16px/500 `brand`. While loading: "Loading" plus a 24px `Loading03` icon that spins (static under reduced
   motion), 10px apart, and the button is disabled. 20 cards a page. Without JavaScript it is a link to the next
   page (`?cursor=…`). With it, a script fetches the next cards from the list's partial (`/c/<slug>/more`,
@@ -2108,7 +2130,7 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   16, 4px inset. Header: `cream`, top radius 12, padding 24px, "Shipping & Contact Details" `sf-title` `brand`
   centered. Body: 36px from the card's edge (36px under the header, and 32px inside the 4px inset at the sides and
   the bottom), 32px between blocks, except 36px before the lines and 48px around the promo box and the payment
-  cards. Every gap is measured between trimmed text boxes (`trim-text`). The card ends 160px above the footer. Field: label 16px/600 `brand`, 12px gap, input 48px high,
+  cards. Every gap is measured between trimmed text boxes (`trim-text`). The card ends 64px above the footer (the footer's own margin). Field: label 16px/600 `brand`, 12px gap, input 48px high,
   `card`, 1px `field` border, radius 8; focus uses a `brand` border plus a 2px `brand` outline. Full Name and
   Mobile Number side by side (16px apart), Delivery Address full width. Radio card: `cream`, radius 8, padding
   20px 30px, a 24px radio (`brand` ring, `brand` dot when checked) plus 16px/600 `brand`, 4px apart; the whole
