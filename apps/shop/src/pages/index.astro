@@ -1,10 +1,5 @@
 ---
-import CategoryFilters from '../components/CategoryFilters.astro';
-import HeroBanner from '../components/HeroBanner.astro';
-import ImageBanner from '../components/ImageBanner.astro';
-import LoadMoreLink from '../components/LoadMoreLink.astro';
-import ProductCard from '../components/ProductCard.astro';
-import ProductRow from '../components/ProductRow.astro';
+import HomeBody from '../designs/HomeBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
 import { shopLocale } from '../lib/locale';
@@ -12,7 +7,8 @@ import { shopLocale } from '../lib/locale';
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
-// Step 26a: the home page (Figma 37:3083 on desktop, 138:234 on the phone)
+// Step 26a: the home page. Step 29a: this file loads the data; the shop's design draws it
+// (src/designs/HomeBody.astro; Classic's is components/pages/ClassicHomeBody.astro)
 const shop = await source.shop();
 const [locale, categories, home] = await Promise.all([
   shopLocale(shop.language),
@@ -30,50 +26,5 @@ const query = readListingQuery(null, new URLSearchParams());
   title={t('shop.home.title', { shop: shop.name })}
   categories={categories}
 >
-  <h1 class="sr-only">{shop.name}</h1>
-
-  {home.hero && <HeroBanner hero={home.hero} />}
-
-  {/* Desktop "All Category" (Figma 37:3128); phone "All Categories" and "Featured Products" (138:797, 138:810) */}
-  {/* Step 26f: with no hero, the grid sits where a category page's title does (36px under the header) */}
-  <section aria-labelledby="all-category" class:list={['mt-6', home.hero ? 'md:mt-12' : 'md:mt-8']}>
-    <h2
-      id="all-category"
-      class="text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold"
-    >
-      <span class="md:hidden">{t('shop.home.allCategories')}</span>
-      <span class="hidden md:inline">{t('shop.home.allCategory')}</span>
-    </h2>
-    <div class="mt-3 md:mt-5">
-      <CategoryFilters categories={categories} query={query} locale={locale} />
-    </div>
-
-    <div class="mt-4 flex items-center justify-between md:hidden">
-      <h3 class="text-sf-subtitle leading-[23px] font-bold">{t('shop.home.featured')}</h3>
-      <a
-        href="/c/all"
-        class="-mr-2 rounded-lg px-2 py-1 text-sf-small font-semibold underline-offset-3 transition-colors duration-150 hover:bg-cream hover:underline"
-      >
-        {t('shop.home.viewAll')}
-      </a>
-    </div>
-    <ul class="mt-4 grid gap-4 md:mt-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {home.featured.map((listing, index) => (
-        // The phone shows the first two (Figma 138:814); "View All" leads to the rest
-        <li class:list={[index >= 2 && 'max-md:hidden']}>
-          <ProductCard listing={listing} locale={locale} />
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  {home.blocks.map((block) =>
-    block.kind === 'image' ? (
-      <ImageBanner banner={block} />
-    ) : (
-      <ProductRow collection={block.collection} locale={locale} />
-    ),
-  )}
-
-  {home.hasMoreFeatured && <LoadMoreLink href="/c/all" label={t('shop.home.loadMore')} />}
+  <HomeBody shop={shop} locale={locale} categories={categories} home={home} query={query} />
 </ShopLayout>

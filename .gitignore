@@ -13,6 +13,9 @@ coverage/
 # Playwright-এর fail-এর রেকর্ড (trace, screenshot) — প্রতিটা রানে নতুন
 test-results/
 playwright-report/
+# Step 29a: the shop's Classic guard pictures belong to the machine that took them (fonts render
+# differently on each OS), so they are never committed
+apps/shop/e2e/*.guard.ts-snapshots/
 *.log
 # Astro writes its generated types here on every `astro check` / `astro dev`
 .astro/

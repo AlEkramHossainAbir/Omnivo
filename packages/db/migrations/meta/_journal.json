@@ -687,6 +687,13 @@
       "when": 1796182622698,
       "tag": "0097_subscription-payments-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796388636402,
+      "tag": "0098_storefront-design",
+      "breakpoints": true
     }
   ]
 }

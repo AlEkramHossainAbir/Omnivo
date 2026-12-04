@@ -339,6 +339,15 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, the rest not yet):** step 29,
+  sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
+  Classic guard; nothing visible changed) → 29b (shared data) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
+  grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
+  [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
+  "Bento design" below. Sunan Mart (own domain) opens on Bento after 29e and 29f; nirvorshop stays on Classic
+  untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
+  keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
+  cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
 - **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
   reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
   on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
@@ -1832,7 +1841,8 @@ so generated components match without per-component overrides.
 
 ## Storefront design system (approved 2026-11-07)
 
-The tenant's public online shop (`apps/shop`, Astro + React islands) has its own look. It does **not** use the
+Since step 29 this section is the **Classic** design, the default every shop gets (see "Storefront designs" below;
+nirvorshop uses it in production). The tenant's public online shop (`apps/shop`, Astro + React islands) has its own look. It does **not** use the
 App UI design system above: no `@omnivo/ui/styles.css`, no ERP tokens, no `AppShell`. Source of truth is the
 Figma file [Omnivo](https://www.figma.com/design/DPfaCGUrx2XFf6eJaEYHb5/Omnivo), page `design`: `home_page`
 (37:3083), `product_details` (37:3521), `checkout_process` (37:3765), `confirmation_status` (41:4066) at 1440px,
@@ -2329,6 +2339,106 @@ without a browser, against a fake `/public/v1` made of the mock (`src/data/api/a
 answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`; the orders, the phone code, the
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
+
+## Storefront designs (agreed 2026-12-04, step 29; 29a built, 29b–29f not yet)
+
+One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
+default everywhere, so a shop that does nothing keeps today's look. Guide:
+[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29e).
+
+- **Clients:** nirvorshop sells on Classic in production and must never notice step 29 (no visible change, no break,
+  no slowdown). Sunan Mart opens directly on **Bento** (below) with all of its features, after 29e; it never starts on
+  a cut-down version.
+- **Words:** in code it is `design` (`storefront_settings.design`, `publicShopSchema.design.id`), never `theme`:
+  `publicShopSchema.theme` already means the tenant's two colors.
+- **The registry** is `packages/contracts/src/storefront-designs.ts`: `SHOP_DESIGN_IDS`, `SHOP_DESIGNS` (each
+  design's `availability` `public | granted`, its `features`, its settings schema and its `limits`) and `designHas()`.
+  The DB checks only the id's shape (`^[a-z][a-z0-9-]{1,30}$`), so a new design needs no migration. The API maps an
+  unknown id to Classic, and the shop's parse does too (`.catch`/`.default`).
+- **Features, not ids:** a piece of shared data only some designs show (`variant_chips`, `alt_names`,
+  `category_icons`, `extra_badges`, `tiles`, `spotlight`, `collection_subtitles`, `online_channels`,
+  `delivery_slots`, `language_switch`, `wishlist`) is asked with `designHas(design, feature)`, never
+  `if (design === 'bento')`. The ERP shows an editor only when the shop's design uses its feature, so a Classic shop's
+  staff never see fields that do nothing for them.
+- **Shared data for every design:** a new need becomes a shared feature (a column with a default, a contract field
+  with a default, an ERP editor behind `designHas()`), never a column named after a client or a design. Only options
+  that make sense for one design go into its **design settings** (`storefront_design_settings`, one JSON object per
+  shop and design, parsed with the design's Zod schema and `.catch(defaults)` on read); settings never hold a row's id.
+- **Opt-in behavior:** grouping listings by product is asked only by designs with `variant_chips`
+  (`group=product`); bKash/Nagad buttons, slots and the language switch are shop settings that are off by default. A
+  Classic shop gets exactly today's answers.
+- **Tolerant enums:** a value the API sends the shop (a badge, a design id, an icon key) that the running shop does
+  not know is dropped or replaced, never a failed answer, because one broken parse takes down every shop on that
+  server.
+- **In `apps/shop`:** `src/components/` stays Classic plus the shared parts (not moved). A design is
+  `src/designs/<id>/`: its CSS scoped to `:root[data-design='<id>']` (it loads on every page, so nothing in it may
+  apply outside the scope), its `Layout.astro`, and only the pages that differ. `src/pages/*` load the data and draw
+  through dispatchers (a `switch` with a `never` check): the frame through `src/layouts/ShopLayout.astro` (Classic's is
+  `src/components/layout/ClassicLayout.astro`), the bodies through `src/designs/HomeBody.astro`, `ListBody.astro` and
+  `ProductBody.astro` (Classic's in `src/components/pages/` and `ListingView`), with their props in
+  `src/designs/types.ts`; a part a design does not draw falls back to Classic's inside the design's frame. Logic (cart, quote, checkout hooks, phone code, payments) is
+  written once in `src/lib/` and `src/islands/checkout/`; a design changes markup only.
+- **Choosing:** Shop appearance's Design card (`PUT /storefront/design`, `storefront.manage`, asks first, audited
+  `storefront.design_changed`) after a **preview** (`POST /storefront/design/preview`: a 30-minute token, hash in
+  Redis, an httpOnly cookie on the shop, `no-store`, `noindex`, a "Preview" bar; it also opens an unlaunched shop,
+  browse only).
+- **Granted designs** (made for one client): `storefront_design_grants`, RLS, `omnivo_app` SELECT only, written only by
+  `omnivo_platform` (`staff design grant|revoke|list`, `platformAudit()`), like `tenant_subscriptions`. A design in use
+  can't be revoked.
+- **A tenant never sends HTML, CSS or code.** A client's design is built by us in the repo (the guide's "Adding a
+  design for another client"), with its own Playwright project and its own section in this file.
+- **Safety:** migrations additive (they run with the old code); the shop's existing e2e suite stays on Classic and
+  unchanged; each design has its own Playwright project (`SHOP_MOCK_DESIGN=<id>`, its own port); the local "Classic
+  guard" (`pnpm --filter @omnivo/shop test:guard`: `e2e/classic-guard.guard.ts` with its own config, nine pages at
+  1440 and 390px, `maxDiffPixels: 100` for Chromium's photo noise, pictures gitignored and never in CI because fonts
+  render differently per OS) is run before and after every sub-step. Each sub-step goes to the demo first, and nirvorshop's shop is
+  checked after each production deploy.
+
+## Bento design (agreed 2026-12-04, built in step 29c)
+
+A `granted` design (Sunan Mart only, until it is made `public`). The second storefront design, from Option C ("Bento Market") on the design canvas
+`https://claude.ai/artifact/987ce282-079a-4bb1-8a5f-9256b1bbd3ca`, adapted to Omnivo's data at
+`https://claude.ai/artifact/2kwzxhmYAeLZcWnE6PXcpG`. Option C draws only the home page and the checkout; Bento's list,
+product, cart drawer and flow pages are drawn on the canvas and agreed before they are built. The Classic rules that
+still apply: HugeIcons Stroke Rounded only, no emoji, every string through `t()` (`shop.*`), money as decimal strings,
+text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns every animation off.
+
+- **Tokens** (`apps/shop/src/designs/bento/bento.css`, scoped to `:root[data-design='bento']`, reusing Classic's
+  variable names so reused components follow): `canvas` `#FBFCFA` (page), `card` `#FFFFFF`, `soft` `#F1F6F2`
+  (promise cards, empty states, the checkout's totals), `rule` `#E6EEE8` (card borders, dividers), `field` `#E1EAE3`
+  (chip and input borders), `ink` `#0F2419` (text, prices), `body` `#3E5246`, `muted` `#566A5E` (meta, struck-out
+  price; Option C's `#6B7C71` is 4.4:1), `sale` `#B4430C` (the discount pill). From the tenant: `brand` (default
+  `#0B3B24`: dark fills, selected chips, Add, the footer and the cart bar) and `accent` (default `#2BB24C`: the
+  stepper, Checkout, Place order, the progress bar), with Classic's contrast rules. Category **tints** are fixed pairs
+  (`green`, `honey`, `amber`, `clay`, `olive`, `date`, `spice`, `mint`, `walnut`, from Option C), used only as the
+  rail icon's circle and a card's image box, never behind text; the icon on its tint keeps 3:1.
+- **Type:** `Outfit Variable` (400–900) with `Hind Siliguri` (500, 600) for Bangla, self-hosted; `Caveat` 700 only
+  for a collection's subtitle, at 24px or more. Section titles 38px/800, `-1.2px`; the hero tile's headline 64px/900
+  (44px on a phone); card name 18px/700 with the second name 14px/500 Hind Siliguri `muted` under it; card price
+  22px/800; chips and buttons 15px/600.
+- **Shape:** tiles 30px, cards 26px, image boxes 18px, the checkout sheet 28px, promise cards 24px, Add and the
+  stepper 16px, chips, search and pills 999px. Content 1320px wide, gutters 32px (16px on a phone).
+- **Motion (Option C's, agreed with the client):** cards lift 6px with a soft brand shadow and their photo grows to
+  116% with a small turn; tiles lift 5px and their picture turns; a category chip's icon turns and grows on hover;
+  the stepper, the cart count and the confirmed tick pop with a short overshoot; the cart bar slides up. All of it is
+  off under `prefers-reduced-motion`.
+- **Layout:** header (logo, search pill, delivery area, language, saved items; no account button until the customer
+  account exists), the category rail (chips with icon and tint, second name after the name), the bento grid (4 × 230px
+  rows, gap 18px: the hero as a 2 × 2 tile in its panel color with `headline_highlight`, the spotlight 1 × 2, two
+  tiles; 2 columns under 1100px, 1 under 640px), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
+  chips All, Offer, Organic, Seasonal, In stock, Sort; Load More), the promise strip (4 cards from the design settings,
+  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, payment line), and a
+  fixed cart bar at the bottom (count, subtotal, free-delivery progress, Checkout) once the cart has a line.
+- **Card:** the image box on the top category's tint with the photo `object-contain` and `mix-blend-mode: multiply`,
+  the discount pill (`sale`) top left, badges, the wishlist heart top right (shows on hover, always on touch and when
+  saved), name, second name, size chips (the product's listings; the chosen one `brand` bordered on a light fill),
+  price with the struck price, then Add (`brand`) that becomes the stepper (`accent`). Out of stock: the photo greyed
+  and a disabled "Out of stock".
+- **Checkout:** the `/checkout` page drawn as one sheet (not a modal): lines with stepper and delete, Your details
+  (name, mobile with `+880`, address), Delivery area (rows like Option C's slot rows), Delivery time (only when the
+  shop has slots), Payment (Cash on Delivery, then bKash, Nagad, Card buttons when the shop shows them, else "Pay
+  online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
+  "We'll call to confirm" is not used.
 
 ## Website / Landing page
 

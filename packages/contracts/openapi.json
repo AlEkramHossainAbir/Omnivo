@@ -100648,6 +100648,24 @@
                           "contact"
                         ]
                       }
+                    },
+                    "design": {
+                      "default": {
+                        "id": "classic"
+                      },
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "default": "classic",
+                          "type": "string",
+                          "enum": [
+                            "classic"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
                     }
                   },
                   "required": [
@@ -100659,7 +100677,8 @@
                     "timeZone",
                     "address",
                     "social",
-                    "pages"
+                    "pages",
+                    "design"
                   ]
                 }
               }
@@ -104014,6 +104033,13 @@
                                 }
                               ]
                             },
+                            "design": {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic"
+                              ]
+                            },
                             "readiness": {
                               "type": "object",
                               "properties": {
@@ -104062,6 +104088,7 @@
                             "paymentMethods",
                             "deliveryVariantId",
                             "launchedAt",
+                            "design",
                             "readiness",
                             "version",
                             "updatedAt"
@@ -104485,6 +104512,13 @@
                         }
                       ]
                     },
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic"
+                      ]
+                    },
                     "readiness": {
                       "type": "object",
                       "properties": {
@@ -104533,6 +104567,7 @@
                     "paymentMethods",
                     "deliveryVariantId",
                     "launchedAt",
+                    "design",
                     "readiness",
                     "version",
                     "updatedAt"
@@ -104901,6 +104936,13 @@
                         }
                       ]
                     },
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic"
+                      ]
+                    },
                     "readiness": {
                       "type": "object",
                       "properties": {
@@ -104949,6 +104991,7 @@
                     "paymentMethods",
                     "deliveryVariantId",
                     "launchedAt",
+                    "design",
                     "readiness",
                     "version",
                     "updatedAt"
@@ -105137,6 +105180,13 @@
                         }
                       ]
                     },
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic"
+                      ]
+                    },
                     "readiness": {
                       "type": "object",
                       "properties": {
@@ -105185,6 +105235,7 @@
                     "paymentMethods",
                     "deliveryVariantId",
                     "launchedAt",
+                    "design",
                     "readiness",
                     "version",
                     "updatedAt"
