@@ -344,7 +344,8 @@ it from this list once it is done.
   Classic guard; nothing visible changed) → 29b (shared data) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
   grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
   [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
-  "Bento design" below. Sunan Mart (own domain) opens on Bento after 29e and 29f; nirvorshop stays on Classic
+  "Bento design" below. **Continuing on another machine:** start with the guide's § 16 (what to check on the demo,
+  setting up the Mac, retaking the Classic guard's pictures, what went wrong in 29a, where 29b starts). Sunan Mart (own domain) opens on Bento after 29e and 29f; nirvorshop stays on Classic
   untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
   keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
   cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
