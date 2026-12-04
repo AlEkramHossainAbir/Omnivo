@@ -2,6 +2,7 @@ import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect } from 'react';
 
 import { askForPin, lockNow, useDeviceState, useKeyStatus } from '../lib/local-data';
+import { useKeepPlan } from '../lib/plan';
 import { isLocked } from '../lib/remembered-session';
 import { useSession } from '../lib/session-store';
 import type { LockAction } from './app-shell';
@@ -32,6 +33,9 @@ export function AppFrame() {
   const openedOffline = useSession((state) => state.openedOffline);
   const device = useDeviceState();
   const keys = useKeyStatus();
+  // Step 24c (decision C12): each answer of GET /billing/plan goes into the device's sealed copy,
+  // here and not in the shell, so the POS screen (drawn without the shell) keeps it too
+  useKeepPlan();
 
   // refresh ব্যর্থ হলে (session শেষ, অন্য ট্যাবে লগআউট) api.ts store-এ signed-out বসায়
   // Step 19b: moved here from the AppShell, so a sign-out from the lock screen leaves too

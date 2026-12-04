@@ -8,6 +8,7 @@ import {
   type ApprovalRuleInput,
   type ApprovalRuleList,
   type DocumentApproval,
+  hasFeature,
   levelsFor,
   type NotificationType,
   type WaitingApprovalPage,
@@ -26,6 +27,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
+import { readWorkspacePlan } from '../billing/workspace-plan.js';
 import { audit, created, diff } from '../common/audit/audit.js';
 import { isForeignKeyViolation, isUniqueViolation } from '../common/db/pg-errors.js';
 import { AppError, notFound, versionConflict } from '../common/http/app-error.js';
@@ -203,7 +205,12 @@ export class ApprovalsService {
     const tenantId = getTenantId();
     const me = currentPrincipal().userId;
     const target = APPROVAL_TARGETS[document];
-    const levels = levelsFor(await this.levelRows(tx, document), amount);
+    // Step 24a: with the plan's approvals off, no level applies, so the round is approved at once
+    // and the document goes on (a bill or a payment is posted). The levels stay saved for when the
+    // flag comes back; only setting them is closed (gating.ts). Without this, a document would
+    // wait for ever for a round its workspace may no longer set up
+    const approvals = hasFeature((await readWorkspacePlan(tx)).entitlements, 'feature.approvals');
+    const levels = approvals ? levelsFor(await this.levelRows(tx, document), amount) : [];
     const { owner } = await this.myRoles(tx);
     const now = new Date();
 

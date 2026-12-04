@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { OutboxEventType } from '@omnivo/db';
 
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
+import { BillingReceiptEmailHandler } from '../billing/receipt-email.handler.js';
+import { BillingReceiptFileHandler } from '../billing/receipt-file.handler.js';
 import type { EventHandler } from '../common/outbox/outbox.js';
 import { DocumentEmailHandler } from '../documents/email.handler.js';
 import { DocumentFileHandler } from '../documents/file.handler.js';
@@ -60,6 +62,8 @@ export class EventHandlers {
     orderConfirmed: OrderConfirmedHandler,
     paymentPaid: PaymentPaidHandler,
     shipmentBooking: ShipmentBookingHandler,
+    receiptFile: BillingReceiptFileHandler,
+    receiptEmail: BillingReceiptEmailHandler,
   ) {
     this.byType = {
       'workspace.created': welcome,
@@ -85,6 +89,8 @@ export class EventHandlers {
       'storefront.order_confirmed': orderConfirmed,
       'storefront.payment_paid': paymentPaid,
       'storefront.shipment_requested': shipmentBooking,
+      'billing.payment_paid': receiptFile,
+      'billing.receipt_email': receiptEmail,
     };
   }
 

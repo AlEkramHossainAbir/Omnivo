@@ -1,0 +1,25 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicProductBody from '../components/pages/ClassicProductBody.astro';
+import type { ProductBodyProps } from './types';
+
+// Step 29a: one product's page inside the frame, in the shop's design. The page
+// (src/pages/p/[slug].astro) loads the product; this picks who draws it
+type Props = ProductBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicProductBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

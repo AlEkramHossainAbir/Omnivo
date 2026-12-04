@@ -41,6 +41,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { LocalState, SyncNotice } from '../components/local-state';
+import { PlanLockedState } from '../components/plan-parts';
 import { Kbd, ShiftButton, useReceiptCompany } from '../components/pos-parts';
 import { PosScreen, type ShiftRequest } from '../components/pos-screen';
 import { ApiRequestError, call } from '../lib/api';
@@ -54,6 +55,7 @@ import {
   withSyncLock,
 } from '../lib/local-data';
 import { useCan } from '../lib/permissions';
+import { useDevicePlanFeature } from '../lib/device-plan';
 import { logout } from '../lib/session';
 import { useSession } from '../lib/session-store';
 import { useSyncSummary } from '../lib/sync-summary';
@@ -203,6 +205,9 @@ function ShiftReport({
 export function PosPage() {
   const { t } = useLocale();
   const can = useCan();
+  // Step 24c: from the device's kept copy (lib/device-plan.ts), like everything the POS reads.
+  // Nothing kept = on (C12): a device is never stopped because it has no copy
+  const posOn = useDevicePlanFeature('feature.pos');
   const deviceId = useThisDeviceId();
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
@@ -297,7 +302,10 @@ export function PosPage() {
         />
       );
     }
+    // Step 24c (decision C13): taking a register is closed without the POS in the plan
+    // (claimRegister is gated), so the chooser would only be refused
     if (!register || !claim || !settings) {
+      if (!posOn) return <PlanLockedState feature="feature.pos" />;
       return (
         <Suspense fallback={null}>
           <RegisterChooser copy={view.copy} registers={registers} />
@@ -321,6 +329,10 @@ export function PosPage() {
         />
       );
     }
+    // Step 24c (decision C13): a shift already open goes on above (sell, take back, close): the
+    // money is in the drawer, and the API never refuses the POS's commands. Only a new shift is
+    // stopped here, on the device, since /sync/push takes every POS command whatever the plan
+    if (!posOn) return <PlanLockedState feature="feature.pos" />;
     // Decision 13: no account for a difference, no shift (a register made before 20b)
     if (register.overShortAccountId === null) {
       return (

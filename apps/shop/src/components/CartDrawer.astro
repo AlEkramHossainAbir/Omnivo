@@ -92,7 +92,7 @@ const stepper =
           <button
             type="button"
             data-retry
-            class="h-11 rounded-sm bg-cream px-6 font-semibold transition-colors duration-150 hover:bg-accent"
+            class="h-11 rounded-lg bg-cream px-6 font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
           >
             {t('shop.cart.retry')}
           </button>
@@ -116,7 +116,7 @@ const stepper =
             type="button"
             data-close
             data-continue
-            class="mt-2 h-11 rounded-sm bg-accent px-6 font-semibold transition-colors duration-150 hover:bg-brand hover:text-accent"
+            class="mt-2 h-11 rounded-lg bg-accent px-6 font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
           >
             {t('shop.cart.continueShopping')}
           </button>
@@ -143,7 +143,7 @@ const stepper =
           <a
             href="/checkout"
             data-checkout
-            class="mt-5 flex h-13 w-full items-center justify-center rounded-sm bg-accent font-semibold transition-colors duration-150 hover:bg-brand hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
+            class="mt-5 flex h-13 w-full items-center justify-center rounded-lg bg-accent font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
           >
             {t('shop.cart.checkout')}
           </a>

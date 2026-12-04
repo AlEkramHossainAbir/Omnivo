@@ -33,7 +33,7 @@ const loaded = (count: number) =>
     data-number-locale={numberLocale(locale.language)}
     data-loaded-one={loaded(1)}
     data-loaded-other={loaded(2)}
-    class="group/more flex h-[38px] items-center rounded-lg bg-card px-4 font-medium transition-colors duration-150 not-aria-disabled:hover:bg-cream"
+    class="group/more flex h-10 items-center rounded-lg border border-rule bg-card px-5 font-medium shadow-card transition-[background-color,border-color,box-shadow,scale] duration-150 ease-shop not-aria-disabled:hover:border-brand/30 not-aria-disabled:hover:bg-cream not-aria-disabled:hover:shadow-lift not-aria-disabled:active:scale-[0.97]"
   >
     <span class="group-data-loading/more:hidden">{t('shop.home.loadMore')}</span>
     <span class="hidden items-center gap-2.5 group-data-loading/more:flex">

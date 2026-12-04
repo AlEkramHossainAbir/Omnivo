@@ -42,6 +42,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { PlanLockedNotice } from '../components/plan-parts';
 import {
   ListingStatusPill,
   ShopLine,
@@ -53,6 +54,7 @@ import {
 } from '../components/storefront-parts';
 import { call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
+import { usePlanFeature } from '../lib/plan';
 import {
   type ListingFilter,
   storefrontCandidatesQuery,
@@ -225,6 +227,9 @@ function AddDialog({ onDone }: { onDone: () => void }) {
 
 export function StorefrontCatalogPage() {
   const { t, format } = useLocale();
+  // Step 24c (decision C9): without the shop in the plan its listings are still changed and taken
+  // out of the shop; only a new one is closed (createListing, publishListing)
+  const planOn = usePlanFeature('feature.storefront');
   const tenantId = useTenantId();
   const timeZone = useTimeZone();
   const online = useOnline();
@@ -345,18 +350,21 @@ export function StorefrontCatalogPage() {
           shop !== null && (
             <>
               <ViewShopLink href={shop.shopUrl} />
-              <Button
-                onClick={() => {
-                  setAdding(true);
-                }}
-              >
-                <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
-                {t('storefront.catalog.add')}
-              </Button>
+              {planOn && (
+                <Button
+                  onClick={() => {
+                    setAdding(true);
+                  }}
+                >
+                  <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                  {t('storefront.catalog.add')}
+                </Button>
+              )}
             </>
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && (isError || setup.isError) && (
         <p className="text-body-sm text-crit">{t('storefront.catalog.loadFailed')}</p>

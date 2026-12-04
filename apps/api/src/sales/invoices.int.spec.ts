@@ -5,6 +5,7 @@ import {
   accountListSchema,
   accountSchema,
   auditPageSchema,
+  billingUsageSchema,
   type Customer,
   customerCreditSchema,
   DEFAULT_SETTINGS,
@@ -58,6 +59,7 @@ import {
   testConfig,
   testWorkerConfig,
 } from '../testing/app.js';
+import { everythingWith, makeTestPlan, setPlan } from '../testing/billing.js';
 import {
   startPostgres,
   startRedis,
@@ -1641,6 +1643,128 @@ describe('what invoices and receipts hold on to', () => {
     const bank = accountSchema.parse((await send('GET', `/accounts/${account('1121')}`)).json());
     const removed = await send('DELETE', `/accounts/${bank.id}?version=${String(bank.version)}`);
     expect(problemOf(removed).code).toBe('account_in_use');
+  });
+});
+
+describe("the plan's invoices a month", () => {
+  // Step 24a: the superuser, to put the workspace on a plan (no route does before 24b) and to move
+  // an invoice's posted_at across the month's first instant
+  let superuser: postgres.Sql;
+  let labour: Product;
+
+  // How many invoices the usage route counts this month
+  async function postedThisMonth(): Promise<number> {
+    const res = await send('GET', '/billing/usage');
+    expect(res.statusCode, res.body).toBe(200);
+    const item = billingUsageSchema
+      .parse(res.json())
+      .items.find((row) => row.key === 'limit.invoices_per_month');
+    return item?.used ?? -1;
+  }
+
+  // The same count, worked out here another way: the 1st of this month at 00:00 in the zone, built
+  // from its parts (make_timestamptz), not with date_trunc as plan-limits.ts does
+  async function countedBySql(zone: string): Promise<number> {
+    const [row] = await superuser<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM invoices
+      WHERE tenant_id = ${tenantId}
+        AND posted_at >= make_timestamptz(
+          extract(year FROM now() AT TIME ZONE ${zone})::int,
+          extract(month FROM now() AT TIME ZONE ${zone})::int, 1, 0, 0, 0, ${zone})`;
+    return row?.n ?? -1;
+  }
+
+  // A posted invoice never changes (a trigger refuses it, even for the superuser), so the test
+  // turns the triggers off for this one transaction: replica mode runs no ordinary trigger
+  async function movePosted(change: (tx: postgres.TransactionSql) => Promise<unknown>) {
+    await superuser.begin(async (tx) => {
+      await tx`SET LOCAL session_replication_role = replica`;
+      await change(tx);
+    });
+  }
+
+  async function setZone(zone: string): Promise<void> {
+    await superuser`UPDATE tenant_settings SET timezone = ${zone} WHERE tenant_id = ${tenantId}`;
+  }
+
+  beforeAll(async () => {
+    superuser = postgres(pg.superuserUrl, { max: 1, onnotice: () => undefined });
+    labour = await addProduct('Labour charge', { type: 'service' });
+  });
+
+  afterAll(async () => {
+    // Back on a trial, in Dhaka, for the tests after these
+    await setPlan(app, superuser, tenantId, { kind: 'trial', endsInDays: 14 });
+    await setZone(DEFAULT_SETTINGS.timezone);
+    await superuser.end();
+  });
+
+  it("refuses a post over the month's limit, and never counts a draft", async () => {
+    const plan = await makeTestPlan(superuser);
+    // Every invoice posted so far in this file was posted today, so this month
+    const before = await postedThisMonth();
+    expect(before).toBe(await countedBySql(DEFAULT_SETTINGS.timezone));
+    await setPlan(app, superuser, tenantId, {
+      kind: 'paid',
+      plan,
+      entitlements: everythingWith({ 'limit.invoices_per_month': before + 1 }),
+    });
+    const form = (post: boolean) =>
+      invoiceForm([invoiceLine(labour, '1', '500')], { date: '2026-10-07', post });
+
+    const last = await invoiced(form(true));
+    expect(last.status).toBe('posted');
+    const over = await send('POST', '/invoices', form(true));
+    expect(over.statusCode, over.body).toBe(403);
+    expect(problemOf(over)).toMatchObject({
+      code: 'plan_limit_reached',
+      params: { limit: before + 1, key: 'limit.invoices_per_month' },
+    });
+    // Nothing was saved by the refused "Save and post"
+    expect(await postedThisMonth()).toBe(before + 1);
+
+    // A draft is not an invoice yet: saved, but its post is refused
+    const draft = await invoiced(form(false));
+    const post = await send('POST', `/invoices/${draft.id}/post`, { version: draft.version });
+    expect(problemOf(post).code).toBe('plan_limit_reached');
+    expect((await invoiceNow(draft.id)).status).toBe('draft');
+
+    // The invoice posted a second before this month began in Dhaka is last month's
+    await movePosted(
+      (tx) => tx`
+        UPDATE invoices SET posted_at = make_timestamptz(
+            extract(year FROM now() AT TIME ZONE 'Asia/Dhaka')::int,
+            extract(month FROM now() AT TIME ZONE 'Asia/Dhaka')::int, 1, 0, 0, 0, 'Asia/Dhaka')
+          - interval '1 second'
+        WHERE id = ${last.id}`,
+    );
+    expect(await postedThisMonth()).toBe(before);
+    const posted = await send('POST', `/invoices/${draft.id}/post`, { version: draft.version });
+    expect(posted.statusCode, posted.body).toBe(200);
+  });
+
+  it("counts the month in the workspace's own time zone", async () => {
+    // Kiritimati is UTC+14, Dhaka UTC+6: its month begins 8 hours before Dhaka's. An invoice posted
+    // an hour after Kiritimati's month began is this month there, and last month in Dhaka
+    await movePosted(
+      (tx) => tx`
+        UPDATE invoices SET posted_at = make_timestamptz(
+            extract(year FROM now() AT TIME ZONE 'Pacific/Kiritimati')::int,
+            extract(month FROM now() AT TIME ZONE 'Pacific/Kiritimati')::int, 1, 0, 0, 0,
+            'Pacific/Kiritimati') + interval '1 hour'
+        WHERE id = (SELECT id FROM invoices WHERE tenant_id = ${tenantId}
+                    AND posted_at IS NOT NULL ORDER BY posted_at DESC LIMIT 1)`,
+    );
+    for (const zone of ['Pacific/Kiritimati', DEFAULT_SETTINGS.timezone]) {
+      await setZone(zone);
+      expect(await postedThisMonth(), zone).toBe(await countedBySql(zone));
+    }
+    // And the month the usage route names is that zone's
+    await setZone('Pacific/Kiritimati');
+    const res = await send('GET', '/billing/usage');
+    const [month] = await superuser<{ label: string }[]>`
+      SELECT to_char(now() AT TIME ZONE 'Pacific/Kiritimati', 'YYYY-MM') AS label`;
+    expect(billingUsageSchema.parse(res.json()).invoiceMonth).toBe(month?.label);
   });
 });
 

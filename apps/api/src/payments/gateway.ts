@@ -31,6 +31,10 @@ export interface PaymentPageRequest {
   // What the payment is for, in the gateway's own report: "Order from Nirvor Pharmacy"
   description: string;
   items: number;
+  // Step 24b: where the fake gateway's own page is (the fake gateway reads it, SSLCommerz never).
+  // Left out: the shop's page (SHOP_FAKE_GATEWAY_PATH) on the return address's host. A
+  // subscription payment returns to the API, which has no page, so it names the app's
+  fakePageUrl?: string;
 }
 
 // rejected: the gateway answered and refused (the store id or password is wrong, the store is

@@ -221,10 +221,25 @@ describe('which shop', () => {
       logo: null,
       // Step 26h: only the page it has written, so the footer never links to "page not found"
       pages: ['terms'],
+      // Step 29a: every shop draws Classic until it picks another design
+      design: { id: 'classic' },
     });
     const tree = z.array(shopCategorySchema).parse((await get('/public/v1/categories')).json());
     // One flat list in the tenant's order (position, then name); the shop builds the tree
     expect(tree.map((category) => category.slug)).toEqual(['beverages', 'face-wash', 'skin-care']);
+  });
+
+  // Step 29a: a design id written by a newer version of the code (then rolled back) never reaches
+  // the shop: the API answers Classic, so the shop always has something to draw
+  it('answers Classic for a design this code does not know', async () => {
+    await sql`UPDATE storefront_settings SET design = 'aurora' WHERE tenant_id = ${tenantId}`;
+    try {
+      const shop = await get('/public/v1/shop');
+      expect(shop.statusCode, shop.body).toBe(200);
+      expect(shop.json()).toMatchObject({ design: { id: 'classic' } });
+    } finally {
+      await sql`UPDATE storefront_settings SET design = 'classic' WHERE tenant_id = ${tenantId}`;
+    }
   });
 
   it('finds the shop by any spelling of its host', async () => {

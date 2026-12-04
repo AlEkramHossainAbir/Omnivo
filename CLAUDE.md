@@ -117,6 +117,28 @@ When the logged-in account is `wmet@xpeedstudio.com`:
 
 This overrides any default that says to publish finished work as an Artifact.
 
+### 7. On Windows, format exactly like on the Mac
+
+CI runs on Linux and checks `pnpm format` (`prettier --check .`). A file that passes on the Mac must
+also pass when it was written on Windows. So on Windows:
+
+- **Line endings are LF, never CRLF.** `.editorconfig` says `end_of_line = lf` and Prettier's default
+  is `lf`. Every file Claude writes or edits uses LF. Git's `core.autocrlf=true` (the Windows default)
+  checks files out as CRLF; then Prettier flags almost every file locally, and the local check is
+  useless. The one-time fix on a Windows clone is `git config core.autocrlf input` followed by
+  `git rm --cached -r . && git reset --hard` (this rewrites the working files as LF; commit or stash
+  your changes first).
+- **Never wrap or unwrap lines by hand to "look right".** Prettier decides (`printWidth: 100`; in
+  `.astro`, a tag with one attribute stays on one line however long, a tag with two or more breaks
+  one attribute per line). After writing code, run Prettier on the changed files:
+  `pnpm exec prettier --write <files>`, or `pnpm format:write` for the whole repo.
+- **Before saying work is done, or before a commit or push,** run `pnpm format` (it must print no
+  `warn` line) as well as the type check (rule 2). A Format failure in CI stops every later step,
+  so the deploy never runs.
+- Some scripts in `package.json` are POSIX only (`pnpm lint` starts with `NODE_OPTIONS=...`).
+  On Windows, pnpm runs scripts through `cmd.exe`, so they fail there unless pnpm's
+  `shell-emulator=true` is set. `pnpm format` and `pnpm format:write` work on both.
+
 ## Environments and deploys (since 2026-11-25)
 
 Two separate stacks run on the home VPS, from the same files in `infra/staging/` (the folder kept
@@ -194,7 +216,83 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   shop's Catalog menu). A price row is never changed or deleted (a trigger): a new price is a new row and the
   product's pointer moves. Every draft change and every publish takes `lockDraft()` first. Publish copies the whole
   draft into a `plan_releases` snapshot that never changes; the website reads only the newest release. The feature
-  keys are fixed in `PLAN_FEATURE_KEYS`; nothing is gated by them until step 24 (`can()`, `limit()`).
+  keys are fixed in `PLAN_FEATURE_KEYS` (`PLAN_FLAG_KEYS` then `PLAN_LIMIT_KEYS`); since step 24a the API gates by
+  them (below).
+- **A workspace's plan (since 2026-12-01, step 24a):** one row per workspace in `tenant_subscriptions` (RLS, `period_kind`
+  `trial | paid | free`, a copy of the plan's entitlements, never a pointer to a release). `omnivo_app` may only read
+  it; only `omnivo_platform` writes it (through `PlatformDb`), so a workspace's own code can never give it a bigger
+  plan. The status (trialing, active, grace, read only) is worked out from `access_ends_at` and `grace_ends_at` on
+  every read (`subscriptionStatus()`), never stored. A trigger on `tenants` (`tenants_start_trial`) makes the 14-day
+  trial for every new workspace, whatever made it; sign-up sets `app.chosen_plan_code` first (`?plan=` only preselects).
+  A trial gives everything (`TRIAL_ENTITLEMENTS`; its row keeps `[]`). Guide:
+  [docs/step-24a-entitlements.en.md](docs/step-24a-entitlements.en.md).
+  - **Gating lives in the contracts**, never `if (plan === 'growth')`: `PLAN_GATED_ROUTES` and
+    `READ_ONLY_ALLOWED_ROUTES` in `packages/contracts/src/gating.ts`, read by the global `EntitlementGuard` (after
+    `PermissionGuard`). A flag closes only routes that START work (create, restore, launch, claim); reads and routes
+    that finish work stay open. A new create or restore route of a gated feature goes into the list or its spec's
+    `FINISHING` list, or `gating.spec.ts` fails. The POS's sales, shifts and returns in `/sync/push` are never refused
+    for the plan or for read only.
+  - **Limits** are checked with `assertWithinLimit()` (`apps/api/src/billing/plan-limits.ts`) inside the transaction
+    that makes the row, under an advisory lock per workspace and key: users (members + open invitations), branches
+    and registers not archived, invoices posted this month in the workspace's time zone (the shop's Delivered invoice
+    is never refused). A limit not named in the plan is 0, never unlimited; `null` is no limit. Over a limit after a
+    smaller plan, nothing is archived; only new rows are refused.
+  - **Read only** (after the 7 grace days) refuses every non-GET bearer route except `READ_ONLY_ALLOWED_ROUTES` (423
+    `workspace_read_only`); a flag missing is 403 `plan_feature_missing`, a limit 403 `plan_limit_reached`. The shop
+    stops new orders (422 `shop_not_taking_orders`); couriers' news, payment notices and COD go on; scheduled reports
+    skip their run. Nothing is ever deleted for not paying.
+  - The guard and the shop read a cached copy (`EntitlementService`, Redis `t:<tenant>:plan`, 5 minutes); code that
+    writes the row clears it. Limits, approvals and the worker read it in their own transaction
+    (`readWorkspacePlan()`). The hourly `subscriptions.free-plan-sweep` job moves ended trials to the newest release's
+    ৳0 plan (if it has one). Routes: `GET /billing/plan` (any member) and `GET /billing/usage` (`core.billing.manage`).
+  - **Paying (since 2026-12-02, step 24b):** prepaid months or years on Omnivo's own SSLCommerz store, never a shop's:
+    `BILLING_STORE_ID`, `BILLING_STORE_PASSWORD` and `BILLING_STORE_MODE` (`sandbox | live`) for the API and the
+    worker, all three or none (two of three stop both at start; none = the pay routes answer 503
+    `billing_payments_off` and the rest works). Routes (`core.billing.manage`, all in `READ_ONLY_ALLOWED_ROUTES`):
+    `POST /billing/quote`, `POST /billing/checkout` (sends the quote's `total`; a different fresh total is 409
+    `billing_quote_changed`), `GET /billing/payments`, `GET /billing/payments/:paymentId` and `POST …/check`. The
+    gateway's return and notice are public form routes under `/public/v1/billing/sslcommerz/` (`bodyType: 'form'`; a
+    form on a JSON route, or JSON on a form route, is 415 `unsupported_media_type`); the return answers 303 to the
+    app's `/billing?payment=<id>`. The API never believes the browser: the settle (`billing-settle.ts`) asks the
+    gateway, locks the payment `FOR UPDATE` and applies it in the same tenant transaction, switching to
+    `omnivo_platform` only for the platform's rows (`asPlatform()` / `asApp()`); the member's payment goes to the
+    workspace's own `audit()` (`subscription_payment.started`, `.paid`). The rules are pure functions in
+    `packages/contracts/src/billing-payments.ts` (not `billing.ts`: the first load): a bigger plan (a higher monthly
+    price, or month → year) starts now with the unused days as money off; a smaller plan or fewer add-ons wait for the
+    paid days to end; only one paid period may wait (409 `billing_period_ahead`), and once paid it moves the end dates
+    at once while the plan changes at its start; paying in a trial starts at the trial's end; add-ons end with the
+    plan, and more of them mid-period cost the share of the days left; a total the credit leaves between ৳0.01 and
+    ৳9.99 is charged ৳10, and ৳0 needs no gateway. The platform's coupons (`plan_coupons`, platform only) count a use
+    when it is paid. Tables: `subscription_payments` (RLS, `omnivo_app` SELECT only; a trigger keeps it from being
+    deleted, lets the status only move forward and fixes a paid row), `tenant_subscription_items` (the add-ons) and
+    `subscription_receipt_counters`; migrations 0096–0097. `subscriptions.billing-sweep` (every 5 minutes) starts the
+    due waiting periods and asks the gateway about tries started over 30 minutes ago, then expires them. Code that
+    starts a period clears the cached plan after its commit. A paid payment gets a receipt number with no gap per
+    fiscal year (`OMN-2026-27-00001`); the worker draws its PDF once (step 16's layout, in the payer's language) and
+    emails it to the payer and every owner (outbox `billing.payment_paid`, then `billing.receipt_email`). No refunds
+    (Finance puts a wrong payment right, 24d). Still open: `OMNIVO_SELLER` (`apps/api/src/billing/receipt-seller.ts`)
+    has placeholders, and no payment has run on the real SSLCommerz sandbox (everything ran on the fake gateway).
+    Guide: [docs/step-24b-payments.en.md](docs/step-24b-payments.en.md). The console's Workspaces, Payments and
+    Coupons pages and the reminder emails are 24d.
+  - **The app's screens (since 2026-12-03, step 24c):** Setup → Workspace → Plan and billing (`/billing`) and
+    `/billing/plans`, both `core.billing.manage` and online only; the test payment page `/billing/test-payment` (no
+    shell, no sign-in, `noindex`, in every build: on production the API asks SSLCommerz, so a fake `val_id` pays
+    nothing). `GET /billing/plan` also answers `interval` and `nextPeriod` (`{ plan, interval, startsAt } | null`,
+    the paid period that waits), 24c's only API change. The zod-free rules (`subscriptionStatus()`, `hasFeature()`,
+    `limitOf()`, `planNotice()`) are in `packages/contracts/src/billing-status.ts`, for the app's first load. The
+    shell reads the plan once (`apps/app/src/lib/plan.ts`, 5 minutes stale) for the banner and the menu's locks;
+    screens never read the answer's `status`, always `statusIn()` / `planNotice()` with the server's clock
+    (`apps/app/src/lib/plan-rules.ts`, pure). The device keeps the answer sealed (`keepPlan` / `keptPlan` /
+    `planNow` in `packages/sync/src/plan.ts`, table `plan`, Dexie version 9; the newer `serverTime` wins, and
+    `planNow` is never before it, so a clock set back can't undo a status). Nothing kept = everything open: a device
+    is never locked out for having no copy. The POS reads the plan from the copy only (`lib/device-plan.ts`), so the
+    query stays out of its chunks. The app only says early what the API would refuse; the API stays the guard. A
+    menu link names its flag (`feature` in `nav.ts`): its page keeps reads and finishing, hides its "New …" buttons
+    and shows the locked notice; a page that only sets a feature up (Approval levels, the POS's chooser and "Open a
+    shift") shows the locked state. A shift already open goes on. With approvals off, a draft's approval card says
+    submitting approves it (a bill or a supplier payment: posts it). Read only: the banner and the API's 423 text,
+    nothing disabled online; a device-mode form with a kept read-only plan has no save button. Sign-up sends
+    `?plan=` as `plan`. Guide: [docs/step-24c-billing-screens.en.md](docs/step-24c-billing-screens.en.md).
 - **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
   then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
   plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a
@@ -241,6 +339,16 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, the rest not yet):** step 29,
+  sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
+  Classic guard; nothing visible changed) → 29b (shared data) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
+  grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
+  [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
+  "Bento design" below. **Continuing on another machine:** start with the guide's § 16 (what to check on the demo,
+  setting up the Mac, retaking the Classic guard's pictures, what went wrong in 29a, where 29b starts). Sunan Mart (own domain) opens on Bento after 29e and 29f; nirvorshop stays on Classic
+  untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
+  keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
+  cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
 - **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
   reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
   on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
@@ -668,6 +776,62 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   has no close button. "A new version of Omnivo is ready. Save what you are working on, then reload." in the tab
   that may reload; "Omnivo was updated in another tab. Reload this tab to keep working." in the others. The app
   never reloads by itself.
+- **Plan banner:** `PlanBanner` from `@omnivo/ui`, drawn by `AppShell`'s `banner` slot: one full-width line above
+  `<main>` (not inside it), edge to edge across the content column with a 1px bottom rule in its tone, 13.5px,
+  padded 10px and the page's gutters (16px / 32px), a 17px icon, a `<section>` landmark labelled "Plan" (never `role="alert"`), no close button, `print:hidden`.
+  Only when there is something to do (`planNotice()`): the trial or the paid days end within 7 days with nothing paid
+  after them (`brand-soft`/`brand`, `Clock01`; from 3 days `warn-bg`/`warn`, `Hourglass`), "Your plan ended on …"
+  (past due, `warn`, `Hourglass`), read only (`crit-bg`/`crit`, `Alert02`). The Free plan and more than 7 days left
+  have none. The action ("Choose a plan", "Pay now", 500, underline on hover) is a link to `/billing/plans` in the
+  banner's own text color, never `brand` on `warn` or `crit`; without `core.billing.manage` the sentence ends "Ask a
+  workspace owner to choose a plan." with no link.
+- **Locked menu link:** a link whose plan flag is off stays in the menu with a 14px `SquareLock02` icon on the right
+  (`aria-hidden`, after the count in one `ml-auto` box; `brand` on the active link) and ", not in your plan" in its
+  accessible name (`NavItem`'s `lockLabel`). The rail's items get no lock.
+- **Locked feature:** `PlanLockedNotice` (`apps/app/src/components/plan-parts.tsx`), a neutral document notice with
+  `SquareLock02` under the page header: "Purchase: requisitions, orders and bills is not in your plan. What was
+  started here can still be opened and finished.", with "See plans" (or "Ask a workspace owner…"). The page's "New …"
+  buttons (and its empty state's) are hidden. `PlanLockedState`, the empty state with a `SquareLock02` tile, takes
+  the place of a page that only sets the feature up (Approval levels, the POS's register chooser and "Open a shift").
+- **Limit line:** `LimitLine` under the page header of Team, Branches and POS registers, 13px `ink-3`: "4 of 5
+  users" (members and open invitations; Branches and registers count the Active ones). At the limit it is
+  `warn`/500 with a 15px `Alert02` and says what frees a place ("Full. Archive a branch to add another."), and
+  the add button stays, disabled. No line when the limit is unknown or none, or when Team's members fill more than
+  one page.
+- **Plan and billing (`/billing`):** the page header with the primary link "Choose a plan" (trial, Free), "Pay for
+  the next period" (ended) or "Change plan"; a return notice when the address has `?payment=<id>` (paid with the
+  receipt's number, `good`; "Checking the payment with SSLCommerz…" while started, which asks `check` once, then
+  every 4 seconds for a minute, then "Check again"; `warn` for failed, cancelled, expired or not opened, with "Try
+  again" to `/billing/plans?from=<id>`); then "Your plan" (the name, a status pill, one sentence of dates, "Then
+  Growth, by the year, from 30 Dec. Already paid." when a period waits, and what it has: each feature with an icon
+  and `sr-only` ", not in your plan" when missing) beside "Usage" (one row per limit, a `brand` bar, "4 of 5" or "4 ·
+  no limit", `warn` "Full" and "Over the limit" pills); then "Payments", a data table (cards on a phone) paged by the
+  server, newest first, not sortable: date, plan and interval, what it did, total, status, receipt ("Download
+  OMN-2026-27-00001", or "Preparing the receipt…" asked every 5 seconds for a minute). Offline: "Needs a connection".
+- **Plan status pills:** Trial (`brand`, `Clock01`), Active (`good`, `CheckmarkCircle02`), Payment due (`warn`,
+  `Hourglass`), Read only (`crit`, `Alert02`).
+- **Plan payment statuses:** Waiting for the payment (`brand`, `Clock01`), Paid (`good`, `CheckmarkCircle02`), Failed
+  (`CreditCardNotAccept`), Cancelled (`CancelCircle`), Expired (`Hourglass`), Page did not open (`Unlink04`), the last
+  four neutral (a refused card is not `crit`). A paid payment whose days have not started has a second `brand` pill,
+  "Starts 30 Dec".
+- **Choosing a plan (`/billing/plans`):** a "Plan and billing" back link, the page header, a Month / Year segmented
+  control, the plan cards from the website's release (`GET /public/v1/plans`) as radio cards in a label (the
+  selectable card's look: name, the badge as a `brand` pill with `Star`, a neutral "Your plan" pill
+  (`CheckmarkCircle02`), the chosen interval's price, "৳2,500 a month, paid yearly" rounded down, the bullets);
+  "Talk to us" and the ৳0 plan are plain cards with no radio. It starts on the `?from=` payment's choice, else
+  `chosenPlanCode`, else the current plan, else the highlighted one. Then the add-ons (a quantity box, 1–100, "Add" /
+  a remove icon button) and a coupon form (an input with `CouponPercent`, "Apply"; Enter applies). Beside them,
+  sticky from `lg`, the price card "What you pay": the lines, "For the days left", the coupon, "Unused days of your
+  plan", the total at 500, when it starts, the coupon's problem in `crit`, and "Pay ৳1,250" (primary, full width;
+  "Change the plan" at ৳0) with "You pay on SSLCommerz’s page…" under it. The quote is asked 300ms after the last
+  change; the old total stays at 60% opacity meanwhile. Pay is disabled while a quote works, after a refusal and
+  while a typed coupon was not taken. `409 billing_quote_changed`: "The price changed" above the new quote; `503
+  billing_payments_off`: "Paying is not open yet", no Pay.
+- **Test payment page (`/billing/test-payment?tranId&amount`):** no shell, the `bg` page with the logo over one
+  centered card (at most 440px, padding 24px, 18px on phones): "Test payment", a `subtle` notice ("This is Omnivo’s test page, not SSLCommerz. No money
+  moves."), Amount and Transaction (`Geist Mono`), and one real form that posts to the API's return path with three
+  submit buttons, each its own `val_id`: "Pay ৳1,250" (primary), "Fail the payment" and "Cancel the payment"
+  (secondary). A link cut short shows one sentence instead.
 - **Install app:** an item in the account menu after My devices (`Download04`), only where the browser can
   install: Chrome and Edge open their own prompt; Safari opens a dialog with its own steps (iPhone and iPad: Share,
   Add to Home Screen; Mac: File, Add to Dock). Hidden in the installed app. "Omnivo is installed" is the toast.
@@ -1678,7 +1842,8 @@ so generated components match without per-component overrides.
 
 ## Storefront design system (approved 2026-11-07)
 
-The tenant's public online shop (`apps/shop`, Astro + React islands) has its own look. It does **not** use the
+Since step 29 this section is the **Classic** design, the default every shop gets (see "Storefront designs" below;
+nirvorshop uses it in production). The tenant's public online shop (`apps/shop`, Astro + React islands) has its own look. It does **not** use the
 App UI design system above: no `@omnivo/ui/styles.css`, no ERP tokens, no `AppShell`. Source of truth is the
 Figma file [Omnivo](https://www.figma.com/design/DPfaCGUrx2XFf6eJaEYHb5/Omnivo), page `design`: `home_page`
 (37:3083), `product_details` (37:3521), `checkout_process` (37:3765), `confirmation_status` (41:4066) at 1440px,
@@ -1687,13 +1852,28 @@ and `home_page_mobile` (138:234) at 393px. The frames on the `draft` page are ol
 spacing, radius, colors, icons and copy, at 1440px and (for what the mobile frame shows) at 393px. The only
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
-online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images, and
-the confirmation's SMS wording.
+online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images,
+the confirmation's SMS wording, and the 2026-12-04 polish (shadows, hover motion, the product card's layout, the
+sticky header, tighter spacing; see "Storefront elevation and motion").
+
+**Storefront elevation and motion (2026-12-04, approved by the owner; replaces Figma's "no shadows"):**
+- Three shadow tokens in `apps/shop/src/styles/shop.css`, tinted dark teal (`rgb(0 40 40 / …)`), never black:
+  `shadow-card` (every card, chip, arrow, Load More and banner at rest), `shadow-lift` (under the pointer),
+  `shadow-float` (the sticky header, the filter menus). No other shadows.
+- Motion uses `ease-shop` (`cubic-bezier(0.2, 0.7, 0.2, 1)`): colors, borders and shadows 150ms; a product card
+  lifts 4px over 200ms with `shadow-lift`, its photo zooms to 105% over 300ms and its name underlines; banners'
+  pictures zoom to 102–104% over 500ms; buttons and chips sink to 97–98% while pressed (`active:`). Nothing
+  else moves, no bounce. The base layer's `prefers-reduced-motion` rule turns all of it off.
+- "Add to cart" answers on the button: for 1.4s it is `brand` with a `Tick02` and "Added to cart"
+  (`data-added`, set by `ShopLayout`'s one listener; the accessible name does not change), and the cart badge
+  pops once (`cart-bump`, 400ms).
+- Action buttons (add, place order, confirm, checkout, dialogs) are radius 8, not Figma's 4.
 
 What still applies from the rest of this file: HugeIcons Stroke Rounded only, no `any`, every string through
 `t()` (keys under `shop.*`, from `@omnivo/i18n/shop`), money as decimal strings (formatted in browser scripts with `@omnivo/i18n/format`: the
 package's main entry starts i18next with every word, so a browser script never imports it), `cursor: pointer` on
-everything clickable, a visible focus state, 150ms color-only transitions and `prefers-reduced-motion`. Light theme only for now
+everything clickable, a visible focus state, the motion in "Storefront elevation and motion" and
+`prefers-reduced-motion`. Light theme only for now
 (`color-scheme: light`); Figma has no dark design. Pages are Astro with small scripts; the checkout form is the only
 React island, and it gets its words from the server as props (no i18next in the browser). Every page and route reads
 its data from `Astro.locals.source`, which `src/middleware.ts` sets for each request: the mock (the default,
@@ -1835,9 +2015,12 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   buttons. 4px for the add, place-order and confirm buttons and tabs. 999px for the search bar, badges, size chip,
   promo box, apply button, arrows, social circles.
 - **Container:** content is 1280px wide, centered (80px each side at 1440px). Gutters are 32px from `md` and
-  16px on phones; the page never scrolls sideways. No shadows anywhere (Figma has none).
-- **Vertical rhythm (home):** header 20px from the top; 16px from header to hero; 64px from hero to the first
-  section; 48px between sections and banners; 36px from a section title row to its content.
+  16px on phones; the page never scrolls sideways. Shadows only from the three tokens (see "Storefront elevation
+  and motion").
+- **Vertical rhythm (home, since 2026-12-04):** header 20px from the top; 16px from header to hero; 48px from hero
+  to the first section (24px on a phone); 48px between sections and banners; 20px from a section title to the
+  filter row and 24px to the cards; 64px above the footer (the checkout and text-page cards no longer keep 160px
+  under them).
 - **Breakpoints:** Tailwind defaults. Below `md` (768px) the phone layout of `home_page_mobile` applies: 16px
   gutters, 16px from the top to the header and from the header to the hero, 16px between blocks, one product
   card per row. From `xl` (1280px) the desktop frames apply as drawn. Between them the desktop layout is fluid:
@@ -1846,7 +2029,9 @@ phone hero headline is 28px/700 and its line under it 14px/400.
 
 ### Storefront components
 
-- **Header:** a 72px `brand` bar, radius 16. Left: `Menu01` (30px, white; opens the category drawer), then the
+- **Header:** a 72px `brand` bar, radius 16, sticky (8px from the top on a phone, 12px from `md`, `shadow-float`,
+  above the page at `z-30`), so the search and the cart stay in reach. The search box shows a 4px `accent` ring
+  at 45% on focus; the menu button has a `white/10` hover. Left: `Menu01` (30px, white; opens the category drawer), then the
   logo. Center: the search bar, 420×40 `card` pill, placeholder "Search for Cosmetics, Food" 16px/500 `muted`
   at 20px from the left, and a 47×36 `accent` submit inside its right end (right corners round) with a 20px
   `brand` `Search01`. Right, 8px apart: the cart button and the account button, both 42px high, radius 12, 1px
@@ -1883,7 +2068,8 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   own words).
 - **Filter row:** chips 38px high, padding 12px, radius 8, 16px apart, each with a 14px icon 8px after the label
   (`ArrowDown01`, or `FilterHorizontal` for "All Filter"). Selected: `brand` fill, `accent` 16px/500 text and
-  icon. Others: `card` fill, `brand` 16px/400; hover `cream`. "Sort By" sits at the far right: 1px `brand`
+  icon. Others: `card` fill, a 1px `rule` border and `shadow-card` (so a white chip on `canvas` reads as a
+  button), `brand` 16px/400; hover `cream` with a `brand`/30% border. "Sort By" sits at the far right: 1px `brand`
   border, `brand` 16px/500, `FilterHorizontal`. The first chip, "All Categories", is a link to `/c/all` with no
   chevron (Figma draws one). Then the shop's top categories: one with sub-categories has a chevron and opens a menu
   ("All of Cosmetics", then its sub-categories, 16px more indent per level); one without is a link with no chevron.
@@ -1892,7 +2078,7 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   (`cream`) and Apply (`accent`), 44px, radius 4. "Sort By" opens a menu: Newest (the default), Price: low to high,
   Price: high to low, Name: A to Z. A chip whose filter is on is filled like the selected chip, and its name says
   "on" to a screen reader. The menus and the panel are native popovers under their chip (CSS anchor positioning;
-  without it the browser centers them): `card`, 1px `rule`, radius 8, 8px padding, no shadow; a line is 16px
+  without it the browser centers them): `card`, 1px `rule`, radius 12, 8px padding, `shadow-float`; a line is 16px
   `brand`, radius 4, hover `cream`, and the current one is 600 with a 16px `Tick02`. Every choice is in the address
   (`?sort=price_asc&min=100&max=500&stock=1&offer=1`), so a link keeps it; Figma's "Review" chip is
   removed with the reviews. Below `md` (Figma `categories`): the title "All Categories" (20px/700 `brand`), 12px
@@ -1902,34 +2088,35 @@ phone hero headline is 28px/700 and its line under it 14px/400.
 - **Phone "Featured Products":** below `md` the "All Category" grid becomes this block (Figma
   `featured-products`): a row with "Featured Products" (20px/700 `brand`) and "View All" (14px/600 `brand`, a
   link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart.
-- **Section header:** 86px high on `canvas` with a 1px `rule` bottom border. The title (`sf-display`, `brand`)
-  on the left; on the right two 40px round `card` arrow buttons 16px apart (`ArrowLeft01` / `ArrowRight01`,
-  24px `brand`, 8px padding). Hover fills `accent`; the disabled one is at 60% opacity. "Hot & Trending Right
+- **Section header:** the title row with 20px under it and a 1px `rule` bottom border (no fixed 86px, no fill),
+  the cards 24px below. The title (`sf-display`, `brand`) on the left; on the right two 40px round `card` arrow
+  buttons 16px apart (`ArrowLeft01` / `ArrowRight01`, 24px `brand`, 8px padding, 1px `rule` border,
+  `shadow-card`). Hover fills `accent` with `shadow-lift`; the disabled one is at 40% opacity with no shadow. The
+  flame sits inline after the title's last word, so a wrapped title keeps it beside the words. "Hot & Trending Right
   Now" gets a 32px `promo` `Fire` icon 8px after the title instead of the emoji (20px on the phone). Below `md`
   (Figma `section-header`): a 40px row with no background and no rule, the title 20px/700, the arrows 8px apart,
   and the cards 16px below it.
-- **Product card:** 243×458 at desktop, `card`, radius 8, clipped, everything centered. Discount ribbon: a
-  30×40 `price` tag with a zigzag bottom (Figma's "Rectangle 3" vector, downloaded as SVG) at 16px from the left,
-  top 0, with "৳10" / "OFF" (or "10%" / "OFF") in `sf-tag` white on two lines. Badges at the top right (10px
-  in, 7px padding, radius 999, `sf-tag`): `promo` fill with white text ("Most Picked", "Buy 1 Get 1"); a `NEW`
-  badge at the top left is `brand` with `accent` text. Image slot 223×200 at 10px in and 54px down, `card`
-  background, the photo `object-contain` with `mix-blend-mode: multiply`. Info at 270px down, 223px wide: name
-  16px/20px 600 `brand`, two lines then clamped with an ellipsis; 16px below it the pack size (`sf-meta`,
-  `muted`); 23px below that the price 24px/600 `price`. The add button is 195×44, centered, 24px from the
-  card's bottom (390px from its top): `accent` fill, radius 4, padding 10px 16px 10px 10px, `Add01` 24px plus "Add to cart"
-  16px/600 `brand`, 4px apart; hover inverts (`brand` fill, `accent` text and icon). Out of stock: the button is
-  disabled, `canvas` fill, `muted` "Out of Stock", no icon. Between `md` and `xl` the card is fluid (height from
-  content, image slot keeps 223:200, button full width minus 24px each side). Below `md` (Figma `product-card`):
-  full width, radius 12, padding 12px, 12px between its parts, left-aligned. The image box is 160px high, radius
-  8, `canvas`, the photo `object-contain` (Figma shows lifestyle photos with `object-cover`; a listing has
-  packshots, which a crop would cut); the ribbon sits at its top left (8px in) and the badge at its top right
-  (8px in), in the same pill style as desktop (Figma's phone badge is a radius-4 uppercase tag; one style is
-  kept). Info, 4px apart: name 16px/600 `brand` (two lines, then an ellipsis), pack size 14px/400 `muted`,
-  price 18px/700 `price`. The add button is full width, 44px.
+- **Product card (since 2026-12-04):** one layout on every screen size: `card`, radius 12, padding 12px,
+  `shadow-card`, left-aligned. The image box first: `canvas`, radius 8, 160px high on a phone and 6:5 from `md`,
+  the photo `object-contain` with 12px padding and `mix-blend-mode: multiply`. The ribbon and the badges sit ON
+  the image box (`ListingMarks`), never in a strip above it. Discount ribbon: a 30×40 `price` tag with a zigzag
+  bottom (Figma's "Rectangle 3", as the `ribbon-shape` clip-path) on the box's top edge, 8px in (16px from `md`),
+  with "৳10" / "OFF" (or "10%" / "OFF") in `sf-tag` white on two lines. Badges 8px in from the top right (10px
+  from `md`; 7px padding, radius 999, `sf-tag`): `promo` fill with white text ("Most Picked", "Buy 1 Get 1"); a
+  `NEW` badge at the top left (when there is no ribbon) is `brand` with `accent` text. 12px under the box: the
+  name 16px/20px 600 `brand` (two lines, then an ellipsis), 4px under it the pack size (`sf-meta` 500 `muted`).
+  The price (18px/700 on a phone, 20px/600 from `md`, `price`, with the struck `compareAtPrice` in 14px `muted`
+  after it when there is a sale) is pushed down to sit 12px over the button, so a row's prices and buttons line
+  up whether a name takes one line or two. The add button is full width, 44px (40px from `md`), radius 8:
+  `accent` fill, `Add01` 20px plus "Add to cart" 16px/600 `brand`, 4px apart; hover inverts (`brand` fill,
+  `accent` text) with `shadow-lift`. Out of stock: the button is disabled, `canvas` fill, `muted` "Out of Stock",
+  no icon, and the photo is at 50% opacity in grayscale. The whole card is a link to the product (the name's
+  `::after` covers it; the button sits above it at `z-10`), with one link per card for the keyboard.
 - **Product rows (Refresh with Himalaya, Hot & Trending, Diabetic Corner, Related Products):** one row of
   cards that scrolls sideways with snap; the arrows move it by a page. On the phone it shows one card at a time
   (full width); the arrows and a swipe move it by one card.
-- **Load More:** under the last list of a page. `card`, 38px high, padding 12px 16px, radius 8, "Load More"
+- **Load More:** under the last list of a page. `card`, 40px high, padding 12px 20px, radius 8, 1px `rule`
+  border, `shadow-card` (hover `cream`, `shadow-lift`), "Load More"
   16px/500 `brand`. While loading: "Loading" plus a 24px `Loading03` icon that spins (static under reduced
   motion), 10px apart, and the button is disabled. 20 cards a page. Without JavaScript it is a link to the next
   page (`?cursor=…`). With it, a script fetches the next cards from the list's partial (`/c/<slug>/more`,
@@ -1976,7 +2163,7 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   16, 4px inset. Header: `cream`, top radius 12, padding 24px, "Shipping & Contact Details" `sf-title` `brand`
   centered. Body: 36px from the card's edge (36px under the header, and 32px inside the 4px inset at the sides and
   the bottom), 32px between blocks, except 36px before the lines and 48px around the promo box and the payment
-  cards. Every gap is measured between trimmed text boxes (`trim-text`). The card ends 160px above the footer. Field: label 16px/600 `brand`, 12px gap, input 48px high,
+  cards. Every gap is measured between trimmed text boxes (`trim-text`). The card ends 64px above the footer (the footer's own margin). Field: label 16px/600 `brand`, 12px gap, input 48px high,
   `card`, 1px `field` border, radius 8; focus uses a `brand` border plus a 2px `brand` outline. Full Name and
   Mobile Number side by side (16px apart), Delivery Address full width. Radio card: `cream`, radius 8, padding
   20px 30px, a 24px radio (`brand` ring, `brand` dot when checked) plus 16px/600 `brand`, 4px apart; the whole
@@ -2153,6 +2340,106 @@ without a browser, against a fake `/public/v1` made of the mock (`src/data/api/a
 answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`; the orders, the phone code, the
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
+
+## Storefront designs (agreed 2026-12-04, step 29; 29a built, 29b–29f not yet)
+
+One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
+default everywhere, so a shop that does nothing keeps today's look. Guide:
+[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29e).
+
+- **Clients:** nirvorshop sells on Classic in production and must never notice step 29 (no visible change, no break,
+  no slowdown). Sunan Mart opens directly on **Bento** (below) with all of its features, after 29e; it never starts on
+  a cut-down version.
+- **Words:** in code it is `design` (`storefront_settings.design`, `publicShopSchema.design.id`), never `theme`:
+  `publicShopSchema.theme` already means the tenant's two colors.
+- **The registry** is `packages/contracts/src/storefront-designs.ts`: `SHOP_DESIGN_IDS`, `SHOP_DESIGNS` (each
+  design's `availability` `public | granted`, its `features`, its settings schema and its `limits`) and `designHas()`.
+  The DB checks only the id's shape (`^[a-z][a-z0-9-]{1,30}$`), so a new design needs no migration. The API maps an
+  unknown id to Classic, and the shop's parse does too (`.catch`/`.default`).
+- **Features, not ids:** a piece of shared data only some designs show (`variant_chips`, `alt_names`,
+  `category_icons`, `extra_badges`, `tiles`, `spotlight`, `collection_subtitles`, `online_channels`,
+  `delivery_slots`, `language_switch`, `wishlist`) is asked with `designHas(design, feature)`, never
+  `if (design === 'bento')`. The ERP shows an editor only when the shop's design uses its feature, so a Classic shop's
+  staff never see fields that do nothing for them.
+- **Shared data for every design:** a new need becomes a shared feature (a column with a default, a contract field
+  with a default, an ERP editor behind `designHas()`), never a column named after a client or a design. Only options
+  that make sense for one design go into its **design settings** (`storefront_design_settings`, one JSON object per
+  shop and design, parsed with the design's Zod schema and `.catch(defaults)` on read); settings never hold a row's id.
+- **Opt-in behavior:** grouping listings by product is asked only by designs with `variant_chips`
+  (`group=product`); bKash/Nagad buttons, slots and the language switch are shop settings that are off by default. A
+  Classic shop gets exactly today's answers.
+- **Tolerant enums:** a value the API sends the shop (a badge, a design id, an icon key) that the running shop does
+  not know is dropped or replaced, never a failed answer, because one broken parse takes down every shop on that
+  server.
+- **In `apps/shop`:** `src/components/` stays Classic plus the shared parts (not moved). A design is
+  `src/designs/<id>/`: its CSS scoped to `:root[data-design='<id>']` (it loads on every page, so nothing in it may
+  apply outside the scope), its `Layout.astro`, and only the pages that differ. `src/pages/*` load the data and draw
+  through dispatchers (a `switch` with a `never` check): the frame through `src/layouts/ShopLayout.astro` (Classic's is
+  `src/components/layout/ClassicLayout.astro`), the bodies through `src/designs/HomeBody.astro`, `ListBody.astro` and
+  `ProductBody.astro` (Classic's in `src/components/pages/` and `ListingView`), with their props in
+  `src/designs/types.ts`; a part a design does not draw falls back to Classic's inside the design's frame. Logic (cart, quote, checkout hooks, phone code, payments) is
+  written once in `src/lib/` and `src/islands/checkout/`; a design changes markup only.
+- **Choosing:** Shop appearance's Design card (`PUT /storefront/design`, `storefront.manage`, asks first, audited
+  `storefront.design_changed`) after a **preview** (`POST /storefront/design/preview`: a 30-minute token, hash in
+  Redis, an httpOnly cookie on the shop, `no-store`, `noindex`, a "Preview" bar; it also opens an unlaunched shop,
+  browse only).
+- **Granted designs** (made for one client): `storefront_design_grants`, RLS, `omnivo_app` SELECT only, written only by
+  `omnivo_platform` (`staff design grant|revoke|list`, `platformAudit()`), like `tenant_subscriptions`. A design in use
+  can't be revoked.
+- **A tenant never sends HTML, CSS or code.** A client's design is built by us in the repo (the guide's "Adding a
+  design for another client"), with its own Playwright project and its own section in this file.
+- **Safety:** migrations additive (they run with the old code); the shop's existing e2e suite stays on Classic and
+  unchanged; each design has its own Playwright project (`SHOP_MOCK_DESIGN=<id>`, its own port); the local "Classic
+  guard" (`pnpm --filter @omnivo/shop test:guard`: `e2e/classic-guard.guard.ts` with its own config, nine pages at
+  1440 and 390px, `maxDiffPixels: 100` for Chromium's photo noise, pictures gitignored and never in CI because fonts
+  render differently per OS) is run before and after every sub-step. Each sub-step goes to the demo first, and nirvorshop's shop is
+  checked after each production deploy.
+
+## Bento design (agreed 2026-12-04, built in step 29c)
+
+A `granted` design (Sunan Mart only, until it is made `public`). The second storefront design, from Option C ("Bento Market") on the design canvas
+`https://claude.ai/artifact/987ce282-079a-4bb1-8a5f-9256b1bbd3ca`, adapted to Omnivo's data at
+`https://claude.ai/artifact/2kwzxhmYAeLZcWnE6PXcpG`. Option C draws only the home page and the checkout; Bento's list,
+product, cart drawer and flow pages are drawn on the canvas and agreed before they are built. The Classic rules that
+still apply: HugeIcons Stroke Rounded only, no emoji, every string through `t()` (`shop.*`), money as decimal strings,
+text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns every animation off.
+
+- **Tokens** (`apps/shop/src/designs/bento/bento.css`, scoped to `:root[data-design='bento']`, reusing Classic's
+  variable names so reused components follow): `canvas` `#FBFCFA` (page), `card` `#FFFFFF`, `soft` `#F1F6F2`
+  (promise cards, empty states, the checkout's totals), `rule` `#E6EEE8` (card borders, dividers), `field` `#E1EAE3`
+  (chip and input borders), `ink` `#0F2419` (text, prices), `body` `#3E5246`, `muted` `#566A5E` (meta, struck-out
+  price; Option C's `#6B7C71` is 4.4:1), `sale` `#B4430C` (the discount pill). From the tenant: `brand` (default
+  `#0B3B24`: dark fills, selected chips, Add, the footer and the cart bar) and `accent` (default `#2BB24C`: the
+  stepper, Checkout, Place order, the progress bar), with Classic's contrast rules. Category **tints** are fixed pairs
+  (`green`, `honey`, `amber`, `clay`, `olive`, `date`, `spice`, `mint`, `walnut`, from Option C), used only as the
+  rail icon's circle and a card's image box, never behind text; the icon on its tint keeps 3:1.
+- **Type:** `Outfit Variable` (400–900) with `Hind Siliguri` (500, 600) for Bangla, self-hosted; `Caveat` 700 only
+  for a collection's subtitle, at 24px or more. Section titles 38px/800, `-1.2px`; the hero tile's headline 64px/900
+  (44px on a phone); card name 18px/700 with the second name 14px/500 Hind Siliguri `muted` under it; card price
+  22px/800; chips and buttons 15px/600.
+- **Shape:** tiles 30px, cards 26px, image boxes 18px, the checkout sheet 28px, promise cards 24px, Add and the
+  stepper 16px, chips, search and pills 999px. Content 1320px wide, gutters 32px (16px on a phone).
+- **Motion (Option C's, agreed with the client):** cards lift 6px with a soft brand shadow and their photo grows to
+  116% with a small turn; tiles lift 5px and their picture turns; a category chip's icon turns and grows on hover;
+  the stepper, the cart count and the confirmed tick pop with a short overshoot; the cart bar slides up. All of it is
+  off under `prefers-reduced-motion`.
+- **Layout:** header (logo, search pill, delivery area, language, saved items; no account button until the customer
+  account exists), the category rail (chips with icon and tint, second name after the name), the bento grid (4 × 230px
+  rows, gap 18px: the hero as a 2 × 2 tile in its panel color with `headline_highlight`, the spotlight 1 × 2, two
+  tiles; 2 columns under 1100px, 1 under 640px), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
+  chips All, Offer, Organic, Seasonal, In stock, Sort; Load More), the promise strip (4 cards from the design settings,
+  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, payment line), and a
+  fixed cart bar at the bottom (count, subtotal, free-delivery progress, Checkout) once the cart has a line.
+- **Card:** the image box on the top category's tint with the photo `object-contain` and `mix-blend-mode: multiply`,
+  the discount pill (`sale`) top left, badges, the wishlist heart top right (shows on hover, always on touch and when
+  saved), name, second name, size chips (the product's listings; the chosen one `brand` bordered on a light fill),
+  price with the struck price, then Add (`brand`) that becomes the stepper (`accent`). Out of stock: the photo greyed
+  and a disabled "Out of stock".
+- **Checkout:** the `/checkout` page drawn as one sheet (not a modal): lines with stepper and delete, Your details
+  (name, mobile with `+880`, address), Delivery area (rows like Option C's slot rows), Delivery time (only when the
+  shop has slots), Payment (Cash on Delivery, then bKash, Nagad, Card buttons when the shop shows them, else "Pay
+  online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
+  "We'll call to confirm" is not used.
 
 ## Website / Landing page
 

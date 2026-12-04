@@ -46,7 +46,9 @@ export type ShopRefusalCode =
   // is reused: the shop stopped taking the method the button asks for
   | 'shop_payment_no_order'
   | 'shop_payment_tries_used'
-  | 'shop_payment_settled';
+  | 'shop_payment_settled'
+  // Step 24a: the workspace is read only, or its plan has no online shop (Confirm Order only)
+  | 'shop_not_taking_orders';
 
 // Step 27d: what the two buttons on /checkout/paid may be refused with. Their own lists, as for
 // verifyCode(): "Pay on delivery" never uses up tries, so it has no reason to get that refusal

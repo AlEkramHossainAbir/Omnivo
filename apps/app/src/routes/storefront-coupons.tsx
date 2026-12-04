@@ -43,6 +43,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { failureOf } from '../components/journal-parts';
+import { PlanLockedNotice } from '../components/plan-parts';
 import {
   StorefrontOffline,
   useShopMoney,
@@ -50,6 +51,7 @@ import {
   ViewShopLink,
 } from '../components/storefront-parts';
 import { call } from '../lib/api';
+import { usePlanFeature } from '../lib/plan';
 import { storefrontCouponsQuery, storefrontSetupQuery } from '../lib/storefront';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
@@ -352,7 +354,10 @@ export function StorefrontCouponsPage() {
     [t, words, restoreCoupon, restoring],
   );
 
-  const add = (
+  // Step 24c (decision C9): without the shop in the plan a coupon is still changed and archived; a
+  // new one (and a restore) is closed
+  const planOn = usePlanFeature('feature.storefront');
+  const add = planOn && (
     <Button
       onClick={() => {
         setActing({ kind: 'new' });
@@ -384,15 +389,17 @@ export function StorefrontCouponsPage() {
         title={t('storefront.coupons.emptyTitle')}
         description={t('storefront.coupons.emptyBody')}
         action={
-          <Button
-            size="sm"
-            onClick={() => {
-              setActing({ kind: 'new' });
-            }}
-          >
-            <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={1.5} />
-            {t('storefront.coupons.add')}
-          </Button>
+          planOn && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setActing({ kind: 'new' });
+              }}
+            >
+              <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={1.5} />
+              {t('storefront.coupons.add')}
+            </Button>
+          )
         }
       />
     );
@@ -411,6 +418,7 @@ export function StorefrontCouponsPage() {
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && (
         <>

@@ -647,6 +647,11 @@ export class AuthService {
   ): Promise<{ tenantId: string }> {
     const { userId } = identity;
     return this.db.transaction(async (tx) => {
+      // Step 24a: the plan the website's button named, for the trigger on tenants (migration 0095)
+      // that starts the trial. Transaction-local (true), set before the insert the trigger runs in.
+      // '' when there is none: the trigger reads '' as no plan, and a pooled connection never
+      // carries a value from another sign-up, because the setting ends with this transaction
+      await tx.execute(sql`SELECT set_config('app.chosen_plan_code', ${input.plan ?? ''}, true)`);
       const [tenant] = await tx
         .insert(tenants)
         .values({ name: input.companyName, slug: input.workspaceSlug })

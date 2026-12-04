@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { contractErrorMap, type ErrorCode, signUpInputSchema } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import { Button, EmptyState, FormAlert, Logo, TextField, toast } from '@omnivo/ui';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -97,6 +97,10 @@ export function SignUpPage() {
   const { t } = useLocale();
   // The address the link went to; null = the form. One way: the workspace exists from here on
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // Step 24c (decision C15): the website's button named a plan (/sign-up?plan=growth; the router
+  // keeps only a code of the right shape). It goes with the sign-up and only chooses which plan the
+  // plans page shows first: the trial has everything anyway
+  const { plan } = useSearch({ from: '/sign-up' });
   const {
     register,
     handleSubmit,
@@ -111,7 +115,7 @@ export function SignUpPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      const { email } = await signUp(values);
+      const { email } = await signUp(plan === undefined ? values : { ...values, plan });
       setSentTo(email);
     } catch (error) {
       applyApiError(error, signUpInputSchema.keyof().options, setError);

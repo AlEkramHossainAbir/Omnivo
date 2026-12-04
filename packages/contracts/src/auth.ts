@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { errorCode } from './errors.js';
 import { defineRoute } from './http.js';
+import { planCodeSchema } from './plan-code.js';
 import { preferencesSchema } from './preferences.js';
 import { SETUP_STATUSES } from './setup.js';
 
@@ -65,6 +66,12 @@ export const signUpInputSchema = z.object({
   fullName: fullNameSchema,
   email: emailSchema,
   password: newPasswordSchema,
+  // Step 24: the plan the website's button named (/sign-up?plan=growth). It gives nothing: the
+  // trial has everything, and this only chooses the plan Plan and billing shows first. A code that
+  // is not a code becomes undefined (catch): a link someone typed by hand must never stop a sign-up
+  // on a field the form does not even show. From plan-code.ts, not plans.ts: this form is in the
+  // app's first load, and plans.ts would bring every plan schema with it
+  plan: planCodeSchema.optional().catch(undefined),
 });
 export type SignUpInput = z.infer<typeof signUpInputSchema>;
 

@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { hasFeature } from '@omnivo/contracts';
 import { type Db, reportSchedules, tenantSettings } from '@omnivo/db';
 import { and, asc, eq, lte } from 'drizzle-orm';
 
+import { readWorkspacePlan, statusOf } from '../billing/workspace-plan.js';
 import { emit } from '../common/outbox/outbox.js';
 import { getTenantId, runWithTenant } from '../common/tenant/tenant-context.js';
 import type { WithTenant } from '../common/tenant/with-tenant.js';
@@ -77,6 +79,22 @@ export class ReportScheduleSweep {
         .where(eq(tenantSettings.tenantId, getTenantId()));
       if (!settings) throw new Error(`tenant_settings row missing for tenant ${row.tenantId}`);
       const { runAt, nextRunAt } = catchUp(whenOf(row), settings.timeZone, row.nextRunAt, now);
+      // Step 24a: no email while the plan has no scheduled reports or the workspace is read only.
+      // The run is skipped, not kept: next_run_at still moves on, so a workspace that pays again
+      // gets its next email on time, not a pile of the ones it missed. last_run_at stays, so the
+      // schedules page's "Last sent" is still the truth. Nothing about the schedule changes: it
+      // was not paused by a person, and it comes back by itself with the flag
+      const plan = await readWorkspacePlan(tx);
+      if (
+        statusOf(plan, now) === 'read_only' ||
+        !hasFeature(plan.entitlements, 'feature.scheduled_reports')
+      ) {
+        await tx
+          .update(reportSchedules)
+          .set({ nextRunAt })
+          .where(and(eq(reportSchedules.tenantId, getTenantId()), eq(reportSchedules.id, row.id)));
+        return false;
+      }
       await emit(tx, 'report.schedule_due', {
         scheduleId: row.id,
         runAt: runAt.toISOString(),

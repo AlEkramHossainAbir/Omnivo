@@ -28,11 +28,12 @@ import {
   ModuleRailItem,
   NavGroup,
   NavItem,
+  PlanBanner,
   SidebarNav,
   toast,
 } from '@omnivo/ui';
 import { useQuery } from '@tanstack/react-query';
-import { createLink, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { createLink, Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { lazy, Suspense, useState } from 'react';
 
 import { NotificationBell } from '../components/notification-bell';
@@ -41,6 +42,7 @@ import {
   landingFor,
   leafBadge,
   leafExact,
+  leafFeature,
   leafVisible,
   moduleById,
   moduleOf,
@@ -50,6 +52,8 @@ import {
   visibleModules,
   waitingIn,
 } from '../lib/nav';
+import { usePlanView } from '../lib/plan';
+import { featureOn, planBanner, planDay, type PlanView } from '../lib/plan-rules';
 import { savePreference } from '../lib/preferences';
 import { logout, switchTenant } from '../lib/session';
 import { useCan } from '../lib/permissions';
@@ -58,6 +62,7 @@ import { useSession } from '../lib/session-store';
 import { useSyncAge, useSyncSummary } from '../lib/sync-summary';
 import { isTheme } from '../lib/theme';
 import { useOnline } from '../lib/use-online';
+import { useTimeZone } from '../lib/workspace';
 
 // Step 18b: the question before signing out with changes on the device. Loaded when it is asked:
 // the dialog's code (about 14 KB gz with its focus trap and scroll lock) took the shell over its
@@ -255,7 +260,17 @@ function Modules({ open, can, counts }: { open: ModuleId | null; can: Can; count
 
 // The open module's links, in sections that follow the order of work. The key on the nav remounts
 // it on a module switch, which is what plays the 160ms fade (CLAUDE.md → Module switch motion)
-function ModuleMenu({ open, can, counts }: { open: ModuleId; can: Can; counts: BadgeCounts }) {
+function ModuleMenu({
+  open,
+  can,
+  counts,
+  plan,
+}: {
+  open: ModuleId;
+  can: Can;
+  counts: BadgeCounts;
+  plan: PlanView | null;
+}) {
   const { t } = useLocale();
   const module = moduleById(open);
   const name = t(module.labelKey);
@@ -273,6 +288,9 @@ function ModuleMenu({ open, can, counts }: { open: ModuleId; can: Can; counts: B
               {items.map((leaf) => {
                 const badge = leafBadge(leaf);
                 const count = badge === undefined ? 0 : counts[badge];
+                // Step 24c (decision C9): the lock, while the plan does not have the flag
+                const feature = leafFeature(leaf);
+                const locked = feature !== undefined && !featureOn(plan, feature);
                 return (
                   <NavLink
                     key={leaf.to}
@@ -284,6 +302,7 @@ function ModuleMenu({ open, can, counts }: { open: ModuleId; can: Can; counts: B
                     {...(leafExact(leaf) ? { activeOptions: { exact: true } } : {})}
                     count={count > 0 ? count : undefined}
                     countTone="crit"
+                    lockLabel={locked ? t('shell.notInPlan') : undefined}
                   >
                     {t(leaf.labelKey)}
                   </NavLink>
@@ -300,6 +319,42 @@ function ModuleMenu({ open, can, counts }: { open: ModuleId; can: Can; counts: B
         </NavGroup>
       </SidebarNav>
     </>
+  );
+}
+
+// Step 24c (decision C7): the line over every page while there is something to do about the plan.
+// Someone who may pay gets a link to the plans; everyone else is told who can act (C2), with no link
+// to a page they could not open
+function PlanNoticeBanner({ plan, canPay }: { plan: PlanView | null; canPay: boolean }) {
+  const { t, format } = useLocale();
+  const timeZone = useTimeZone();
+  const banner = planBanner(plan);
+  if (banner === null) return null;
+  const day = (iso: string) => format.date(planDay(iso, timeZone));
+  const { words } = banner;
+  const sentence =
+    words.key === 'pastDue'
+      ? t('billing.banner.pastDue', {
+          date: day(words.date),
+          readOnlyDate: day(words.readOnlyDate),
+        })
+      : words.key === 'readOnly'
+        ? t('billing.banner.readOnly', { date: day(words.date) })
+        : t(`billing.banner.${words.key}`, {
+            count: words.count,
+            formatted: format.number(words.count),
+            date: day(words.date),
+          });
+  return (
+    <PlanBanner
+      tone={banner.tone}
+      label={t('billing.banner.label')}
+      action={
+        canPay ? <Link to="/billing/plans">{t(`billing.banner.${banner.action}`)}</Link> : undefined
+      }
+    >
+      {canPay ? sentence : `${sentence} ${t('billing.banner.askOwner')}`}
+    </PlanBanner>
   );
 }
 
@@ -407,6 +462,9 @@ export function AppShell({ lock }: { lock: LockAction | undefined }) {
     enabled: canShopOrders,
   });
   const counts: BadgeCounts = { approvals: waiting, shopOrders: newOrders };
+  // Step 24c: the plan, from this tab's answer or the device's copy (lib/plan.ts). null = nothing
+  // known, which locks nothing and shows no banner (C12)
+  const plan = usePlanView();
   // Step 18b: sign out at once with nothing on the device, else ask. Step 20b (decision 6): an
   // open POS shift comes first: it is closed before anything else.
   const { waiting: unsynced, openShift } = useSyncSummary();
@@ -451,7 +509,8 @@ export function AppShell({ lock }: { lock: LockAction | undefined }) {
           </p>
         </>
       }
-      nav={<ModuleMenu open={open ?? 'home'} can={can} counts={counts} />}
+      nav={<ModuleMenu open={open ?? 'home'} can={can} counts={counts} plan={plan} />}
+      banner={<PlanNoticeBanner plan={plan} canPay={can('core.billing.manage')} />}
       sidebarFooter={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

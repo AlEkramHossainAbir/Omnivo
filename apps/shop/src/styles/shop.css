@@ -79,6 +79,29 @@
   --text-sf-tag--line-height: 11px;
   /* The page's content is 1280px wide at most (CLAUDE.md → Container) */
   --container-shop: 1280px;
+
+  /* Elevation (2026-12-04, storefront polish). Tinted with the default brand's dark teal, never
+     pure black, so the shadows sit in the page's own color. card: every card at rest, barely
+     there; lift: a card or button under the pointer; float: the sticky header and open menus */
+  --shadow-card: 0 1px 2px rgb(0 40 40 / 0.05), 0 1px 3px rgb(0 40 40 / 0.04);
+  --shadow-lift: 0 2px 4px rgb(0 40 40 / 0.04), 0 14px 28px -10px rgb(0 40 40 / 0.18);
+  --shadow-float: 0 2px 6px rgb(0 40 40 / 0.06), 0 20px 40px -16px rgb(0 40 40 / 0.28);
+  /* ease-shop: a quick start and a soft landing, for hovers and the card's lift */
+  --ease-shop: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The cart badge's pop when something is added. Only a scale, short, and the reduced-motion rule
+   in the base layer turns it off */
+@keyframes cart-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* The discount ribbon's zigzag bottom: Figma's "Rectangle 3" (30×40, four teeth 5px deep), as a
@@ -148,6 +171,12 @@
   grid-auto-columns: 100%;
   gap: 16px;
   overflow-x: auto;
+  /* overflow-x: auto clips the other axis too, so a card's lift and shadow on hover would be cut
+     at the row's edges. The padding gives them room inside the scroll box, and the negative margin
+     puts the row back where it was; scroll-padding keeps the snap on the cards' own edges */
+  padding: 6px 6px 22px;
+  margin: -6px -6px -22px;
+  scroll-padding-inline: 6px;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;

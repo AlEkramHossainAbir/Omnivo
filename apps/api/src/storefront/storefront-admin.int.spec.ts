@@ -307,6 +307,8 @@ describe('the settings', () => {
       freeDeliveryFrom: '1000.0000',
       minimumOrder: null,
       launchedAt: null,
+      // Step 29a: a new shop starts on Classic (the column's default)
+      design: 'classic',
       readiness: { warehouse: false, zone: true, listing: false },
       version: 1,
     });

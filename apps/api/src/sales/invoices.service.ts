@@ -37,6 +37,7 @@ import {
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { assertWithinLimit } from '../billing/plan-limits.js';
 import { audit, created, diff } from '../common/audit/audit.js';
 import { AppError, notFound, versionConflict } from '../common/http/app-error.js';
 import { decodeCursor, toPage } from '../common/pagination/cursor.js';
@@ -242,7 +243,13 @@ export class InvoicesService {
   }
 
   create(input: InvoiceInput): Promise<Invoice> {
-    return this.withTenant(async (tx) => this.read(tx, await this.createIn(tx, input)));
+    return this.withTenant(async (tx) => {
+      // Step 24a: a member's "Save and post" counts against the month's invoices. Only here and in
+      // post(), the member's two routes: createIn() is also a shop order's Delivered, which the
+      // plan never refuses (the goods are at the shopper's door), though it counts like any other
+      if (input.post) await assertWithinLimit(tx, 'limit.invoices_per_month');
+      return this.read(tx, await this.createIn(tx, input));
+    });
   }
 
   // Step 27b: the save (and the post, when asked) in the caller's transaction: create() above,
@@ -337,6 +344,9 @@ export class InvoicesService {
     input: { version: number; overrideCreditLimit: boolean; overrideBelowCost: boolean },
   ): Promise<Invoice> {
     return this.withTenant(async (tx) => {
+      // Step 24a: before the draft's lock, as in create(): every post takes the limit's lock first,
+      // so two posts can never each hold one lock and wait for the other's
+      await assertWithinLimit(tx, 'limit.invoices_per_month');
       const draft = await this.lockDraft(tx, id, input.version);
       await this.postAndLog(tx, draft, input.overrideCreditLimit, input.overrideBelowCost);
       return this.read(tx, id);

@@ -137,6 +137,54 @@ describe('payment config', () => {
   });
 });
 
+// Step 24b: Omnivo's own store, where the workspaces pay for their plan. All three names or none
+describe('billing store config', () => {
+  const store = {
+    BILLING_STORE_ID: 'omnivo_live',
+    BILLING_STORE_PASSWORD: 'omnivo-store-password',
+    BILLING_STORE_MODE: 'live',
+  };
+
+  it('takes no payments until the store is set, and an empty name counts as unset', () => {
+    expect(loadConfig(env({})).payments.billingStore).toBeNull();
+    // compose.yml passes a name the .env leaves out as ""
+    const blank = { BILLING_STORE_ID: '', BILLING_STORE_PASSWORD: '', BILLING_STORE_MODE: '' };
+    expect(loadConfig(env(blank)).payments.billingStore).toBeNull();
+  });
+
+  it('reads the three names into one store, for the API and the worker alike', () => {
+    const expected = {
+      provider: 'sslcommerz',
+      mode: 'live',
+      storeId: 'omnivo_live',
+      password: 'omnivo-store-password',
+    };
+    expect(loadConfig(env(store)).payments.billingStore).toEqual(expected);
+    // The worker asks the gateway about old tries (the sweep), so it needs the same store
+    expect(loadWorkerConfig(workerEnv(store)).payments.billingStore).toEqual(expected);
+    // The demo pays on SSLCommerz's sandbox, and the demo runs as production
+    const sandbox = loadConfig(env({ ...store, BILLING_STORE_MODE: 'sandbox' }));
+    expect(sandbox.payments.billingStore?.mode).toBe('sandbox');
+  });
+
+  it('refuses to start with only some of the three, and names what is missing', () => {
+    const { BILLING_STORE_ID: storeId, BILLING_STORE_MODE: mode } = store;
+    expect(() => loadConfig(env({ BILLING_STORE_ID: storeId, BILLING_STORE_MODE: mode }))).toThrow(
+      /Missing: BILLING_STORE_PASSWORD\./,
+    );
+    expect(() => loadConfig(env({ BILLING_STORE_ID: storeId }))).toThrow(
+      /Missing: BILLING_STORE_PASSWORD, BILLING_STORE_MODE\./,
+    );
+    // An empty password is a missing one, not a store with no password
+    expect(() => loadWorkerConfig(workerEnv({ ...store, BILLING_STORE_PASSWORD: '' }))).toThrow(
+      /Missing: BILLING_STORE_PASSWORD\./,
+    );
+    expect(() => loadConfig(env({ ...store, BILLING_STORE_MODE: 'test' }))).toThrow(
+      /Invalid environment/,
+    );
+  });
+});
+
 // Step 28a.3: the couriers, like the gateway, and the same key
 describe('shipping config', () => {
   const production = { NODE_ENV: 'production', STOREFRONT_MEDIA_URL: 'https://files.example.com' };

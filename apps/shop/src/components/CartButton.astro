@@ -31,7 +31,7 @@ const { t } = locale;
     data-open-cart
     aria-haspopup="dialog"
     aria-label={t('shop.header.cartEmpty')}
-    class="relative grid size-10 place-items-center rounded-xl bg-card text-brand transition-colors duration-150 md:size-[42px] md:border md:border-on-brand-line md:bg-transparent md:text-white md:hover:bg-white/10"
+    class="relative grid size-10 place-items-center rounded-xl bg-card text-brand transition-[background-color,border-color,scale] duration-150 ease-shop active:scale-95 md:size-[42px] md:border md:border-on-brand-line md:bg-transparent md:text-white md:hover:border-white/30 md:hover:bg-white/10"
   >
     <HugeiconsIcon
       icon={ShoppingCart01Icon}
@@ -88,6 +88,11 @@ const { t } = locale;
 
         // The first value is the stored cart arriving, not something the shopper did now
         if (previous !== undefined && count > previous) {
+          // The badge pops (cart-bump in shop.css). Removing the animation and reading the layout
+          // once restarts it, so two quick adds pop twice
+          badge.style.animation = 'none';
+          void badge.offsetWidth;
+          badge.style.animation = 'cart-bump 400ms var(--ease-shop)';
           status.textContent = labelAdded;
           window.clearTimeout(timer);
           // Cleared, so the same words are said again on the next add

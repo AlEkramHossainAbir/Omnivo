@@ -106,7 +106,7 @@ const errorText = (name: keyof TrackFormValues): string | null => {
         {/* A GET of this page: the empty form again */}
         <a
           href="/track"
-          class="flex h-11 items-center justify-center rounded-sm bg-cream font-semibold transition-colors duration-150 hover:bg-accent"
+          class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
         >
           {t('shop.track.another')}
         </a>
@@ -209,7 +209,7 @@ const errorText = (name: keyof TrackFormValues): string | null => {
 
         <button
           type="submit"
-          class="h-16 w-full rounded-sm bg-accent text-[18px] font-semibold transition-colors duration-150 hover:bg-brand hover:text-accent"
+          class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
         >
           {t('shop.track.submit')}
         </button>

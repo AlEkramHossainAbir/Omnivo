@@ -16,6 +16,8 @@ const DESCRIPTIONS = {
   'core.audit.read': 'View the audit log',
   'core.report.schedule':
     'Send reports by email on a schedule, to members who may read them, and change or stop those emails',
+  'core.billing.manage':
+    "See how much of the plan's limits the workspace uses, and pay for, change and cancel its plan",
   'accounting.account.manage':
     'Add, edit, move, archive and delete accounts in the chart of accounts',
   'accounting.journal.read': 'View journal entries, ledgers and opening balances',

@@ -4,6 +4,8 @@ import {
   Injectable,
   type NestInterceptor,
 } from '@nestjs/common';
+import { redirectSchema } from '@omnivo/contracts';
+import type { FastifyReply } from 'fastify';
 import { map, type Observable } from 'rxjs';
 import { z } from 'zod';
 
@@ -26,6 +28,13 @@ export class ContractInterceptor implements NestInterceptor {
           throw new Error(
             `${route.method} ${route.path} returned a body that breaks its contract:\n${z.prettifyError(result.error)}`,
           );
+        }
+        // Step 24b: a 303 answers with where to go, in the Location header, and no body. The
+        // handler returned { url } (redirectSchema); the browser follows it with a GET
+        if (route.status === 303) {
+          const { url } = redirectSchema.parse(result.data);
+          void context.switchToHttp().getResponse<FastifyReply>().header('location', url);
+          return undefined;
         }
         return result.data;
       }),

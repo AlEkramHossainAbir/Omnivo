@@ -21,6 +21,8 @@ import { posReturns, syncCommands } from '@omnivo/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { EntitlementService } from '../billing/entitlement.service.js';
+import { statusOf } from '../billing/workspace-plan.js';
 import { isUniqueViolation } from '../common/db/pg-errors.js';
 import { AppError } from '../common/http/app-error.js';
 import { getTenantId, runFromDevice } from '../common/tenant/tenant-context.js';
@@ -123,6 +125,7 @@ export class SyncPushService {
     private readonly posSales: PosSalesService,
     private readonly posShifts: PosShiftsService,
     private readonly posReturns: PosReturnsService,
+    private readonly entitlements: EntitlementService,
   ) {}
 
   async push(input: z.output<typeof syncPushInputSchema>): Promise<SyncPush> {
@@ -138,15 +141,26 @@ export class SyncPushService {
     });
     // The person's roles of now (decision 17), read once for the batch: one request is one moment
     const access = await this.permissions.ofCurrentUser();
+    // Step 24a: and whether the workspace is read only, once for the batch too. The guard let this
+    // route through (gating.ts), because the push decides per command
+    const plan = await this.entitlements.forTenant(getTenantId());
+    const readOnly = statusOf(plan) === 'read_only';
     const results: SyncResult[] = [];
     for (const pushed of input.commands) {
       // One after the other, never in parallel: an order may need the customer before it
-      results.push(await runFromDevice(device.id, () => this.run(device, access, pushed)));
+      results.push(
+        await runFromDevice(device.id, () => this.run(device, access, readOnly, pushed)),
+      );
     }
     return { results, serverTime: new Date().toISOString() };
   }
 
-  private async run(device: DeviceRow, access: Access, pushed: PushedCommand): Promise<SyncResult> {
+  private async run(
+    device: DeviceRow,
+    access: Access,
+    readOnly: boolean,
+    pushed: PushedCommand,
+  ): Promise<SyncResult> {
     // A command the server cannot read is refused alone, and keeps no answer (decision 24): the
     // same bytes always get the same refusal
     if (!isSyncCommandType(pushed.type)) {
@@ -171,6 +185,14 @@ export class SyncPushService {
       // Sent before: answered from what was kept. Even from another device of the workspace (its
       // ids are its own, so only a bug sends one): the answer is still the true one.
       if (stored) return this.answerFrom(tx, device, stored);
+      // Step 24a (decision 8): while read only, a customer or an order made offline waits. Its
+      // refusal is not kept (like a command the server cannot read), so the same command sent
+      // again after the owner pays is taken: Retry on the Sync page then works with no new id.
+      // The POS's work is never refused, as for a permission: the money is in the drawer. After
+      // the stored answer: a command taken before the workspace closed still gets its true answer
+      if (readOnly && !DONE_AT_THE_COUNTER.has(command.type)) {
+        return refused(command.id, { code: 'workspace_read_only' });
+      }
 
       let notices: SyncNotice[];
       try {

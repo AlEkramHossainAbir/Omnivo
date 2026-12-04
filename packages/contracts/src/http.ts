@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { PermissionKey } from './permissions.js';
 import type { StaffPermission } from './platform.js';
@@ -13,11 +13,19 @@ interface RouteBase {
   path: `/${string}`;
   // OpenAPI-র এক লাইনের বিবরণ
   summary: string;
-  status: 200 | 201 | 204;
+  // Step 24b: 303 = the answer sends the browser on (a payment gateway's return, which posts a
+  // form from the gateway's page and must end on the app). Its response is redirectSchema: the API
+  // writes the url into the Location header and sends no body
+  status: 200 | 201 | 204 | 303;
   params?: z.ZodObject;
   // querystring-এর সব মান string হয়ে আসে — সংখ্যা হলে z.coerce লাগবে
   query?: z.ZodObject;
   body?: z.ZodType;
+  // Step 24b: how the body comes. 'json' (left out) for every route the apps call. 'form' only
+  // for a payment gateway's posts (SSLCommerz posts application/x-www-form-urlencoded), and only
+  // on a 'public' route. The API refuses a form body on every other route (415), so a form on
+  // another site can never post to a route that expects the app's JSON
+  bodyType?: 'json' | 'form';
   // JSON যেমন তারের উপর যায় ঠিক তেমন (transform ছাড়া); 204 হলে z.void()
   response: z.ZodType;
 }
@@ -56,6 +64,11 @@ export type RouteDef = WorkspaceRouteDef | StaffRouteDef;
 export function defineRoute<const R extends RouteDef>(route: R): R {
   return route;
 }
+
+// Step 24b: the response of a 303 route. The handler returns where the browser goes next; it is
+// parsed like every response, so a handler can't send someone to an address that is not a URL
+export const redirectSchema = z.object({ url: z.url() });
+export type Redirect = z.infer<typeof redirectSchema>;
 
 type Part = 'params' | 'query' | 'body';
 

@@ -53,7 +53,9 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { NameTile } from '../components/trade-report-parts';
 import { call } from '../lib/api';
 import { failureOf } from '../components/journal-parts';
+import { PlanLockedNotice } from '../components/plan-parts';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { reportSchedulesQuery, useScheduleWords } from '../lib/report-schedules';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
@@ -159,6 +161,9 @@ export function ReportSchedulesPage() {
   const tenantId = useTenantId();
   const can = useCan();
   const canManage = can('core.report.schedule');
+  // Step 24c (decision C9): without scheduled reports in the plan the worker sends nothing (24a),
+  // the schedules stay, and they are still changed, paused and deleted; Resume is closed
+  const planOn = usePlanFeature('feature.scheduled_reports');
   const online = useOnline();
   const queryClient = useQueryClient();
   const words = useScheduleWords();
@@ -319,15 +324,17 @@ export function ReportSchedulesPage() {
                   >
                     {t('reportSchedules.edit')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    icon={paused ? PlayIcon : PauseIcon}
-                    disabled={toggling}
-                    onSelect={() => {
-                      toggleSchedule(schedule);
-                    }}
-                  >
-                    {paused ? t('reportSchedules.resume') : t('reportSchedules.pause')}
-                  </DropdownMenuItem>
+                  {(planOn || !paused) && (
+                    <DropdownMenuItem
+                      icon={paused ? PlayIcon : PauseIcon}
+                      disabled={toggling}
+                      onSelect={() => {
+                        toggleSchedule(schedule);
+                      }}
+                    >
+                      {paused ? t('reportSchedules.resume') : t('reportSchedules.pause')}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     icon={Delete02Icon}
@@ -343,7 +350,7 @@ export function ReportSchedulesPage() {
           },
         }),
       ]),
-    [t, format, timeZone, words, toggleSchedule, toggling],
+    [t, format, timeZone, words, toggleSchedule, toggling, planOn],
   );
 
   const header = (
@@ -366,6 +373,7 @@ export function ReportSchedulesPage() {
   return (
     <div className="grid max-w-6xl grid-cols-1 gap-5">
       {header}
+      {!planOn && <PlanLockedNotice feature="feature.scheduled_reports" />}
       {!online ? (
         <EmptyState
           icon={WifiDisconnected02Icon}

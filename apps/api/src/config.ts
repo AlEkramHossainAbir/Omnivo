@@ -1,7 +1,9 @@
 import { hkdfSync } from 'node:crypto';
 
+import { PAYMENT_GATEWAY_MODES } from '@omnivo/contracts';
 import { z } from 'zod';
 
+import type { GatewayAccount } from './payments/gateway.js';
 import { WEBSITE_PRICING_PATHS } from './website/website-purge-job.js';
 
 // Both processes (API and worker) read the same .env, but each checks only what it uses. So the
@@ -42,7 +44,19 @@ const paymentEnvSchema = z.object({
       message: 'CREDENTIALS_KEY must be 32 bytes in base64 (openssl rand -base64 32)',
     })
     .optional(),
+  // Step 24b: Omnivo's own SSLCommerz store, where the workspaces pay for their plan (not a shop's
+  // store: those are sealed in the database, one per tenant). All three or none: without them the
+  // pay routes answer billing_payments_off (503) and nothing else changes, so a stack whose .env
+  // has no store yet runs as before. compose.yml passes an unset name as "", which counts as unset
+  BILLING_STORE_ID: z.preprocess(emptyAsUnset, z.string().min(1).max(100).optional()),
+  BILLING_STORE_PASSWORD: z.preprocess(emptyAsUnset, z.string().min(1).max(200).optional()),
+  BILLING_STORE_MODE: z.preprocess(emptyAsUnset, z.enum(PAYMENT_GATEWAY_MODES).optional()),
 });
+
+// An env line written as NAME= (or a compose ${NAME:-}) is "", which means "not set" here
+function emptyAsUnset(value: unknown): unknown {
+  return value === '' ? undefined : value;
+}
 
 // Step 28a: couriers. Both processes use it: the API books a manual parcel and answers the
 // courier's webhook and "Test connection", and the worker books an API parcel and polls.
@@ -163,6 +177,8 @@ function paymentConfig(e: z.output<typeof paymentEnvSchema> & { NODE_ENV: string
   }
   return {
     gateway,
+    // Step 24b: the account every subscription payment is made with; null = paying is off
+    billingStore: billingStoreOf(e),
     credentialsKey:
       e.CREDENTIALS_KEY === undefined
         ? null
@@ -171,6 +187,29 @@ function paymentConfig(e: z.output<typeof paymentEnvSchema> & { NODE_ENV: string
 }
 
 export type PaymentsConfig = ReturnType<typeof paymentConfig>;
+
+// Step 24b: Omnivo's store as a gateway account, or null when none is set. Two of the three is a
+// typo in .env, and it would only show as "payments are off" on the Plan and billing page: the
+// process refuses to start instead, and says which name is missing
+function billingStoreOf(e: z.output<typeof paymentEnvSchema>): GatewayAccount | null {
+  const {
+    BILLING_STORE_ID: storeId,
+    BILLING_STORE_PASSWORD: password,
+    BILLING_STORE_MODE: mode,
+  } = e;
+  if (storeId === undefined && password === undefined && mode === undefined) return null;
+  if (storeId === undefined || password === undefined || mode === undefined) {
+    const missing = [
+      storeId === undefined && 'BILLING_STORE_ID',
+      password === undefined && 'BILLING_STORE_PASSWORD',
+      mode === undefined && 'BILLING_STORE_MODE',
+    ].filter((name) => name !== false);
+    throw new Error(
+      `Invalid environment — Omnivo's store needs BILLING_STORE_ID, BILLING_STORE_PASSWORD and BILLING_STORE_MODE together. Missing: ${missing.join(', ')}.`,
+    );
+  }
+  return { provider: 'sslcommerz', mode, storeId, password };
+}
 
 // Step 28a: the couriers' mode and the key that seals each courier account's keys. The key is the
 // payment gateway's CREDENTIALS_KEY (decision 7): one secret that seals what the tenants typed,

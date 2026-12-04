@@ -18,7 +18,7 @@ const { title, note = null, width = 'wide' } = Astro.props;
 {/* 36px under the header from md (16px on a phone), and the checkout's 160px to the footer */}
 <div
   class:list={[
-    'mx-auto mt-4 rounded-2xl bg-card-glass p-1 md:mt-9 md:mb-40',
+    'mx-auto mt-4 rounded-2xl bg-card-glass p-1 shadow-card md:mt-9',
     width === 'wide' ? 'max-w-[848px]' : 'max-w-[560px]',
   ]}
 >

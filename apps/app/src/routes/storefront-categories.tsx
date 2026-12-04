@@ -43,6 +43,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { PlanLockedNotice } from '../components/plan-parts';
 import {
   ShopLine,
   StorefrontOffline,
@@ -50,6 +51,7 @@ import {
   ViewShopLink,
 } from '../components/storefront-parts';
 import { ApiRequestError, call } from '../lib/api';
+import { usePlanFeature } from '../lib/plan';
 import { applyApiError } from '../lib/field-errors';
 import {
   siblingPlace,
@@ -251,6 +253,7 @@ function CategoryRow({
   category,
   categories,
   canMove,
+  canAdd,
   moving,
   onMove,
   onEdit,
@@ -259,6 +262,8 @@ function CategoryRow({
   categories: readonly StorefrontCategory[];
   // Not while a search hides some siblings: "up" would jump over rows nobody can see
   canMove: boolean;
+  // Step 24c: false while the plan has no shop (a new category is closed)
+  canAdd: boolean;
   moving: boolean;
   onMove: (category: StorefrontCategory, direction: 'up' | 'down') => void;
   onEdit: (editing: Editing) => void;
@@ -290,15 +295,17 @@ function CategoryRow({
             formatted: format.number(category.listingCount),
           })}
         </span>
-        <IconButton
-          icon={FolderAddIcon}
-          label={t('storefront.categories.addTo', { name: category.name })}
-          // CLAUDE.md → Tree list: on hover or focus with a mouse, always on a touch screen
-          className="-my-1 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100"
-          onClick={() => {
-            onEdit({ kind: 'new', parentId: category.id });
-          }}
-        />
+        {canAdd && (
+          <IconButton
+            icon={FolderAddIcon}
+            label={t('storefront.categories.addTo', { name: category.name })}
+            // CLAUDE.md → Tree list: on hover or focus with a mouse, always on a touch screen
+            className="-my-1 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100"
+            onClick={() => {
+              onEdit({ kind: 'new', parentId: category.id });
+            }}
+          />
+        )}
         <IconButton
           icon={ArrowUp01Icon}
           label={t('storefront.categories.moveUpLabel', { name: category.name })}
@@ -351,6 +358,9 @@ function CategoryRow({
 
 export function StorefrontCategoriesPage() {
   const { t } = useLocale();
+  // Step 24c (decision C9): without the shop in the plan the categories are still renamed, moved
+  // and deleted; only a new one is closed
+  const planOn = usePlanFeature('feature.storefront');
   const tenantId = useTenantId();
   const online = useOnline();
   const queryClient = useQueryClient();
@@ -425,18 +435,21 @@ export function StorefrontCategoriesPage() {
         actions={
           <>
             {shop && <ViewShopLink href={shop.shopUrl} />}
-            <Button
-              disabled={!online}
-              onClick={() => {
-                setEditing({ kind: 'new', parentId: '' });
-              }}
-            >
-              <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
-              {t('storefront.categories.add')}
-            </Button>
+            {planOn && (
+              <Button
+                disabled={!online}
+                onClick={() => {
+                  setEditing({ kind: 'new', parentId: '' });
+                }}
+              >
+                <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                {t('storefront.categories.add')}
+              </Button>
+            )}
           </>
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && isError && (
         <p className="text-body-sm text-crit">{t('storefront.categories.loadFailed')}</p>
@@ -490,6 +503,7 @@ export function StorefrontCategoriesPage() {
               category={category}
               categories={categories}
               canMove={query === ''}
+              canAdd={planOn}
               moving={move.isPending}
               onMove={onMove}
               onEdit={setEditing}

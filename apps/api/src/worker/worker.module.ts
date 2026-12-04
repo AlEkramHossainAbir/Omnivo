@@ -2,6 +2,11 @@ import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '
 import { createDb, type Db } from '@omnivo/db';
 import { Redis } from 'ioredis';
 
+import { BillingSweep } from '../billing/billing-sweep.js';
+import { BillingReceiptEmailHandler } from '../billing/receipt-email.handler.js';
+import { BillingReceiptFileHandler } from '../billing/receipt-file.handler.js';
+import { EntitlementService } from '../billing/entitlement.service.js';
+import { FreePlanSweep } from '../billing/free-plan-sweep.js';
 import { createWithTenant } from '../common/tenant/with-tenant.js';
 import { DocumentEmailHandler } from '../documents/email.handler.js';
 import { DocumentFileHandler } from '../documents/file.handler.js';
@@ -21,6 +26,7 @@ import {
   WITH_TENANT,
 } from '../infra/tokens.js';
 import { PostingService } from '../journal/posting.service.js';
+import { PlatformDb } from '../platform/platform-db.js';
 import { createGateway } from '../payments/create-gateway.js';
 import { LowStockHandler } from '../inventory/low-stock.handler.js';
 import { StockBooksService } from '../inventory/stock-books.service.js';
@@ -165,8 +171,9 @@ export class WorkerModule implements OnApplicationShutdown {
         SalesOrdersService,
         ProductsService,
         // What those services ask for. CreditService and BalanceAccess read a member's permissions,
-        // which the shop's sales order never asks (no member; 'storefront_order' skips it), so this
-        // Redis client is never used here: lazyConnect, and it never opens a connection
+        // which the shop's sales order never asks (no member; 'storefront_order' skips it), so the
+        // Redis client below is not used for them: lazyConnect, it connects only when asked (step
+        // 24a's sweep does, to clear the plans it changed)
         CreditService,
         BalanceAccess,
         PermissionService,
@@ -211,6 +218,19 @@ export class WorkerModule implements OnApplicationShutdown {
             config.websitePurge === null ? null : new CloudflarePurger(config.websitePurge),
         },
         WebsitePurgeRunner,
+        // Step 24a: the hourly trial-to-Free sweep. It writes as omnivo_platform (PlatformDb, on
+        // the jobs' pool, which may become that role) and clears the moved workspaces' cached plan
+        // (EntitlementService, on the Redis client above)
+        PlatformDb,
+        EntitlementService,
+        FreePlanSweep,
+        // Step 24b: the billing sweep (B8, decision 52). It reads across every workspace as
+        // omnivo_platform (PlatformDb) and writes each one in its own tenant transaction
+        BillingSweep,
+        // Step 24b: a paid payment's receipt, drawn and kept (jobs queue), then emailed (email
+        // queue). Both use the storage and the mail service the documents' jobs already have
+        BillingReceiptFileHandler,
+        BillingReceiptEmailHandler,
       ],
     };
   }

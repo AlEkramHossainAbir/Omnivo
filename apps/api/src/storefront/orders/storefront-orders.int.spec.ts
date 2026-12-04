@@ -1,6 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
+  billingUsageSchema,
   customerSchema,
   invoiceSchema,
   memberPageSchema,
@@ -40,6 +41,7 @@ import {
   type TestPostgres,
   type TestRedis,
 } from '../../testing/containers.js';
+import { everythingWith, makeTestPlan, setPlan } from '../../testing/billing.js';
 import { bearer, logIn, type SignedIn, signUp } from '../../testing/http.js';
 import { lastMailTo } from '../../testing/mailpit.js';
 import {
@@ -1024,5 +1026,34 @@ describe('the list', () => {
     expect(await found('01711 000805')).toEqual([tanvir.id]);
     expect(await found(tanvir.orderNo.toLowerCase())).toEqual([tanvir.id]);
     expect(await found('Nobody by this name')).toEqual([]);
+  });
+});
+
+// Step 24a: the plan's invoices a month never stop a parcel at the shopper's door. Delivered posts
+// the invoice whatever the count (the goods are gone), and the invoice still counts. Last in the
+// file: it changes the plan, then puts the trial back
+describe("the plan's invoice limit", () => {
+  it('never refuses the invoice of a delivered order, and counts it', async () => {
+    const order = await confirmedWithSalesOrder(890);
+    await setPlan(app, sql, shop.tenantId, {
+      kind: 'paid',
+      plan: await makeTestPlan(sql),
+      entitlements: everythingWith({ 'limit.invoices_per_month': 0 }),
+    });
+    try {
+      const packed = await move(order.id, 'pack', {
+        version: order.version,
+        lines: [whole(1, '2')],
+      });
+      const shipped = await move(order.id, 'ship', { version: packed.version });
+      const delivered = await move(order.id, 'deliver', { version: shipped.version });
+      expect(delivered.invoice?.number).toBeTruthy();
+      const usage = billingUsageSchema.parse((await send('GET', '/billing/usage')).json());
+      const invoices = usage.items.find((item) => item.key === 'limit.invoices_per_month');
+      expect(invoices?.limit).toBe(0);
+      expect(invoices?.used).toBeGreaterThanOrEqual(1);
+    } finally {
+      await setPlan(app, sql, shop.tenantId, { kind: 'trial', endsInDays: 14 });
+    }
   });
 });

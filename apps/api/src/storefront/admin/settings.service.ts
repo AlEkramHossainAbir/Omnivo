@@ -6,6 +6,7 @@ import {
   defaultLineDescription,
   type ShopDeliveryZone,
   type ShopPaymentMethod,
+  shopDesignIdOf,
   type StorefrontReadiness,
   type StorefrontSettings,
   type StorefrontSetup,
@@ -474,6 +475,8 @@ export class StorefrontSettingsService {
       paymentMethods: row.paymentMethods,
       deliveryVariantId: row.deliveryVariantId,
       launchedAt: row.launchedAt?.toISOString() ?? null,
+      // Step 29a: an id this code does not know is Classic (storefront-designs.ts)
+      design: shopDesignIdOf(row.design),
       readiness: await this.readiness(tx, row),
       version: row.version,
       updatedAt: row.updatedAt.toISOString(),
