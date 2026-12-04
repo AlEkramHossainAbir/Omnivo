@@ -117,6 +117,28 @@ When the logged-in account is `wmet@xpeedstudio.com`:
 
 This overrides any default that says to publish finished work as an Artifact.
 
+### 7. On Windows, format exactly like on the Mac
+
+CI runs on Linux and checks `pnpm format` (`prettier --check .`). A file that passes on the Mac must
+also pass when it was written on Windows. So on Windows:
+
+- **Line endings are LF, never CRLF.** `.editorconfig` says `end_of_line = lf` and Prettier's default
+  is `lf`. Every file Claude writes or edits uses LF. Git's `core.autocrlf=true` (the Windows default)
+  checks files out as CRLF; then Prettier flags almost every file locally, and the local check is
+  useless. The one-time fix on a Windows clone is `git config core.autocrlf input` followed by
+  `git rm --cached -r . && git reset --hard` (this rewrites the working files as LF; commit or stash
+  your changes first).
+- **Never wrap or unwrap lines by hand to "look right".** Prettier decides (`printWidth: 100`; in
+  `.astro`, a tag with one attribute stays on one line however long, a tag with two or more breaks
+  one attribute per line). After writing code, run Prettier on the changed files:
+  `pnpm exec prettier --write <files>`, or `pnpm format:write` for the whole repo.
+- **Before saying work is done, or before a commit or push,** run `pnpm format` (it must print no
+  `warn` line) as well as the type check (rule 2). A Format failure in CI stops every later step,
+  so the deploy never runs.
+- Some scripts in `package.json` are POSIX only (`pnpm lint` starts with `NODE_OPTIONS=...`).
+  On Windows, pnpm runs scripts through `cmd.exe`, so they fail there unless pnpm's
+  `shell-emulator=true` is set. `pnpm format` and `pnpm format:write` work on both.
+
 ## Environments and deploys (since 2026-11-25)
 
 Two separate stacks run on the home VPS, from the same files in `infra/staging/` (the folder kept
