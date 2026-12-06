@@ -7,6 +7,8 @@ import { BillingReceiptEmailHandler } from '../billing/receipt-email.handler.js'
 import { BillingReceiptFileHandler } from '../billing/receipt-file.handler.js';
 import { EntitlementService } from '../billing/entitlement.service.js';
 import { FreePlanSweep } from '../billing/free-plan-sweep.js';
+import { BillingReminderEmailHandler } from '../billing/reminder-email.handler.js';
+import { SubscriptionReminders } from '../billing/subscription-reminders.js';
 import { createWithTenant } from '../common/tenant/with-tenant.js';
 import { DocumentEmailHandler } from '../documents/email.handler.js';
 import { DocumentFileHandler } from '../documents/file.handler.js';
@@ -231,6 +233,10 @@ export class WorkerModule implements OnApplicationShutdown {
         // queue). Both use the storage and the mail service the documents' jobs already have
         BillingReceiptFileHandler,
         BillingReceiptEmailHandler,
+        // Step 24d: the reminders (D10). The job reads across every workspace as omnivo_platform
+        // and queues each one in its tenant transaction; the email handler reads the team
+        SubscriptionReminders,
+        BillingReminderEmailHandler,
       ],
     };
   }

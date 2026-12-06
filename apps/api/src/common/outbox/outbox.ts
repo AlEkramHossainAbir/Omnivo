@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_REMINDER_KINDS } from '@omnivo/contracts';
 import { type OutboxEventType, outboxEvents } from '@omnivo/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -74,6 +75,14 @@ export const outboxPayloadSchemas = {
   'billing.payment_paid': z.object({ paymentId: z.uuid() }),
   // Step 24b: the same payment once its PDF is stored (receipt_file_key). The worker emails it
   'billing.receipt_email': z.object({ paymentId: z.uuid() }),
+  // Step 24d: which reminder. The end it counts to, so the worker can tell it is still true (a
+  // payment or more days move the end); the people and their languages are read when it sends
+  'billing.reminder_email': z.object({
+    kind: z.enum(SUBSCRIPTION_REMINDER_KINDS),
+    day: z.number().int(),
+    endsAt: z.iso.datetime(),
+    toFree: z.boolean(),
+  }),
 } satisfies Record<OutboxEventType, z.ZodObject>;
 
 export type OutboxPayload<T extends OutboxEventType> = z.output<(typeof outboxPayloadSchemas)[T]>;

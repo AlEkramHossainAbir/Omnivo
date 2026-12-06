@@ -3,6 +3,8 @@ import {
   PLAN_INTERVALS,
   PLAN_NAME_MAX,
   SUBSCRIPTION_PERIOD_KINDS,
+  SUBSCRIPTION_REMINDER_DAYS,
+  SUBSCRIPTION_REMINDER_KINDS,
   type PlanEntitlement,
 } from '@omnivo/contracts';
 import { sql } from 'drizzle-orm';
@@ -15,6 +17,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -51,7 +54,8 @@ export const tenantSubscriptions = pgTable(
     // The plan bought, or NULL in the trial. A product is never deleted (23a), so the key holds
     planProductId: uuid('plan_product_id').references(() => planProducts.id),
     // The price paid (24b). NULL in the trial, and on a free plan the ৳0 price may be named or not.
-    // With the product, it must be one of that product's own prices (the key below)
+    // With the product, it must be one of that product's own prices (the key below). Step 24d
+    // (D26): NULL too on a paid "Talk to us" plan, whose price Finance typed on a bank transfer
     planPriceId: uuid('plan_price_id'),
     // The release the plan was bought from, for the console's "on release 4" (24d)
     releaseNumber: integer('release_number'),
@@ -141,14 +145,15 @@ export const tenantSubscriptions = pgTable(
     ),
     // What each kind of period must have:
     // - trial: no plan, an end, and no rows of its own (everything, from the code)
-    // - paid: a plan, the price paid and an end
+    // - paid: a plan and an end. Step 24d (D26): no longer the price row, which a "Talk to us"
+    //   plan priced by hand has not
     // - free: a plan and no end
     check(
       'tenant_subscriptions_period_check',
       sql`(${table.periodKind} = 'trial' AND ${table.planProductId} IS NULL
           AND ${table.accessEndsAt} IS NOT NULL AND ${table.entitlements} = '[]'::jsonb)
         OR (${table.periodKind} = 'paid' AND ${table.planProductId} IS NOT NULL
-          AND ${table.planPriceId} IS NOT NULL AND ${table.accessEndsAt} IS NOT NULL)
+          AND ${table.accessEndsAt} IS NOT NULL)
         OR (${table.periodKind} = 'free' AND ${table.planProductId} IS NOT NULL
           AND ${table.accessEndsAt} IS NULL)`,
     ),
@@ -237,6 +242,52 @@ export const tenantSubscriptionItems = pgTable(
     check(
       'tenant_subscription_items_entitlements_check',
       sql`jsonb_typeof(${table.entitlements}) = 'array'`,
+    ),
+  ],
+);
+
+// Step 24d (D10): the reminder emails sent, one row each. The hourly job adds the row and the email
+// in one transaction, and only when the row is new (INSERT … ON CONFLICT DO NOTHING), so an email
+// is never sent twice: not by two jobs at once, not by a job that ran again after a crash.
+//
+// A series is the days before one end (SUBSCRIPTION_REMINDER_DAYS), and that end is part of the
+// key. More days or a payment move the end, so the next email belongs to a new series and goes by
+// itself; the old rows stay, and say what was sent. Written only by the platform's role (0099)
+export const subscriptionReminders = pgTable(
+  'subscription_reminders',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    kind: text('kind', { enum: SUBSCRIPTION_REMINDER_KINDS }).notNull(),
+    // The end the series counts to: access_ends_at for before_end, grace_ends_at for grace, as it
+    // was when the email went
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    // How many days before that end
+    day: smallint('day').notNull(),
+    // When the job queued it
+    createdAt: baseColumns().createdAt,
+  },
+  (table) => [
+    // One email per series and day. The key is the whole point of the table
+    primaryKey({
+      name: 'subscription_reminders_pkey',
+      columns: [table.tenantId, table.kind, table.endsAt, table.day],
+    }),
+    // The workspace's subscription, like an add-on row: a reminder is about that row's dates.
+    // Named here: drizzle's own name for it is longer than Postgres's 63 characters
+    foreignKey({
+      name: 'subscription_reminders_subscription_fk',
+      columns: [table.tenantId],
+      foreignColumns: [tenantSubscriptions.tenantId],
+    }),
+    // Each kind with its own days, from the contracts (sql.raw is safe: code writes them)
+    check(
+      'subscription_reminders_day_check',
+      sql.raw(
+        SUBSCRIPTION_REMINDER_KINDS.map(
+          (kind) =>
+            `(kind = '${kind}' AND day IN (${SUBSCRIPTION_REMINDER_DAYS[kind].join(', ')}))`,
+        ).join(' OR '),
+      ),
     ),
   ],
 );

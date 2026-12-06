@@ -54,8 +54,9 @@ function paymentsOff(): AppError {
 }
 
 // A payment's row (and the name of who started it) as the API answers it. The receipt's link is
-// made per answer: a signed address that works for two hours
-async function paymentOf(
+// made per answer: a signed address that works for two hours. Step 24d: the console's payment page
+// starts from the same answer (console-payments.service.ts)
+export async function paymentOf(
   row: PaymentRow,
   createdByName: string | null,
   storage: StorageService,

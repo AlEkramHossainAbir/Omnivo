@@ -12,8 +12,9 @@ import {
 // plan-data.ts).
 
 test.beforeEach(async ({ page }) => {
+  // `/` opens Workspaces for a super admin since 24d (D29)
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
 });
 
 test('the log is newest first, and its filter is in the address', async ({ page }) => {
@@ -37,13 +38,15 @@ test('the log is newest first, and its filter is in the address', async ({ page 
   await expect(page).toHaveURL(/\/audit$/);
   await expect(readOnlyItem(page, 'Signed in').first()).toBeVisible();
 
-  // A typed address the API would refuse shows everything, never an error page (decision 79)
-  await page.goto('/audit?entityType=workspace');
+  // A typed address the API would refuse shows everything, never an error page (decision 79).
+  // Not "workspace": since 24d that is a kind of entry the log has
+  await page.goto('/audit?entityType=customer');
   await expect(page.getByLabel('Show')).toHaveValue('all');
   await expect(readOnlyItem(page, 'Signed in').first()).toBeVisible();
 });
 
 test('a product’s history opens from its page', async ({ page }) => {
+  await openFromNav(page, 'Plans');
   await listItem(page, /^Growth/).click();
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'History in the audit log' }).click();

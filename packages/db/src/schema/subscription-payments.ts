@@ -1,4 +1,6 @@
 import {
+  BANK_REFERENCE_MAX,
+  BANK_TRANSFER_MAX_AGE_DAYS,
   BILLING_MAX_ADDONS,
   BILLING_MIN_CHARGE,
   type BillingLine,
@@ -8,6 +10,8 @@ import {
   PLAN_COUPON_MAX_MONTHS,
   PLAN_INTERVALS,
   PLAN_NAME_MAX,
+  PAYMENT_NOTE_MAX,
+  PLATFORM_TIME_ZONE,
   type PlanEntitlement,
   SUBSCRIPTION_CHANGE_KINDS,
   SUBSCRIPTION_PAYMENT_METHODS,
@@ -16,6 +20,7 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -57,7 +62,9 @@ function sqlNumber(value: number | string): SQL {
 // the product's rows in the release the payment was quoted from (decision 3)
 export type SubscriptionPaymentLine = BillingLine & {
   productId: string;
-  priceId: string;
+  // Step 24d: null on the plan line of a "Talk to us" plan that Finance priced by hand (D6, D26):
+  // that product has no price row to name
+  priceId: string | null;
   entitlements: PlanEntitlement[];
 };
 
@@ -187,7 +194,11 @@ export const subscriptionPayments = pgTable(
     // The plan of the period bought (on an add-ons payment, the plan the workspace has), and copies
     // of its code and names: omnivo_app reads this row for the page and has no right on plan_*
     planProductId: uuid('plan_product_id').notNull(),
-    planPriceId: uuid('plan_price_id').notNull(),
+    // The price row it was bought at. Step 24d (D26): NULL only on a bank transfer for a "Talk to
+    // us" plan, whose price Finance typed: that product has no price row (0090's
+    // contact_sales_check), and a row made for one workspace would show in the plan's price
+    // history as a price it once had. The key below skips a NULL (MATCH SIMPLE)
+    planPriceId: uuid('plan_price_id'),
     planCode: text('plan_code').notNull(),
     planNameEn: text('plan_name_en').notNull(),
     planNameBn: text('plan_name_bn'),
@@ -225,6 +236,13 @@ export const subscriptionPayments = pgTable(
     // Given in the transaction that marks it paid (B7); the PDF's storage key once the worker drew it
     receiptNo: text('receipt_no'),
     receiptFileKey: text('receipt_file_key'),
+    // Step 24d (D6): a bank transfer Finance typed. The day the money reached Omnivo's bank (the
+    // statement's day, in Omnivo's time zone), the bank's reference, and the staff member who typed
+    // it. On a bank transfer always, on nothing else (the check below). No foreign key on
+    // recorded_by, like created_by: the payment outlives the account
+    receivedOn: date('received_on', { mode: 'string' }),
+    bankReference: text('bank_reference'),
+    recordedBy: uuid('recorded_by'),
     createdAt: baseColumns().createdAt,
     // The member who started it; NULL on a bank transfer Finance typed (24d). No foreign key, like
     // every created_by: the payment outlives the account
@@ -246,6 +264,13 @@ export const subscriptionPayments = pgTable(
       .on(table.valId)
       .where(sql`${table.valId} IS NOT NULL`),
     unique('subscription_payments_receipt_no_key').on(table.receiptNo),
+    // Step 24d: the console's list of every workspace's payments, newest first (D8)
+    index('subscription_payments_created_idx').on(table.createdAt, table.id),
+    // Step 24d: has a payment named this coupon? (D9: then what it gives stays, 0099). A foreign
+    // key's column has no index of its own in Postgres
+    index('subscription_payments_coupon_idx')
+      .on(table.couponId)
+      .where(sql`${table.couponId} IS NOT NULL`),
     // The 30-minute sweep (B8) looks across every workspace for tries still started
     index('subscription_payments_started_idx')
       .on(table.createdAt)
@@ -344,10 +369,78 @@ export const subscriptionPayments = pgTable(
         AND (${table.cardType} IS NULL OR char_length(${table.cardType}) BETWEEN 1 AND 100)
         AND (${table.bankTranId} IS NULL OR char_length(${table.bankTranId}) BETWEEN 1 AND 100)`,
     ),
+    // Step 24d (D6). A bank transfer has its day, its reference and who typed it; nothing else has
+    // any of them (each "IS NULL" is true or false, never NULL). The day is never after the day it
+    // was typed, nor more than BANK_TRANSFER_MAX_AGE_DAYS before it, both in Omnivo's time zone:
+    // the API checks the same against its clock, this is the guard for a bug or a hand-run fix.
+    // created_at never changes (0097's guard), so the check stays true
+    check(
+      'subscription_payments_bank_transfer_check',
+      sql`(${table.method} = 'bank_transfer') = (${table.receivedOn} IS NOT NULL)
+        AND (${table.method} = 'bank_transfer') = (${table.bankReference} IS NOT NULL)
+        AND (${table.method} = 'bank_transfer') = (${table.recordedBy} IS NOT NULL)
+        AND (${table.receivedOn} IS NULL OR ${table.receivedOn} BETWEEN
+          (${table.createdAt} AT TIME ZONE ${sql.raw(`'${PLATFORM_TIME_ZONE}'`)})::date - ${sqlNumber(BANK_TRANSFER_MAX_AGE_DAYS)}
+          AND (${table.createdAt} AT TIME ZONE ${sql.raw(`'${PLATFORM_TIME_ZONE}'`)})::date)
+        AND (${table.bankReference} IS NULL
+          OR (char_length(${table.bankReference}) BETWEEN 1 AND ${sqlNumber(BANK_REFERENCE_MAX)}
+            AND ${table.bankReference} = btrim(${table.bankReference})))`,
+    ),
+    // Step 24d (D26): only a bank transfer may name no price row (the column's comment)
+    check(
+      'subscription_payments_price_check',
+      sql`${table.planPriceId} IS NOT NULL OR ${table.method} = 'bank_transfer'`,
+    ),
     check(
       'subscription_payments_receipt_check',
       sql`(${table.receiptNo} IS NULL OR ${table.receiptNo} ~ '^OMN-[0-9]{4}-[0-9]{2}-[0-9]{5,}$')
         AND (${table.receiptFileKey} IS NULL OR char_length(${table.receiptFileKey}) BETWEEN 1 AND 300)`,
+    ),
+  ],
+);
+
+// Step 24d (D7, D17): what the team wrote about a payment, oldest first. Money given back from the
+// bank by hand, a transfer that came in two parts, a call with the owner. Only ever added: a wrong
+// note is put right by the next one, as a payment is put right outside Omnivo (24b's B9). The
+// platform's role may only read and add (0099), so a note says for good who wrote what.
+//
+// A table of its own, not a column on subscription_payments: omnivo_app reads every column of a
+// workspace's payments for its Plan and billing page, and the team's notes are not for the
+// workspace to read
+export const subscriptionPaymentNotes = pgTable(
+  'subscription_payment_notes',
+  {
+    id: baseColumns().id,
+    // The workspace too, not only the payment: every table with a workspace's rows has a tenant_id
+    // and row-level security (rls-coverage.tenant-leak.int.spec.ts), and the key below makes the
+    // note's workspace the payment's own
+    tenantId: uuid('tenant_id').notNull(),
+    paymentId: uuid('payment_id').notNull(),
+    text: text('text').notNull(),
+    createdAt: baseColumns().createdAt,
+    // A staff member, always: nothing writes a note on its own. No foreign key, as in
+    // platform_audit_logs: the note stays when the account goes
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'subscription_payment_notes_payment_fk',
+      columns: [table.tenantId, table.paymentId],
+      foreignColumns: [subscriptionPayments.tenantId, subscriptionPayments.id],
+    }),
+    // A payment's notes, oldest first (the payment's page)
+    index('subscription_payment_notes_payment_idx').on(
+      table.tenantId,
+      table.paymentId,
+      table.createdAt,
+      table.id,
+    ),
+    // Trimmed, never empty, at most PAYMENT_NOTE_MAX. Not the note form's 3-character minimum: the
+    // note typed with a bank transfer has no minimum, and the database only keeps out the blank
+    check(
+      'subscription_payment_notes_text_check',
+      sql`char_length(${table.text}) BETWEEN 1 AND ${sqlNumber(PAYMENT_NOTE_MAX)}
+        AND ${table.text} = btrim(${table.text})`,
     ),
   ],
 );

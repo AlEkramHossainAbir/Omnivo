@@ -52,14 +52,15 @@ test('the password, then the app’s code, opens the console, and a reload keeps
   await expect(page.getByRole('heading', { name: 'Two-step check' })).toBeVisible();
   await typeCode(page, MOCK_TWO_STEP_CODE);
 
-  // `/` opens the first page the role may open: Plans, for every role (decision 72)
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
-  await expect(page).toHaveURL(/\/plans$/);
+  // `/` opens the first page the role may open: Workspaces for a super admin, support and Finance
+  // since 24d (D29)
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
+  await expect(page).toHaveURL(/\/workspaces$/);
   await expectNoSideScroll(page);
 
   // The refresh cookie brings a new token after a reload: no password again
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
 
   await signOut(page);
   // The cookie is gone with the sign-in: a reload stays out
@@ -91,7 +92,7 @@ test('a wrong code says how many tries are left, and the right one still signs i
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue('');
 
   await typeCode(page, MOCK_TWO_STEP_CODE);
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
 });
 
 test('the fifth wrong code ends the sign-in, and the limit then stops the password too', async ({
@@ -127,7 +128,7 @@ test('a recovery code signs in once, typed as it is printed or in small letters'
   await expect(page.getByRole('heading', { name: 'Use a recovery code' })).toBeVisible();
   await page.getByLabel('Recovery code').fill(MOCK_RECOVERY_CODE.toLowerCase());
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
 
   // One of her ten is used
   await openFromNav(page, 'Your account');
@@ -146,7 +147,7 @@ test('a recovery code signs in once, typed as it is printed or in small letters'
   // The app's code is one click away again
   await page.getByRole('button', { name: 'Use the authenticator app instead' }).click();
   await typeCode(page, MOCK_TWO_STEP_CODE);
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
 });
 
 test('the first sign-in sets up the app and shows the recovery codes once', async ({ page }) => {
@@ -177,7 +178,7 @@ test('the first sign-in sets up the app and shows the recovery codes once', asyn
   await open.click();
 
   // Support: the plans, read only
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add product' })).toBeHidden();
   await openFromNav(page, 'Your account');
   await expect(page.getByText('10 of 10 recovery codes left')).toBeVisible();

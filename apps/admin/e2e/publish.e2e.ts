@@ -13,8 +13,9 @@ import {
 // Step 23b.8: Publish and the releases (23b.7). The website shows release 2; the draft has Growth's
 // new prices and Payroll, a new module (plan-data.ts).
 
+// Step 24d.6: the Plans page by its address, since `/` opens Workspaces for a super admin (D29)
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plans');
   await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
 });
 

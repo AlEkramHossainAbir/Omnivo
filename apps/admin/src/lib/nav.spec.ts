@@ -1,14 +1,18 @@
 import { STAFF_ROLE_PERMISSIONS } from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { visibleLinks } from './nav';
+import { landingFor, visibleLinks } from './nav';
 
 const linksOf = (role: keyof typeof STAFF_ROLE_PERMISSIONS) =>
   visibleLinks(STAFF_ROLE_PERMISSIONS[role]).map((link) => link.to);
 
 describe('visibleLinks', () => {
   it('gives each role the pages its permissions open', () => {
+    // Step 24d.5 (D11): the workspaces, the payments and the coupons first
     expect(linksOf('super_admin')).toEqual([
+      '/workspaces',
+      '/payments',
+      '/coupons',
       '/plans',
       '/publish',
       '/releases',
@@ -16,9 +20,41 @@ describe('visibleLinks', () => {
       '/audit',
       '/account',
     ]);
-    expect(linksOf('catalog_manager')).toEqual(['/plans', '/publish', '/releases', '/account']);
-    // Support may see what the next release changes, not publish it (the page says so)
-    expect(linksOf('support')).toEqual(['/plans', '/publish', '/releases', '/account']);
-    expect(linksOf('finance')).toEqual(['/plans', '/publish', '/releases', '/audit', '/account']);
+    // A catalog manager sells: the coupons and the plans, never a workspace or a payment (D2)
+    expect(linksOf('catalog_manager')).toEqual([
+      '/coupons',
+      '/plans',
+      '/publish',
+      '/releases',
+      '/account',
+    ]);
+    // Support may see what the next release changes, not publish it (the page says so), and the
+    // payments, to answer "did my payment go through?" (D2), but not the coupons
+    expect(linksOf('support')).toEqual([
+      '/workspaces',
+      '/payments',
+      '/plans',
+      '/publish',
+      '/releases',
+      '/account',
+    ]);
+    expect(linksOf('finance')).toEqual([
+      '/workspaces',
+      '/payments',
+      '/coupons',
+      '/plans',
+      '/publish',
+      '/releases',
+      '/audit',
+      '/account',
+    ]);
+  });
+
+  it('opens each role on its first page', () => {
+    expect(landingFor(STAFF_ROLE_PERMISSIONS.super_admin)).toBe('/workspaces');
+    expect(landingFor(STAFF_ROLE_PERMISSIONS.catalog_manager)).toBe('/coupons');
+    expect(landingFor(STAFF_ROLE_PERMISSIONS.support)).toBe('/workspaces');
+    // No permission at all: Your account, which needs none
+    expect(landingFor([])).toBe('/account');
   });
 });

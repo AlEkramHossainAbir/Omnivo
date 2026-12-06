@@ -251,7 +251,7 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
     (Finance puts a wrong payment right, 24d). Still open: `OMNIVO_SELLER` (`apps/api/src/billing/receipt-seller.ts`)
     has placeholders, and no payment has run on the real SSLCommerz sandbox (everything ran on the fake gateway).
     Guide: [docs/step-24b-payments.en.md](docs/step-24b-payments.en.md). The console's Workspaces, Payments and
-    Coupons pages and the reminder emails are 24d.
+    Coupons pages and the reminder emails are 24d (below).
   - **The app's screens (since 2026-12-03, step 24c):** Setup → Workspace → Plan and billing (`/billing`) and
     `/billing/plans`, both `core.billing.manage` and online only; the test payment page `/billing/test-payment` (no
     shell, no sign-in, `noindex`, in every build: on production the API asks SSLCommerz, so a fake `val_id` pays
@@ -271,6 +271,42 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
     submitting approves it (a bill or a supplier payment: posts it). Read only: the banner and the API's 423 text,
     nothing disabled online; a device-mode form with a kept read-only plan has no save button. Sign-up sends
     `?plan=` as `plan`. Guide: [docs/step-24c-billing-screens.en.md](docs/step-24c-billing-screens.en.md).
+  - **The console and the reminders (since 2026-12-06, step 24d):** the console's Workspaces, Payments and Coupons
+    pages, on six staff keys: `platform.workspaces.read` and `platform.workspaces.extend` (super admin, Support,
+    Finance), `platform.payments.read` (super admin, Support, Finance), `platform.payments.record` (super admin,
+    Finance), `platform.coupons.read` (super admin, catalog manager, Finance), `platform.coupons.manage` (super admin,
+    catalog manager). Routes in `packages/contracts/src/console.ts` (`/admin/workspaces…`, `/admin/payments…`,
+    `/admin/payment-summary`, `/admin/coupons…`), code in `apps/api/src/console/`. Omnivo's own day is Dhaka's
+    (`PLATFORM_TIME_ZONE`): a coupon's days, a transfer's day and the payments' date filter count in it. The console
+    never reads what is inside a workspace and never signs in as one: owners come from the view
+    `platform_workspace_owners` (name and email only) and usage from the `SECURITY DEFINER` function
+    `platform_workspace_usage()` (counts only, the same as `usageOf()`), so `omnivo_platform` gets no grant on a
+    workspace's tables (only 5 columns of `tenants` and `tenant_settings.timezone`). A list's state (Trial, Active,
+    Payment due, Read only, Free) is worked out in SQL with `now()`, never stored. **More days** (1–30 and a reason):
+    trial days only in a trial and never while a paid period waits (409 `console_period_waiting`), from the later of
+    the old end and now, the grace moving with it; grace days only past due or read only, moving the grace's end only
+    (a read-only workspace opens at once). Under `lockSubscription()` and a version check; the cached plan is cleared
+    after the commit; no email. **Bank transfer** (Finance, on a workspace's page): a plan of the newest release (hidden
+    and "Talk to us" plans too, never the ৳0 plan), interval, add-ons, coupon, the day the money arrived (Dhaka, not
+    after today, at most 90 days back), the bank's reference and a note; priced by the checkout's own rules (a changed
+    total is 409 `billing_quote_changed`, ৳0 is `console_bank_transfer_zero`); a "Talk to us" plan takes Finance's
+    typed price and names no price row (`plan_price_id` NULL, allowed only on `bank_transfer`). It is inserted paid
+    and settled by 24b's `settleFreePayment()`: same receipt numbering, English receipt emailed to the owners. **No void
+    and no refund:** money given back leaves the bank by hand and is written as a payment note
+    (`subscription_payment_notes`, platform only, add-only). "Check with SSLCommerz" needs only
+    `platform.payments.read`. **Coupons:** once any payment names one (paid or not), its code, kind, value and duration
+    are locked (a trigger); its days, uses and plans still change. Every staff action goes to `platformAudit()`, which
+    now names its workspace (`platform_audit_logs.workspace_id`), so a workspace's page shows its own history to
+    Support without `platform.audit.read`. **Reminders:** the hourly worker job `subscriptions.reminders` emails 7, 3
+    and 1 days before the trial or the paid days end (only when no paid period waits, never on the Free plan; the
+    text says what comes next: the Free plan, or 7 grace days then read only), and 7, 4 and 1 days before the grace
+    ends (its 1st, 4th and 7th day); to every owner and every member with `core.billing.manage`, each in their own
+    language, on the first run after 09:00 in the workspace's time zone. A row in `subscription_reminders` (key
+    tenant, kind, end, day) and the outbox event `billing.reminder_email` commit together, so none goes twice or is
+    lost; the handler drops an email whose end moved. Template `apps/api/src/mail/subscription-reminder-email.ts`.
+    Migrations 0098–0099, no new `.env` name. Not built: signing in as a workspace, refunds, a plan given by hand,
+    coupons for one workspace, suspending or deleting a workspace, a payments CSV. Guide:
+    [docs/step-24d-console-reminders.en.md](docs/step-24d-console-reminders.en.md).
 - **Staff sign-in (since 2026-11-30, step 23b):** two steps under `/staff-auth/*` (public, all POST): the password,
   then a 6-digit code from an authenticator app (our own TOTP in `packages/auth`, never Better Auth's `twoFactor`
   plugin: it hooks every email sign-in and would break the ERP's sign-in for staff who are also members) or a
@@ -288,8 +324,9 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   needs `platform.audit.read` (Super Admin and Finance). `staffPermission: null` on a route means any staff member.
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
-  kept on the device, a sidebar with no module rail: Plans, Publish, Releases, Team, Audit log, Your account. The
-  preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
+  kept on the device, a sidebar with no module rail: Workspaces, Payments, Coupons, Plans, Publish, Releases, Team,
+  Audit log, Your account, each only with its permission. `/` opens the first link the person may see (Workspaces
+  for a super admin, Support and Finance; Coupons for a catalog manager). The preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
 - **The website's pricing (since 2026-12-01, step 23c):** `apps/website` draws its pricing section on every page from
   the newest release (`GET /public/v1/plans`, 3 s): plans as cards, modules and add-ons as a list under them, the
   rules in `src/data/pricing.ts`. The page is `s-maxage=300`; the site keeps the last good answer only for when the API
@@ -800,6 +837,73 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   moves."), Amount and Transaction (`Geist Mono`), and one real form that posts to the API's return path with three
   submit buttons, each its own `val_id`: "Pay ৳1,250" (primary), "Fail the payment" and "Cancel the payment"
   (secondary). A link cut short shows one sentence instead.
+- **Console Workspaces (`/workspaces`, `platform.workspaces.read`):** the page header ("Every workspace, newest first:
+  who owns it, its plan and when its days end."), a search box ("Name, address or owner’s email", 300ms after the
+  last key) and a state select (`FilterHorizontal`, "Every status" first), both in the address with `replace`; a data
+  table (cards on a phone) paged by the server, newest first, not sortable: Workspace (a `Building06` avatar tile, the
+  name, the subdomain in `Geist Mono` `ink-3`), Owner (the first owner's email, "and 2 more owners", or "No owner"),
+  Plan (the plan's name and the state pill; a trial row the pill alone), Ends (the one date that matters: the trial's
+  or the paid days' end, the day it goes read only, the day it went read only, nothing on Free), Made. A row click
+  opens the workspace. Empty: "No workspaces yet", or "No workspace matches" with "Show every workspace".
+- **Console workspace page (`/workspaces/$tenantId`):** a "Workspaces" back link (`ArrowLeft01`), the name with its
+  state pill, the subdomain and "Made …" under it; on the right "More trial days" / "More grace days" (secondary,
+  `CalendarAdd01`, only with `platform.workspaces.extend` and only when the API's `canExtendTrial` / `canExtendGrace`
+  say so) and "Record bank transfer" (primary, `Bank`, `platform.payments.record`). Two columns from `lg`: "Plan" (the
+  name, "By the year · release 4", one sentence of dates, the day it goes read only if nothing is paid, "Then Growth,
+  by the year, from 30 Dec. Already paid." while a period waits, the website button a trial came from, the add-ons,
+  "What it has" with `CheckmarkCircle02` or `MinusSignCircle` and an `sr-only` ", not in its plan", and who changed
+  the dates last) beside "Usage" (the app's usage rows: `brand` bar, "Full" / "Over the limit" pills, the time zone
+  in the subtitle); then "Owners" (name and email as a `mailto:` link, oldest first), "Payments" (the payments table
+  without the workspace column, with `platform.payments.read`) and "What the team did" (the platform audit rows of
+  this workspace, newest first, a reason or note as a `<q>`, "Days end: 10 Dec 2026, 18:00 → 17 Dec 2026, 18:00",
+  "Show more"). Nothing from inside the workspace is shown.
+- **More days dialog:** "More trial days for Sylhet Pharmacy" or "More grace days for …", what moves in the
+  description, Days (`CalendarAdd01`, 1–30, a "days" suffix), Why (a text area, required; the hint says only the team reads
+  it), and a 13px `ink-3` line
+  that says the new end before it is sent (a trial that ended gets its days from today). "Give more trial days" /
+  "Give more grace days". A `version_conflict` shows at the top with the other person's end.
+- **Bank transfer dialog:** "Record a bank transfer for …", 600px wide (two columns of boxes beside the quote). It waits
+  for the newest release; with no plan that costs money, one sentence and no form. Plan (`Layers01`, starting on the
+  sign-up's choice, else the workspace's plan, else the highlighted one), interval, "Agreed price, by the year" (a money
+  input, only for a "Talk to us" plan), one quantity box per add-on (empty = none, 0–100, a `crit` border on anything else),
+  Coupon (`CouponPercent`, its reason under the box when not taken), Money arrived (a date picker on Omnivo's today in
+  Dhaka, "The day it shows on the bank statement. At most 90 days ago."), Bank reference (`Tag01`), Note (`Note01`, "For
+  the team only…"). The quote on `subtle` like the app's price card (the lines, "For the days left of its plan", the
+  coupon, "Unused days of its plan", the total at 500, when its days run), asked 300ms after the last change, the old
+  one at 60% opacity meanwhile. "Record ৳1,250" (primary) is disabled while the quote works, after a refusal, with a
+  coupon not taken and at ৳0. `409 billing_quote_changed`: a `warn` notice "The price changed since you saw it…"
+  above the new quote. The toast: "৳1,250 recorded, receipt OMN-2026-27-00012".
+- **Console Payments (`/payments`, `platform.payments.read`):** the page header, a filter row (search "Receipt,
+  transaction or workspace", max 64 characters; method ("Every way" first) and status selects; From and To date pickers, Dhaka days, both
+  included; all in the address; To before From is a field error under To and nothing is asked), the KPI strip (Paid
+  with the count, SSLCommerz, Bank transfer, and "Covered by a coupon or unused days" with a count only), then a data
+  table (cards on a phone) paged by the server, newest first, not sortable: date, workspace, plan and interval
+  ("Growth, by the year"), paid with, total (whole taka unless paisa, right-aligned), the plan payment status pill,
+  receipt. A row click opens the payment. Empty: "No payments yet", or "No payment matches" with "Show every payment".
+- **Console payment page (`/payments/$paymentId`):** at most 880px wide; a "Payments" back link, the receipt number (or
+  "Payment") with its pill, "Check with SSLCommerz" (secondary, `ArrowReloadHorizontal`, only on a started gateway
+  payment; the toast says the answer) and the receipt (secondary-looking link, `Pdf01`, or "Preparing the receipt…").
+  Cards: "Payment" (plan, kind, method, release, its days, started by, paid at, the lines), "SSLCommerz" (transaction
+  ID, validation ID and bank transaction ID in `Geist Mono` with `wrap-anywhere`, paid with, gateway fee, SSLCommerz
+  pays out) or "Bank transfer" (money arrived, bank reference, recorded by), then "Notes" (oldest first, who and when, "No notes
+  yet."; with `platform.payments.record` a text area "Add a note" and "Add note" secondary; a note never changes).
+- **Console Coupons (`/coupons`, `platform.coupons.read`):** the page header with "Add coupon" (primary, `PlusSign`,
+  `platform.coupons.manage`), a search box (`Search01`) and a Current / Archived segmented control (not in the address),
+  then a data table (cards on a phone): code (`Geist Mono` 500, its plans under it, "Every plan" when none), takes off
+  ("20% off", "৳500 off", and "First payment" or "First 3 months"), days (Dhaka days, both included), used ("12 of 100
+  used"), the coupon status pill, and a row menu (`MoreHorizontal`): Edit (`Edit02`) and Archive (`Archive02`, asks
+  first), or Restore alone (`ArchiveRestore`, no question, a toast). A row click opens Edit; an archived row opens
+  nothing. Empty: "No coupons yet" (`CouponPercent`, "Add a code for a launch offer, like LAUNCH20…") and "No archived
+  coupons".
+- **Console coupon dialog:** "Add a coupon" or "Edit LAUNCH20": Code (`CouponPercent`, upper-cased), Percent off / Taka
+  off, the value (1–100 percent or a money input), First payment / First months (with a months box), First day and
+  Last day (date pickers, "Both days included, in Dhaka’s time. Empty = no limit."), Number of uses, and Plans (a
+  checkbox group of the draft's plans, "None ticked = every plan"; a saved plan no longer in the draft keeps its box
+  with its code). A locked coupon (a payment named it) shows code, kind, value and duration as facts with
+  `LockKeyhole` and "A payment has named this code, so what it takes off can’t change…".
+- **Console workspace state pills:** Trial (`brand`, `Clock01`), Active (`good`, `CheckmarkCircle02`), Payment due
+  (`warn`, `Hourglass`), Read only (`crit`, `Alert02`), Free (neutral, `Gift`: nobody has to act on it). Payments use
+  the plan payment statuses above, coupons the shop coupon statuses.
 - **Install app:** an item in the account menu after My devices (`Download04`), only where the browser can
   install: Chrome and Edge open their own prompt; Safari opens a dialog with its own steps (iPhone and iPad: Share,
   Add to Home Screen; Mac: File, Add to Dock). Hidden in the installed app. "Omnivo is installed" is the toast.

@@ -16,6 +16,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  pgView,
   smallint,
   text,
   timestamp,
@@ -114,6 +115,13 @@ export const platformAuditLogs = pgTable(
     action: text('action').$type<PlatformAuditAction>().notNull(),
     entityType: text('entity_type').$type<PlatformAuditEntityType>().notNull(),
     entityId: uuid('entity_id').notNull(),
+    // Step 24d (D19): the workspace the entry is about, when it is about one (more days, a bank
+    // transfer, a note on a payment). A workspace's page lists its own history with it, for
+    // Support, who has no platform.audit.read. NULL for the plans and the team. No foreign key,
+    // like actor_user_id: the entry records what happened. Not called tenant_id on purpose: a
+    // tenant_id column would make rls-coverage ask for row-level security on a table of the
+    // platform's
+    workspaceId: uuid('workspace_id'),
     payload: jsonb('payload').$type<{ changes: AuditChanges }>(),
     requestId: text('request_id'),
     ipAddress: inet('ip_address'),
@@ -130,8 +138,28 @@ export const platformAuditLogs = pgTable(
       table.createdAt,
       table.id,
     ),
+    // Step 24d: one workspace's history, newest first. Most entries name none, so they stay out
+    index('platform_audit_logs_workspace_idx')
+      .on(table.workspaceId, table.createdAt, table.id)
+      .where(sql`${table.workspaceId} IS NOT NULL`),
   ],
 );
+
+// Step 24d (D3, D4, D18): who owns each workspace, for the console's Workspaces pages. A view made
+// by migration 0099, not a table: `.existing()` tells drizzle-kit to leave it alone, and gives the
+// API its typed columns.
+//
+// The console's role reads no workspace table (decision D4), yet the list shows each workspace's
+// owner and its search finds a workspace by an owner's email, across every workspace. The view is
+// that one window: it answers which person owns which workspace and since when, nothing about the
+// other members or their roles. The names and emails come from users, which the role already reads
+export const platformWorkspaceOwners = pgView('platform_workspace_owners', {
+  tenantId: uuid('tenant_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  // When that person joined the workspace: the oldest is the one who signed up, unless that
+  // person left
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
+}).existing();
 
 // Step 23b: the time between the two steps of a sign-in (decision 2). The password step makes a
 // Better Auth session and this row, and answers with a random token; only the token's hash is kept.

@@ -149,6 +149,39 @@ async function creditOf(
   );
 }
 
+// Step 24d: the plan's price for a bank transfer Finance types in the console (D6, D21, D26). A
+// "Talk to us" plan has no price in the release, so Finance types the price agreed for one period;
+// it has no price row either, so its id is null (the payment's column allows it on a bank transfer
+// only). Every other plan takes its release price, and a typed price for it is refused: two prices
+// for one plan would let a typo undercharge
+function byHandPrice(
+  snapshot: PlanSnapshot,
+  code: string,
+  interval: PlanPrice['interval'],
+  typed: string | null,
+): { product: PlanSnapshotProduct; price: { id: string | null; amount: string } } {
+  const product = snapshot.products.find(
+    (candidate) => candidate.code === code && candidate.type === 'plan',
+  );
+  if (product?.contactSales !== true) {
+    if (typed !== null) {
+      throw new AppError(
+        422,
+        'console_custom_price_not_allowed',
+        `${code} has its own price in the release.`,
+        { fieldErrors: { customPrice: ['console_custom_price_not_allowed'] } },
+      );
+    }
+    return pricedProduct(snapshot, code, ['plan'], interval);
+  }
+  if (typed === null) {
+    throw new AppError(422, 'console_custom_price_required', `Type the price agreed for ${code}.`, {
+      fieldErrors: { customPrice: ['console_custom_price_required'] },
+    });
+  }
+  return { product, price: { id: null, amount: typed } };
+}
+
 // A coupon as judgePlanCoupon() needs it, with what this workspace already had of it (decision
 // 49): "paid before" is any paid payment, and the months are the sum of the paid payments' months
 // of this coupon. Counted from paid payments only: a try that never paid took nothing
@@ -195,7 +228,8 @@ async function couponRuleOf(
 // A product on the bill as the rules see it, with what applying it later needs from the release
 type BilledItem = BillingItem & {
   productId: string;
-  priceId: string;
+  // null: a "Talk to us" plan priced by hand (byHandPrice)
+  priceId: string | null;
   entitlements: PlanSnapshotProduct['entitlements'];
 };
 
@@ -203,13 +237,19 @@ type BilledItem = BillingItem & {
 export interface PricedChoice {
   quote: BillingQuote;
   plan: PlanSnapshotProduct;
-  planPriceId: string;
+  planPriceId: string | null;
   planRank: string;
   lines: SubscriptionPaymentLine[];
   discount: string;
   coupon: { id: string; code: string; months: number } | null;
   startsAt: Date;
   endsAt: Date;
+}
+
+// Step 24d: how the console prices a bank transfer (D6). `typedPrice` is the price Finance typed for
+// a "Talk to us" plan, or null. Left out (a member's checkout), a "Talk to us" plan can't be bought
+export interface ByHand {
+  typedPrice: string | null;
 }
 
 // The quote (and what a payment for it keeps), for the workspace whose subscription `subscription`
@@ -219,13 +259,17 @@ export async function priceChoice(
   subscription: SubscriptionRow,
   choice: BillingChoice,
   now: Date,
+  byHand?: ByHand,
 ): Promise<PricedChoice> {
   const tenantId = subscription.tenantId;
   const release = await newestRelease(tx);
   if (release === null) throw unavailable(choice.planCode);
   const { snapshot } = release;
 
-  const plan = pricedProduct(snapshot, choice.planCode, ['plan'], choice.interval);
+  const plan =
+    byHand === undefined
+      ? pricedProduct(snapshot, choice.planCode, ['plan'], choice.interval)
+      : byHandPrice(snapshot, choice.planCode, choice.interval, byHand.typedPrice);
   const addons = choice.addons.map((addon) => ({
     ...pricedProduct(snapshot, addon.code, ['addon', 'module'], choice.interval),
     quantity: addon.quantity,
@@ -235,8 +279,12 @@ export async function priceChoice(
   if (compareMoney(plan.price.amount, '0') === 0 && addons.length > 0) {
     throw new AppError(422, 'billing_addons_free_plan', 'The Free plan takes no add-ons.');
   }
-  // monthlyRankOf is null only for a product with no price, and this one has the price above
-  const planRank = monthlyRankOf(plan.product.prices) ?? plan.price.amount;
+  // monthlyRankOf is null only for a product with no price: a "Talk to us" plan, ranked here by
+  // the price typed for it (a year's price as its twelfth, like any yearly-only plan)
+  const planRank =
+    monthlyRankOf(plan.product.prices) ??
+    monthlyRankOf([{ interval: choice.interval, amount: plan.price.amount }]) ??
+    plan.price.amount;
 
   const items = await itemsOf(tx, tenantId);
   const current: BillingCurrent = {

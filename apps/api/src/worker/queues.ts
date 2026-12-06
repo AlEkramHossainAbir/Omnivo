@@ -42,6 +42,8 @@ const QUEUE_OF = {
   // that is down never holds back the download on the Plan and billing page
   'billing.payment_paid': 'jobs',
   'billing.receipt_email': 'email',
+  // Step 24d: the reminders, emails only
+  'billing.reminder_email': 'email',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.
@@ -63,6 +65,9 @@ export const FREE_PLAN_SWEEP = 'subscriptions.free-plan-sweep';
 // Step 24b: every 5 minutes, start the paid periods whose day came and ask about the payment
 // tries nobody came back from (B8)
 export const BILLING_SWEEP = 'subscriptions.billing-sweep';
+
+// Step 24d: every hour, queue the reminder emails that are due (D10)
+export const SUBSCRIPTION_REMINDERS = 'subscriptions.reminders';
 
 // What a job carries: the outbox row minus its bookkeeping. The job name is the event type.
 // Redis is data from outside this process, so the worker checks this shape before using it.
@@ -200,6 +205,16 @@ export class Queues implements OnApplicationShutdown {
       'subscriptions-billing-sweep',
       { every: SWEEP_MS },
       { name: BILLING_SWEEP },
+    );
+  }
+
+  // Step 24d: the same, for the reminders. Hourly: a day's email goes on the first run after 09:00
+  // in the workspace's time zone, so an hour is how late it can be, and what the job says
+  async scheduleSubscriptionReminders(): Promise<void> {
+    await this.queues.jobs.upsertJobScheduler(
+      'subscriptions-reminders',
+      { every: HOUR_MS },
+      { name: SUBSCRIPTION_REMINDERS },
     );
   }
 

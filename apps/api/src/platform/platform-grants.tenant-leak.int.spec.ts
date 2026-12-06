@@ -116,7 +116,15 @@ describe('omnivo_platform, the Admin console', () => {
 
   it('reads no workspace table and no password', async () => {
     // A bug in the console must not reach a workspace's books. Step 24 grants what it needs by name
-    for (const table of ['tenants', 'journal_entries', 'accounts', 'audit_logs']) {
+    for (const table of [
+      'journal_entries',
+      'accounts',
+      'audit_logs',
+      'memberships',
+      'roles',
+      'branches',
+      'invoices',
+    ]) {
       expect(
         await failureOf((tx) => tx`SELECT 1 FROM ${tx(table)} LIMIT 1`, 'omnivo_platform'),
         table,
@@ -124,6 +132,14 @@ describe('omnivo_platform, the Admin console', () => {
     }
     // users has more columns than the four: SELECT * asks for all of them
     expect(await failureOf((tx) => tx`SELECT * FROM users`, 'omnivo_platform')).toBe(DENIED);
+    // Step 24d (0099): five columns of tenants, for the console's lists, and nothing else of it
+    expect(
+      await failureOf(
+        (tx) => tx`SELECT id, name, slug, created_at, deleted_at FROM tenants`,
+        'omnivo_platform',
+      ),
+    ).toBeNull();
+    expect(await failureOf((tx) => tx`SELECT * FROM tenants`, 'omnivo_platform')).toBe(DENIED);
   });
 
   it('never changes a price, a release, the audit log or the staff list', async () => {

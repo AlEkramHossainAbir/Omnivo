@@ -942,6 +942,40 @@ export const ERROR_CODES = [
   'billing_coupon_not_for_plan',
   'billing_coupon_used_before',
   'billing_coupon_not_for_addons',
+  // Step 24d: the Admin console (console.ts). More days: not 1 to 30, a reason too short to say
+  // anything; not a trial, not in its grace, or a paid period waits to start when the days end
+  // (409)
+  'console_extend_days',
+  'console_reason_short',
+  'console_not_in_trial',
+  'console_not_in_grace',
+  'console_period_waiting',
+  // A bank transfer: a price that is not taka above 0; a "Talk to us" plan without the agreed
+  // price, or a price typed for a plan that has its own (422); the day the money came is after
+  // today or more than 90 days ago (422, params.days); a total of ৳0, which needs no transfer
+  'console_custom_price_format',
+  'console_custom_price_required',
+  'console_custom_price_not_allowed',
+  'console_received_on_range',
+  'console_bank_transfer_zero',
+  // A "to" day before the "from" day of a filter
+  'console_dates_order',
+  // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
+  // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
+  // a number of uses that is not 1 to 1,000,000
+  'plan_coupon_percent',
+  'plan_coupon_amount',
+  'plan_coupon_months',
+  'plan_coupon_plan_twice',
+  'plan_coupon_dates',
+  'plan_coupon_max_uses',
+  // Another coupon has the code (409); a payment named it, so what it takes off can't change
+  // (409); it is archived, or it is not (409); a plan code no release has (422)
+  'plan_coupon_code_taken',
+  'plan_coupon_locked',
+  'plan_coupon_archived',
+  'plan_coupon_not_archived',
+  'plan_coupon_plan_unknown',
   // A form body on a route that takes JSON, or the other way round (415, http.ts bodyType)
   'unsupported_media_type',
 ] as const;

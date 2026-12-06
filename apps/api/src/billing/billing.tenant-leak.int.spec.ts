@@ -139,8 +139,9 @@ describe('tenant_subscriptions', () => {
       (tx: postgres.TransactionSql) => tx`
         INSERT INTO tenant_subscriptions (tenant_id, period_kind, access_ends_at, grace_ends_at)
         VALUES (${A}, 'trial', now(), now())`,
-      // Its policies are on this table only: still nothing of a workspace's books
-      (tx: postgres.TransactionSql) => tx`SELECT 1 FROM tenant_settings LIMIT 1`,
+      // Still nothing of a workspace's books. Of its settings, only the time zone (24d's 0099)
+      (tx: postgres.TransactionSql) => tx`SELECT 1 FROM ledger_accounts LIMIT 1`,
+      (tx: postgres.TransactionSql) => tx`SELECT legal_name FROM tenant_settings`,
     ]) {
       expect((await failureOf(write, platform))?.code).toBe(DENIED);
     }
@@ -171,8 +172,11 @@ describe('tenant_subscriptions', () => {
         CHECK,
         'tenant_subscriptions_plan_copy_check',
       ],
+      // 24d (D26): a paid period may name no price row (a "Talk to us" plan paid by bank
+      // transfer at a typed price). The check still ties the dates to the kind: the Free plan
+      // never ends, so a free period that keeps the trial's end is refused
       [
-        `period_kind = 'paid', interval = 'month', plan_rank = 2500, plan_product_id = '${PRODUCT}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
+        `period_kind = 'free', plan_product_id = '${PRODUCT}', plan_code = 'growth', plan_name_en = 'Growth', release_number = 1`,
         CHECK,
         'tenant_subscriptions_period_check',
       ],
@@ -219,6 +223,19 @@ describe('tenant_subscriptions', () => {
         (tx) => tx`
           UPDATE tenant_subscriptions
           SET period_kind = 'paid', plan_product_id = ${PRODUCT}, plan_price_id = ${PRICE},
+              plan_code = 'growth', plan_name_en = 'Growth', release_number = 1,
+              entitlements = '[{"key":"limit.users","limit":5}]', interval = 'month',
+              plan_rank = 2500
+          WHERE tenant_id = ${B}`,
+        { role: 'omnivo_platform' },
+      ),
+    ).toBeNull();
+    // ...and so does one with no price row (D26)
+    expect(
+      await failureOf(
+        (tx) => tx`
+          UPDATE tenant_subscriptions
+          SET period_kind = 'paid', plan_product_id = ${PRODUCT}, plan_price_id = NULL,
               plan_code = 'growth', plan_name_en = 'Growth', release_number = 1,
               entitlements = '[{"key":"limit.users","limit":5}]', interval = 'month',
               plan_rank = 2500

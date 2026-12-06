@@ -1248,6 +1248,65 @@ Guide: [step-24b-payments.en.md](step-24b-payments.en.md)।
 
 Guide: [step-24c-billing-screens.en.md](step-24c-billing-screens.en.md)।
 
+**যা বানানো হয়েছে (ধাপ ২৪d, ২০২৬-১২-০৬):** Admin console-এর Workspaces, Payments আর Coupons পেজ, Finance-এর bank
+transfer, ট্রায়াল বা grace বাড়ানো, আর রিমাইন্ডার ইমেইল। Migration 0098–0099, `.env`-এ নতুন নাম নেই। ২৪c-র সাথে যা যোগ
+হয়েছে:
+
+- **ছয়টা staff key:** `platform.workspaces.read` আর `.extend` (super admin, Support, Finance), `platform.payments.read`
+  (super admin, Support, Finance), `platform.payments.record` (super admin, Finance), `platform.coupons.read` (super
+  admin, catalog manager, Finance), `platform.coupons.manage` (super admin, catalog manager)। Route
+  `packages/contracts/src/console.ts`-এ, কোড `apps/api/src/console/`-এ। Omnivo-র নিজের দিন Dhaka-র
+  (`PLATFORM_TIME_ZONE`): কুপনের দিন, transfer-এর দিন আর payments-এর তারিখের filter এতে গোনা।
+- **Workspace-এর ভেতরে কখনো না:** console workspace-এর হিসাব, কাস্টমার বা স্টক দেখে না, কেউ workspace হয়ে sign in করে
+  না। Owner আসে view `platform_workspace_owners` থেকে (শুধু নাম আর ইমেইল), usage আসে `SECURITY DEFINER` function
+  `platform_workspace_usage()` থেকে (শুধু সংখ্যা, ২৪a-র `usageOf()`-এর সমান; একটা টেস্ট দুটো মেলায়)। তাই
+  `omnivo_platform` workspace-এর কোনো টেবিলে grant পায় না, শুধু `tenants`-এর ৫টা কলাম আর `tenant_settings.timezone`।
+  Function নিজে `app.tenant_id` বসায় আর আগের মান ফিরিয়ে দেয় (function-এর `SET` clause-এ `app.*` শুধু superuser পারে)।
+  তালিকার অবস্থা (Trial, Active, Payment due, Read only, Free) SQL-এ `now()` দিয়ে হিসাব, কলামে রাখা হয় না।
+- **বাড়তি দিন:** ১–৩০ দিন আর কারণ। ট্রায়ালের দিন শুধু ট্রায়ালে, আর paid period অপেক্ষায় থাকলে না (409
+  `console_period_waiting`: সেই period-এর শুরু তার রো-তে স্থির, sweep পুরনো দিনেই শুরু করত); নতুন শেষ = পুরনো শেষ আর
+  এখনের মধ্যে যেটা পরে, তার সাথে দিন, grace সাথে সরে। Grace-এর দিন শুধু past due বা read only হলে, শুধু grace-এর শেষ
+  সরে (banner "Your plan ended on …" বলতে থাকে), read only সাথে সাথে খোলে। `lockSubscription()` আর version check-এর
+  পরে; commit-এর পরে cache-এর plan মোছে; ইমেইল নেই।
+- **Bank transfer:** Finance workspace-এর পেজে লেখে: সবশেষ release-এর plan (লুকানো আর "Talk to us" plan-ও, ৳০ plan
+  কখনো না), interval, add-on, কুপন, টাকা আসার দিন (Dhaka-র আজকের পরে না, ৯০ দিনের আগে না), ব্যাংকের reference আর
+  note। দাম checkout-এর নিয়মেই (quote-এর পরে total বদলালে 409 `billing_quote_changed`, ৳০ হলে
+  `console_bank_transfer_zero`)। "Talk to us" plan-এর দাম নেই, তাই Finance যে দাম লেখে সেটাই, আর পেমেন্ট কোনো price রো-র
+  নাম রাখে না (`plan_price_id` NULL, শুধু `bank_transfer`-এ চলে; paid period-এও আর লাগে না)। পেমেন্ট শুরু থেকেই
+  paid, ২৪b-র `settleFreePayment()` দিয়ে লাগে: একই রসিদের নম্বর, ইংরেজি রসিদ owner-দের ইমেইলে (কোনো সদস্য শুরু
+  করেনি, তাই payer নেই)। নতুন কলাম `received_on`, `bank_reference`, `recorded_by` (তিনটাই ⇔ `bank_transfer`, check
+  সহ)।
+- **Void বা refund নেই:** paid পেমেন্ট যেমন আছে তেমন থাকে; ফেরত টাকা ব্যাংক থেকে হাতে যায়, Finance সেটা পেমেন্টের note
+  হিসেবে লেখে। Note নিজের টেবিলে (`subscription_payment_notes`, শুধু platform পড়ে; workspace-এর role
+  `subscription_payments` পড়ে বলে কলাম নয়), শুধু যোগ হয়, প্রতিটা audit-এ। "Check with SSLCommerz"-এ শুধু
+  `platform.payments.read` লাগে: gateway যা সত্যি বলে তার বাইরে কিছু বদলায় না।
+- **কুপন:** কোনো পেমেন্ট (paid হোক বা না হোক) একটা কুপনের নাম নিলেই trigger তার code, kind, value আর duration আটকে দেয়;
+  দিন, use-এর সংখ্যা আর plan তখনো বদলায়। Percent ১–১০০।
+- **Audit:** প্রতিটা staff কাজ `platformAudit()`-এ (`workspace.trial_extended`, `.grace_extended`,
+  `subscription_payment.recorded`, `.noted`, `plan_coupon.created`, `.updated`, `.archived`, `.restored`)। নতুন কলাম
+  `platform_audit_logs.workspace_id`, তাই workspace-এর পেজে তার নিজের ইতিহাস দেখায় `platform.workspaces.read` দিয়েই:
+  Support-এর `platform.audit.read` নেই, তবু গত সপ্তাহে কে দিন দিয়েছিল দেখা দরকার।
+- **রিমাইন্ডার:** ঘণ্টায় একবারের worker job `subscriptions.reminders`। ট্রায়াল বা paid দিনের শেষের ৭, ৩ আর ১ দিন আগে
+  (শুধু অপেক্ষার paid period না থাকলে, Free plan-এ কখনো না; লেখায় থাকে এরপর কী: Free plan, নাহলে ৭ দিন grace তারপর
+  read only), আর grace-এর শেষের ৭, ৪ আর ১ দিন আগে (grace-এর ১ম, ৪র্থ আর ৭ম দিন)। প্রতিটা owner আর
+  `core.billing.manage` থাকা সদস্যকে, প্রত্যেকের নিজের ভাষায়, workspace-এর time zone-এ ০৯:০০-র পরের প্রথম run-এ।
+  প্রথমে `omnivo_platform` সব workspace থেকে প্রার্থী পড়ে, তারপর প্রতিটা workspace নিজের ছোট transaction-এ: subscription
+  lock করে আবার যাচাই, `subscription_reminders`-এ রো (key: tenant, kind, শেষ, দিন) `ON CONFLICT DO NOTHING`, রো সত্যি
+  যোগ হলে তবেই outbox `billing.reminder_email`, একই commit-এ। তাই কোনো ইমেইল দুবার যায় না, হারায়ও না। Handler আবার
+  যাচাই করে: শেষ সরে গেলে (টাকা দিয়েছে, দিন পেয়েছে) ইমেইল বাদ, নতুন সিরিজ নিজে শুরু হয়। মাঝের কোনো দিন worker বন্ধ
+  থাকলে সেটা পরে ভুল সংখ্যা নিয়ে যায় না। Template `apps/api/src/mail/subscription-reminder-email.ts`, টাকার অঙ্ক নেই।
+- **Console-এর স্ক্রিন:** sidebar-এ প্রথমে Workspaces, Payments, Coupons (প্রতিটা নিজের permission-এ), তাই `/` super
+  admin, Support আর Finance-কে Workspaces-এ, catalog manager-কে Coupons-এ নেয়। Workspaces আর Payments-এর filter
+  address-এ। Instant browser-এর time zone-এ, দিন (কুপন, transfer, filter) Dhaka-র দিন হিসেবেই দেখায়।
+- **Migration দুটো পুরনো কোডের সাথেও চলে:** নতুন কলাম nullable, নতুন টেবিল, view আর function শুধু নতুন কোড পড়ে,
+  bank transfer-এর check শুধু `bank_transfer` method-এ (পুরনো কোড কখনো লেখে না), `plan_price_id` শুধু nullable হয়েছে।
+- **খোলা প্রশ্ন:** app-এর chunk-এ platform-এর `/admin/*` route-এর সংজ্ঞা আছে (ধাপ ২৩ থেকে; contracts-এ আলাদা entry
+  হলে বের হবে); `OMNIVO_SELLER` এখনো placeholder, bank transfer-এর রসিদেও; আসল SSLCommerz sandbox-এ পেমেন্ট এখনো
+  হয়নি, তাই "Check with SSLCommerz"-ও শুধু fake gateway-এ পরীক্ষিত। ২৪d-তে নেই: workspace হয়ে sign in, refund, টাকা
+  ছাড়া plan দেওয়া, এক workspace-এর কুপন, workspace suspend বা মোছা, payments-এর CSV।
+
+Guide: [step-24d-console-reminders.en.md](step-24d-console-reminders.en.md)।
+
 ---
 
 ## ১৪. Storefront: টেন্যান্টের পাবলিক অনলাইন শপ ও কুরিয়ার ডেলিভারি

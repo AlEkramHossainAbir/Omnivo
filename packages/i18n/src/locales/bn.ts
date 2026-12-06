@@ -8929,6 +8929,38 @@ export const bn: Messages = {
     billing_coupon_not_for_plan: 'এই কুপন এই plan-এর জন্য নয়।',
     billing_coupon_used_before: 'এই কুপন যা দেয় আপনার ওয়ার্কস্পেস তা আগেই নিয়েছে।',
     billing_coupon_not_for_addons: 'কুপন plan-এর দাম থেকে কাটে, পরে কেনা add-on থেকে নয়।',
+    // Step 24d: Admin console
+    console_extend_days: '১ থেকে ৩০-এর মধ্যে পূর্ণ সংখ্যায় দিন লিখুন।',
+    console_reason_short: 'কারণটা আরেকটু বিস্তারিত লিখুন। Audit log-এ এটা থেকে যায়।',
+    console_not_in_trial:
+      'এই ওয়ার্কস্পেস ট্রায়ালে নেই। এর বদলে grace-এর দিন দিন, বা একটা পেমেন্ট রেকর্ড করুন।',
+    console_not_in_grace:
+      'এই ওয়ার্কস্পেসের দিন এখনো শেষ হয়নি, তাই বাড়ানোর মতো grace নেই। পেজ রিলোড করুন।',
+    console_period_waiting:
+      'এই দিনগুলো শেষ হলে টাকা দেওয়া একটা মেয়াদ শুরু হবে। তার শুরু সরানো যায় না, তাই দিন যোগ করা যাবে না।',
+    console_custom_price_format: 'দামটা টাকায় লিখুন, ০-এর বেশি, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
+    console_custom_price_required:
+      'এই plan-এর নিজের কোনো দাম নেই। যে দামে রাজি হয়েছেন সেটা লিখুন।',
+    console_custom_price_not_allowed:
+      'এই plan-এর নিজের দাম আছে। দামের ঘর খালি রাখুন, ছাড় দিতে চাইলে কুপন দিন।',
+    console_received_on_range:
+      'টাকা যেদিন ব্যাংকে এসেছে সেই দিনটা বাছুন: আজ, বা আজ থেকে সর্বোচ্চ {{days}} দিন আগে।',
+    console_bank_transfer_zero:
+      'এই পছন্দের দাম ৳০, তাই bank transfer লাগবে না। মালিক app থেকেই এটা নিতে পারেন।',
+    console_dates_order: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
+    plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
+    plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
+    plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',
+    plan_coupon_plan_twice: 'এই plan তালিকায় দুবার আছে।',
+    plan_coupon_dates: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
+    plan_coupon_max_uses:
+      '১ থেকে ১০,০০,০০০-এর মধ্যে পূর্ণ সংখ্যা লিখুন, বা সীমা না চাইলে খালি রাখুন।',
+    plan_coupon_code_taken: 'অন্য একটা কুপনে এই কোড আছে। অন্য কোড বাছুন।',
+    plan_coupon_locked:
+      'একটা পেমেন্টে এই কুপন ব্যবহার হয়েছে, তাই এর কোড আর কত কাটে তা বদলানো যাবে না। নতুন কুপন বানান।',
+    plan_coupon_archived: 'এই কুপন আর্কাইভ করা। আগে restore করুন।',
+    plan_coupon_not_archived: 'এই কুপন আর্কাইভ করা নয়। তালিকা রিলোড করুন।',
+    plan_coupon_plan_unknown: 'এই কোডের কোনো plan নেই। তালিকা থেকে plan বাছুন।',
     unsupported_media_type: 'এই ঠিকানা অন্য ধরনের request নেয়।',
   },
   ui: {

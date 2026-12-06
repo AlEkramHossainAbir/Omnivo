@@ -313,7 +313,8 @@ async function recordPaidForWorkspace(tx: Transaction, payment: PaymentRow): Pro
 }
 
 // A payment of ৳0 (a coupon or the credit covered it, or a Free plan): paid the moment it is made,
-// with no gateway. The checkout inserts it paid, then this places it
+// with no gateway. The checkout inserts it paid, then this places it. Step 24d: a bank transfer
+// Finance types in the console is paid the moment it is made too, and is placed by this as well
 export async function settleFreePayment(
   tx: Transaction,
   subscription: SubscriptionRow,

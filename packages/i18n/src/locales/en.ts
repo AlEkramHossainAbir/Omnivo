@@ -9675,6 +9675,37 @@ export const en = {
     billing_coupon_not_for_plan: 'This coupon is not for this plan.',
     billing_coupon_used_before: 'Your workspace has already used what this coupon gives.',
     billing_coupon_not_for_addons: 'Coupons take money off a plan, not off add-ons bought later.',
+    // Step 24d: the Admin console (the console reads these words too)
+    console_extend_days: 'Type a whole number of days from 1 to 30.',
+    console_reason_short: 'Say why in a few more words. The audit log keeps it.',
+    console_not_in_trial:
+      'This workspace is not in its trial. Give grace days instead, or record a payment.',
+    console_not_in_grace:
+      'This workspace’s days have not ended, so it has no grace to extend. Reload the page.',
+    console_period_waiting:
+      'A paid period starts when these days end. Its start can’t move, so no days can be added.',
+    console_custom_price_format: 'Type the price in taka, above 0, with at most 2 decimals.',
+    console_custom_price_required: 'This plan has no price of its own. Type the price you agreed.',
+    console_custom_price_not_allowed:
+      'This plan has its own price. Leave the price empty, or use a coupon for a discount.',
+    console_received_on_range:
+      'Pick the day the money reached the bank: today or up to {{days}} days before.',
+    console_bank_transfer_zero:
+      'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
+    console_dates_order: 'The last day must be on or after the first day.',
+    plan_coupon_percent: 'Type a whole percent from 1 to 100.',
+    plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
+    plan_coupon_months: 'Type a number of months from 1 to 36.',
+    plan_coupon_plan_twice: 'This plan is in the list twice.',
+    plan_coupon_dates: 'The last day must be on or after the first day.',
+    plan_coupon_max_uses:
+      'Type a whole number from 1 to 1,000,000, or leave it empty for no limit.',
+    plan_coupon_code_taken: 'Another coupon has this code. Choose another code.',
+    plan_coupon_locked:
+      'A payment has used this coupon, so its code and what it takes off can’t change. Make a new coupon instead.',
+    plan_coupon_archived: 'This coupon is archived. Restore it first.',
+    plan_coupon_not_archived: 'This coupon is not archived. Reload the list.',
+    plan_coupon_plan_unknown: 'No plan has this code. Pick the plans from the list.',
     unsupported_media_type: 'This address takes another kind of request.',
   } satisfies Record<ErrorCode, string>,
   ui: {

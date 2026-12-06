@@ -48,6 +48,9 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 24b: the receipt's PDF is stored; the worker emails it to the payer and the owners, on the
   // email queue
   'billing.receipt_email',
+  // Step 24d (D10): a reminder that the days or the grace end soon. Its row in
+  // subscription_reminders says it was queued; the worker emails the people who manage the plan
+  'billing.reminder_email',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

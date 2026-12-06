@@ -25,6 +25,8 @@ export interface MockAuditEvent {
   action: PlatformAuditAction;
   entityType: PlatformAuditEntityType;
   entityId: string;
+  // Step 24d: the workspace it is about, when it is about one
+  workspaceId?: string;
   // null = the staff command on the server
   actor: Pick<MockStaff, 'userId' | 'fullName'> | null;
   changes?: AuditChanges;
@@ -38,6 +40,7 @@ export function recordAudit(event: MockAuditEvent): void {
     action: event.action,
     entityType: event.entityType,
     entityId: event.entityId,
+    workspaceId: event.workspaceId ?? null,
     actor: event.actor === null ? null : { id: event.actor.userId, fullName: event.actor.fullName },
     changes: event.changes ?? {},
     ipAddress: event.actor === null ? null : MOCK_IP_ADDRESS,
@@ -67,15 +70,36 @@ type AuditQuery = z.output<typeof platformAuditQuerySchema>;
 
 // Newest first, like the API's keyset. The cursor is how many rows came before: the real one is
 // opaque too, so the console never reads it
-export function listAudit(query: AuditQuery): PlatformAuditPage {
-  const matching = entries
-    .filter((entry) => query.entityType === undefined || entry.entityType === query.entityType)
-    .filter((entry) => query.entityId === undefined || entry.entityId === query.entityId)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const start = query.cursor === undefined ? 0 : Number(query.cursor);
-  const end = start + query.limit;
+function pageOf(matching: PlatformAuditEntry[], limit: number, cursor: string | undefined) {
+  const sorted = [...matching].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const start = cursor === undefined ? 0 : Number(cursor);
+  const end = start + limit;
   return {
-    items: matching.slice(start, end),
-    nextCursor: end < matching.length ? String(end) : null,
+    items: sorted.slice(start, end),
+    nextCursor: end < sorted.length ? String(end) : null,
   };
+}
+
+export function listAudit(query: AuditQuery): PlatformAuditPage {
+  return pageOf(
+    entries
+      .filter((entry) => query.entityType === undefined || entry.entityType === query.entityType)
+      .filter((entry) => query.entityId === undefined || entry.entityId === query.entityId),
+    query.limit,
+    query.cursor,
+  );
+}
+
+// Step 24d.6: one workspace's history (its page's "What the team did"): every entry about it,
+// whatever it names, like the API's read by platform_audit_logs.workspace_id
+export function listWorkspaceAudit(
+  workspaceId: string,
+  limit: number,
+  cursor: string | undefined,
+): PlatformAuditPage {
+  return pageOf(
+    entries.filter((entry) => entry.workspaceId === workspaceId),
+    limit,
+    cursor,
+  );
 }

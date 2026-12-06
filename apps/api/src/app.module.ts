@@ -15,6 +15,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { EntitlementGuard } from './billing/entitlement.guard.js';
 import { BranchesModule } from './branches/branches.module.js';
+import { ConsoleModule } from './console/console.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
@@ -91,6 +92,8 @@ export class AppModule implements NestModule {
         StaffModule,
         // Step 24a: each workspace's plan, its guard and the limits
         BillingModule,
+        // Step 24d: the Admin console's Workspaces, Payments and Coupons
+        ConsoleModule,
       ],
       controllers: [HealthController, ...(config.exposeDocs ? [DocsController] : [])],
       providers: [

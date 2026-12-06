@@ -304,6 +304,9 @@ export const platformAuditEntrySchema = z.object({
   action: z.string(),
   entityType: z.string(),
   entityId: z.uuid(),
+  // Step 24d (D19): the workspace the entry is about (more days, a bank transfer, a note on a
+  // payment), so its page can list its own history. null for the plans and the team
+  workspaceId: z.uuid().nullable(),
   // null = the server's command (decision 6)
   actor: z.object({ id: z.uuid(), fullName: z.string() }).nullable(),
   changes: auditChangesSchema,

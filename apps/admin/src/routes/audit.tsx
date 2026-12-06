@@ -24,10 +24,11 @@ import {
   auditValueText,
   isAuditField,
   isPlatformAuditAction,
+  useAuditFormats,
 } from '../lib/audit';
 import { problemText } from '../lib/form-errors';
-import { planListQuery, planQuery, useMoney } from '../lib/plans';
-import { initials, localTimeZone, teamQuery, useCan } from '../lib/staff';
+import { planListQuery, planQuery } from '../lib/plans';
+import { initials, teamQuery, useCan } from '../lib/staff';
 
 // Step 23b.7: the platform's audit log (decision 10), platform.audit.read (super admins and
 // Finance). Newest first, paged by the server, filtered by kind in the address; a product's page
@@ -62,11 +63,14 @@ function useEntityNames(): Map<string, string> {
 }
 
 export function AuditPage() {
-  const { t, format } = useLocale();
+  const { t } = useLocale();
   const navigate = useNavigate();
   const search = useSearch({ from: '/console/audit' });
   const names = useEntityNames();
-  const money = useMoney();
+  const formats = useAuditFormats();
+  // Step 24d.5: a workspace's or a payment's entry links to its page, for a role that may open it
+  const canSeeWorkspaces = useCan('platform.workspaces.read');
+  const canSeePayments = useCan('platform.payments.read');
   const { data, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useInfiniteQuery(auditQuery(search));
   const entries = useMemo(() => data?.pages.flatMap((page) => page.items), [data]);
@@ -81,8 +85,7 @@ export function AuditPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const columns = useMemo(() => {
-    const dateTime = (iso: string) => format.dateTime(new Date(iso), localTimeZone());
-    const formats = { dateTime, money };
+    const { dateTime } = formats;
 
     // What the entry was done to, under its action: a link to the product or the release, or the
     // person's name. Nothing for a preview link, and nothing when it is the actor themselves
@@ -111,6 +114,31 @@ export function AuditPage() {
       }
       if (entry.entityType === 'staff' && entry.entityId !== entry.actor?.id) {
         return names.get(entry.entityId) ?? null;
+      }
+      // Step 24d.5. The log keeps no workspace names either: the link says what it opens
+      if (entry.entityType === 'workspace' && canSeeWorkspaces) {
+        return (
+          <Link
+            to="/workspaces/$tenantId"
+            params={{ tenantId: entry.entityId }}
+            className={linkClass}
+          >
+            {t('admin.audit.openWorkspace')}
+          </Link>
+        );
+      }
+      if (entry.entityType === 'subscription_payment' && canSeePayments) {
+        // A bank transfer's entry writes its receipt number
+        const receipt = entry.changes.receiptNo?.to;
+        return (
+          <Link
+            to="/payments/$paymentId"
+            params={{ paymentId: entry.entityId }}
+            className={linkClass}
+          >
+            {typeof receipt === 'string' ? receipt : t('admin.audit.openPayment')}
+          </Link>
+        );
       }
       return null;
     };
@@ -181,7 +209,7 @@ export function AuditPage() {
         },
       }),
     ]);
-  }, [t, format, money, names]);
+  }, [t, formats, names, canSeeWorkspaces, canSeePayments]);
 
   const filterOptions = useMemo(
     () => [
