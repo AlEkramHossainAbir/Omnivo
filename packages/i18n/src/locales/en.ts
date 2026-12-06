@@ -68,6 +68,8 @@ export const en = {
     // it with, so its item opens the PIN dialog instead
     lockNow: 'Lock now',
     setPinToLock: 'Set a PIN to lock',
+    // Step 24c (decision C9): said after a locked menu link's name, "Purchase orders, not in your plan"
+    notInPlan: 'not in your plan',
   },
   nav: {
     // The eight modules of the rail. Short words: they sit under a 20px icon in 72px
@@ -116,6 +118,8 @@ export const en = {
     devices: 'Devices',
     auditLog: 'Audit log',
     team: 'Team',
+    // Step 24c (decision C1): core.billing.manage only
+    billing: 'Plan and billing',
     roles: 'Roles',
     approvalRules: 'Approval levels',
     accounting: 'Accounting',
@@ -818,6 +822,9 @@ export const en = {
       "This device last synced more than {{days}} days ago, so it can't save new work offline. Changes already waiting are sent once the connection is back.",
     blockedFormNotice:
       "This device last synced more than {{days}} days ago, so it can't save new work offline. Connect to the internet to save this.",
+    // Step 24c (decision C11): the plan the device keeps says read only, so device mode saves nothing
+    readOnlyFormNotice:
+      "This workspace is read only, so this device can't save new work. A workspace owner can pay on Plan and billing to open it again.",
     // Step 19a: the app opened offline with the person it remembered (decision 2). The Sync page
     // says so under its "Last synced" line
     openedOffline:
@@ -6987,6 +6994,9 @@ export const en = {
     ownerSubmitted: 'An Owner submitted it, so it was approved at once.',
     // A bill and a payment: the last approval posts them (decision 7)
     noLevelsPosted: 'No level applied, so it was posted when it was submitted.',
+    // Step 24c (decision C14): the plan has no approvals, so a draft lists no levels
+    planOff: 'Your plan has no approvals, so submitting approves it at once.',
+    planOffPosted: 'Your plan has no approvals, so submitting posts it at once.',
     ownerSubmittedPosted: 'An Owner submitted it, so it was posted at once.',
     notSubmitted:
       'Not submitted yet. Every level its amount reaches approves it, one after another.',
@@ -7423,6 +7433,8 @@ export const en = {
       branch: { manage: 'Add, edit and archive branches' },
       audit: { read: 'See the audit log' },
       report: { schedule: 'Email reports on a schedule' },
+      // Step 24
+      billing: { manage: 'See the plan’s usage, and pay for and change the plan' },
     },
     accounting: {
       account: { manage: 'Add, change, archive and delete accounts' },
@@ -7610,6 +7622,7 @@ export const en = {
       storefront_payment_gateway: 'Shop payment gateway',
       courier_account: 'Shop couriers',
       storefront_payout: 'Courier payouts',
+      subscription_payment: 'Plan payments',
     },
     columns: {
       when: 'When',
@@ -8018,6 +8031,11 @@ export const en = {
         created: 'Recorded a courier’s payout',
         voided: 'Voided a courier’s payout',
       },
+      // Step 24b
+      subscription_payment: {
+        started: 'Started a payment for the plan',
+        paid: 'Paid for the plan',
+      },
     },
     // changes-এর ঘরের নাম → লেখা। তালিকায় না থাকলে কাঁচা নামই দেখায় (নতুন সার্ভারের নতুন ঘর)
     fields: {
@@ -8291,6 +8309,262 @@ export const en = {
       net: 'To the bank',
     },
     loadFailed: "Couldn't load the audit log. Refresh the page to try again.",
+  },
+  // Step 24c: the app's billing screens. Setup → Workspace → Plan and billing (/billing) and the
+  // plans page (/billing/plans), both for core.billing.manage (decision C1); the banner over every
+  // page (C7), the locked links and pages (C9), the limit lines (C10) and the test payment page (C6)
+  billing: {
+    title: 'Plan and billing',
+    description: 'Your plan, what it gives, how much of it is used, and what you paid',
+    // By the flag's or the limit's short name: the keys themselves have dots ('feature.pos'),
+    // which i18next reads as levels. lib/plan.ts maps each key to its name here
+    // Step 24c (24c.4): the two pages are online only
+    needsConnection:
+      'Your plan and payments are on the server. Connect to the internet to see them.',
+    features: {
+      purchase: 'Purchase: requisitions, orders and bills',
+      pos: 'Point of sale',
+      approvals: 'Approvals',
+      storefront: 'Online shop',
+      scheduledReports: 'Reports by email on a schedule',
+    },
+    limits: {
+      users: 'Users',
+      branches: 'Branches',
+      posRegisters: 'POS registers',
+      invoicesPerMonth: 'Invoices a month',
+    },
+    intervals: { month: 'By the month', year: 'By the year' },
+    // The status pill: worked out from the dates on every read, never stored (24a decision 6)
+    statuses: {
+      trialing: 'Trial',
+      active: 'Active',
+      past_due: 'Payment due',
+      read_only: 'Read only',
+    },
+    // The "Your plan" card on /billing
+    current: {
+      title: 'Your plan',
+      // The trial has no plan: it gives everything (TRIAL_ENTITLEMENTS)
+      trial: 'Free trial',
+      trialBody: 'Everything is on while the trial runs.',
+      trialEnds: 'The trial ends on {{date}}.',
+      // A trial with a plan already paid: the paid days start when the trial ends (24b B1)
+      paidUntil: 'Paid until {{date}}.',
+      free: 'The Free plan never ends.',
+      ended: 'Ended on {{date}}. It becomes read only on {{readOnlyDate}}.',
+      readOnly: 'Read only since {{date}}. Pay to open it again.',
+      // nextPeriod (decision C8): a paid period waits to start
+      next: 'Then {{plan}}, {{interval}}, from {{date}}. Already paid.',
+      loading: 'Reading your plan…',
+      choosePlan: 'Choose a plan',
+      changePlan: 'Change plan',
+      renew: 'Pay for the next period',
+      gives: 'What it has',
+      notIncluded: 'Not in your plan',
+      loadFailed: "Couldn't load your plan. Try again.",
+    },
+    usage: {
+      title: 'Usage',
+      subtitle: 'What your plan allows, and how much of it is used now',
+      // Users are members plus open invitations (24a decision 12)
+      usersHint: 'Members and open invitations',
+      // invoiceMonth from GET /billing/usage, as "December 2026"
+      invoicesHint: 'Posted in {{month}}',
+      // used = how many, limit = the plan's number; both formatted
+      ofLimit: '{{used}} of {{limit}}',
+      noLimit: '{{used}} · no limit',
+      full: 'Full',
+      over: 'Over the limit',
+      overHint: 'Nothing is removed. New ones wait until there is room, or a bigger plan.',
+      loading: 'Reading the usage…',
+      loadFailed: "Couldn't load the usage. Try again.",
+    },
+    // The plans page (/billing/plans): the cards come from GET /public/v1/plans (decision C3)
+    plans: {
+      title: 'Choose a plan',
+      description: 'Pay by the month or by the year. You see the whole price before you pay.',
+      back: 'Plan and billing',
+      intervalLabel: 'Pay',
+      perMonth: '{{amount}} a month',
+      // The yearly price as a month, to compare with the monthly one
+      yearAsMonth: '{{amount}} a month, paid yearly',
+      currentPlan: 'Your plan',
+      choose: 'Choose {{name}}',
+      noYearPrice: 'Only by the month',
+      noMonthPrice: 'Only by the year',
+      // A plan the team sets up with each company (contactSales)
+      talkToUs: 'Talk to us',
+      talkToUsHint: 'This plan is set up with each company. Call or write to the Omnivo team.',
+      // A ৳0 plan is never bought (decision C3)
+      freeHint:
+        'Your workspace moves here by itself when its plan or trial ends and nothing is paid.',
+      loading: 'Reading the plans…',
+      emptyTitle: 'No plans on sale yet',
+      emptyBody: 'The Omnivo team has not published its plans. Check again later.',
+      loadFailed: "Couldn't load the plans. Try again.",
+      addons: {
+        title: 'Add-ons',
+        subtitle: 'More of a limit, on top of the plan. They end with the plan’s days.',
+        price: '{{amount}} each a month',
+        priceYear: '{{amount}} each a year',
+        quantity: 'How many: {{name}}',
+        add: 'Add',
+        remove: 'Remove {{name}}',
+      },
+      coupon: {
+        label: 'Coupon',
+        placeholder: 'LAUNCH50',
+        apply: 'Apply',
+        remove: 'Remove the coupon',
+      },
+      // The price card (POST /billing/quote, 300 ms after the last change: decision C4)
+      quote: {
+        title: 'What you pay',
+        working: 'Working out the price…',
+        failed: "Couldn't work out the price. Try again.",
+        // By the quote's kind (SUBSCRIPTION_CHANGE_KINDS)
+        starts: {
+          start: 'Starts now.',
+          // A first payment in the trial starts when the trial ends (24b B1)
+          startAfterTrial: 'Starts when the trial ends, on {{date}}.',
+          renew: 'Starts when your paid days end, on {{date}}.',
+          upgrade: 'Starts now. The unused days of your plan come off the price.',
+          downgrade: 'Starts when your paid days end, on {{date}}. You keep your plan until then.',
+          addons: 'Starts now and ends with your plan on {{date}}: you pay for the days left only.',
+        },
+        period: '{{start}} – {{end}}',
+        line: '{{name}} × {{quantity}}',
+        prorated: 'For the days left',
+        subtotal: 'Subtotal',
+        coupon: 'Coupon {{code}}',
+        credit: 'Unused days of your plan',
+        total: 'Total',
+        // A total between ৳0.01 and ৳9.99 is charged ৳10 (24b B7)
+        minimumCharge: 'The smallest amount a payment can be is {{amount}}.',
+        pay: 'Pay {{amount}}',
+        // A total of ৳0: the coupon or the credit covers it, so no gateway (24b)
+        payNothing: 'Change the plan',
+        paying: 'Opening the payment page…',
+        gatewayHint: 'You pay on SSLCommerz’s page: card, mobile banking or internet banking.',
+        // 503 billing_payments_off: the page still shows the prices, with no Pay
+        paymentsOffTitle: 'Paying is not open yet',
+        changedTitle: 'The price changed',
+        donePaid: 'Your plan is changed. {{plan}} starts {{date}}.',
+      },
+    },
+    // The payments table on /billing (decision C16)
+    payments: {
+      title: 'Payments',
+      subtitle: 'Each try to pay, newest first. A paid one has its receipt.',
+      columns: {
+        date: 'Date',
+        plan: 'Plan',
+        kind: 'What it did',
+        total: 'Total',
+        status: 'Status',
+        receipt: 'Receipt',
+      },
+      planInterval: '{{plan}} · {{interval}}',
+      kinds: {
+        start: 'New plan',
+        renew: 'Next period',
+        upgrade: 'Bigger plan',
+        downgrade: 'Smaller plan',
+        addons: 'Add-ons',
+      },
+      statuses: {
+        started: 'Waiting for the payment',
+        not_opened: 'Page did not open',
+        paid: 'Paid',
+        failed: 'Failed',
+        cancelled: 'Cancelled',
+        expired: 'Expired',
+      },
+      // A paid payment whose days have not started yet
+      startsOn: 'Starts {{date}}',
+      // A total of ৳0 or a bank transfer: SSLCommerz never saw it
+      methods: {
+        none: 'Nothing to pay',
+        bank_transfer: 'Bank transfer',
+      },
+      // The worker draws the receipt after the payment (24b); the table looks again every 5 seconds
+      preparing: 'Preparing the receipt…',
+      download: 'Download {{number}}',
+      emptyTitle: 'No payments yet',
+      emptyBody: 'When you pay for a plan, the payment and its receipt show here.',
+      loadFailed: "Couldn't load the payments. Try again.",
+    },
+    // Back from the gateway: /billing?payment=<id> (decision C5)
+    returned: {
+      paid: 'Paid. Receipt {{number}} was emailed to you and every owner of the workspace.',
+      paidNoReceipt: 'Paid. The receipt is being prepared and is emailed to you and every owner.',
+      checking: 'Checking the payment with SSLCommerz…',
+      stillWaiting:
+        'SSLCommerz has not told us about this payment yet. If money left your account, it shows here as soon as SSLCommerz does.',
+      checkAgain: 'Check again',
+      failed: 'The payment did not go through.',
+      cancelled: 'The payment was cancelled.',
+      expired: 'The payment was not finished in time.',
+      not_opened: 'The payment page did not open.',
+      tryAgain: 'Try again',
+      notFound: 'This payment is not in this workspace.',
+    },
+    // The fake gateway's page (/billing/test-payment, decision C6): no shell, no sign-in
+    testPayment: {
+      title: 'Test payment',
+      notice: 'This is Omnivo’s test page, not SSLCommerz. No money moves.',
+      amount: 'Amount',
+      transaction: 'Transaction',
+      pay: 'Pay {{amount}}',
+      fail: 'Fail the payment',
+      cancel: 'Cancel the payment',
+      invalid:
+        'This test payment link is not complete. Start the payment again on Plan and billing.',
+    },
+    // The banner over every page (planNotice, decision C7). count = whole days left, rounded up
+    banner: {
+      label: 'Plan',
+      trialEnding_one: 'Your free trial ends in {{formatted}} day, on {{date}}.',
+      trialEnding_other: 'Your free trial ends in {{formatted}} days, on {{date}}.',
+      paidEnding_one: 'Your plan ends in {{formatted}} day, on {{date}}.',
+      paidEnding_other: 'Your plan ends in {{formatted}} days, on {{date}}.',
+      pastDue:
+        'Your plan ended on {{date}}. Pay by {{readOnlyDate}} to keep working: after that the workspace is read only.',
+      readOnly:
+        'This workspace is read only since {{date}}. You can read and export, but nothing new can be saved.',
+      choosePlan: 'Choose a plan',
+      pay: 'Pay now',
+      // Without core.billing.manage there is no link (decision C2)
+      askOwner: 'Ask a workspace owner to choose a plan.',
+    },
+    // A feature the plan does not have (decision C9). feature = its name from billing.features
+    locked: {
+      notice:
+        '{{feature}} is not in your plan. What was started here can still be opened and finished.',
+      seePlans: 'See plans',
+      askOwner: 'Ask a workspace owner for a plan that has it.',
+      // A page that only sets the feature up: the locked empty state
+      title: '{{feature}} is not in your plan',
+      body: 'Choose a plan that has it to use this page.',
+      // The POS with no shift open (decision C13)
+      posTitle: 'The point of sale is not in your plan',
+      posBody:
+        'Choose a plan with the point of sale to open a shift. Sales already saved on this device still sync.',
+    },
+    // The early limit lines (decision C10). count = the plan's limit
+    limitLine: {
+      users_one: '{{used}} of {{formatted}} user',
+      users_other: '{{used}} of {{formatted}} users',
+      branches_one: '{{used}} of {{formatted}} branch',
+      branches_other: '{{used}} of {{formatted}} branches',
+      posRegisters_one: '{{used}} of {{formatted}} POS register',
+      posRegisters_other: '{{used}} of {{formatted}} POS registers',
+      // At the limit the button is disabled and the line says why
+      usersFull: 'Full. Remove someone or cancel an invitation to invite another.',
+      branchesFull: 'Full. Archive a branch to add another.',
+      posRegistersFull: 'Full. Archive a register to add another.',
+    },
   },
   onboarding: {
     title: 'Set up {{company}}',
@@ -9372,6 +9646,67 @@ export const en = {
     staff_self: 'You can’t change your own staff account here. Ask another super admin.',
     staff_last_super_admin: 'The team needs at least one super admin. Make someone else one first.',
     staff_not_found: 'This person is not on the Omnivo team any more. Reload the list.',
+    // Step 24. params.feature = the flag's key; the app names it with billing.features.<key>
+    plan_feature_missing:
+      'Your plan does not include this. The workspace owner can choose a bigger plan on Plan and billing.',
+    // params.limit = the plan's number, params.key = the limit's key
+    plan_limit_reached:
+      'Your plan allows {{limit}} of these. Archive one, or ask the workspace owner for a bigger plan.',
+    workspace_read_only:
+      'This workspace is read only because its plan has ended. You can still read and export. The owner can pay on Plan and billing to open it again.',
+    // The shopper reads this, not the owner: it says nothing about plans or payments
+    shop_not_taking_orders: 'This shop is not taking orders right now. Please try again later.',
+    // Step 24b: paying for the plan
+    billing_payments_off:
+      'Paying online is not set up on this server yet. Ask whoever runs the server, or pay by bank transfer.',
+    billing_plan_unavailable:
+      'This plan or add-on can’t be bought now. Reload the page to see the plans on sale today.',
+    billing_addons_free_plan: 'Add-ons come with a paid plan. Choose a paid plan first.',
+    billing_addon_twice: 'This add-on is in the list twice. Change its number instead.',
+    billing_period_ahead:
+      'A paid period already waits to start. You can buy the next one after it begins.',
+    billing_nothing_to_buy: 'You have this plan already. Choose another plan or add-on.',
+    billing_quote_changed:
+      'The price changed while you were deciding. Check the new total, then pay.',
+    billing_coupon_format: 'A coupon code has 3 to 20 letters, digits or hyphens.',
+    billing_coupon_unknown: 'No coupon has this code. Check its spelling.',
+    billing_coupon_not_active: 'This coupon can’t be used today.',
+    billing_coupon_used_up: 'This coupon has been used as many times as it allows.',
+    billing_coupon_not_for_plan: 'This coupon is not for this plan.',
+    billing_coupon_used_before: 'Your workspace has already used what this coupon gives.',
+    billing_coupon_not_for_addons: 'Coupons take money off a plan, not off add-ons bought later.',
+    // Step 24d: the Admin console (the console reads these words too)
+    console_extend_days: 'Type a whole number of days from 1 to 30.',
+    console_reason_short: 'Say why in a few more words. The audit log keeps it.',
+    console_not_in_trial:
+      'This workspace is not in its trial. Give grace days instead, or record a payment.',
+    console_not_in_grace:
+      'This workspace’s days have not ended, so it has no grace to extend. Reload the page.',
+    console_period_waiting:
+      'A paid period starts when these days end. Its start can’t move, so no days can be added.',
+    console_custom_price_format: 'Type the price in taka, above 0, with at most 2 decimals.',
+    console_custom_price_required: 'This plan has no price of its own. Type the price you agreed.',
+    console_custom_price_not_allowed:
+      'This plan has its own price. Leave the price empty, or use a coupon for a discount.',
+    console_received_on_range:
+      'Pick the day the money reached the bank: today or up to {{days}} days before.',
+    console_bank_transfer_zero:
+      'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
+    console_dates_order: 'The last day must be on or after the first day.',
+    plan_coupon_percent: 'Type a whole percent from 1 to 100.',
+    plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
+    plan_coupon_months: 'Type a number of months from 1 to 36.',
+    plan_coupon_plan_twice: 'This plan is in the list twice.',
+    plan_coupon_dates: 'The last day must be on or after the first day.',
+    plan_coupon_max_uses:
+      'Type a whole number from 1 to 1,000,000, or leave it empty for no limit.',
+    plan_coupon_code_taken: 'Another coupon has this code. Choose another code.',
+    plan_coupon_locked:
+      'A payment has used this coupon, so its code and what it takes off can’t change. Make a new coupon instead.',
+    plan_coupon_archived: 'This coupon is archived. Restore it first.',
+    plan_coupon_not_archived: 'This coupon is not archived. Reload the list.',
+    plan_coupon_plan_unknown: 'No plan has this code. Pick the plans from the list.',
+    unsupported_media_type: 'This address takes another kind of request.',
   } satisfies Record<ErrorCode, string>,
   ui: {
     dataTable: {

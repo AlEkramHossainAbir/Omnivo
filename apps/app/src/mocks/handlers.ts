@@ -55,7 +55,7 @@ import {
   toDocumentFile,
   toDocumentShare,
 } from './document-output-data';
-import { mock, MockProblem, problem, readBody, readQuery, reply } from './mock';
+import { mock, MockProblem, problem, readBody, readQuery, reply, setRouteGate } from './mock';
 import {
   allocateCreditNote,
   assertCreditNotePosted,
@@ -274,6 +274,18 @@ import {
   toPayout,
   voidPayout,
 } from './storefront-payout-data';
+import {
+  checkout,
+  checkPayment,
+  paymentOf,
+  paymentsOf,
+  planRefusal,
+  publicCatalog,
+  quoteFor,
+  subscriptionOf,
+  usageOf,
+  workspacePlanOf,
+} from './subscription-data';
 import {
   findProduct,
   IMPORT_DELAY_MS,
@@ -563,6 +575,19 @@ function shopOrderData(permission: PermissionKey): WorkspaceData {
     throw new MockProblem(403, 'permission_missing');
   }
   return current();
+}
+
+// Step 24c: the plan's guard runs before every route (mock.ts), as the API's EntitlementGuard runs
+// after its other guards: for the workspace signed in now, read when the request comes
+setRouteGate((route) => planRefusal(subscriptionOf(workspace.tenantId), route));
+
+// Step 24c: the pay routes and the usage ask for core.billing.manage, like the API's guard. GET
+// /billing/plan asks for nothing: every member's app reads it
+function billingSubscription() {
+  if (!me().permissions.includes('core.billing.manage')) {
+    throw new MockProblem(403, 'permission_missing');
+  }
+  return subscriptionOf(workspace.tenantId);
 }
 
 // The audit row of a move (the API's move()): the shop's number, the status before and after, and
@@ -6987,6 +7012,111 @@ export const handlers = [
       const { coupon, changed } = setCouponArchived(data, id, version, false);
       if (changed) record(data, 'storefront_coupon.restored', 'storefront_coupon', id);
       return reply(routes.storefrontCoupons.restoreCoupon, toCoupon(data, coupon));
+    }),
+  ),
+
+  // --- Step 24c: the plan and paying for it (subscription-data.ts) --------------------------------
+
+  mock(routes.billing.plan, () =>
+    reply(routes.billing.plan, workspacePlanOf(subscriptionOf(workspace.tenantId), new Date())),
+  ),
+
+  mock(
+    routes.billing.usage,
+    guarded(async () => {
+      const subscription = billingSubscription();
+      await delay();
+      return reply(routes.billing.usage, usageOf(current(), subscription, new Date()));
+    }),
+  ),
+
+  // The website's plans: public, the same answer for everyone
+  mock(routes.publicPlans.plans, async () => {
+    await delay();
+    return reply(routes.publicPlans.plans, publicCatalog());
+  }),
+
+  mock(
+    routes.billingPayments.quote,
+    guarded(async ({ request }) => {
+      const subscription = billingSubscription();
+      const body = await readBody(routes.billingPayments.quote.body, request);
+      await delay();
+      return reply(routes.billingPayments.quote, quoteFor(subscription, body));
+    }),
+  ),
+
+  // The member's payment goes to the workspace's own audit log, like the API's: started, and paid
+  // at once when nothing was to pay
+  mock(
+    routes.billingPayments.checkout,
+    guarded(async ({ request }) => {
+      const subscription = billingSubscription();
+      const body = await readBody(routes.billingPayments.checkout.body, request);
+      await delay();
+      const made = checkout(subscription, body);
+      const { payment } = made;
+      const data = current();
+      record(
+        data,
+        'subscription_payment.started',
+        'subscription_payment',
+        payment.id,
+        diff(
+          {},
+          {
+            plan: payment.plan.code,
+            interval: payment.interval,
+            kind: payment.kind,
+            total: payment.total,
+          },
+        ),
+      );
+      if (payment.status === 'paid') {
+        record(
+          data,
+          'subscription_payment.paid',
+          'subscription_payment',
+          payment.id,
+          diff(
+            {},
+            {
+              receiptNo: payment.receipt?.number ?? null,
+              total: payment.total,
+              method: payment.method,
+            },
+          ),
+        );
+      }
+      return reply(routes.billingPayments.checkout, made);
+    }),
+  ),
+
+  mock(
+    routes.billingPayments.list,
+    guarded(({ request }) => {
+      const subscription = billingSubscription();
+      const query = readQuery(routes.billingPayments.list.query, request);
+      return reply(routes.billingPayments.list, pageOf(paymentsOf(subscription), query));
+    }),
+  ),
+
+  mock(
+    routes.billingPayments.get,
+    guarded(({ params }) => {
+      const subscription = billingSubscription();
+      const { paymentId } = routes.billingPayments.get.params.parse(params);
+      return reply(routes.billingPayments.get, paymentOf(subscription, paymentId));
+    }),
+  ),
+
+  mock(
+    routes.billingPayments.check,
+    guarded(async ({ params }) => {
+      const subscription = billingSubscription();
+      const { paymentId } = routes.billingPayments.check.params.parse(params);
+      await delay();
+      return reply(routes.billingPayments.check, checkPayment(subscription, paymentId));
     }),
   ),
 ];

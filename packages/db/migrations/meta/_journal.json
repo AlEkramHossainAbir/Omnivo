@@ -659,6 +659,55 @@
       "when": 1796007975501,
       "tag": "0093_staff-sign-in-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796103163369,
+      "tag": "0094_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796103165003,
+      "tag": "0095_subscriptions-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796182613288,
+      "tag": "0096_subscription-payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796182622698,
+      "tag": "0097_subscription-payments-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796388636402,
+      "tag": "0098_storefront-design",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796388637402,
+      "tag": "0099_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796388638402,
+      "tag": "0100_console-rules",
+      "breakpoints": true
     }
   ]
 }

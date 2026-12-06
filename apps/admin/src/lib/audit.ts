@@ -1,5 +1,8 @@
 import {
   type AuditValue,
+  PLAN_COUPON_DURATIONS,
+  PLAN_COUPON_KINDS,
+  PLAN_INTERVALS,
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_AUDIT_ENTITY_TYPES,
   type PlatformAuditAction,
@@ -7,12 +10,16 @@ import {
   platformAuditRoutes,
   STAFF_ROLES,
 } from '@omnivo/contracts';
-import { i18n } from '@omnivo/i18n';
+import { i18n, useLocale } from '@omnivo/i18n';
 import type { AdminMessages } from '@omnivo/i18n/admin';
 import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { z } from 'zod';
 
 import { call } from './api';
+import { dayDate } from './console';
+import { useMoney } from './plans';
+import { localTimeZone } from './staff';
 
 // Step 23b.7: the platform's audit log (/audit): its filter in the address, the query and the
 // words of an entry.
@@ -86,6 +93,14 @@ export const ACTION_NAMES = {
   'staff.added': 'staffAdded',
   'staff.role_changed': 'roleChanged',
   'staff.removed': 'staffRemoved',
+  'workspace.trial_extended': 'trialExtended',
+  'workspace.grace_extended': 'graceExtended',
+  'subscription_payment.recorded': 'paymentRecorded',
+  'subscription_payment.noted': 'paymentNoted',
+  'plan_coupon.created': 'couponCreated',
+  'plan_coupon.updated': 'couponUpdated',
+  'plan_coupon.archived': 'couponArchived',
+  'plan_coupon.restored': 'couponRestored',
 } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
 
 // The entry's action is a plain string (contracts: a newer API's action must not break an older
@@ -107,14 +122,27 @@ function isRole(value: AuditValue): value is (typeof STAFF_ROLES)[number] {
 }
 
 // The fields that hold an amount. The API writes them as it has them: "15000" from a new product's
-// input, "1500.0000" from the database after a change. Both are shown as the website shows a price
-const MONEY_FIELDS: ReadonlySet<string> = new Set(['monthPrice', 'yearPrice']);
+// input, "1500.0000" from the database after a change. Both are shown as the website shows a price.
+// Step 24d.5: a bank transfer's total too. Not a coupon's value: it is a percent or taka by its kind
+const MONEY_FIELDS: ReadonlySet<string> = new Set(['monthPrice', 'yearPrice', 'total']);
 const MONEY = /^\d+(?:\.\d+)?$/;
 
-// How the page writes a time and an amount (useLocale's format, and useMoney)
+// Step 24d.5: an instant (a trial's new end) and a day (the day a transfer arrived, a coupon's
+// first and last day) are written as the console writes them everywhere else
+const INSTANT_FIELDS: ReadonlySet<string> = new Set(['expiresAt', 'accessEndsAt', 'graceEndsAt']);
+const DAY_FIELDS: ReadonlySet<string> = new Set(['receivedOn', 'startsOn', 'lastDay']);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+// How the page writes a time, a day and an amount (useAuditFormats below)
 export interface AuditFormats {
   dateTime: (iso: string) => string;
+  date: (day: string) => string;
   money: (amount: string) => string;
+}
+
+// A value one of `list` holds, for the words of a fixed list (an interval, a coupon's kind)
+function oneOf<T extends string>(list: readonly T[], value: AuditValue): T | undefined {
+  return list.find((item) => item === value);
 }
 
 // A changed value as words. null and '' are a dash (nothing there), true and false say Yes and No,
@@ -125,9 +153,33 @@ export function auditValueText(field: string, value: AuditValue, formats: AuditF
   if (typeof value === 'boolean') return i18n.t(value ? 'admin.audit.yes' : 'admin.audit.no');
   if (field === 'role' && isRole(value)) return i18n.t(`admin.roles.${value}`);
   if (typeof value === 'string') {
-    if (field === 'expiresAt') return formats.dateTime(value);
+    if (INSTANT_FIELDS.has(field)) return formats.dateTime(value);
+    if (DAY_FIELDS.has(field) && DAY.test(value)) return formats.date(value);
     // A price the console can't read as an amount (a newer API's text) stays as it is
     if (MONEY_FIELDS.has(field) && MONEY.test(value)) return formats.money(value);
+    // Step 24d.5: the words of a bank transfer's interval and a coupon's kind and duration. A
+    // value the console does not know (a newer API's) stays as it is
+    const interval = field === 'interval' ? oneOf(PLAN_INTERVALS, value) : undefined;
+    if (interval !== undefined) return i18n.t(`admin.workspaces.intervals.${interval}`);
+    const kind = field === 'kind' ? oneOf(PLAN_COUPON_KINDS, value) : undefined;
+    if (kind !== undefined) return i18n.t(`admin.coupons.kinds.${kind}`);
+    const duration = field === 'duration' ? oneOf(PLAN_COUPON_DURATIONS, value) : undefined;
+    if (duration !== undefined) return i18n.t(`admin.coupons.durations.${duration}`);
   }
   return String(value);
+}
+
+// The console's way of writing an entry's values: times in the person's own time zone, days as
+// days, prices as the website shows them. Shared by the audit log and a workspace's history
+export function useAuditFormats(): AuditFormats {
+  const { format } = useLocale();
+  const money = useMoney();
+  return useMemo(
+    () => ({
+      dateTime: (iso: string) => format.dateTime(new Date(iso), localTimeZone()),
+      date: (day: string) => format.date(dayDate(day)),
+      money,
+    }),
+    [format, money],
+  );
 }

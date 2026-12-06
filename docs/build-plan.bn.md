@@ -414,7 +414,7 @@ Partly returned / Returned, bill-এ Partly debited / Debited।
 |---|---|---|---|
 | **২২** | `apps/web` (Astro) | ল্যান্ডিং, ফিচার, ব্লগ/ডক্স (Content Collections), স্ট্যাটিক, Lighthouse ৯৫+, `packages/ui` রিইউজ | ~২ সপ্তাহ |
 | **২৩** | Plan catalog + `apps/admin` | `plans` মডিউল (products, **immutable versioned prices**, entitlements, পুরো draft একসাথে publish হওয়া release), Admin Panel (Super Admin / Catalog Manager / Support / Finance রোল, MFA), pricing পেজ SSR + CDN cache + publish-এ purge | ~৩ সপ্তাহ |
-| **২৪** | Billing | **Entitlements service** (`can(tenant,'feature.x')`, `limit(tenant,'users')` — কোডে কখনো `if(plan==='growth')` নয়), subscriptions, প্ল্যাটফর্মের কুপন আর workspace-এর তালিকা (ধাপ ২৩ থেকে সরানো), SSLCommerz/bKash + Stripe, idempotent webhook, dunning (৭ দিন grace → read-only, কখনো ডেটা মুছবেন না) | ~৩ সপ্তাহ |
+| **২৪** | Billing | **Entitlements service** (`can(tenant,'feature.x')`, `limit(tenant,'users')` — কোডে কখনো `if(plan==='growth')` নয়), subscriptions, প্ল্যাটফর্মের কুপন আর workspace-এর তালিকা (ধাপ ২৩ থেকে সরানো), SSLCommerz/bKash (Stripe পরে), idempotent webhook, dunning (৭ দিন grace → read-only, কখনো ডেটা মুছবেন না)। ২৪a–২৪d হয়েছে | ~৩ সপ্তাহ |
 
 ধাপ ২৩ তিন ভাগে (প্রতিটার নিজের guide)। টেবিল আর route-এর নাম "plan", "catalog" নয়: "catalog" আগে থেকেই
 workspace-এর unit/category আর শপের Catalog মেনু বোঝায়।
@@ -446,6 +446,61 @@ workspace-এর unit/category আর শপের Catalog মেনু বো�
   পাঠায়, API-এর host এগুলোতে 404। `SITE_INDEXABLE` না হলে সাইট `noindex`। Website-এর Playwright টেস্ট, CI-তে নিজের
   ধাপ; runbook-এ সেটআপ আর `staff` কমান্ড। `apps/website/src/data/plans.ts` আর `PUBLIC_APP_URL` বাদ। Guide:
   [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
+
+ধাপ ২৪ চার ভাগে (প্রতিটার নিজের guide): ২৪a নিয়ম, ২৪b পেমেন্ট, ২৪c app-এর স্ক্রিন, ২৪d console আর রিমাইন্ডার
+ইমেইল। আগে থেকে দাম দেওয়া মাস বা বছর, কার্ড রাখা বা নিজে থেকে কাটা নেই; শুধু SSLCommerz (bKash তার পেজের ভেতরে),
+Stripe, সরাসরি bKash আর storage metering পরে। Omnivo-র এখনো BIN নেই (রসিদে VAT নেই) আর SSLCommerz account নেই
+(২৪b fake gateway আর sandbox-এ)।
+
+- **২৪a (হয়েছে):** প্রতিটা workspace-এর একটা `tenant_subscriptions` রো (RLS; `trial | paid | free`; plan যা দিয়েছিল
+  তার কপি, release-এর pointer নয়)। `omnivo_app` শুধু পড়ে, লেখে শুধু `omnivo_platform`। অবস্থা (trial, চালু, grace,
+  read only) প্রতিবার তারিখ থেকে হিসাব, কলামে রাখা হয় না। নতুন workspace-এ `tenants`-এর trigger ১৪ দিনের ট্রায়াল
+  বানায় (সব ফিচার), sign-up-এর `?plan=` শুধু পছন্দটা রাখে; পুরনো সব workspace migration-এ ৩০ দিনের ট্রায়াল পায়।
+  Gating contracts-এ (`PLAN_GATED_ROUTES`, `READ_ONLY_ALLOWED_ROUTES`), একটা global `EntitlementGuard`: flag শুধু নতুন
+  কাজ শুরুর route বন্ধ করে (403 `plan_feature_missing`), পড়া আর চলতি কাজ শেষ করা খোলা; POS-এর sale, shift আর return
+  কখনো আটকায় না। Limit (users, branches, registers, মাসে invoice) রো বানানোর transaction-এর ভেতরে advisory lock দিয়ে
+  (403 `plan_limit_reached`)। Grace-এর ৭ দিন পরে read only: শুধু তালিকার write চলে (export, PDF, মানুষ বা device সরানো,
+  sync push), বাকি 423 `workspace_read_only`; শপ নতুন অর্ডার নেয় না (422 `shop_not_taking_orders`), কুরিয়ার, IPN আর
+  COD চলে, scheduled report পাঠানো থামে, কিছুই মোছে না। Approvals flag না থাকলে submit সাথে সাথে approve। ট্রায়াল শেষে
+  ঘণ্টায় একবারের worker job সবশেষ release-এর ৳০ plan-এ সরায় (থাকলে)। Route: `GET /billing/plan`, `GET
+  /billing/usage`; নতুন permission `core.billing.manage`। Migration 0094–0095। Guide:
+  [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
+- **২৪b (হয়েছে):** Omnivo-র নিজের SSLCommerz store-এ পেমেন্ট (`BILLING_STORE_*`, তিনটাই বা একটাও না; না থাকলে
+  503 `billing_payments_off`)। Route: `POST /billing/quote`, `POST /billing/checkout`, পেমেন্টের তালিকা, একটা পেমেন্ট
+  আর তার `check` (`core.billing.manage`, read only-তেও চলে); gateway-এর return আর notice পাবলিক form route, API
+  gateway-কে জিজ্ঞেস করে, রো lock করে একই transaction-এ একবারই লাগায়। বড় plan (মাসিক হিসাবে দামি, বা মাস থেকে বছর)
+  সাথে সাথে, বাকি দিনের দাম ছাড়; ছোট plan বা কম add-on মেয়াদ শেষে; সামনে একটাই অপেক্ষার period; ট্রায়ালে টাকা দিলে
+  plan ট্রায়াল শেষে শুরু; add-on plan-এর সাথে শেষ, মাঝপথে বাকি দিনের ভাগ; ৳১০-এর কম হলে ৳১০, ৳০ হলে gateway ছাড়াই।
+  প্ল্যাটফর্মের কুপন (প্রথম পেমেন্ট বা প্রথম N মাস), use গোনা paid-এর সময়। প্রতি ৫ মিনিটের sweep অপেক্ষার period
+  শুরু করে আর ৩০ মিনিট পুরনো try নিয়ে gateway-কে জিজ্ঞেস করে। VAT ছাড়া রসিদ (`OMN-2026-27-00001`, fiscal year প্রতি
+  ফাঁক ছাড়া), worker PDF আঁকে আর payer ও owner-দের ইমেইল করে। refund নেই। Migration 0096–0097। sandbox-এ আসল পেমেন্ট
+  আর রসিদে Omnivo-র ঠিকানা (`OMNIVO_SELLER`) এখনো বাকি। Guide:
+  [step-24b-payments.en.md](step-24b-payments.en.md)।
+- **২৪c (হয়েছে):** Setup → Workspace → Plan and billing (`/billing`: বর্তমান plan, usage, পেমেন্টের তালিকা আর রসিদ;
+  gateway থেকে ফিরলে `?payment=<id>`-এর notice, started হলে একবার `check` তারপর ১ মিনিট ৪ সেকেন্ড পরপর) আর
+  `/billing/plans` (ওয়েবসাইটের release থেকে plan-এর কার্ড, Month/Year, add-on, কুপন, ৩০০ms পরে quote, "Pay ৳x" →
+  SSLCommerz-এর পেজ; `409 billing_quote_changed` হলে নতুন দাম দেখায়, `503 billing_payments_off` হলে Pay নেই), দুটোই
+  `core.billing.manage` আর শুধু online। fake gateway-এর জন্য `/billing/test-payment` (shell আর sign-in ছাড়া, সব build-এ;
+  production-এ fake `val_id` কিছুই দেয় না)। প্রতিটা পেজের উপরে plan banner: শেষ হতে ৭ দিন বা কম আর পরে কিছু paid নেই
+  (৩ দিন থেকে `warn`), past due `warn`, read only `crit`, বন্ধ করা যায় না। বন্ধ ফিচারের লিংক মেনুতে থাকে তালা সহ; পেজ
+  পড়া আর চলতি কাজ শেষ করা চালু রাখে, "New …" লুকায় আর notice দেখায়; শুধু সেটআপের পেজ (Approval levels, POS-এর
+  register আর "Open a shift") locked empty state। Team, Branches আর POS registers-এ "4 of 5 users" লাইন, limit-এ
+  বোতাম disabled। খোলা shift চলে, read only POS থামায় না; approvals বন্ধ থাকলে submit-ই approve। Device-এর sealed
+  কপিতে plan (`plan` টেবিল, Dexie version 9, সার্ভারের ঘড়ি সহ), offline-এ অবস্থা আবার হিসাব; কিছু রাখা না থাকলে সব
+  খোলা। Sign-up `?plan=` পাঠায়। API-র একমাত্র বদল: `GET /billing/plan`-এ `interval` আর `nextPeriod`। Migration নেই,
+  `.env`-এ নতুন নাম নেই। first load-এর budget ২৬৫ KB, lazy chunk-এর ১৬৫ KB। Guide:
+  [step-24c-billing-screens.en.md](step-24c-billing-screens.en.md)।
+- **২৪d (হয়েছে):** Admin console-এর Workspaces (প্রতিটা workspace, owner, plan, দিন কবে শেষ; খোঁজা আর অবস্থার filter
+  address-এ), একটা workspace-এর পেজ (plan, usage, owner, পেমেন্ট, টিম কী করেছে), Payments (সব workspace-এর পেমেন্ট,
+  KPI strip, পেমেন্টের পেজে gateway-এর তথ্য, রসিদ, note, "Check with SSLCommerz") আর Coupons (তালিকা, add/edit,
+  archive/restore; কোনো পেমেন্ট নাম নিলে কী ছাড় দেয় তা আটকে যায়)। ছয়টা নতুন staff key। Support বা Finance ১–৩০ দিন
+  বাড়তি ট্রায়াল বা grace দেয় (কারণ সহ; অপেক্ষার paid period থাকলে ট্রায়াল না)। Finance bank transfer লেখে: checkout-এর
+  নিয়মে দাম, "Talk to us" plan-এ লেখা দাম, সাথে সাথে paid, একই রসিদ owner-দের ইমেইলে। void বা refund নেই, ফেরত টাকা
+  পেমেন্টের note হিসেবে। Console workspace-এর ভেতরের কিছু পড়ে না: owner একটা view থেকে, usage একটা function থেকে
+  (শুধু সংখ্যা)। প্রতিটা কাজ platform-এর audit log-এ, workspace-এর নাম সহ। রিমাইন্ডার ইমেইল: দিন শেষের ৭/৩/১ দিন আগে
+  আর grace শেষের ৭/৪/১ দিন আগে, owner আর `core.billing.manage` থাকা সদস্যদের নিজের ভাষায়, workspace-এর সময়ে ০৯:০০-র
+  পরে, একটা টেবিল দিয়ে কখনো দুবার নয়। Migration 0099–0100, `.env`-এ নতুন নাম নেই। Guide:
+  [step-24d-console-reminders.en.md](step-24d-console-reminders.en.md)।
 
 **দেখবেন:** Admin Panel-এ দাম বদলে Publish চাপলে কয়েক সেকেন্ডে ওয়েবসাইটের pricing পেজে নতুন দাম। কেউ প্ল্যান কিনলে অটো টেন্যান্ট তৈরি হয়ে ওয়েলকাম ইমেইল যায়। 🎉
 
@@ -634,7 +689,8 @@ docs/adr/0002-better-auth-over-external-idp.md   ← ধাপ ০.১-এর �
 - [x] **ধাপ ১৮–১৯** — সিঙ্ক ইঞ্জিন + PWA শেল (অফলাইন, এনক্রিপশন, PIN)
 - [x] **ধাপ ২০** — POS স্ক্রিন
 - [x] **ধাপ ২১** — Reports 🏁 MVP
-- [ ] **ধাপ ২২–২৪** — Website + Admin + Billing (২৩a হয়েছে: plan টেবিল, `omnivo_platform`, staff token আর plan-এর API; ২৩b হয়েছে: `apps/admin`, staff sign-in আর TOTP, plan-এর স্ক্রিন, Publish, Team আর Audit log; ২৩c হয়েছে: ওয়েবসাইট সার্ভার, API থেকে pricing, CDN cache আর Publish-এ purge, preview পেজ, Cloudflare Access-এর পেছনে console; সার্ভারে runbook-এর একবারের সেটআপ আর ধাপ ২৪ বাকি)
+- [ ] **ধাপ ২২** — Website (ল্যান্ডিং পেজ হয়েছে: `apps/website`, হালখাতার 3D বই আর API থেকে pricing; ব্লগ/ডক্স আর Lighthouse বাকি)
+- [x] **ধাপ ২৩–২৪** — Admin + Billing (২৩a–২৩c: plan টেবিল আর API, `apps/admin`, staff sign-in আর TOTP, plan-এর স্ক্রিন, Publish, Team, Audit log, API থেকে ওয়েবসাইটের pricing, Cloudflare Access-এর পেছনে console; ২৪a–২৪d: workspace-এর subscription, ১৪ দিনের ট্রায়াল, contracts থেকে gating আর limit, read only, SSLCommerz-এ পেমেন্ট আর রসিদ, app-এর Plan and billing আর plan banner, console-এর Workspaces, Payments আর Coupons, bank transfer, বাড়তি দিন, রিমাইন্ডার ইমেইল; সার্ভারে runbook-এর একবারের সেটআপ, SSLCommerz sandbox-এ আসল পেমেন্ট আর রসিদে `OMNIVO_SELLER` বাকি)
 - [ ] **ধাপ ২৫** — বেটা লঞ্চের প্রস্তুতি 🚀
 - [x] **ধাপ ২৬** — শপের ভিত্তি (২৬a–২৬h: শপের সব স্ক্রিন, পাবলিক API, ERP-র Storefront মেনু, Appearance, Pages, seed; স্টেজিং এখনো মক শপে, wildcard হোস্ট বাকি)
 - [x] **ধাপ ২৭** — চেকআউট ও অর্ডার (২৭a–২৭d: অর্ডার DB-তে, স্টক hold, ফোন কোড SMS-এ, ট্র্যাকিং লিংক, limit; ERP-র Shop orders স্ক্রিন, Sales Order, challan, invoice আর sales return; কুপন; SSLCommerz দিয়ে অনলাইন পেমেন্ট, money receipt আর ফি; আসল SMS provider আর SSLCommerz sandbox দিয়ে যাচাই বাকি)

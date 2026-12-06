@@ -100,6 +100,9 @@ export function createApiSource(api: ShopApi): ShopSource {
           // Step 27c: without it here, the API's 422 would be a mistake (internal_error), and the
           // shopper would never learn to take the code out
           'shop_coupon_used_by_phone',
+          // Step 24a: the shop's workspace takes no new orders now (read only, or no online shop
+          // on its plan). The form says so above the button, like the orders-per-hour limit
+          'shop_not_taking_orders',
         ],
         'place order',
       );

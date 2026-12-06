@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { problemSchema } from './errors.js';
+import { planFeatureOf, runsWhenReadOnly } from './gating.js';
 import type { RouteDef } from './http.js';
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
@@ -50,6 +51,11 @@ const SECURITY: Readonly<Record<RouteDef['auth'], Record<string, []>[]>> = {
 };
 
 function operation(tag: string, name: string, route: RouteDef) {
+  // Step 24 (gating.ts): the plan flag the route needs, and whether a write still runs while the
+  // workspace is read only. Extensions only: the description keeps the permission's one sentence
+  const feature = planFeatureOf(route);
+  const readOnlyWrite =
+    route.auth === 'bearer' && route.method !== 'GET' && runsWhenReadOnly(route);
   return {
     operationId: `${tag}.${name}`,
     tags: [tag],
@@ -71,24 +77,40 @@ function operation(tag: string, name: string, route: RouteDef) {
     // Step 23b: null = any member of the team (http.ts). Said in words, with no extension: a tool
     // that reads x-staff-permission must not take a missing one for "nobody may"
     ...(route.staffPermission === null && { description: 'Any member of the Omnivo team.' }),
+    ...(feature !== undefined && { 'x-plan-feature': feature }),
+    ...(readOnlyWrite && { 'x-runs-when-read-only': true }),
     parameters: [...parameters(route.params, 'path'), ...parameters(route.query, 'query')],
     ...(route.body && {
       requestBody: {
         required: true,
-        content: { 'application/json': { schema: jsonSchema(route.body, 'input') } },
+        // Step 24b: a payment gateway's post is a form, not JSON (http.ts bodyType)
+        content: {
+          [route.bodyType === 'form' ? 'application/x-www-form-urlencoded' : 'application/json']: {
+            schema: jsonSchema(route.body, 'input'),
+          },
+        },
       },
     }),
     responses: {
-      [String(route.status)]:
-        route.status === 204
-          ? { description: 'No content' }
-          : {
-              description: 'Success',
-              content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
-            },
+      [String(route.status)]: successResponse(route),
       // প্রতিটা error একই আকারে — তাই প্রতি status আলাদা করে না লিখে একটা default
       default: { $ref: '#/components/responses/Problem' },
     },
+  };
+}
+
+// The answer a route gives when it works. A 303 has no body: the browser follows Location
+function successResponse(route: RouteDef) {
+  if (route.status === 204) return { description: 'No content' };
+  if (route.status === 303) {
+    return {
+      description: 'See other: the browser goes on to Location',
+      headers: { Location: { schema: { type: 'string', format: 'uri' } } },
+    };
+  }
+  return {
+    description: 'Success',
+    content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
   };
 }
 

@@ -21,6 +21,7 @@ import type {
   TenderAmount,
   Unit,
   Warehouse,
+  WorkspacePlan,
 } from '@omnivo/contracts';
 import { Dexie, type Table } from 'dexie';
 
@@ -289,6 +290,24 @@ export interface DashboardRow {
   box: Box<KeptDashboard>;
 }
 
+// Step 24c (decision C12): the workspace's plan as GET /billing/plan last answered it (plan.ts), one
+// row under the key 'plan'. Offline the app still knows which menu items are locked and which
+// banner to show. The answer's own serverTime is in the box; receivedAt is the device's clock when
+// the answer arrived, so the two clocks can be compared later (planNow).
+export interface KeptPlan {
+  plan: WorkspacePlan;
+  // Date.now() on this device when the answer arrived, in milliseconds
+  receivedAt: number;
+}
+
+export interface PlanRow {
+  key: 'plan';
+  // The answer's serverTime, clear: a date may stay clear (the sealed-copy rule), and it lets two
+  // tabs that keep an answer at once keep the newer one without opening the box (keepPlan)
+  serverTime: string;
+  box: Box<KeptPlan>;
+}
+
 // The tables, by entity. The names are the ones the app reads (db.products, db.customers).
 export const TABLE_OF = {
   settings: 'settings',
@@ -373,6 +392,8 @@ export class SyncDatabase extends Dexie {
   posSales!: Table<PosSaleRow, string>;
   // Step 21a: the Overview's last answer (DashboardRow)
   dashboard!: Table<DashboardRow, string>;
+  // Step 24c: the workspace's plan, as last answered (PlanRow)
+  plan!: Table<PlanRow, string>;
   // Cost floor: each variant's average cost, keyed by the variant's id. Nothing clear but the key:
   // the cart reads its variants' rows by key (floorsOf), so no index is needed.
   priceFloors!: Table<SealedRow<SyncPriceFloor>, string>;
@@ -472,6 +493,12 @@ export class SyncDatabase extends Dexie {
     // is a full one and brings every floor.
     this.version(8).stores({
       priceFloors: 'key, gen',
+    });
+    // Step 24c: the workspace's plan. No upgrade and no new SYNC_PROTOCOL, like version 7: it is not
+    // a synced table (the pull never writes or sweeps it), and the app fills it the next time it
+    // asks GET /billing/plan online. Until then nothing is kept, and nothing is locked (C12).
+    this.version(9).stores({
+      plan: 'key',
     });
   }
 

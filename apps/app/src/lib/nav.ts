@@ -14,6 +14,7 @@ import {
   Coins01Icon,
   ComputerPhoneSyncIcon,
   CouponPercentIcon,
+  CreditCardIcon,
   DashboardSquare01Icon,
   DeliveryReturn01Icon,
   DeliveryTruck01Icon,
@@ -77,7 +78,7 @@ import {
   WorkHistoryIcon,
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react';
-import type { PermissionKey } from '@omnivo/contracts';
+import type { PermissionKey, PlanFlagKey } from '@omnivo/contracts';
 import type { Messages } from '@omnivo/i18n';
 
 // Step 29: the navigation as data, in one place (CLAUDE.md → Module rail, Module menu). Before
@@ -123,6 +124,11 @@ interface NavLeaf {
   // Hidden in the menu is only a convenience — the API's PermissionGuard is the real guard. What
   // would answer 403 is not shown: a dead link is worse than no link
   readonly show?: (can: Can) => boolean;
+  // Step 24c (decision C9): the plan flag the page's work needs. With the flag off the link stays,
+  // with a lock: the page still reads and finishes what was started (the API keeps those routes
+  // open), and only its "New …" is closed. Never hidden: a member who used the feature yesterday
+  // must find its documents today
+  readonly feature?: PlanFlagKey;
 }
 
 interface NavSection {
@@ -184,6 +190,7 @@ export const NAV_MODULES = [
             icon: CashierIcon,
             bare: true,
             show: (can) => can('pos.sale.create'),
+            feature: 'feature.pos',
           },
           { to: '/pos/sales', labelKey: 'nav.posSales', icon: ReceiptDollarIcon },
           { to: '/pos/returns', labelKey: 'nav.posReturns', icon: ReturnRequestIcon },
@@ -239,8 +246,20 @@ export const NAV_MODULES = [
       {
         labelKey: 'nav.sections.ordering',
         items: [
-          { to: '/requisitions', labelKey: 'nav.requisitions', icon: TaskAdd01Icon },
-          { to: '/purchase-orders', labelKey: 'nav.purchaseOrders', icon: ShoppingBasket01Icon },
+          // Step 24c: the two that start a purchase. Goods receipts, bills and payments finish one, so
+          // they never get the lock (a bill can also be rent or a repair, with no order at all)
+          {
+            to: '/requisitions',
+            labelKey: 'nav.requisitions',
+            icon: TaskAdd01Icon,
+            feature: 'feature.purchase',
+          },
+          {
+            to: '/purchase-orders',
+            labelKey: 'nav.purchaseOrders',
+            icon: ShoppingBasket01Icon,
+            feature: 'feature.purchase',
+          },
           { to: '/goods-receipts', labelKey: 'nav.goodsReceipts', icon: PackageReceiveIcon },
         ],
       },
@@ -276,8 +295,19 @@ export const NAV_MODULES = [
             icon: CheckmarkBadge01Icon,
             badge: 'approvals',
           },
-          { to: '/suppliers', labelKey: 'nav.suppliers', icon: Factory01Icon },
-          { to: '/supplier-groups', labelKey: 'nav.supplierGroups', icon: UserGroup02Icon },
+          // A new supplier is a purchase's first step (PLAN_GATED_ROUTES), so it has the lock too
+          {
+            to: '/suppliers',
+            labelKey: 'nav.suppliers',
+            icon: Factory01Icon,
+            feature: 'feature.purchase',
+          },
+          {
+            to: '/supplier-groups',
+            labelKey: 'nav.supplierGroups',
+            icon: UserGroup02Icon,
+            feature: 'feature.purchase',
+          },
         ],
       },
     ],
@@ -397,18 +427,21 @@ export const NAV_MODULES = [
             labelKey: 'nav.storefrontCatalog',
             icon: Store04Icon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
           {
             to: '/storefront/coupons',
             labelKey: 'nav.storefrontCoupons',
             icon: CouponPercentIcon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
           {
             to: '/storefront/categories',
             labelKey: 'nav.storefrontCategories',
             icon: FolderLibraryIcon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
         ],
       },
@@ -420,12 +453,14 @@ export const NAV_MODULES = [
             labelKey: 'nav.storefrontAppearance',
             icon: PaintBoardIcon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
           {
             to: '/storefront/pages',
             labelKey: 'nav.storefrontPages',
             icon: Files01Icon,
             show: (can) => can('storefront.manage'),
+            // No lock: writing the four text pages starts nothing the plan closes
           },
         ],
       },
@@ -437,12 +472,14 @@ export const NAV_MODULES = [
             labelKey: 'nav.storefrontSettings',
             icon: WebDesign01Icon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
           {
             to: '/storefront/couriers',
             labelKey: 'nav.storefrontCouriers',
             icon: ShippingTruck01Icon,
             show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
           },
         ],
       },
@@ -540,6 +577,7 @@ export const NAV_MODULES = [
             labelKey: 'nav.reportSchedules',
             icon: CalendarClockIcon,
             show: (can) => can('core.report.schedule'),
+            feature: 'feature.scheduled_reports',
           },
         ],
       },
@@ -572,6 +610,7 @@ export const NAV_MODULES = [
             labelKey: 'nav.approvalRules',
             icon: UserCheck01Icon,
             show: (can) => can('core.settings.manage'),
+            feature: 'feature.approvals',
           },
         ],
       },
@@ -580,8 +619,18 @@ export const NAV_MODULES = [
         items: [
           // Step 20a: everyone reads the registers (read-only without pos.register.manage), and
           // the cash reasons next to them (decision 67)
-          { to: '/pos/registers', labelKey: 'nav.registers', icon: Cashier02Icon },
-          { to: '/pos/cash-reasons', labelKey: 'nav.cashReasons', icon: MoneyExchange03Icon },
+          {
+            to: '/pos/registers',
+            labelKey: 'nav.registers',
+            icon: Cashier02Icon,
+            feature: 'feature.pos',
+          },
+          {
+            to: '/pos/cash-reasons',
+            labelKey: 'nav.cashReasons',
+            icon: MoneyExchange03Icon,
+            feature: 'feature.pos',
+          },
         ],
       },
       {
@@ -610,6 +659,15 @@ export const NAV_MODULES = [
             show: (can) => can('core.audit.read'),
           },
           { to: '/settings', labelKey: 'nav.settings', icon: Settings02Icon },
+          // Step 24c (decision C1): the plan and paying for it, for the people who may pay. Everyone
+          // else sees the banner (C2). Not exact: /billing/plans is part of it, so the link stays
+          // marked while a plan is chosen
+          {
+            to: '/billing',
+            labelKey: 'nav.billing',
+            icon: CreditCardIcon,
+            show: (can) => can('core.billing.manage'),
+          },
         ],
       },
     ],
@@ -636,6 +694,10 @@ export function leafVisible(leaf: NavLeaf, can: Can): boolean {
 // NavSection types, so the menu can ask every leaf the same question
 export function leafBadge(leaf: NavLeaf): NavBadge | undefined {
   return leaf.badge;
+}
+
+export function leafFeature(leaf: NavLeaf): PlanFlagKey | undefined {
+  return leaf.feature;
 }
 
 export function leafExact(leaf: NavLeaf): boolean {

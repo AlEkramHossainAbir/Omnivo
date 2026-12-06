@@ -8,6 +8,9 @@ import {
 import type { OutboxEventType } from '@omnivo/db';
 import { type Job, UnrecoverableError, Worker } from 'bullmq';
 
+import { BillingSweep } from '../billing/billing-sweep.js';
+import { FreePlanSweep } from '../billing/free-plan-sweep.js';
+import { SubscriptionReminders } from '../billing/subscription-reminders.js';
 import {
   type OutboxEvent,
   outboxPayloadSchemas,
@@ -26,6 +29,8 @@ import { OutboxRelay } from './outbox-relay.js';
 import {
   eventJobDataSchema,
   type EventJobData,
+  BILLING_SWEEP,
+  FREE_PLAN_SWEEP,
   isOutboxEventType,
   OUTBOX_CLEANUP,
   PENDING_ORDER_SWEEP,
@@ -33,6 +38,7 @@ import {
   Queues,
   REPORT_SCHEDULE_SWEEP,
   SHIPMENT_POLL,
+  SUBSCRIPTION_REMINDERS,
 } from './queues.js';
 
 // How many jobs of one queue run at the same time in one worker process. Jobs spend most of their
@@ -54,6 +60,9 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     private readonly reportSweep: ReportScheduleSweep,
     private readonly orderSweep: PendingOrderSweep,
     private readonly shipmentPoll: ShipmentPoll,
+    private readonly freePlanSweep: FreePlanSweep,
+    private readonly billingSweep: BillingSweep,
+    private readonly reminders: SubscriptionReminders,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -73,6 +82,9 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     await this.queues.scheduleReportSweep();
     await this.queues.schedulePendingOrderSweep();
     await this.queues.scheduleShipmentPoll();
+    await this.queues.scheduleFreePlanSweep();
+    await this.queues.scheduleBillingSweep();
+    await this.queues.scheduleSubscriptionReminders();
   }
 
   // close() stops taking new jobs and waits for the running ones, before the database closes
@@ -108,6 +120,26 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     if (job.name === SHIPMENT_POLL) {
       const asked = await this.shipmentPoll.run();
       if (asked > 0) this.logger.log(`parcels: asked the couriers about ${String(asked)}`);
+      return;
+    }
+    // Step 24a: like the sweeps, no retries of its own; the next one is an hour later
+    if (job.name === FREE_PLAN_SWEEP) {
+      const moved = await this.freePlanSweep.run();
+      if (moved > 0) this.logger.log(`subscriptions: ${String(moved)} ended trials on Free`);
+      return;
+    }
+    // Step 24b: like the sweeps, no retries of its own; the next one is 5 minutes later
+    if (job.name === BILLING_SWEEP) {
+      const { started, asked } = await this.billingSweep.run();
+      if (started > 0) this.logger.log(`subscriptions: ${String(started)} paid periods started`);
+      if (asked > 0) this.logger.log(`subscriptions: asked about ${String(asked)} payment tries`);
+      return;
+    }
+    // Step 24d: like the sweeps, no retries of its own; the next one is an hour later, and still
+    // finds the day's reminders due (their rows say which went already)
+    if (job.name === SUBSCRIPTION_REMINDERS) {
+      const queued = await this.reminders.run();
+      if (queued > 0) this.logger.log(`subscriptions: ${String(queued)} reminders queued`);
       return;
     }
     // A job we cannot read will never become readable: no retries

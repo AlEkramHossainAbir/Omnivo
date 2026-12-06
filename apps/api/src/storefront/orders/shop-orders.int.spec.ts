@@ -42,6 +42,7 @@ import {
   type TestPostgres,
   type TestRedis,
 } from '../../testing/containers.js';
+import { entitlementsOf, makeTestPlan, readOnlyState, setPlan } from '../../testing/billing.js';
 import { bearer, type SignedIn, signUp } from '../../testing/http.js';
 import { lastMailTo } from '../../testing/mailpit.js';
 import {
@@ -860,5 +861,45 @@ describe('the sweep', () => {
     expect(await ordersOf(waiting)).toHaveLength(1);
     expect(await ordersOf(old)).toHaveLength(0);
     expect((await onlyOrderOf(done)).status).toBe('confirmed');
+  });
+});
+
+// Step 24a (decision 8): a read-only workspace, or a plan without the online shop, takes no new
+// order. Everything already under way goes on: the shop still shows its products, and an order
+// placed before still gets its code, its parcel and its money. Last in the file: it changes the
+// plan, then puts the trial back
+describe('a shop whose plan takes no orders', () => {
+  it('refuses a new order, and still confirms one placed before', async () => {
+    const plan = await makeTestPlan(sql);
+    const phone = phoneOf(901);
+    const token = await placeTwo(shopper(901), phone);
+    try {
+      for (const state of [
+        readOnlyState(plan),
+        {
+          kind: 'paid' as const,
+          plan,
+          entitlements: entitlementsOf({ flags: ['feature.purchase', 'feature.pos'] }),
+        },
+      ]) {
+        await setPlan(app, sql, shop.tenantId, state);
+        const res = await shopPost(
+          app,
+          '/orders',
+          shopper(902),
+          orderRequest(shop.listingId, 2, phoneOf(902), TWO_NEEM),
+        );
+        expect(res.statusCode, res.body).toBe(422);
+        expect(problemOf(res).code).toBe('shop_not_taking_orders');
+      }
+      // Nothing was written for the refused ones
+      expect(await ordersOf(phoneOf(902))).toEqual([]);
+
+      const { code } = await codeFor(mail.apiUrl, phone);
+      const confirmed = await shopPost(app, '/orders/verify', shopper(901), { token, code });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+    } finally {
+      await setPlan(app, sql, shop.tenantId, { kind: 'trial', endsInDays: 14 });
+    }
   });
 });

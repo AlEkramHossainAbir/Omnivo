@@ -1,5 +1,5 @@
 ---
-import ListingView from '../components/ListingView.astro';
+import ListBody from '../designs/ListBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { loadListing } from '../lib/listing-page';
 import { shopLocale } from '../lib/locale';
@@ -31,5 +31,12 @@ const title = t('shop.listing.searchTitle', { q: query.q ?? '' });
   search={query.q}
   categories={categories}
 >
-  <ListingView title={title} query={query} page={page} categories={categories} locale={locale} />
+  <ListBody
+    shop={shop}
+    title={title}
+    query={query}
+    page={page}
+    categories={categories}
+    locale={locale}
+  />
 </ShopLayout>

@@ -60,6 +60,7 @@ export { Logo } from './components/logo.js';
 export { MoneyInput } from './components/money-input.js';
 export { PageHeader, SectionHeader } from './components/page-header.js';
 export { Pill, type PillTone } from './components/pill.js';
+export { PlanBanner, type PlanBannerTone } from './components/plan-banner.js';
 export { Popover, PopoverContent, PopoverTrigger } from './components/popover.js';
 export { PrintBlock, PrintSheet, type PrintMeta } from './components/print-sheet.js';
 export { SegmentedControl } from './components/segmented-control.js';

@@ -14,6 +14,7 @@ import {
   percentOfMoney,
   percentOfWhole,
   prorateMoney,
+  prorateMoneyDown,
   splitMoney,
   spreadMoney,
   subtractMoney,
@@ -74,6 +75,16 @@ describe('money', () => {
     expect(prorateMoney('100', '3', '3')).toBe('100.0000');
     expect(prorateMoney('-100', '2', '3')).toBe('-66.6700');
     expect(() => prorateMoney('100', '1', '0')).toThrow();
+  });
+
+  it('shares a value cut down to the paisa, for money given back', () => {
+    // 2 of 3 days of ৳100: 66.67 rounded, 66.66 cut down
+    expect(prorateMoneyDown('100', '2', '3')).toBe('66.6600');
+    expect(prorateMoneyDown('100', '3', '3')).toBe('100.0000');
+    expect(prorateMoneyDown('100', '0', '3')).toBe('0.0000');
+    // Milliseconds as the part and the whole: a year's price, half a day of 365 left
+    expect(prorateMoneyDown('15000', '43200000', '31536000000')).toBe('20.5400');
+    expect(() => prorateMoneyDown('100', '1', '0')).toThrow();
   });
 
   it('splits a value into pieces that add up to it exactly', () => {

@@ -16,6 +16,7 @@ import {
 import { devices, ledgerAccounts, posRegisters, posShifts, users, warehouses } from '@omnivo/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
+import { assertWithinLimit } from '../billing/plan-limits.js';
 import { audit, created, diff } from '../common/audit/audit.js';
 import { isCheckViolation, isUniqueViolation } from '../common/db/pg-errors.js';
 import { AppError, notFound, versionConflict } from '../common/http/app-error.js';
@@ -248,6 +249,8 @@ export class PosRegistersService {
   async create(input: PosRegisterInput): Promise<PosRegister> {
     try {
       return await this.withTenant(async (tx) => {
+        // Step 24a: archived registers do not count, so archiving one makes room
+        await assertWithinLimit(tx, 'limit.pos_registers');
         const warehouse = await this.activeWarehouse(tx, input.warehouseId);
         await this.checkAccounts(tx, input.accounts);
         await this.checkOverShort(tx, input.overShortAccountId);
@@ -343,6 +346,8 @@ export class PosRegistersService {
         }
         // Decision 33: only the device knows whether a sale of it still waits in its outbox
         if (archived && before.deviceId !== null) throw inUse();
+        // Step 24a: a register that comes back counts again
+        if (!archived) await assertWithinLimit(tx, 'limit.pos_registers');
         // Its warehouse may have been archived meanwhile: a register comes back to an active one
         const branchId = archived
           ? await this.branchOf(tx, before.warehouseId)

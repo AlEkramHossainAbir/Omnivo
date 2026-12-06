@@ -54,6 +54,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 
 import { DocumentNotice } from '../components/document-notice';
+import { PlanLockedNotice } from '../components/plan-parts';
 import {
   StorefrontOffline,
   useStorefrontRefresh,
@@ -61,6 +62,7 @@ import {
 } from '../components/storefront-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { storefrontCouriersQuery, storefrontSetupQuery } from '../lib/storefront';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
@@ -341,6 +343,9 @@ export function StorefrontCouriersPage() {
   const refresh = useStorefrontRefresh();
   const navigate = useNavigate();
   const canPayout = useCan()('storefront.payout.manage');
+  // Step 24c (decision C9): without the shop in the plan the accounts still book, take the courier's
+  // news and pay out (finishing work); a new account and a restore are closed
+  const planOn = usePlanFeature('feature.storefront');
   const [view, setView] = useState<CourierAccountStatus>('active');
   const [acting, setActing] = useState<Acting>(null);
   const close = () => {
@@ -694,10 +699,12 @@ export function StorefrontCouriersPage() {
         title={t('storefront.couriers.emptyTitle')}
         description={t('storefront.couriers.emptyBody')}
         action={
-          <Button size="sm" onClick={openNew}>
-            <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={1.5} />
-            {t('storefront.couriers.add')}
-          </Button>
+          planOn && (
+            <Button size="sm" onClick={openNew}>
+              <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={1.5} />
+              {t('storefront.couriers.add')}
+            </Button>
+          )
         }
       />
     );
@@ -711,14 +718,17 @@ export function StorefrontCouriersPage() {
           online && (
             <>
               {shop !== null && <ViewShopLink href={shop.shopUrl} />}
-              <Button onClick={openNew}>
-                <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
-                {t('storefront.couriers.add')}
-              </Button>
+              {planOn && (
+                <Button onClick={openNew}>
+                  <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                  {t('storefront.couriers.add')}
+                </Button>
+              )}
             </>
           )
         }
       />
+      {!planOn && <PlanLockedNotice feature="feature.storefront" />}
       {!online && <StorefrontOffline />}
       {online && isError && (
         <p role="alert" className="text-body-sm text-crit">

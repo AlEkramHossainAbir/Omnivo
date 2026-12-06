@@ -55,6 +55,7 @@ export const bn: Messages = {
     installed: 'Omnivo ইনস্টল হয়েছে',
     lockNow: 'এখনই লক করুন',
     setPinToLock: 'লক করতে PIN সেট করুন',
+    notInPlan: 'আপনার plan-এ নেই',
   },
   nav: {
     modules: {
@@ -101,6 +102,7 @@ export const bn: Messages = {
     devices: 'ডিভাইস',
     auditLog: 'অডিট লগ',
     team: 'টিম',
+    billing: 'Plan and billing',
     roles: 'রোল',
     approvalRules: 'অনুমোদনের লেভেল',
     accounting: 'হিসাবরক্ষণ',
@@ -724,6 +726,8 @@ export const bn: Messages = {
       'এই ডিভাইস শেষ সিঙ্ক হয়েছে {{days}} দিনেরও আগে, তাই অফলাইনে নতুন কাজ সেভ করা যাবে না। যে পরিবর্তনগুলো অপেক্ষায় আছে, সংযোগ ফিরলে সেগুলো পাঠানো হবে।',
     blockedFormNotice:
       'এই ডিভাইস শেষ সিঙ্ক হয়েছে {{days}} দিনেরও আগে, তাই অফলাইনে নতুন কাজ সেভ করা যাবে না। এটা সেভ করতে ইন্টারনেটে যুক্ত হন।',
+    readOnlyFormNotice:
+      'এই workspace এখন শুধু পড়া যায়, তাই এই ডিভাইসে নতুন কাজ সেভ হবে না। Workspace-এর একজন মালিক Plan and billing থেকে টাকা দিলে আবার খুলবে।',
     openedOffline: 'Omnivo ইন্টারনেট সংযোগ ছাড়া খুলেছে। সংযোগ ফিরলে আপনার সাইন ইন যাচাই করা হবে।',
     copyRemade:
       'PIN ছাড়া এই ডিভাইসের ডেটা খোলা যায়নি, তাই Omnivo সার্ভার থেকে আবার কপি করেছে। যে পরিবর্তনগুলো সিঙ্ক হয়নি সেগুলো হারিয়ে গেছে।',
@@ -6386,6 +6390,8 @@ export const bn: Messages = {
     noLevels: 'কোনো লেভেল লাগেনি, তাই পাঠানোর সাথে সাথে অনুমোদিত।',
     ownerSubmitted: 'একজন Owner পাঠিয়েছেন, তাই সাথে সাথে অনুমোদিত।',
     noLevelsPosted: 'কোনো লেভেল লাগেনি, তাই পাঠানোর সাথে সাথে পোস্ট হয়েছে।',
+    planOff: 'আপনার plan-এ অনুমোদন নেই, তাই পাঠালেই সাথে সাথে অনুমোদিত হয়ে যায়।',
+    planOffPosted: 'আপনার plan-এ অনুমোদন নেই, তাই পাঠালেই সাথে সাথে পোস্ট হয়ে যায়।',
     ownerSubmittedPosted: 'একজন Owner পাঠিয়েছেন, তাই সাথে সাথে পোস্ট হয়েছে।',
     notSubmitted: 'এখনো পাঠানো হয়নি। এর টাকা যতগুলো লেভেলে পৌঁছায়, একটার পর একটা অনুমোদন করবে।',
     waitingForYou: 'ধাপ {{position}} আপনার অপেক্ষায়।',
@@ -6804,6 +6810,8 @@ export const bn: Messages = {
       branch: { manage: 'ব্রাঞ্চ যোগ, বদল আর আর্কাইভ' },
       audit: { read: 'অডিট লগ দেখা' },
       report: { schedule: 'রিপোর্ট নিয়মিত ইমেইলে পাঠানো' },
+      // Step 24
+      billing: { manage: 'Plan-এর ব্যবহার দেখা, plan-এর টাকা দেওয়া আর plan বদলানো' },
     },
     accounting: {
       account: { manage: 'অ্যাকাউন্ট যোগ, বদল, আর্কাইভ আর মোছা' },
@@ -6977,6 +6985,7 @@ export const bn: Messages = {
       storefront_payment_gateway: 'শপের পেমেন্ট গেটওয়ে',
       courier_account: 'শপের কুরিয়ার',
       storefront_payout: 'কুরিয়ার পেআউট',
+      subscription_payment: 'Plan-এর পেমেন্ট',
     },
     columns: {
       when: 'কখন',
@@ -7373,6 +7382,11 @@ export const bn: Messages = {
         created: 'কুরিয়ারের একটা পেআউট লিখেছেন',
         voided: 'কুরিয়ারের একটা পেআউট বাতিল করেছেন',
       },
+      // Step 24b
+      subscription_payment: {
+        started: 'Plan-এর পেমেন্ট শুরু করেছেন',
+        paid: 'Plan-এর টাকা দিয়েছেন',
+      },
     },
     fields: {
       name: 'নাম',
@@ -7636,6 +7650,226 @@ export const bn: Messages = {
       net: 'ব্যাংকে এসেছে',
     },
     loadFailed: 'অডিট লগ আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+  },
+  billing: {
+    // The page keeps its English name, as errors.plan_feature_missing and workspace_read_only
+    // already call it (decision 75)
+    title: 'Plan and billing',
+    description: 'আপনার plan, এতে কী আছে, কতটা ব্যবহার হয়েছে, আর কী টাকা দিয়েছেন',
+    needsConnection: 'আপনার plan আর পেমেন্ট সার্ভারে আছে। দেখতে ইন্টারনেটে যুক্ত হোন।',
+    features: {
+      purchase: 'কেনাকাটা: রিকুইজিশন, অর্ডার আর বিল',
+      pos: 'POS (পয়েন্ট অফ সেল)',
+      approvals: 'অনুমোদন',
+      storefront: 'অনলাইন শপ',
+      scheduledReports: 'নির্দিষ্ট সময়ে ইমেইলে রিপোর্ট',
+    },
+    limits: {
+      users: 'ইউজার',
+      branches: 'ব্রাঞ্চ',
+      posRegisters: 'POS রেজিস্টার',
+      invoicesPerMonth: 'মাসে ইনভয়েস',
+    },
+    intervals: { month: 'মাসিক', year: 'বার্ষিক' },
+    statuses: {
+      trialing: 'ট্রায়াল',
+      active: 'চালু',
+      past_due: 'টাকা বাকি',
+      read_only: 'শুধু পড়া যায়',
+    },
+    current: {
+      title: 'আপনার plan',
+      trial: 'ফ্রি ট্রায়াল',
+      trialBody: 'ট্রায়াল চলার সময় সবকিছু চালু থাকে।',
+      trialEnds: 'ট্রায়াল শেষ হবে {{date}}।',
+      paidUntil: '{{date}} পর্যন্ত টাকা দেওয়া আছে।',
+      free: 'Free plan কখনো শেষ হয় না।',
+      ended: '{{date}} শেষ হয়েছে। {{readOnlyDate}} থেকে শুধু পড়া যাবে।',
+      readOnly: '{{date}} থেকে শুধু পড়া যায়। আবার খুলতে টাকা দিন।',
+      next: 'এরপর {{plan}}, {{interval}}, {{date}} থেকে। টাকা দেওয়া হয়ে গেছে।',
+      loading: 'আপনার plan পড়া হচ্ছে…',
+      choosePlan: 'Plan বেছে নিন',
+      changePlan: 'Plan বদলান',
+      renew: 'পরের মেয়াদের টাকা দিন',
+      gives: 'এতে যা আছে',
+      notIncluded: 'আপনার plan-এ নেই',
+      loadFailed: 'আপনার plan লোড করা যায়নি। আবার চেষ্টা করুন।',
+    },
+    usage: {
+      title: 'ব্যবহার',
+      subtitle: 'আপনার plan কতটা দেয়, আর এখন কতটা ব্যবহার হচ্ছে',
+      usersHint: 'সদস্য আর খোলা আমন্ত্রণ',
+      invoicesHint: '{{month}}-এ পোস্ট হয়েছে',
+      ofLimit: '{{limit}}-এর মধ্যে {{used}}',
+      noLimit: '{{used}} · কোনো সীমা নেই',
+      full: 'ভরে গেছে',
+      over: 'সীমার বেশি',
+      overHint: 'কিছুই মুছে যায় না। জায়গা হলে বা বড় plan নিলে নতুনগুলো যোগ করা যাবে।',
+      loading: 'ব্যবহার পড়া হচ্ছে…',
+      loadFailed: 'ব্যবহার লোড করা যায়নি। আবার চেষ্টা করুন।',
+    },
+    plans: {
+      title: 'Plan বেছে নিন',
+      description: 'মাসে বা বছরে টাকা দিন। টাকা দেওয়ার আগে পুরো দাম দেখতে পাবেন।',
+      back: 'Plan and billing',
+      intervalLabel: 'টাকা দিন',
+      perMonth: 'মাসে {{amount}}',
+      yearAsMonth: 'মাসে {{amount}}, বছরে একবারে',
+      currentPlan: 'আপনার plan',
+      choose: '{{name}} বেছে নিন',
+      noYearPrice: 'শুধু মাসিক',
+      noMonthPrice: 'শুধু বার্ষিক',
+      talkToUs: 'যোগাযোগ করুন',
+      talkToUsHint:
+        'এই plan প্রতিটা কোম্পানির সাথে কথা বলে ঠিক করা হয়। Omnivo টিমকে ফোন বা ইমেইল করুন।',
+      freeHint:
+        'Plan বা ট্রায়াল শেষ হলে আর টাকা দেওয়া না থাকলে আপনার workspace নিজে থেকেই এখানে চলে আসে।',
+      loading: 'Plan-গুলো পড়া হচ্ছে…',
+      emptyTitle: 'এখনো কোনো plan বিক্রি হচ্ছে না',
+      emptyBody: 'Omnivo টিম এখনো তাদের plan প্রকাশ করেনি। পরে আবার দেখুন।',
+      loadFailed: 'Plan লোড করা যায়নি। আবার চেষ্টা করুন।',
+      addons: {
+        title: 'অ্যাড-অন',
+        subtitle: 'Plan-এর উপরে কোনো সীমা বাড়ানো। Plan-এর মেয়াদের সাথেই শেষ হয়।',
+        price: 'প্রতিটা মাসে {{amount}}',
+        priceYear: 'প্রতিটা বছরে {{amount}}',
+        quantity: 'কয়টা: {{name}}',
+        add: 'যোগ করুন',
+        remove: '{{name}} সরান',
+      },
+      coupon: {
+        label: 'কুপন',
+        placeholder: 'LAUNCH50',
+        apply: 'লাগান',
+        remove: 'কুপন সরান',
+      },
+      quote: {
+        title: 'আপনি যা দেবেন',
+        working: 'দাম হিসাব হচ্ছে…',
+        failed: 'দাম হিসাব করা যায়নি। আবার চেষ্টা করুন।',
+        starts: {
+          start: 'এখনই শুরু।',
+          startAfterTrial: 'ট্রায়াল শেষ হলে, {{date}} থেকে শুরু।',
+          renew: 'টাকা দেওয়া মেয়াদ শেষ হলে, {{date}} থেকে শুরু।',
+          upgrade: 'এখনই শুরু। আপনার plan-এর বাকি দিনগুলোর টাকা দাম থেকে বাদ যায়।',
+          downgrade: 'টাকা দেওয়া মেয়াদ শেষ হলে, {{date}} থেকে শুরু। ততদিন আপনার plan-ই থাকে।',
+          addons: 'এখনই শুরু, আর {{date}}-এ আপনার plan-এর সাথে শেষ: শুধু বাকি দিনগুলোর টাকা দেবেন।',
+        },
+        period: '{{start}} – {{end}}',
+        line: '{{name}} × {{quantity}}',
+        prorated: 'বাকি দিনগুলোর জন্য',
+        subtotal: 'সাবটোটাল',
+        coupon: 'কুপন {{code}}',
+        credit: 'আপনার plan-এর বাকি দিন',
+        total: 'মোট',
+        minimumCharge: 'একটা পেমেন্ট কমপক্ষে {{amount}} হয়।',
+        pay: '{{amount}} দিন',
+        payNothing: 'Plan বদলান',
+        paying: 'পেমেন্টের পেজ খুলছে…',
+        gatewayHint: 'টাকা দেবেন SSLCommerz-এর পেজে: কার্ড, মোবাইল ব্যাংকিং বা ইন্টারনেট ব্যাংকিং।',
+        paymentsOffTitle: 'টাকা দেওয়া এখনো চালু হয়নি',
+        changedTitle: 'দাম বদলে গেছে',
+        donePaid: 'আপনার plan বদলেছে। {{plan}} শুরু হবে {{date}}।',
+      },
+    },
+    payments: {
+      title: 'পেমেন্ট',
+      subtitle: 'টাকা দেওয়ার প্রতিটা চেষ্টা, নতুনগুলো আগে। যেটায় টাকা এসেছে তার রসিদ আছে।',
+      columns: {
+        date: 'তারিখ',
+        plan: 'Plan',
+        kind: 'কী হয়েছে',
+        total: 'মোট',
+        status: 'অবস্থা',
+        receipt: 'রসিদ',
+      },
+      planInterval: '{{plan}} · {{interval}}',
+      kinds: {
+        start: 'নতুন plan',
+        renew: 'পরের মেয়াদ',
+        upgrade: 'বড় plan',
+        downgrade: 'ছোট plan',
+        addons: 'অ্যাড-অন',
+      },
+      statuses: {
+        started: 'টাকার অপেক্ষায়',
+        not_opened: 'পেজ খোলেনি',
+        paid: 'টাকা এসেছে',
+        failed: 'হয়নি',
+        cancelled: 'বাতিল',
+        expired: 'মেয়াদ শেষ',
+      },
+      startsOn: '{{date}} থেকে শুরু',
+      methods: {
+        none: 'কিছু দিতে হয়নি',
+        bank_transfer: 'ব্যাংক ট্রান্সফার',
+      },
+      preparing: 'রসিদ তৈরি হচ্ছে…',
+      download: '{{number}} ডাউনলোড',
+      emptyTitle: 'এখনো কোনো পেমেন্ট নেই',
+      emptyBody: 'কোনো plan-এর টাকা দিলে পেমেন্ট আর তার রসিদ এখানে দেখা যাবে।',
+      loadFailed: 'পেমেন্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+    },
+    returned: {
+      paid: 'টাকা এসেছে। রসিদ {{number}} আপনাকে আর workspace-এর প্রত্যেক মালিককে ইমেইল করা হয়েছে।',
+      paidNoReceipt: 'টাকা এসেছে। রসিদ তৈরি হচ্ছে, আপনাকে আর প্রত্যেক মালিককে ইমেইল করা হবে।',
+      checking: 'SSLCommerz-এর কাছে পেমেন্টটা যাচাই হচ্ছে…',
+      stillWaiting:
+        'SSLCommerz এখনো এই পেমেন্টের খবর দেয়নি। আপনার অ্যাকাউন্ট থেকে টাকা কাটা হলে SSLCommerz জানানোর সাথে সাথে এখানে দেখা যাবে।',
+      checkAgain: 'আবার যাচাই করুন',
+      failed: 'পেমেন্ট হয়নি।',
+      cancelled: 'পেমেন্ট বাতিল করা হয়েছে।',
+      expired: 'পেমেন্ট সময়মতো শেষ হয়নি।',
+      not_opened: 'পেমেন্টের পেজ খোলেনি।',
+      tryAgain: 'আবার চেষ্টা করুন',
+      notFound: 'এই পেমেন্ট এই workspace-এর না।',
+    },
+    testPayment: {
+      title: 'টেস্ট পেমেন্ট',
+      notice: 'এটা Omnivo-র টেস্ট পেজ, SSLCommerz না। কোনো টাকা যায় না।',
+      amount: 'টাকা',
+      transaction: 'ট্রানজ্যাকশন',
+      pay: '{{amount}} দিন',
+      fail: 'পেমেন্ট ব্যর্থ করুন',
+      cancel: 'পেমেন্ট বাতিল করুন',
+      invalid:
+        'এই টেস্ট পেমেন্টের লিংক অসম্পূর্ণ। Plan and billing থেকে আবার টাকা দেওয়া শুরু করুন।',
+    },
+    banner: {
+      label: 'Plan',
+      trialEnding_one: 'আপনার ফ্রি ট্রায়াল {{formatted}} দিন পর, {{date}} শেষ হবে।',
+      trialEnding_other: 'আপনার ফ্রি ট্রায়াল {{formatted}} দিন পর, {{date}} শেষ হবে।',
+      paidEnding_one: 'আপনার plan {{formatted}} দিন পর, {{date}} শেষ হবে।',
+      paidEnding_other: 'আপনার plan {{formatted}} দিন পর, {{date}} শেষ হবে।',
+      pastDue:
+        'আপনার plan {{date}} শেষ হয়েছে। কাজ চালিয়ে যেতে {{readOnlyDate}}-এর আগে টাকা দিন: এরপর workspace শুধু পড়া যাবে।',
+      readOnly:
+        '{{date}} থেকে এই workspace শুধু পড়া যায়। পড়া আর export চলবে, কিন্তু নতুন কিছু সেভ হবে না।',
+      choosePlan: 'Plan বেছে নিন',
+      pay: 'এখনই টাকা দিন',
+      askOwner: 'Workspace-এর একজন মালিককে plan বেছে নিতে বলুন।',
+    },
+    locked: {
+      notice: '{{feature}} আপনার plan-এ নেই। এখানে যা শুরু হয়েছিল তা এখনো খোলা আর শেষ করা যায়।',
+      seePlans: 'Plan দেখুন',
+      askOwner: 'Workspace-এর একজন মালিককে এমন plan নিতে বলুন যাতে এটা আছে।',
+      title: '{{feature}} আপনার plan-এ নেই',
+      body: 'এই পেজ ব্যবহার করতে এমন একটা plan বেছে নিন যাতে এটা আছে।',
+      posTitle: 'POS আপনার plan-এ নেই',
+      posBody:
+        'শিফট খুলতে POS আছে এমন একটা plan বেছে নিন। এই ডিভাইসে সেভ হওয়া বিক্রিগুলো এখনো সিঙ্ক হবে।',
+    },
+    limitLine: {
+      users_one: '{{formatted}} জন ইউজারের মধ্যে {{used}}',
+      users_other: '{{formatted}} জন ইউজারের মধ্যে {{used}}',
+      branches_one: '{{formatted}}টা ব্রাঞ্চের মধ্যে {{used}}',
+      branches_other: '{{formatted}}টা ব্রাঞ্চের মধ্যে {{used}}',
+      posRegisters_one: '{{formatted}}টা POS রেজিস্টারের মধ্যে {{used}}',
+      posRegisters_other: '{{formatted}}টা POS রেজিস্টারের মধ্যে {{used}}',
+      usersFull: 'ভরে গেছে। আরেকজনকে আমন্ত্রণ জানাতে কাউকে সরান বা একটা আমন্ত্রণ বাতিল করুন।',
+      branchesFull: 'ভরে গেছে। আরেকটা যোগ করতে একটা ব্রাঞ্চ আর্কাইভ করুন।',
+      posRegistersFull: 'ভরে গেছে। আরেকটা যোগ করতে একটা রেজিস্টার আর্কাইভ করুন।',
+    },
   },
   onboarding: {
     title: '{{company}} সেটআপ করুন',
@@ -8668,6 +8902,66 @@ export const bn: Messages = {
     staff_self: 'নিজের staff অ্যাকাউন্ট এখান থেকে বদলানো যায় না। আরেকজন super admin-কে বলুন।',
     staff_last_super_admin: 'টিমে অন্তত একজন super admin লাগবে। আগে আরেকজনকে super admin করুন।',
     staff_not_found: 'এই মানুষটা আর Omnivo টিমে নেই। তালিকা রিলোড করুন।',
+    // Step 24
+    plan_feature_missing:
+      'আপনার plan-এ এটা নেই। ওয়ার্কস্পেসের মালিক Plan and billing থেকে বড় plan নিতে পারেন।',
+    plan_limit_reached:
+      'আপনার plan-এ এর {{limit}}টা পর্যন্ত চলে। একটা আর্কাইভ করুন, বা ওয়ার্কস্পেসের মালিককে বড় plan নিতে বলুন।',
+    workspace_read_only:
+      'Plan শেষ হয়ে গেছে, তাই এই ওয়ার্কস্পেস এখন শুধু পড়া যায়। পড়া আর export চলবে। মালিক Plan and billing থেকে টাকা দিলে আবার খুলবে।',
+    shop_not_taking_orders: 'এই শপ এখন অর্ডার নিচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
+    // Step 24b
+    billing_payments_off:
+      'এই সার্ভারে অনলাইনে টাকা দেওয়া এখনো চালু হয়নি। যিনি সার্ভার চালান তাঁকে বলুন, বা bank transfer করুন।',
+    billing_plan_unavailable:
+      'এই plan বা add-on এখন কেনা যাচ্ছে না। আজকের plan-গুলো দেখতে পেজ রিলোড করুন।',
+    billing_addons_free_plan:
+      'Add-on শুধু টাকার plan-এর সাথে নেওয়া যায়। আগে একটা টাকার plan বেছে নিন।',
+    billing_addon_twice: 'এই add-on তালিকায় দুবার আছে। দুবার না রেখে সংখ্যাটা বদলান।',
+    billing_period_ahead:
+      'টাকা দেওয়া একটা মেয়াদ শুরুর অপেক্ষায় আছে। সেটা শুরু হলে পরেরটা কিনতে পারবেন।',
+    billing_nothing_to_buy: 'এই plan আপনার আগে থেকেই আছে। অন্য plan বা add-on বেছে নিন।',
+    billing_quote_changed: 'আপনি ভাবার মধ্যে দাম বদলে গেছে। নতুন মোট দেখে তারপর টাকা দিন।',
+    billing_coupon_format: 'কুপন কোডে ৩ থেকে ২০টা অক্ষর, সংখ্যা বা হাইফেন থাকে।',
+    billing_coupon_unknown: 'এই কোডের কোনো কুপন নেই। বানান দেখে নিন।',
+    billing_coupon_not_active: 'এই কুপন আজ ব্যবহার করা যাবে না।',
+    billing_coupon_used_up: 'এই কুপন যতবার চলে ততবার ব্যবহার হয়ে গেছে।',
+    billing_coupon_not_for_plan: 'এই কুপন এই plan-এর জন্য নয়।',
+    billing_coupon_used_before: 'এই কুপন যা দেয় আপনার ওয়ার্কস্পেস তা আগেই নিয়েছে।',
+    billing_coupon_not_for_addons: 'কুপন plan-এর দাম থেকে কাটে, পরে কেনা add-on থেকে নয়।',
+    // Step 24d: Admin console
+    console_extend_days: '১ থেকে ৩০-এর মধ্যে পূর্ণ সংখ্যায় দিন লিখুন।',
+    console_reason_short: 'কারণটা আরেকটু বিস্তারিত লিখুন। Audit log-এ এটা থেকে যায়।',
+    console_not_in_trial:
+      'এই ওয়ার্কস্পেস ট্রায়ালে নেই। এর বদলে grace-এর দিন দিন, বা একটা পেমেন্ট রেকর্ড করুন।',
+    console_not_in_grace:
+      'এই ওয়ার্কস্পেসের দিন এখনো শেষ হয়নি, তাই বাড়ানোর মতো grace নেই। পেজ রিলোড করুন।',
+    console_period_waiting:
+      'এই দিনগুলো শেষ হলে টাকা দেওয়া একটা মেয়াদ শুরু হবে। তার শুরু সরানো যায় না, তাই দিন যোগ করা যাবে না।',
+    console_custom_price_format: 'দামটা টাকায় লিখুন, ০-এর বেশি, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
+    console_custom_price_required:
+      'এই plan-এর নিজের কোনো দাম নেই। যে দামে রাজি হয়েছেন সেটা লিখুন।',
+    console_custom_price_not_allowed:
+      'এই plan-এর নিজের দাম আছে। দামের ঘর খালি রাখুন, ছাড় দিতে চাইলে কুপন দিন।',
+    console_received_on_range:
+      'টাকা যেদিন ব্যাংকে এসেছে সেই দিনটা বাছুন: আজ, বা আজ থেকে সর্বোচ্চ {{days}} দিন আগে।',
+    console_bank_transfer_zero:
+      'এই পছন্দের দাম ৳০, তাই bank transfer লাগবে না। মালিক app থেকেই এটা নিতে পারেন।',
+    console_dates_order: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
+    plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
+    plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
+    plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',
+    plan_coupon_plan_twice: 'এই plan তালিকায় দুবার আছে।',
+    plan_coupon_dates: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
+    plan_coupon_max_uses:
+      '১ থেকে ১০,০০,০০০-এর মধ্যে পূর্ণ সংখ্যা লিখুন, বা সীমা না চাইলে খালি রাখুন।',
+    plan_coupon_code_taken: 'অন্য একটা কুপনে এই কোড আছে। অন্য কোড বাছুন।',
+    plan_coupon_locked:
+      'একটা পেমেন্টে এই কুপন ব্যবহার হয়েছে, তাই এর কোড আর কত কাটে তা বদলানো যাবে না। নতুন কুপন বানান।',
+    plan_coupon_archived: 'এই কুপন আর্কাইভ করা। আগে restore করুন।',
+    plan_coupon_not_archived: 'এই কুপন আর্কাইভ করা নয়। তালিকা রিলোড করুন।',
+    plan_coupon_plan_unknown: 'এই কোডের কোনো plan নেই। তালিকা থেকে plan বাছুন।',
+    unsupported_media_type: 'এই ঠিকানা অন্য ধরনের request নেয়।',
   },
   ui: {
     dataTable: {

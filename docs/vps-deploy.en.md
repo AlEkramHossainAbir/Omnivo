@@ -602,6 +602,37 @@ A shopper sees a workspace's shop only after the workspace opens it (Storefront 
 its address shows "No shop has this address". That is also the quickest check that DNS, the tunnel,
 Caddy, the shop and the API are all connected.
 
+## Plan payments (Omnivo's own store)
+
+Since step 24b a workspace pays for its plan on Omnivo's own SSLCommerz store. This is not a
+workspace's shop store: those are typed in the app and sealed with `CREDENTIALS_KEY`. Omnivo's store
+is three names in `.env`, read by the API and the worker (the `x-billing-env` anchor in
+`compose.yml`):
+
+| Name | Production | Demo |
+| --- | --- | --- |
+| `BILLING_STORE_ID` | Omnivo's live store ID | the sandbox store ID |
+| `BILLING_STORE_PASSWORD` | the live store password | the sandbox store password |
+| `BILLING_STORE_MODE` | `live` | `sandbox` |
+
+- **All three or none.** With none, nothing breaks: the pay routes answer `503
+  billing_payments_off`, and the rest of the app works. With only one or two, the API and the worker
+  stop at start and name the missing one, so a deploy fails its health check. That is on purpose.
+- **Today (no SSLCommerz account yet):** leave all three out of both `.env` files. Nobody can pay
+  yet. When the team gets a sandbox store, put it in the demo's `.env` first, pay one plan there, and
+  check that the receipt email arrives in the demo's Mailpit. Only then put the live store into
+  production's `.env`.
+- **Before the first live payment,** fill in Omnivo's name, address and phone in
+  `apps/api/src/billing/receipt-seller.ts` (`OMNIVO_SELLER`). A receipt keeps what it was drawn with.
+- **The gateway's addresses.** SSLCommerz posts back to the API's own host:
+  `https://api.omnivosoft.com/public/v1/billing/sslcommerz/return` and `…/notice` (demo:
+  `demo-api.omnivosoft.com`). The API sends these addresses with every payment, so nothing has to be
+  typed in the SSLCommerz panel. The return then sends the browser to the app's `/billing` page.
+- **Keep the password in the password manager.** Changing it later only needs a new `.env` and
+  `docker compose up -d api worker`; nothing is sealed with it.
+- **Migrations:** 24b adds 0096–0097 (the payments, add-ons, coupons and receipt counter). They work
+  with the old code too, and run at the deploy like every other migration.
+
 ## Mailpit
 
 No email leaves the server, on either stack. Every email (welcome, invitations, password resets)
@@ -677,6 +708,45 @@ If swap is in use most of the time, ask for more RAM, or stop the demo while nob
 (`cd /srv/omnivo-demo && docker compose stop`; the next push to `dev` starts it again). A busy demo
 can slow production down, because they share the CPU and the disk. Move production to its own
 server before many real customers depend on it.
+
+## Disk full
+
+The disk is 30 GB, and most of it goes to Docker images. Every push to `dev` and every merge into
+`main` brings five new images. `deploy.sh` removes old ones itself:
+
+- Before the pull, it removes the images that no container uses and that were built more than 48
+  hours ago. The images a stack runs are never removed.
+- If less than 4 GB is still free, it also removes every unused image built more than 2 hours ago.
+  It keeps the newest ones, because the other stack may be in the middle of its own deploy.
+- If less than 4 GB is still free after that, it stops before it changes anything, with a message
+  that points here. The old build keeps running.
+- After a good deploy, it removes the 48-hour-old images again.
+
+An older build that was removed is not lost. `./deploy.sh <commit>` pulls it from GHCR again.
+
+The disk filled up once (3 Dec 2026), when the old `deploy.sh` kept images for 7 days and removed
+them only after a good deploy. The pull then failed with `no space left on device`.
+
+To see what uses the disk:
+
+```bash
+ssh myvps 'df -h /; sudo docker system df; sudo du -sh /var/lib/containerd /var/lib/docker /var/log /srv/omnivo*/backups'
+```
+
+To free space by hand:
+
+```bash
+ssh myvps 'sudo docker image prune -af'   # every image no container uses
+ssh myvps 'sudo journalctl --vacuum-size=200M'   # old system logs
+```
+
+**Never run `docker volume prune` or `docker system prune --volumes`.** Both stacks' databases
+and files live in Docker volumes on this server, and these commands can delete them. That
+includes production's data. Container logs are not the problem: `compose.yml` caps each one at
+10 MB.
+
+After freeing space, run the failed deploy again: `gh run rerun <run id> --failed`, or
+**Re-run failed jobs** on the run's page.
 
 ## Not on this server yet
 

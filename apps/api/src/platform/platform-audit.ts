@@ -14,6 +14,9 @@ export interface PlatformAuditEvent {
   // (a public route), or null for the server's command (no person at all). Left out: the staff
   // member behind the request, as in 23a
   actorUserId?: string | null;
+  // Step 24d (D19): the workspace the change is about, so its page in the console lists it. Left
+  // out for the plans and the team, which belong to no workspace
+  workspaceId?: string;
 }
 
 // Step 23a: a staff member's change, in the platform's own log (decision 11), in the same
@@ -28,6 +31,7 @@ export async function platformAudit(tx: Transaction, event: PlatformAuditEvent):
     action: event.action,
     entityType: event.entityType,
     entityId: event.entityId,
+    workspaceId: event.workspaceId ?? null,
     payload: { changes: event.changes ?? {} },
     requestId: request?.id ?? null,
     ipAddress: request?.ipAddress ?? null,

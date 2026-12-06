@@ -23,6 +23,7 @@ import {
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 
 import { AuthService } from '../auth/auth.service.js';
+import { assertWithinLimit, countMembers } from '../billing/plan-limits.js';
 import { audit, created } from '../common/audit/audit.js';
 import { isUniqueViolation } from '../common/db/pg-errors.js';
 import { AppError, notFound, versionConflict } from '../common/http/app-error.js';
@@ -116,6 +117,9 @@ export class InvitationsService {
             ),
           );
         if (member) throw alreadyMember();
+        // Step 24a: an open invitation is a seat (plan-limits.ts), so the limit is checked here and
+        // not only when the person joins. After "already a member": that answer says more
+        await assertWithinLimit(tx, 'limit.users');
 
         // একই ইমেইলের মেয়াদ পেরোনো খোলা invitation বন্ধ করা — নাহলে partial unique index নতুনটা আটকাত,
         // আর admin-কে আগে পুরনোটা হাতে বাতিল করতে হতো। মেয়াদ আছে এমনটা থাকলে index-ই 409 দেয়
@@ -318,6 +322,15 @@ export class InvitationsService {
       .from(memberships)
       .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId)))
       .for('update');
+    // Step 24a: a person who is not a member now takes a seat. Counted by the members alone: this
+    // invitation was a seat already, but one sent before a smaller plan must not take the
+    // workspace over it. Also refuses a read-only workspace: this route is public, so no guard of
+    // the plan saw it. accept() deletes a new account made for it, as for any refusal here.
+    //
+    // A member already (joined another way meanwhile) takes no new seat. `?.`: no row at all is
+    // undefined, never null, so a person who was never a member takes a seat too
+    const alreadyIn = existing?.deletedAt === null;
+    if (!alreadyIn) await assertWithinLimit(tx, 'limit.users', { count: countMembers });
 
     let membershipId: string;
     if (!existing) {

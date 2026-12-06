@@ -1,0 +1,47 @@
+---
+import type { ProductBodyProps } from '../../designs/types';
+import LoadMoreLink from '../LoadMoreLink.astro';
+import ProductDescription from '../ProductDescription.astro';
+import ProductGallery from '../ProductGallery.astro';
+import ProductInfo from '../ProductInfo.astro';
+import ProductRow from '../ProductRow.astro';
+
+// Step 26b: one product's page (Figma product_details 37:3521, 1440px). Figma has no phone frame
+// for it, so below md it follows the storefront rules: the cards stack, 16px apart.
+// Step 29a: Classic's product page inside the frame, moved here unchanged from
+// src/pages/p/[slug].astro, which still loads the data and keeps the "Place Order" script
+type Props = ProductBodyProps;
+
+const { shop, locale, product, related, category, saleUntil } = Astro.props;
+const { t } = locale;
+---
+
+{/* Figma: 524px gallery + 16px + 740px info card. fr, not px, so the two keep their share
+    between lg and xl; below lg they stack */}
+<div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,524fr)_minmax(0,740fr)]">
+  <ProductGallery product={product} locale={locale} />
+  <ProductInfo product={product} shop={shop} locale={locale} saleUntil={saleUntil} />
+</div>
+
+{product.descriptionHtml !== '' && (
+  <div class="mt-4 md:mt-12">
+    <ProductDescription html={product.descriptionHtml} locale={locale} />
+  </div>
+)}
+
+{related.length > 0 && (
+  <ProductRow
+    collection={{
+      id: 'related',
+      title: t('shop.product.related'),
+      icon: null,
+      listings: related,
+    }}
+    locale={locale}
+  />
+)}
+
+{/* Figma's Load More under the row: the rest of the category, on its own page (26d) */}
+{related.length > 0 && category && (
+  <LoadMoreLink href={`/c/${category.slug}`} label={t('shop.home.loadMore')} />
+)}

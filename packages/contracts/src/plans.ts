@@ -4,6 +4,7 @@ import { errorCode } from './errors.js';
 import { optionalText, versionSchema } from './fields.js';
 import { defineRoute } from './http.js';
 import { pageOf, pageQuerySchema } from './pagination.js';
+import { planCodeSchema } from './plan-code.js';
 
 // Step 23: what Omnivo sells — its plans, modules and add-ons, their prices and what each one
 // gives a workspace. The Admin console edits them as a draft; "Publish" makes the draft a release
@@ -47,19 +48,32 @@ export const MAX_PLAN_PRODUCTS = 100;
 // - limit: how many. A row with a number = that many; null = no limit. On a plan the number is the
 //   whole limit; on an add-on or a module it is how many it adds to the plan's
 //
-// Nothing here is checked yet in step 23: gating starts in step 24. Branches have only a limit (one
-// branch = no multi-branch), so there are never two ways to say the same thing.
-export const PLAN_FEATURE_KEYS = [
+// Step 24 checks them (billing.ts and gating.ts): a workspace's subscription keeps a copy of its
+// plan's rows, never a pointer to the draft or a release. Branches have only a limit (one branch =
+// no multi-branch), so there are never two ways to say the same thing.
+// Step 24: the two kinds as their own lists, so can() takes only a flag and limit() only a limit
+// (a type error, not a wrong answer, when someone asks limit('feature.pos')). The prefix says the
+// kind too, and a spec keeps the prefix, the list and PLAN_FEATURE_KIND in step
+export const PLAN_FLAG_KEYS = [
   'feature.purchase',
   'feature.pos',
   'feature.approvals',
   'feature.storefront',
   'feature.scheduled_reports',
+] as const;
+export type PlanFlagKey = (typeof PLAN_FLAG_KEYS)[number];
+
+export const PLAN_LIMIT_KEYS = [
   'limit.users',
   'limit.branches',
   'limit.pos_registers',
   'limit.invoices_per_month',
 ] as const;
+export type PlanLimitKey = (typeof PLAN_LIMIT_KEYS)[number];
+
+// The same nine keys in the same order as before step 24: the console's rows and every release's
+// snapshot list them in this order
+export const PLAN_FEATURE_KEYS = [...PLAN_FLAG_KEYS, ...PLAN_LIMIT_KEYS] as const;
 export type PlanFeatureKey = (typeof PLAN_FEATURE_KEYS)[number];
 
 export const PLAN_FEATURE_KINDS = ['flag', 'limit'] as const;
@@ -111,14 +125,8 @@ export const PLAN_BADGE_MAX = 24;
 // The lines on a pricing card. Twelve is already a long card; more means the card is a table
 export const MAX_PLAN_BULLETS = 12;
 
-// The code names the product in links and, from step 24, on every subscription (growth,
-// payroll_addon). Lower case, digits and underscores, starting with a letter, so it is safe in a
-// URL and in a log line
-export const planCodeSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z][a-z0-9_]{1,39}$/, errorCode('plan_code_format'));
+// The code's format lives in plan-code.ts, so the sign-up form can use it without this file
+export { planCodeSchema };
 
 // ---------------------------------------------------------------------------------------------
 // Prices

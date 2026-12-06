@@ -24,6 +24,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import { SupplierFilter } from '../components/purchase-parts';
+import { PlanLockedNotice } from '../components/plan-parts';
 import { PurchaseOrderStatusPills } from '../components/purchase-pills';
 import {
   useIsoDate,
@@ -33,6 +34,7 @@ import {
   warehouseLabel,
 } from '../components/stock-parts';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { purchaseOrdersQuery } from '../lib/queries';
 
 const column = dataTableColumns<PurchaseOrderSummary>();
@@ -54,7 +56,10 @@ function isBillFilter(show: Show): show is PurchaseOrderBillFilter {
 export function PurchaseOrdersPage() {
   const { t, format } = useLocale();
   const navigate = useNavigate();
-  const canWrite = useCan()('purchase.order.manage');
+  // Step 24c (decision C9): an order already made is still received, billed and closed without
+  // Purchase in the plan; only a new one is closed
+  const planOn = usePlanFeature('feature.purchase');
+  const canWrite = useCan()('purchase.order.manage') && planOn;
   const isoDate = useIsoDate();
   const today = useToday();
   const { active, byId } = useWarehouses();
@@ -146,6 +151,7 @@ export function PurchaseOrdersPage() {
         description={t('purchaseOrders.description')}
         actions={newButton}
       />
+      {!planOn && <PlanLockedNotice feature="feature.purchase" />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 basis-72">
           <SupplierFilter

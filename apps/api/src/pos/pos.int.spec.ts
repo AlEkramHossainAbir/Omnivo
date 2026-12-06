@@ -3,6 +3,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   type Account,
+  billingUsageSchema,
   accountListSchema,
   accountSchema,
   auditPageSchema,
@@ -61,7 +62,16 @@ import {
   type TestPostgres,
   type TestRedis,
 } from '../testing/containers.js';
+import {
+  entitlementsOf,
+  everythingWith,
+  makeTestPlan,
+  readOnlyState,
+  setPlan,
+  type TestPlan,
+} from '../testing/billing.js';
 import { bearer, logIn, type SignedIn, signUp } from '../testing/http.js';
+import { tenantIdOf } from '../testing/storefront.js';
 import { joinWithoutRoles } from '../testing/workspace.js';
 
 // Agora Mini Mart: a shop in Dhanmondi (the main branch) with a back store, and a second shop in
@@ -1572,5 +1582,99 @@ describe('what a POS sale or a register points at', () => {
     const account = await send('DELETE', `/accounts/${nagad.id}?version=${String(nagad.version)}`);
     expect(account.statusCode).toBe(409);
     expect(problemOf(account).code).toBe('account_in_use');
+  });
+});
+
+// Step 24a: the plan's side of the registers. Last in the file: it changes the workspace's plan,
+// and puts the trial back at the end
+describe("the plan's registers", () => {
+  let plan: TestPlan;
+  let tenantId: string;
+  let extra: PosRegister;
+
+  async function registersInUse(): Promise<number> {
+    const res = await send('GET', '/billing/usage');
+    expect(res.statusCode, res.body).toBe(200);
+    const item = billingUsageSchema
+      .parse(res.json())
+      .items.find((row) => row.key === 'limit.pos_registers');
+    return item?.used ?? -1;
+  }
+
+  beforeAll(async () => {
+    plan = await makeTestPlan(sql);
+    tenantId = await tenantIdOf(sql, 'agora-mini-mart');
+  });
+
+  afterAll(async () => {
+    await setPlan(app, sql, tenantId, { kind: 'trial', endsInDays: 14 });
+  });
+
+  it('counts the registers not archived, and archiving one makes room', async () => {
+    const used = await registersInUse();
+    expect(used).toBe((await listRegisters()).length);
+    await setPlan(app, sql, tenantId, {
+      kind: 'paid',
+      plan,
+      entitlements: everythingWith({ 'limit.pos_registers': used + 1 }),
+    });
+    extra = await created(posRegisterSchema, '/pos/registers', registerForm('POS8', main));
+    const over = await send('POST', '/pos/registers', registerForm('POS9', main));
+    expect(over.statusCode, over.body).toBe(403);
+    expect(problemOf(over)).toMatchObject({
+      code: 'plan_limit_reached',
+      params: { limit: used + 1, key: 'limit.pos_registers' },
+    });
+
+    const archived = await send('POST', `/pos/registers/${extra.id}/archive`, {
+      version: extra.version,
+    });
+    expect(archived.statusCode, archived.body).toBe(200);
+    extra = posRegisterSchema.parse(archived.json());
+    expect(await registersInUse()).toBe(used);
+    // A smaller plan meanwhile: back in use, it would be one too many
+    await setPlan(app, sql, tenantId, {
+      kind: 'paid',
+      plan,
+      entitlements: everythingWith({ 'limit.pos_registers': used }),
+    });
+    const back = await send('POST', `/pos/registers/${extra.id}/restore`, {
+      version: extra.version,
+    });
+    expect(problemOf(back).code).toBe('plan_limit_reached');
+  });
+
+  it('closes making and restoring a register without the POS, and keeps the rest open', async () => {
+    await setPlan(app, sql, tenantId, {
+      kind: 'paid',
+      plan,
+      entitlements: entitlementsOf({
+        flags: ['feature.purchase', 'feature.approvals'],
+        limits: { 'limit.pos_registers': null },
+      }),
+    });
+    for (const res of [
+      await send('POST', '/pos/registers', registerForm('POS9', main)),
+      await send('POST', `/pos/registers/${extra.id}/restore`, { version: extra.version }),
+    ]) {
+      expect(res.statusCode, res.body).toBe(403);
+      expect(problemOf(res)).toMatchObject({
+        code: 'plan_feature_missing',
+        params: { feature: 'feature.pos' },
+      });
+    }
+    // The registers made before still read, and still change: a lost plan never strands them
+    expect((await listRegisters()).length).toBeGreaterThan(0);
+    const edited = await send(
+      'PUT',
+      `/pos/registers/${pos3.id}`,
+      editForm(await registerNow(pos3), { receiptFooter: 'Thank you for shopping at Agora' }),
+    );
+    expect(edited.statusCode, edited.body).toBe(200);
+  });
+  it('takes a sale from the counter while read only: the money is in the drawer', async () => {
+    await setPlan(app, sql, tenantId, readOnlyState(plan));
+    const [result] = await push([sale(pos1, [line(juice, '1', '25')], [paid('cash', '50')])]);
+    expect(result?.status).toBe('accepted');
   });
 });

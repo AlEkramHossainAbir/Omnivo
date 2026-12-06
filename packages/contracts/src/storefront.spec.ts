@@ -80,6 +80,7 @@ describe('public shop', () => {
     address: 'Zindabazar, Sylhet 3100',
     social: { facebook: null, instagram: null, x: null, linkedin: null },
     pages: ['terms', 'contact'],
+    design: { id: 'classic' },
   };
 
   it('takes the workspace time zone', () => {

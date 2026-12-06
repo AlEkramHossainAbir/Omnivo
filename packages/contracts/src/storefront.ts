@@ -6,6 +6,7 @@ import { isMoneyAmount } from './money.js';
 import { pageOf } from './pagination.js';
 import { LANGUAGE_CODES } from './preferences.js';
 import { isTimeZone } from './settings.js';
+import { shopDesignSchema } from './storefront-designs.js';
 
 // Step 26a: what the public shop reads. Today the shop's mock data has this shape; from step 26b on,
 // the public API (/public/v1) sends exactly this, so the pages never change when the data goes live.
@@ -70,6 +71,8 @@ export const publicShopSchema = z.object({
   // Step 26h: the text pages the tenant has written, in the footer's order. The footer links only
   // these, so a shopper never follows a footer link to "page not found"
   pages: z.array(z.enum(SHOP_TEXT_PAGES)),
+  // Step 29a: the design the shop draws (storefront-designs.ts). Missing or unknown = Classic
+  design: shopDesignSchema,
 });
 
 export const shopCategorySchema = z.object({
@@ -81,6 +84,10 @@ export const shopCategorySchema = z.object({
 });
 
 export const SHOP_BADGES = ['most_picked', 'new', 'buy_one_get_one'] as const;
+
+function isShopBadge(value: unknown): boolean {
+  return typeof value === 'string' && (SHOP_BADGES as readonly string[]).includes(value);
+}
 
 export const shopDiscountSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('amount'), value: shopMoneySchema }),
@@ -99,7 +106,13 @@ export const shopListingSchema = z.object({
   compareAtPrice: shopMoneySchema.nullable(),
   saleUntil: z.iso.datetime({ offset: true }).nullable(),
   discount: shopDiscountSchema.nullable(),
-  badges: z.array(z.enum(SHOP_BADGES)),
+  // Step 29a: a badge this shop app does not know yet (a newer API, a deploy in progress) is
+  // dropped before the check, never a failed answer. A preprocess, not a transform: the output stays
+  // a plain array of the enum, so openapi.json still lists the badges
+  badges: z.preprocess(
+    (value) => (Array.isArray(value) ? value.filter(isShopBadge) : value),
+    z.array(z.enum(SHOP_BADGES)),
+  ),
   inStock: z.boolean(),
   categoryId: z.string().min(1),
 });

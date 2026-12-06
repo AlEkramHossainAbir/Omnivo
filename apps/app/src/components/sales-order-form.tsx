@@ -34,6 +34,7 @@ import { Controller, type Path, useForm, useWatch } from 'react-hook-form';
 import { call } from '../lib/api';
 import { applyApiError, applyCommandError } from '../lib/field-errors';
 import { requestSync, useLocalCopy, useSaveMode } from '../lib/local-data';
+import { usePlanReadOnly } from '../lib/plan';
 import { useSyncAge } from '../lib/sync-summary';
 import { rowPath } from '../lib/products';
 import { formTotals, type LineMeta, SALES_LINE_FIELDS, savedLines } from '../lib/sales';
@@ -202,7 +203,12 @@ export function SalesOrderForm({
   // Step 18c (decision 12): 7 days after the last sync, no new draft on the device. A refused draft
   // opened from the Sync page is blocked too: saving it again is new work on the device.
   const age = useSyncAge();
-  const blocked = onDevice && age?.age === 'blocked';
+  // Step 24c (decision C11): a workspace the kept plan says is read only saves nothing on the
+  // device either. The push would be refused (423) and the change would wait for nothing, so the
+  // form says so now, like the 7-day rule, and has no save button
+  const planReadOnly = usePlanReadOnly();
+  const readOnly = onDevice && planReadOnly;
+  const blocked = onDevice && (age?.age === 'blocked' || readOnly);
   const rates = useQuery(taxRatesQuery(tenantId)).data;
 
   // Once, when the form opens a refused draft: its errors where the person fixes them
@@ -374,7 +380,9 @@ export function SalesOrderForm({
         )}
         {blocked && (
           <DocumentNotice tone="warn">
-            {t('sync.blockedFormNotice', { days: format.number(SYNC_BLOCK_AFTER_DAYS) })}
+            {readOnly
+              ? t('sync.readOnlyFormNotice')
+              : t('sync.blockedFormNotice', { days: format.number(SYNC_BLOCK_AFTER_DAYS) })}
           </DocumentNotice>
         )}
         {failure && <FormAlert message={failure} />}

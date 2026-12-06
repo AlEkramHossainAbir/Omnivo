@@ -21,7 +21,7 @@ const first = images[0];
 {/* Stacked (below lg) the gallery keeps Figma's 524px at most, centered: at full width a tablet
     would show a 700px-tall photo before the price */}
 <product-gallery class="mx-auto block w-full max-w-[524px] lg:max-w-none">
-  <div class="relative aspect-[524/440] overflow-hidden rounded-2xl bg-card">
+  <div class="group/gallery relative aspect-[524/440] overflow-hidden rounded-2xl bg-card shadow-card">
     {first && (
       // The page's main picture: loaded first, never lazily. p-2.5: Figma's photo is 421px tall
       // in the 440px card
@@ -30,7 +30,7 @@ const first = images[0];
         src={first.url}
         alt={first.alt}
         fetchpriority="high"
-        class="size-full object-contain p-2.5 mix-blend-multiply"
+        class="size-full object-contain p-2.5 mix-blend-multiply transition-transform duration-500 ease-shop group-hover/gallery:scale-[1.04]"
       />
     )}
     <ListingMarks listing={product} locale={locale} />
@@ -50,9 +50,9 @@ const first = images[0];
               data-thumb
               aria-label={t('shop.product.showPhoto', { index: index + 1, count: images.length })}
               aria-pressed={index === 0 ? 'true' : 'false'}
-              // Figma draws every thumbnail alike, with no selected look: the big photo shows which
-              // one is open, aria-pressed tells a screen reader, and the global focus ring the keyboard
-              class="block aspect-[119/92] w-full overflow-hidden rounded-2xl border-2 border-card bg-card"
+              // 2026-12-04 polish: the open one has a brand border (Figma drew them alike, but
+              // shoppers could not tell which photo was open); hover shows the next one can be picked
+              class="block aspect-[119/92] w-full overflow-hidden rounded-2xl border-2 border-card bg-card shadow-card transition-[border-color,box-shadow] duration-150 ease-shop hover:border-brand/30 hover:shadow-lift aria-pressed:border-brand"
             >
               {/* The button's label names it; the photo's own words are said once, on the big one */}
               <img

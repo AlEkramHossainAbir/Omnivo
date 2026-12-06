@@ -3,6 +3,7 @@ import type { Branch, BranchInput, BranchStatus } from '@omnivo/contracts';
 import { branches, devices, warehouses } from '@omnivo/db';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
+import { assertWithinLimit } from '../billing/plan-limits.js';
 import { audit, created, diff } from '../common/audit/audit.js';
 import { isUniqueViolation } from '../common/db/pg-errors.js';
 import { AppError, notFound, versionConflict } from '../common/http/app-error.js';
@@ -66,6 +67,8 @@ export class BranchesService {
     const tenantId = getTenantId();
     try {
       return await this.withTenant(async (tx) => {
+        // Step 24a: archived branches do not count, so archiving one makes room
+        await assertWithinLimit(tx, 'limit.branches');
         const [row] = await tx
           .insert(branches)
           .values({ tenantId, ...input, createdBy: currentPrincipal().userId })
@@ -184,6 +187,9 @@ export class BranchesService {
       const before = await this.lock(tx, id, true);
       if (before.version !== version) throw versionConflict();
       if (before.archivedAt === null) return toBranch(before);
+      // Step 24a: back in use, so it counts again. Checked only when it really comes back: a
+      // restore sent twice answers the restored branch, never "over the limit"
+      await assertWithinLimit(tx, 'limit.branches');
       const after = await this.write(tx, id, { archivedAt: null });
       await audit(tx, { action: 'branch.restored', entityType: 'branch', entityId: id });
       return toBranch(after);

@@ -58,14 +58,14 @@ function emptyState() {
 
 {/* The same sizes as the home page's block: 36px from the header on desktop (the checkout card's
     gap), 16px on a phone; the title, then the row and the grid 36px apart (12px and 16px) */}
-<div class="mt-4 md:mt-9">
+<div class="mt-6 md:mt-8">
   <h1 class="text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold">
     {title}
   </h1>
-  <div class="mt-3 md:mt-9">
+  <div class="mt-3 md:mt-5">
     <CategoryFilters categories={categories} query={query} locale={locale} />
   </div>
-  <div class="mt-4 md:mt-9">
+  <div class="mt-4 md:mt-6">
     {page.items.length === 0 ? (
       <EmptyState {...emptyState()} />
     ) : (

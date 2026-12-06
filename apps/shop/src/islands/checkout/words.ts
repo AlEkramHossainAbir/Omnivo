@@ -74,7 +74,7 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
     removedOne: t('shop.cart.removed', { count: 1, replace: { count: '{{count}}' } }),
     removedOther: t('shop.cart.removed', { count: 2, replace: { count: '{{count}}' } }),
     // The error codes the checkout can show: the form's own checks, the order route's refusals
-    // and the promo box. 21 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
+    // and the promo box. 22 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
     // a real error code, so a typo is a type error, not a missing sentence
     errors: {
       required: t('errors.required'),
@@ -100,6 +100,8 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
       // Step 27c: the quote's "every use is taken", and Confirm Order's "this phone had it"
       shop_coupon_used_up: t('errors.shop_coupon_used_up'),
       shop_coupon_used_by_phone: t('errors.shop_coupon_used_by_phone'),
+      // Step 24a: Confirm Order while the shop takes no new orders
+      shop_not_taking_orders: t('errors.shop_not_taking_orders'),
     } satisfies Partial<Record<ErrorCode, string>>,
   };
 }

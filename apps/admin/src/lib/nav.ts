@@ -1,4 +1,7 @@
 import {
+  Building06Icon,
+  CouponPercentIcon,
+  CreditCardIcon,
   Layers01Icon,
   PackageIcon,
   Rocket01Icon,
@@ -16,7 +19,16 @@ import type { AdminMessages } from '@omnivo/i18n/admin';
 
 // The pages a link opens. A list of its own, so a link to a page that does not exist is a compile
 // error here and in the shell's typed <Link>. Exported for the router's redirects (23b.7)
-export type LinkTo = '/plans' | '/publish' | '/releases' | '/team' | '/audit' | '/account';
+export type LinkTo =
+  | '/workspaces'
+  | '/payments'
+  | '/coupons'
+  | '/plans'
+  | '/publish'
+  | '/releases'
+  | '/team'
+  | '/audit'
+  | '/account';
 
 export interface NavLinkDef {
   to: LinkTo;
@@ -27,8 +39,28 @@ export interface NavLinkDef {
 
 // Typed as the interface, not `as const`: `as const` would make each link's `permission` its own
 // literal, and the linter would call the filter's null check always true or always false.
-// Plans first: every role may read them, so `/` opens the plans for the whole team
+// Step 24d.5 (D11): the workspaces, their payments and the coupons come first, because they are the
+// team's daily work; the plans change a few times a year. `/` opens the first link a role may open:
+// Workspaces for super admins, Support and Finance, Coupons for a catalog manager
 export const NAV_LINKS: readonly NavLinkDef[] = [
+  {
+    to: '/workspaces',
+    label: 'workspaces',
+    icon: Building06Icon,
+    permission: 'platform.workspaces.read',
+  },
+  {
+    to: '/payments',
+    label: 'payments',
+    icon: CreditCardIcon,
+    permission: 'platform.payments.read',
+  },
+  {
+    to: '/coupons',
+    label: 'coupons',
+    icon: CouponPercentIcon,
+    permission: 'platform.coupons.read',
+  },
   { to: '/plans', label: 'plans', icon: Layers01Icon, permission: 'platform.plans.read' },
   // Step 23b.7. Publish needs only plans.read: a role that may not publish still sees what the
   // next release would change (the page says it can't publish)

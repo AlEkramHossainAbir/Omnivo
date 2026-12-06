@@ -10,8 +10,9 @@ import {
 // Step 23b.8: the team page (23b.7), super admins only. Nusrat is signed in; the mock's team is one
 // person per role, plus Sabbir, who has not set up the app yet (fixtures.ts).
 
+// Step 24d.6: the Plans page by its address, since `/` opens Workspaces for a super admin (D29)
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plans');
   await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
 });
 
@@ -80,9 +81,10 @@ test.describe('a catalog manager', () => {
     // But Add product: plans.manage is the catalog manager's own work
     await expect(page.getByRole('button', { name: 'Add product' })).toBeVisible();
 
+    // A page the role may not open goes to its first page: Coupons for a catalog manager (D29)
     await page.goto('/team');
-    await expect(page).toHaveURL(/\/plans$/);
+    await expect(page).toHaveURL(/\/coupons$/);
     await page.goto('/audit');
-    await expect(page).toHaveURL(/\/plans$/);
+    await expect(page).toHaveURL(/\/coupons$/);
   });
 });

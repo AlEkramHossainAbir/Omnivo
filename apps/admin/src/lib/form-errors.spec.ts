@@ -51,7 +51,8 @@ describe('codeRefusal', () => {
 
 describe('landingFor', () => {
   it('opens the plans for a role that may read them, else Your account', () => {
-    // Step 23b.6: every role has platform.plans.read today, so the whole team lands on the plans
+    // Step 23b.6. Since 24d.5 the four roles land on Workspaces or Coupons, which come first in
+    // the sidebar (nav.spec.ts); a permission list with only the plans still lands on the plans
     expect(landingFor(['platform.plans.read'])).toBe('/plans');
     // Your account needs no permission, so `/` has a page even for a role with none
     expect(landingFor([])).toBe('/account');

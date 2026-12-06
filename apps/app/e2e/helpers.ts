@@ -10,7 +10,9 @@ import {
   MOCK_NO_SHOP_ORDERS_KEY,
   MOCK_NO_SHOP_PAYOUTS_KEY,
   MOCK_NO_VAT_MONTH_KEY,
+  MOCK_PLAN_KEY,
   MOCK_ROLE_KEY,
+  type MockPlan,
   type MockRole,
   OWNER,
   WORKSPACES,
@@ -245,6 +247,7 @@ const MODULE_OF_LINK: Record<string, string | null> = {
   'Scheduled emails': 'Reports',
   Team: 'Setup',
   Roles: 'Setup',
+  'Plan and billing': 'Setup',
   'Approval levels': 'Setup',
   'Custom fields': 'Setup',
   'POS registers': 'Setup',
@@ -355,6 +358,18 @@ export async function actAs(page: Page, role: MockRole): Promise<void> {
       localStorage.setItem(key, value);
     },
     [MOCK_ROLE_KEY, JSON.stringify(role)] as const,
+  );
+}
+
+// Step 24c: the workspace's plan for this test (fixtures.ts → MOCK_PLAN_KEY), left before the app
+// starts like a role. Without it every workspace is in its trial with 12 days left (no banner,
+// nothing locked), as the tests of the earlier steps expect
+export async function withPlan(page: Page, plan: MockPlan): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [MOCK_PLAN_KEY, JSON.stringify(plan)] as const,
   );
 }
 

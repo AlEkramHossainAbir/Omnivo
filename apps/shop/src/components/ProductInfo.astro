@@ -5,6 +5,7 @@ import {
   Call02Icon,
   CheckmarkBadge01Icon,
   ShoppingBag01Icon,
+  Tick02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicShop, ShopProduct } from '@omnivo/contracts';
@@ -32,10 +33,10 @@ const phoneHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
 // The two buttons share their look; only the fill and the icon differ. Below lg they share the
 // card's width (two columns), from lg they are Figma's 195px
 const button =
-  'flex h-11 items-center justify-center rounded-sm pr-4 pl-2.5 font-semibold transition-colors duration-150 disabled:bg-canvas disabled:text-muted lg:w-[195px]';
+  'flex h-11 items-center justify-center rounded-lg pr-4 pl-2.5 font-semibold transition-[background-color,color,box-shadow,scale] duration-150 ease-shop enabled:hover:shadow-lift enabled:active:scale-[0.97] disabled:bg-canvas disabled:text-muted lg:w-[195px]';
 ---
 
-<div class="rounded-2xl bg-card-glass px-5 pt-6 pb-7 md:px-9 md:pt-8 md:pb-9">
+<div class="rounded-2xl bg-card-glass px-5 pt-6 pb-7 shadow-card md:px-9 md:pt-8 md:pb-9">
   {saleUntil && (
     <div class="mb-6">
       <SaleCountdown until={saleUntil} timeZone={shop.timeZone} locale={locale} />
@@ -91,10 +92,28 @@ const button =
       type="button"
       data-add-to-cart={product.id}
       disabled={!product.inStock}
-      class:list={[button, 'gap-1 bg-cream text-brand enabled:hover:bg-accent']}
+      class:list={[
+        button,
+        'group/add gap-1 bg-cream text-brand enabled:hover:bg-accent data-added:bg-brand data-added:text-accent',
+      ]}
     >
-      <HugeiconsIcon icon={Add01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
-      <span class="trim-text">{t('shop.card.addToCart')}</span>
+      {/* The layout's listener sets data-added for a moment after the click, as on a card */}
+      <HugeiconsIcon
+        icon={Add01Icon}
+        size={24}
+        strokeWidth={1.5}
+        className="group-data-added/add:hidden"
+        aria-hidden="true"
+      />
+      <HugeiconsIcon
+        icon={Tick02Icon}
+        size={24}
+        strokeWidth={1.5}
+        className="hidden group-data-added/add:block"
+        aria-hidden="true"
+      />
+      <span class="trim-text group-data-added/add:hidden">{t('shop.card.addToCart')}</span>
+      <span class="trim-text hidden group-data-added/add:inline">{t('shop.header.added')}</span>
     </button>
   </div>
 

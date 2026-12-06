@@ -18,6 +18,9 @@ export const mockShop = {
   },
   // Step 26h: the mock has written all four (pages.ts; tracking.spec.ts checks each is there)
   pages: [...SHOP_TEXT_PAGES],
+  // Step 29a: the mock's design. The server's SHOP_MOCK_DESIGN may pick another (data/source.ts),
+  // so the e2e tests can run one server per design
+  design: { id: 'classic' },
 } satisfies PublicShop;
 
 export const mockCategories = [

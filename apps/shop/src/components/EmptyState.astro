@@ -19,7 +19,7 @@ const { icon, title, text, action, level = 'h2' } = Astro.props;
 const Heading = level;
 ---
 
-<div class="flex flex-col items-center gap-4 rounded-2xl bg-card px-4 py-12 text-center md:p-12">
+<div class="flex flex-col items-center gap-4 rounded-2xl bg-card px-4 py-12 text-center shadow-card md:p-12">
   <span class="grid size-16 place-items-center rounded-full bg-cream">
     <HugeiconsIcon icon={icon} size={28} strokeWidth={1.5} aria-hidden="true" />
   </span>
@@ -28,7 +28,7 @@ const Heading = level;
   {action && (
     <a
       href={action.href}
-      class="mt-2 flex h-11 items-center rounded-sm bg-accent px-6 font-semibold transition-colors duration-150 hover:bg-brand hover:text-accent"
+      class="mt-2 flex h-11 items-center rounded-lg bg-accent px-6 font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
     >
       {action.label}
     </a>

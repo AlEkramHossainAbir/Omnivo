@@ -248,7 +248,7 @@ export default function CheckoutForm({
     // below is Figma's, measured between trimmed text boxes (trim-text, as on the product page):
     // the header is 65px tall, not the 78px a 30px line would make. Figma has 160px from the card
     // to the footer: the footer's own 80px top margin collapses into this 160px, it does not add
-    <div className="mx-auto mt-4 max-w-[848px] rounded-2xl bg-card-glass p-1 md:mt-9 md:mb-40">
+    <div className="mx-auto mt-4 max-w-[848px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
       <div className="rounded-t-xl bg-cream p-6 text-center">
         <h1 className="trim-text text-sf-title font-semibold">{words.heading}</h1>
       </div>
@@ -417,7 +417,7 @@ export default function CheckoutForm({
             <button
               type="submit"
               disabled={!canOrder}
-              className="h-16 w-full rounded-sm bg-accent text-[18px] font-semibold transition-colors duration-150 not-disabled:hover:bg-brand not-disabled:hover:text-accent disabled:bg-canvas disabled:text-muted"
+              className="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] not-disabled:hover:bg-brand not-disabled:hover:text-accent disabled:bg-canvas disabled:text-muted"
             >
               {leaving === 'pay' ? words.openingPayment : busy ? words.placing : words.confirm}
             </button>
@@ -519,7 +519,7 @@ function QuoteFailed({ words, onRetry }: { words: CheckoutWords; onRetry: () => 
       <button
         type="button"
         onClick={onRetry}
-        className="h-11 rounded-sm bg-cream px-6 font-semibold transition-colors duration-150 hover:bg-accent"
+        className="h-11 rounded-lg bg-cream px-6 font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
       >
         {words.retry}
       </button>
@@ -530,7 +530,7 @@ function QuoteFailed({ words, onRetry }: { words: CheckoutWords; onRetry: () => 
 // CLAUDE.md → Storefront → Empty state, at the checkout card's width
 function EmptyCheckout({ words }: { words: CheckoutWords }) {
   return (
-    <div className="mx-auto mt-4 flex max-w-[848px] flex-col items-center gap-4 rounded-2xl bg-card p-12 text-center md:mt-9">
+    <div className="mx-auto mt-4 flex max-w-[848px] flex-col items-center gap-4 rounded-2xl bg-card p-12 text-center shadow-card md:mt-9">
       <span className="grid size-16 place-items-center rounded-full bg-cream">
         <HugeiconsIcon icon={ShoppingCart01Icon} size={28} strokeWidth={1.5} aria-hidden="true" />
       </span>
@@ -538,7 +538,7 @@ function EmptyCheckout({ words }: { words: CheckoutWords }) {
       <p className="max-w-80 text-muted">{words.emptyText}</p>
       <a
         href="/"
-        className="mt-2 flex h-11 items-center rounded-sm bg-accent px-6 font-semibold transition-colors duration-150 hover:bg-brand hover:text-accent"
+        className="mt-2 flex h-11 items-center rounded-lg bg-accent px-6 font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
       >
         {words.continueShopping}
       </a>

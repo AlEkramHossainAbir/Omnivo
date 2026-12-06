@@ -12,10 +12,21 @@ const ON = {
   DELETE: http.delete,
 } satisfies Record<HttpMethod, typeof http.get>;
 
+// Step 24c: a check that runs before every route's own handler, like the API's global guards. The
+// plan's guard (subscription-data.ts → planRefusal) is set by handlers.ts, which knows the workspace
+// signed in; this file stays free of the mock's data. null = the route's handler answers
+type RouteGate = (route: RouteDef) => Response | null;
+let gate: RouteGate = () => null;
+
+export function setRouteGate(next: RouteGate): void {
+  gate = next;
+}
+
 // চুক্তির method আর path থেকেই MSW-এর handler — URL হাতে লেখা হয় না, তাই চুক্তির path বদলালে
 // mock-ও সাথে সাথে বদলায়। MSW-ও Nest-এর মতো ":id" লেখে, রূপান্তর লাগে না
 export function mock(route: RouteDef, resolver: HttpResponseResolver): HttpHandler {
-  return ON[route.method](`${API_URL}${route.path}`, resolver);
+  // Read when the request comes, not when the handler is made: the gate is set after the handlers
+  return ON[route.method](`${API_URL}${route.path}`, (info) => gate(route) ?? resolver(info));
 }
 
 // data-র টাইপ চুক্তির response থেকে (ভুল ফিল্ড = compile error), আর runtime-এ schema দিয়ে

@@ -6,8 +6,9 @@ import { expect, expectNoSideScroll, listItem, test, toastShown } from './helper
 // draft differs from release 2 in two products: Growth's new prices and Payroll, a new module
 // (plan-data.ts).
 
+// Step 24d.6: the Plans page by its address, since `/` opens Workspaces for a super admin (D29)
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plans');
   await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
 });
 

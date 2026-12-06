@@ -911,6 +911,73 @@ export const ERROR_CODES = [
   'staff_self',
   'staff_last_super_admin',
   'staff_not_found',
+  // Step 24 (gating.ts). The plan has no such flag on (403, params.feature); a limit is used up
+  // (403, params.limit and params.key); the workspace's plan and its grace ended (423)
+  'plan_feature_missing',
+  'plan_limit_reached',
+  'workspace_read_only',
+  // Step 24a.3: the shop's checkout, while the workspace is read only or its plan has no online
+  // shop (422; the shop's own routes know only their few statuses). Browsing still works
+  'shop_not_taking_orders',
+  // Step 24b: paying for the plan. The server has no BILLING_STORE_* (503); the plan, an add-on or
+  // its price for that interval is not in the newest release, or is "contact sales" (422); an
+  // add-on on a ৳0 plan, which never ends, so its add-on would have no end either (422)
+  'billing_payments_off',
+  'billing_plan_unavailable',
+  'billing_addons_free_plan',
+  // The same add-on twice in the list (a field error)
+  'billing_addon_twice',
+  // A paid period already waits to start (409, B3); the choice is what the workspace has (409);
+  // the total changed since the quote (409): the page asks for a new quote and shows it
+  'billing_period_ahead',
+  'billing_nothing_to_buy',
+  'billing_quote_changed',
+  // The platform's coupons (BILLING_COUPON_PROBLEMS): the code's shape, no such code (or archived),
+  // before its first day or after its last, every use taken, not for this plan, the workspace had
+  // its first payment or its months already, an add-on top-up
+  'billing_coupon_format',
+  'billing_coupon_unknown',
+  'billing_coupon_not_active',
+  'billing_coupon_used_up',
+  'billing_coupon_not_for_plan',
+  'billing_coupon_used_before',
+  'billing_coupon_not_for_addons',
+  // Step 24d: the Admin console (console.ts). More days: not 1 to 30, a reason too short to say
+  // anything; not a trial, not in its grace, or a paid period waits to start when the days end
+  // (409)
+  'console_extend_days',
+  'console_reason_short',
+  'console_not_in_trial',
+  'console_not_in_grace',
+  'console_period_waiting',
+  // A bank transfer: a price that is not taka above 0; a "Talk to us" plan without the agreed
+  // price, or a price typed for a plan that has its own (422); the day the money came is after
+  // today or more than 90 days ago (422, params.days); a total of ৳0, which needs no transfer
+  'console_custom_price_format',
+  'console_custom_price_required',
+  'console_custom_price_not_allowed',
+  'console_received_on_range',
+  'console_bank_transfer_zero',
+  // A "to" day before the "from" day of a filter
+  'console_dates_order',
+  // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
+  // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
+  // a number of uses that is not 1 to 1,000,000
+  'plan_coupon_percent',
+  'plan_coupon_amount',
+  'plan_coupon_months',
+  'plan_coupon_plan_twice',
+  'plan_coupon_dates',
+  'plan_coupon_max_uses',
+  // Another coupon has the code (409); a payment named it, so what it takes off can't change
+  // (409); it is archived, or it is not (409); a plan code no release has (422)
+  'plan_coupon_code_taken',
+  'plan_coupon_locked',
+  'plan_coupon_archived',
+  'plan_coupon_not_archived',
+  'plan_coupon_plan_unknown',
+  // A form body on a route that takes JSON, or the other way round (415, http.ts bodyType)
+  'unsupported_media_type',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

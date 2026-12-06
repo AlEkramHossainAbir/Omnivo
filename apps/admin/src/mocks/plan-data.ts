@@ -173,6 +173,20 @@ function liveRelease(): MockRelease | undefined {
   );
 }
 
+// Step 24d.6: the release on the website, for the console's bank-transfer quote (console-data.ts):
+// its number and products, or null before the first publish. The API prices from the newest
+// release too (billing-quote.ts → newestRelease)
+export function newestRelease(): { number: number; snapshot: PlanSnapshot } | null {
+  const release = liveRelease();
+  return release === undefined ? null : { number: release.number, snapshot: release.snapshot };
+}
+
+// Step 24d.6: a plan code the team ever made, archived ones too: the coupon service's checkPlans
+// asks plan_products the same, so a coupon for an old plan's renewals is fine
+export function isPlanCode(code: string): boolean {
+  return products.some((product) => product.type === 'plan' && product.code === code);
+}
+
 function summaryOf(release: MockRelease): PlanReleaseSummary {
   return {
     id: release.id,

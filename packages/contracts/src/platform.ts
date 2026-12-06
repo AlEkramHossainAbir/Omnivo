@@ -28,6 +28,18 @@ export const STAFF_PERMISSIONS = [
   'platform.staff.manage',
   // Step 23b: read platform_audit_logs, who on the team did what and when
   'platform.audit.read',
+  // Step 24d: the workspaces' list and one workspace's page: its name, its owners, its plan and
+  // how much of each limit it uses. Never what is inside it (its books, customers or stock)
+  'platform.workspaces.read',
+  // Step 24d: give a workspace more trial days, or more grace days (1 to 30, with a reason)
+  'platform.workspaces.extend',
+  // Step 24d: every workspace's payments for its plan, with the gateway's own facts
+  'platform.payments.read',
+  // Step 24d: type in a bank transfer that arrived, and add a note to a payment
+  'platform.payments.record',
+  // Step 24d: the platform's coupons; reading them, and making, changing and archiving them
+  'platform.coupons.read',
+  'platform.coupons.manage',
 ] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 
@@ -40,11 +52,40 @@ export const STAFF_ROLE_PERMISSIONS = {
     'platform.plans.publish',
     'platform.staff.manage',
     'platform.audit.read',
+    'platform.workspaces.read',
+    'platform.workspaces.extend',
+    'platform.payments.read',
+    'platform.payments.record',
+    'platform.coupons.read',
+    'platform.coupons.manage',
   ],
-  catalog_manager: ['platform.plans.read', 'platform.plans.manage', 'platform.plans.publish'],
-  support: ['platform.plans.read'],
-  // The audit log says who changed a price and when: what Finance asks first about a payment
-  finance: ['platform.plans.read', 'platform.audit.read'],
+  // Step 24d (D2): the coupons are the catalog's prices, so whoever sets prices makes them
+  catalog_manager: [
+    'platform.plans.read',
+    'platform.plans.manage',
+    'platform.plans.publish',
+    'platform.coupons.read',
+    'platform.coupons.manage',
+  ],
+  // Support answers the owners: "my trial ended", "I paid and nothing changed". So it reads the
+  // workspaces and the payments, and gives days. It never types in money
+  support: [
+    'platform.plans.read',
+    'platform.workspaces.read',
+    'platform.workspaces.extend',
+    'platform.payments.read',
+  ],
+  // The audit log says who changed a price and when: what Finance asks first about a payment.
+  // Finance is the only role besides a super admin that types in money (a bank transfer)
+  finance: [
+    'platform.plans.read',
+    'platform.audit.read',
+    'platform.workspaces.read',
+    'platform.workspaces.extend',
+    'platform.payments.read',
+    'platform.payments.record',
+    'platform.coupons.read',
+  ],
 } as const satisfies Record<StaffRole, readonly StaffPermission[]>;
 
 export function staffRoleCan(role: StaffRole, permission: StaffPermission): boolean {
@@ -85,14 +126,29 @@ export const PLATFORM_AUDIT_ACTIONS = [
   'staff.added',
   'staff.role_changed',
   'staff.removed',
+  // Step 24d. More trial or grace days for a workspace (the days and the reason in the changes)
+  'workspace.trial_extended',
+  'workspace.grace_extended',
+  // A bank transfer typed in by Finance, and a note added to any payment
+  'subscription_payment.recorded',
+  'subscription_payment.noted',
+  // The platform's coupons
+  'plan_coupon.created',
+  'plan_coupon.updated',
+  'plan_coupon.archived',
+  'plan_coupon.restored',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
 
-// 'staff': the entity id is the person's user id (platform_staff has no id of its own)
+// 'staff': the entity id is the person's user id (platform_staff has no id of its own).
+// 'workspace' (24d): the entity id is the tenant's id
 export const PLATFORM_AUDIT_ENTITY_TYPES = [
   'plan',
   'plan_release',
   'plan_preview',
   'staff',
+  'workspace',
+  'subscription_payment',
+  'plan_coupon',
 ] as const;
 export type PlatformAuditEntityType = (typeof PLATFORM_AUDIT_ENTITY_TYPES)[number];

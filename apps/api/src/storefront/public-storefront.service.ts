@@ -7,6 +7,7 @@ import {
   SHOP_GALLERY_MAX,
   SHOP_TEXT_PAGES,
   shopDeliveryZoneSchema,
+  shopDesignIdOf,
   type PublicListingParams,
   type PublicShop,
   type ShopCartQuote,
@@ -119,6 +120,9 @@ export class PublicStorefrontService {
         },
         // In the footer's order (SHOP_TEXT_PAGES), not the table's: rows come back in any order
         pages: SHOP_TEXT_PAGES.filter((slug) => slugs.has(slug)),
+        // Step 29a: an id this code does not know (written by a newer version, then rolled back) is
+        // Classic here, so it never reaches the shop. The shop's own parse is the second net
+        design: { id: shopDesignIdOf(settings.design) },
       };
     });
   }

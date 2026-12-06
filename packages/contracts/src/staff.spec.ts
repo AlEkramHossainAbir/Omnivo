@@ -107,6 +107,10 @@ describe('staff routes', () => {
       routes.staffMe,
       routes.staffTeam,
       routes.platformAudit,
+      // Step 24d: the console's workspaces, payments and coupons
+      routes.consoleWorkspaces,
+      routes.consolePayments,
+      routes.consoleCoupons,
     ];
     for (const group of staffGroups) {
       for (const route of Object.values(group)) expect(route.auth).toBe('staff');

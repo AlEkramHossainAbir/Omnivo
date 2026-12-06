@@ -34,7 +34,7 @@ const page = Astro.locals.shopMissing ? null : await load();
     categories={page.categories}
   >
     {/* The checkout card's distance from the header and to the footer */}
-    <div class="mt-4 md:mt-9 md:mb-40">
+    <div class="mt-4 md:mt-9">
       <EmptyState
         icon={FileNotFoundIcon}
         level="h1"

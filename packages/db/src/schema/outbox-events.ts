@@ -42,6 +42,15 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 28a: a shop order's parcel waits to be booked with a courier's API (Packed, "Book
   // courier" or "Book again"). The worker calls the courier, on its own queue (decision 4)
   'storefront.shipment_requested',
+  // Step 24b: a workspace's payment for its plan was paid and has its receipt number. The worker
+  // draws the receipt's PDF and keeps it in storage
+  'billing.payment_paid',
+  // Step 24b: the receipt's PDF is stored; the worker emails it to the payer and the owners, on the
+  // email queue
+  'billing.receipt_email',
+  // Step 24d (D10): a reminder that the days or the grace end soon. Its row in
+  // subscription_reminders says it was queued; the worker emails the people who manage the plan
+  'billing.reminder_email',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 
 import { auditSearch } from './lib/audit';
+import { paymentsSearch, workspacesSearch } from './lib/console';
 import { landingFor, type LinkTo } from './lib/nav';
 import { restoreSession } from './lib/session';
 import { sessionStore } from './lib/session-store';
@@ -116,6 +117,45 @@ const auditRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/audit'), 'AuditPage'),
 });
 
+// Step 24d.5: the workspaces, their payments and the platform's coupons (D11). Each page needs its
+// own read permission, like Team: a role without it goes to its first page
+const workspacesRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/workspaces',
+  validateSearch: workspacesSearch,
+  beforeLoad: needs('platform.workspaces.read'),
+  component: lazyRouteComponent(() => import('./routes/workspaces'), 'WorkspacesPage'),
+});
+
+const workspaceRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/workspaces/$tenantId',
+  beforeLoad: needs('platform.workspaces.read'),
+  component: lazyRouteComponent(() => import('./routes/workspace'), 'WorkspacePage'),
+});
+
+const paymentsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/payments',
+  validateSearch: paymentsSearch,
+  beforeLoad: needs('platform.payments.read'),
+  component: lazyRouteComponent(() => import('./routes/payments'), 'PaymentsPage'),
+});
+
+const paymentRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/payments/$paymentId',
+  beforeLoad: needs('platform.payments.read'),
+  component: lazyRouteComponent(() => import('./routes/payment'), 'PaymentPage'),
+});
+
+const couponsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/coupons',
+  beforeLoad: needs('platform.coupons.read'),
+  component: lazyRouteComponent(() => import('./routes/coupons'), 'CouponsPage'),
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/account',
@@ -126,6 +166,11 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   consoleRoute.addChildren([
     indexRoute,
+    workspacesRoute,
+    workspaceRoute,
+    paymentsRoute,
+    paymentRoute,
+    couponsRoute,
     plansRoute,
     newPlanRoute,
     planRoute,

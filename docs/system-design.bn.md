@@ -906,6 +906,8 @@ local (Docker Compose)  →  preview (প্রতি PR-এ, ঐচ্ছিক
 - **Dunning:** পেমেন্ট ব্যর্থ হলে রিমাইন্ডার (ইমেইল, SMS)। ৭ দিন grace period, তারপর read-only মোড, **কখনো সাথে সাথে ডেটা মুছবেন না।**
 - বিলিং ইভেন্ট (subscription changed, payment failed) webhook দিয়ে আসবে, idempotent handler দিয়ে প্রসেস হবে।
 
+ধাপ ২৪a-তে যা বানানো হয়েছে আর পরিকল্পনা থেকে যা বদলেছে: [১৩.৪](#১৩৪-subscription-gating-আর-read-only-ধাপ-২৪)।
+
 ### ১৩.৩ Product Catalog: Admin Panel থেকে Website নিয়ন্ত্রণ
 
 কাস্টমার (নতুন ব্যবসা) Omnivo-র **ওয়েবসাইট** থেকে প্ল্যান, মডিউল বা অ্যাড-অন কিনবে। ওয়েবসাইটে কোন প্রোডাক্ট দেখাবে, কোনটা লুকানো থাকবে, দাম কত, কোন ক্রমে দেখাবে, "Most Popular" ব্যাজ কোনটায় থাকবে, এসব ঠিক হবে **Omnivo Admin Panel** থেকে। কোড বা ওয়েবসাইট আবার ডিপ্লয় না করেই।
@@ -1121,6 +1123,189 @@ console দুই stack-এ। উপরের পরিকল্পনা থ�
   পথ থাকা পর্যন্ত নিরাপদ); প্রিভিউ বাধ্যতামূলক বা দ্বিতীয় জনের অনুমোদন (four-eyes) এখনো নেই।
 
 Guide: [step-23c-website-and-deploy.en.md](step-23c-website-and-deploy.en.md)।
+
+### ১৩.৪ Subscription, gating আর read only (ধাপ ২৪)
+
+**যা বানানো হয়েছে (ধাপ ২৪a, ২০২৬-১২-০১):** ১৩.২-এর entitlements সার্ভিস, ট্রায়াল আর read only, DB আর API-তে।
+পেমেন্ট ২৪b-তে (নিচে), app-এর স্ক্রিন ২৪c-তে, console-এর Workspaces পেজ আর রিমাইন্ডার ২৪d-তে। উপরের পরিকল্পনা থেকে যা
+বদলেছে বা যোগ হয়েছে:
+
+- **পেমেন্টের ধরন:** আগে থেকে দাম দেওয়া মাস বা বছর; কার্ড রাখা বা নিজে থেকে টাকা কাটা নেই (বাংলাদেশের gateway খুব
+  কম কার্ড রাখে, আর SSLCommerz-এর পেজেই bKash, Nagad, কার্ড আছে)। Stripe, সরাসরি bKash/Nagad আর usage metering
+  পরে। Omnivo-র BIN নেই, তাই রসিদে VAT থাকবে না।
+- **`tenant_subscriptions`:** workspace প্রতি একটা রো (PK `tenant_id`), RLS সহ। `period_kind` `trial | paid | free`,
+  plan-এর product আর দাম, release নম্বর, plan-এর কোড আর নাম (ইংরেজি + বাংলা) কপি, আর `entitlements`: কেনার সময় plan
+  যা দিয়েছিল তার কপি, release-এর pointer নয়, তাই নতুন release কখনো পয়সা দেওয়া workspace-এর ফিচার কাড়ে না। ট্রায়ালের
+  রোতে `[]` থাকে, API `TRIAL_ENTITLEMENTS` (সব) পড়ে। `access_ends_at` আর `grace_ends_at` দুই তারিখ।
+- **কে লেখে:** `omnivo_app` শুধু `SELECT` পায়; লেখে শুধু `omnivo_platform` (`PlatformDb` দিয়ে, নির্দিষ্ট কলামে
+  `UPDATE`, `INSERT`/`DELETE` নেই), তাই workspace-এর নিজের কোডের কোনো bug তাকে বড় plan দিতে পারে না। একটা trigger
+  দেখে যে plan-এর product সত্যিই `plan` টাইপের আর কোড মেলে।
+- **ট্রায়াল:** `tenants`-এ `AFTER INSERT` trigger (`tenants_start_trial`, SECURITY DEFINER) প্রতিটা নতুন workspace-এর
+  জন্য ১৪ দিনের ট্রায়াল আর +৭ দিন grace বানায়, যে কোডই workspace বানাক (deploy-এর সময়ের পুরনো API, seed, টেস্ট)।
+  তাই API কখনো রো-হীন workspace দেখে না। sign-up `tenants`-এর আগে `app.chosen_plan_code` সেট করে; ওয়েবসাইটের
+  `?plan=` শুধু Plan and billing-এ কোনটা আগে দেখাবে সেটা, ভুল কোড হলে খালি। migration আগের সব workspace-কে ৩০ দিনের
+  ট্রায়াল দেয় (+৭ grace)।
+- **অবস্থা তারিখ থেকে:** trialing, active, grace, read only কলামে রাখা হয় না; প্রতিবার `subscriptionStatus()` তারিখ
+  থেকে হিসাব করে, তাই দেরিতে চলা worker কখনো workspace বেশি খোলা বা আগে বন্ধ রাখে না। ট্রায়াল শেষে ঘণ্টায় একবারের job
+  (`subscriptions.free-plan-sweep`) workspace-কে সবশেষ release-এর প্রথম ৳০ plan-এ সরায়; এমন plan না থাকলে grace,
+  তারপর read only।
+- **Gating contracts-এ, permission-এর মতো:** `packages/contracts/src/gating.ts`-এ `PLAN_GATED_ROUTES` (flag প্রতি
+  route-এর তালিকা) আর `READ_ONLY_ALLOWED_ROUTES`, route object দিয়ে (নাম বদলালে type error)। global
+  `EntitlementGuard` (`PermissionGuard`-এর পরে) এগুলো পড়ে। flag শুধু নতুন কাজ শুরুর route বন্ধ করে (নতুন supplier,
+  PO, register, listing, schedule); পড়া আর চলতি কাজ শেষ করা (মাল নেওয়া, বিল দেওয়া, shift বন্ধ, শপের অর্ডার এগোনো,
+  অপেক্ষার approval) খোলা, যাতে plan ছোট হলেও টাকা বা মাল আধাপথে আটকে না থাকে। POS-এর sale, shift আর return
+  (`/sync/push`) কখনো আটকায় না: টাকা ড্রয়ারে আছে। Approvals flag না থাকলে submit কোনো level ছাড়াই approve। OpenAPI-তে
+  `x-plan-feature` আর `x-runs-when-read-only`।
+- **Limit lock দিয়ে:** users (member + খোলা invitation), branch আর register (archive না হওয়া), এই মাসে post হওয়া
+  invoice (workspace-এর time zone-এ) রো বানানোর transaction-এর ভেতরে `pg_advisory_xact_lock` (workspace + key) নিয়ে
+  গোনা, তাই একসাথে দুটো request limit পার হতে পারে না। শপের Delivered-এর invoice কখনো আটকায় না। plan-এ যে limit নেই
+  সেটা ০, আনলিমিটেড নয়; `null` = সীমা নেই। ছোট plan-এ limit-এর বেশি থাকলে কিছু archive বা মোছে না, শুধু নতুন রো আটকায়।
+- **Read only:** GET সবসময় চলে; write-এর মধ্যে শুধু workspace বদলানো, নিজের ভাষা/theme, bell, export আর PDF (ডেটা
+  workspace-এরই), মানুষ, invitation বা device সরানো, আর sync push (POS-এর command নেয়, বাকিগুলো ঘরে না রেখে ফেরায়)।
+  বাকি সব `423 workspace_read_only`। শপ নতুন অর্ডার নেয় না (`422 shop_not_taking_orders`), কিন্তু কুরিয়ারের খবর,
+  পেমেন্টের IPN আর COD চলে; scheduled report-এর পালা বাদ যায় (schedule থাকে)। কিছুই মোছে না।
+- **পড়ার দুই পথ:** guard, sync আর শপ Redis-এ রাখা কপি পড়ে (`EntitlementService`, `t:<tenant>:plan`, ৫ মিনিট), রো
+  বদলানো কোড কপি মোছে। limit, approvals আর worker নিজের transaction-এ পড়ে (`readWorkspacePlan()`)।
+- **Route আর permission:** `GET /billing/plan` (যেকোনো member, `serverTime` সহ) আর `GET /billing/usage`
+  (`core.billing.manage`, Owner-এর কাছে)। নতুন error: `plan_feature_missing` 403, `plan_limit_reached` 403,
+  `workspace_read_only` 423। Migration 0094–0095।
+- **খোলা প্রশ্ন:** ধাপ ২১c-এর একটা bug (`GET /report-schedules` 500 দেয় যখন কোনো schedule-এর branch filter uuid নয়);
+  flag বন্ধ থাকলে draft-এর approval card এখনো level দেখায় (২৪c); POS-এ flag বন্ধ থাকলে device-কে shift শুরু থেকে
+  থামানো ২৪c-তে; টিম ৳০ plan publish না করলে ট্রায়াল শেষে grace তারপর read only।
+
+Guide: [step-24a-entitlements.en.md](step-24a-entitlements.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৪b, ২০২৬-১২-০২):** পেমেন্ট, DB আর API-তে (স্ক্রিন ২৪c-তে, নিচে)। উপরের ২৪a-র সাথে যা যোগ হয়েছে:
+
+- **Omnivo-র নিজের store:** workspace-এর plan-এর টাকা Omnivo-র নিজের SSLCommerz store-এ যায়, কোনো শপের store-এ নয়।
+  `BILLING_STORE_ID`, `BILLING_STORE_PASSWORD`, `BILLING_STORE_MODE` (`sandbox | live`) API আর worker দুটোতেই, তিনটাই
+  বা একটাও না (দুটো থাকলে দুটো process-ই চালু হওয়ার সময় থামে, নাম বলে)। না থাকলে pay route-গুলো `503
+  billing_payments_off`, বাকি সব চলে। development-এ fake gateway, তাই যেকোনো id চলে।
+- **Route:** `POST /billing/quote` (দাম, credit, কুপন, কোন ধরনের বদল), `POST /billing/checkout` (quote-এর `total` পাঠায়;
+  নতুন হিসাবে আলাদা হলে `409 billing_quote_changed`), `GET /billing/payments`, `GET /billing/payments/:paymentId`, `POST
+  …/check` (started থাকা try নিয়ে gateway-কে আবার জিজ্ঞেস)। সবই `core.billing.manage`, আর সবই
+  `READ_ONLY_ALLOWED_ROUTES`-এ, যাতে read only workspace টাকা দিয়ে খুলতে পারে। gateway-এর return আর notice পাবলিক
+  form route (`/public/v1/billing/sslcommerz/return`, `/notice`, `bodyType: 'form'`; JSON route-এ form বা উল্টোটা
+  `415 unsupported_media_type`); return app-এর `/billing?payment=<id>`-এ 303 দেয়।
+- **ব্রাউজারকে বিশ্বাস নয়:** settle (`billing-settle.ts`) gateway-কে জিজ্ঞেস করে (`val_id`, না হলে `tran_id`), status,
+  amount, currency মেলায়, payment রো `FOR UPDATE` lock করে, আর একই tenant transaction-এ subscription-এ লাগায়।
+  platform-এর রো লেখার সময়টুকু `asPlatform()` দিয়ে `omnivo_platform`, তারপর `asApp()`। return আর notice দুটোই এলে বা
+  একটাই বারবার এলেও একবারই লাগে। member-এর পেমেন্ট workspace-এর নিজের `audit()`-এ (`subscription_payment.started`,
+  `.paid`), `platformAudit()`-এ নয়।
+- **বদলের নিয়ম** (`packages/contracts/src/billing-payments.ts`-এ pure function, first load ছোট রাখতে `billing.ts`-এ
+  নয়): মাসিক হিসাবে দামি plan, বা একই plan মাস থেকে বছর = বড়, সাথে সাথে শুরু, পুরনো plan-এর বাকি দিনের দাম ছাড়
+  (credit); ছোট plan বা কম add-on পয়সা দেওয়া দিন শেষে। একটার বেশি period সামনে অপেক্ষা করতে পারে না (`409
+  billing_period_ahead`)। অপেক্ষার period paid হলেই শেষের তারিখ (access, grace) সাথে সাথে সরে, plan আর entitlements
+  বদলায় তার শুরুতে। ট্রায়ালে টাকা দিলে ট্রায়ালের দিন থাকে, plan শুরু ট্রায়াল শেষে। Add-on plan-এর সাথেই শেষ; মাঝপথে
+  বাড়ালে বাকি দিনের ভাগ। credit বাদে ৳০.০১–৳৯.৯৯ থাকলে ৳১০ (SSLCommerz-এর সর্বনিম্ন); ৳০ হলে gateway ছাড়াই paid।
+  ৳০ plan-এ add-on হয় না (`billing_addons_free_plan`)।
+- **টেবিল (migration 0096–0097):** `subscription_payments` (RLS, `omnivo_app` শুধু `SELECT`, লেখে `omnivo_platform`;
+  যা কেনে তার লাইন আর entitlements-এর কপি `lines`-এ, তাই লাগানোর সময় release পড়তে হয় না; trigger: কখনো মোছে না,
+  status শুধু সামনে যায়, paid চূড়ান্ত, লাগানোর পরে দিন স্থির), `tenant_subscription_items` (add-on, RLS),
+  `plan_coupons` (শুধু platform; আলাদা redemption টেবিল নেই, use গোনা হয় paid-এর সময় কুপনের lock নিয়ে, তাই শেষ
+  use-টা দুজন একসাথে নিলে দুজনেই রাখে), `subscription_receipt_counters` (fiscal year প্রতি, শুধু +১)।
+  `tenant_subscriptions`-এ `interval`, `plan_rank` (কেনার সময়ের মাসিক দাম, পরের release-এর নয়) আর
+  `next_payment_id` (অপেক্ষার period)।
+- **Sweep:** `subscriptions.billing-sweep` প্রতি ৫ মিনিটে, `omnivo_platform` হিসেবে সব workspace জুড়ে: সময় হওয়া
+  অপেক্ষার period শুরু করে, আর ৩০ মিনিটের বেশি started থাকা try নিয়ে gateway-কে জিজ্ঞেস করে, না পেলে expired।
+  period শুরু করা প্রতিটা কোড (quote, checkout, settle, sweep) commit-এর পরে cache-এর plan মোছে।
+- **রসিদ:** paid হলে fiscal year প্রতি ফাঁক ছাড়া নম্বর (`OMN-2026-27-00001`)। outbox `billing.payment_paid`-এ worker
+  একবার PDF আঁকে (ধাপ ১৬-এর `DocumentModel` আর layout, যে টাকা দিয়েছে তার ভাষায়, Asia/Dhaka-র তারিখ, VAT ছাড়া), MinIO-তে
+  রাখে, তারপর `billing.receipt_email` payer আর প্রতিটা owner-কে তাদের ভাষায় একই PDF সহ ইমেইল পাঠায়। payment-এর
+  `receipt.download` signed link; আলাদা PDF route নেই।
+- **খোলা প্রশ্ন:** আসল SSLCommerz sandbox-এ একটাও পেমেন্ট হয়নি (সব fake gateway-এ);
+  `apps/api/src/billing/receipt-seller.ts`-এর `OMNIVO_SELLER` (Omnivo-র নাম, ঠিকানা, ফোন) এখনো placeholder, প্রথম live পেমেন্টের আগে ভরতে
+  হবে; রসিদের PDF এক ভাষায় (payer-এর), প্রত্যেক পাঠকের ভাষায় চাইলে ভাষা প্রতি একটা PDF; period শেষ হওয়ার পরে paid
+  হওয়া পেমেন্ট (কোথাও বসে না) রসিদ পায় কিন্তু তারিখ বদলায় না, API error log করে, Finance ২৪d-তে ঠিক করবে; refund
+  ২৪b-তে নেই।
+
+Guide: [step-24b-payments.en.md](step-24b-payments.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৪c, ২০২৬-১২-০৩):** app-এর স্ক্রিন। Migration নেই, `.env`-এ নতুন নাম নেই। ২৪b-র সাথে যা যোগ
+হয়েছে:
+
+- **API-র একমাত্র বদল:** `GET /billing/plan` এখন `interval` আর `nextPeriod` (`{ plan, interval, startsAt } | null`,
+  ২৪b-র `next_payment_id` থেকে) দেয়, যাতে আগে টাকা দেওয়া workspace "এখনই টাকা দিন" না দেখে। cache-এর copy-তে দুটো
+  field বাধ্যতামূলক: deploy-এর আগের Redis key parse-এ ব্যর্থ হয়ে DB থেকে আবার পড়া হয়। পুরনো app নতুন field উপেক্ষা
+  করে।
+- **First load-এর জন্য zod ছাড়া নিয়ম:** `subscriptionStatus()`, `hasFeature()`, `limitOf()`, `withinLimit()` আর নতুন
+  `planNotice()` (banner কখন, কোন রঙে) `packages/contracts/src/billing-status.ts`-এ; `billing.ts` সেগুলো import করে,
+  index দুটোই export করে।
+- **App:** shell একবার plan পড়ে (`lib/plan.ts`, ৫ মিনিট stale, API-র cache-এর মতো) আর banner ও মেনুর তালা সেখান
+  থেকে দেয়। স্ক্রিন কখনো উত্তরের `status` পড়ে না, সবসময় সার্ভারের ঘড়ি দিয়ে আবার হিসাব (`lib/plan-rules.ts`, pure)।
+  app শুধু আগেভাগে বলে API কী ফেরাবে; আসল পাহারা API (403/423)। plan-এর কিছু জানা না থাকলে কিছুই বন্ধ নয়।
+- **Device-এর কপিতে plan:** `packages/sync/src/plan.ts` (`keepPlan`, `keptPlan`, `planNow`), নিজের sealed টেবিল
+  `plan` (Dexie version 9, upgrade বা `SYNC_PROTOCOL` বদল ছাড়া), সার্ভারের সময় আর পাওয়ার সময় সহ। দুই tab একসাথে লিখলে
+  পরের `serverTime` জেতে। `planNow` = device-এর ঘড়ি + সার্ভারের সাথে ফারাক, কখনো `serverTime`-এর আগে নয়, তাই ঘড়ি
+  পিছিয়ে দিলে read only উঠে যায় না। POS শুধু কপি পড়ে (`lib/device-plan.ts`), যাতে TanStack Query তার chunk-এ না আসে।
+  offline-এ device-mode ফর্ম, রাখা plan read only হলে, save দেয় না (push 423 পেত); POS-এর বিক্রি কখনো থামে না।
+- **Gateway-এর বদলে test পেজ:** fake gateway-এর checkout `url` app-এর `/billing/test-payment`, একটা আসল form যা
+  SSLCommerz-এর পেজের মতোই API-র return path-এ POST করে, তাই settle একই কোড চালায়। পেজটা সব build-এ থাকে:
+  production-এ API SSLCommerz-কে জিজ্ঞেস করে, fake `val_id` কিছুই দেয় না।
+- **খোলা প্রশ্ন:** আসল SSLCommerz sandbox-এ পেমেন্ট আর `OMNIVO_SELLER` এখনো বাকি (২৪b থেকে); ট্রায়ালে paid period
+  অপেক্ষায় থাকলেও Plan and billing-এর বোতাম "Choose a plan" বলে; Team-এর সদস্য এক পেজের বেশি হলে limit-এর লাইন দেখায়
+  না (পুরো সংখ্যা API থেকে আনা পরের ধাপে)।
+
+Guide: [step-24c-billing-screens.en.md](step-24c-billing-screens.en.md)।
+
+**যা বানানো হয়েছে (ধাপ ২৪d, ২০২৬-১২-০৬):** Admin console-এর Workspaces, Payments আর Coupons পেজ, Finance-এর bank
+transfer, ট্রায়াল বা grace বাড়ানো, আর রিমাইন্ডার ইমেইল। Migration 0099–0100, `.env`-এ নতুন নাম নেই। ২৪c-র সাথে যা যোগ
+হয়েছে:
+
+- **ছয়টা staff key:** `platform.workspaces.read` আর `.extend` (super admin, Support, Finance), `platform.payments.read`
+  (super admin, Support, Finance), `platform.payments.record` (super admin, Finance), `platform.coupons.read` (super
+  admin, catalog manager, Finance), `platform.coupons.manage` (super admin, catalog manager)। Route
+  `packages/contracts/src/console.ts`-এ, কোড `apps/api/src/console/`-এ। Omnivo-র নিজের দিন Dhaka-র
+  (`PLATFORM_TIME_ZONE`): কুপনের দিন, transfer-এর দিন আর payments-এর তারিখের filter এতে গোনা।
+- **Workspace-এর ভেতরে কখনো না:** console workspace-এর হিসাব, কাস্টমার বা স্টক দেখে না, কেউ workspace হয়ে sign in করে
+  না। Owner আসে view `platform_workspace_owners` থেকে (শুধু নাম আর ইমেইল), usage আসে `SECURITY DEFINER` function
+  `platform_workspace_usage()` থেকে (শুধু সংখ্যা, ২৪a-র `usageOf()`-এর সমান; একটা টেস্ট দুটো মেলায়)। তাই
+  `omnivo_platform` workspace-এর কোনো টেবিলে grant পায় না, শুধু `tenants`-এর ৫টা কলাম আর `tenant_settings.timezone`।
+  Function নিজে `app.tenant_id` বসায় আর আগের মান ফিরিয়ে দেয় (function-এর `SET` clause-এ `app.*` শুধু superuser পারে)।
+  তালিকার অবস্থা (Trial, Active, Payment due, Read only, Free) SQL-এ `now()` দিয়ে হিসাব, কলামে রাখা হয় না।
+- **বাড়তি দিন:** ১–৩০ দিন আর কারণ। ট্রায়ালের দিন শুধু ট্রায়ালে, আর paid period অপেক্ষায় থাকলে না (409
+  `console_period_waiting`: সেই period-এর শুরু তার রো-তে স্থির, sweep পুরনো দিনেই শুরু করত); নতুন শেষ = পুরনো শেষ আর
+  এখনের মধ্যে যেটা পরে, তার সাথে দিন, grace সাথে সরে। Grace-এর দিন শুধু past due বা read only হলে, শুধু grace-এর শেষ
+  সরে (banner "Your plan ended on …" বলতে থাকে), read only সাথে সাথে খোলে। `lockSubscription()` আর version check-এর
+  পরে; commit-এর পরে cache-এর plan মোছে; ইমেইল নেই।
+- **Bank transfer:** Finance workspace-এর পেজে লেখে: সবশেষ release-এর plan (লুকানো আর "Talk to us" plan-ও, ৳০ plan
+  কখনো না), interval, add-on, কুপন, টাকা আসার দিন (Dhaka-র আজকের পরে না, ৯০ দিনের আগে না), ব্যাংকের reference আর
+  note। দাম checkout-এর নিয়মেই (quote-এর পরে total বদলালে 409 `billing_quote_changed`, ৳০ হলে
+  `console_bank_transfer_zero`)। "Talk to us" plan-এর দাম নেই, তাই Finance যে দাম লেখে সেটাই, আর পেমেন্ট কোনো price রো-র
+  নাম রাখে না (`plan_price_id` NULL, শুধু `bank_transfer`-এ চলে; paid period-এও আর লাগে না)। পেমেন্ট শুরু থেকেই
+  paid, ২৪b-র `settleFreePayment()` দিয়ে লাগে: একই রসিদের নম্বর, ইংরেজি রসিদ owner-দের ইমেইলে (কোনো সদস্য শুরু
+  করেনি, তাই payer নেই)। নতুন কলাম `received_on`, `bank_reference`, `recorded_by` (তিনটাই ⇔ `bank_transfer`, check
+  সহ)।
+- **Void বা refund নেই:** paid পেমেন্ট যেমন আছে তেমন থাকে; ফেরত টাকা ব্যাংক থেকে হাতে যায়, Finance সেটা পেমেন্টের note
+  হিসেবে লেখে। Note নিজের টেবিলে (`subscription_payment_notes`, শুধু platform পড়ে; workspace-এর role
+  `subscription_payments` পড়ে বলে কলাম নয়), শুধু যোগ হয়, প্রতিটা audit-এ। "Check with SSLCommerz"-এ শুধু
+  `platform.payments.read` লাগে: gateway যা সত্যি বলে তার বাইরে কিছু বদলায় না।
+- **কুপন:** কোনো পেমেন্ট (paid হোক বা না হোক) একটা কুপনের নাম নিলেই trigger তার code, kind, value আর duration আটকে দেয়;
+  দিন, use-এর সংখ্যা আর plan তখনো বদলায়। Percent ১–১০০।
+- **Audit:** প্রতিটা staff কাজ `platformAudit()`-এ (`workspace.trial_extended`, `.grace_extended`,
+  `subscription_payment.recorded`, `.noted`, `plan_coupon.created`, `.updated`, `.archived`, `.restored`)। নতুন কলাম
+  `platform_audit_logs.workspace_id`, তাই workspace-এর পেজে তার নিজের ইতিহাস দেখায় `platform.workspaces.read` দিয়েই:
+  Support-এর `platform.audit.read` নেই, তবু গত সপ্তাহে কে দিন দিয়েছিল দেখা দরকার।
+- **রিমাইন্ডার:** ঘণ্টায় একবারের worker job `subscriptions.reminders`। ট্রায়াল বা paid দিনের শেষের ৭, ৩ আর ১ দিন আগে
+  (শুধু অপেক্ষার paid period না থাকলে, Free plan-এ কখনো না; লেখায় থাকে এরপর কী: Free plan, নাহলে ৭ দিন grace তারপর
+  read only), আর grace-এর শেষের ৭, ৪ আর ১ দিন আগে (grace-এর ১ম, ৪র্থ আর ৭ম দিন)। প্রতিটা owner আর
+  `core.billing.manage` থাকা সদস্যকে, প্রত্যেকের নিজের ভাষায়, workspace-এর time zone-এ ০৯:০০-র পরের প্রথম run-এ।
+  প্রথমে `omnivo_platform` সব workspace থেকে প্রার্থী পড়ে, তারপর প্রতিটা workspace নিজের ছোট transaction-এ: subscription
+  lock করে আবার যাচাই, `subscription_reminders`-এ রো (key: tenant, kind, শেষ, দিন) `ON CONFLICT DO NOTHING`, রো সত্যি
+  যোগ হলে তবেই outbox `billing.reminder_email`, একই commit-এ। তাই কোনো ইমেইল দুবার যায় না, হারায়ও না। Handler আবার
+  যাচাই করে: শেষ সরে গেলে (টাকা দিয়েছে, দিন পেয়েছে) ইমেইল বাদ, নতুন সিরিজ নিজে শুরু হয়। মাঝের কোনো দিন worker বন্ধ
+  থাকলে সেটা পরে ভুল সংখ্যা নিয়ে যায় না। Template `apps/api/src/mail/subscription-reminder-email.ts`, টাকার অঙ্ক নেই।
+- **Console-এর স্ক্রিন:** sidebar-এ প্রথমে Workspaces, Payments, Coupons (প্রতিটা নিজের permission-এ), তাই `/` super
+  admin, Support আর Finance-কে Workspaces-এ, catalog manager-কে Coupons-এ নেয়। Workspaces আর Payments-এর filter
+  address-এ। Instant browser-এর time zone-এ, দিন (কুপন, transfer, filter) Dhaka-র দিন হিসেবেই দেখায়।
+- **Migration দুটো পুরনো কোডের সাথেও চলে:** নতুন কলাম nullable, নতুন টেবিল, view আর function শুধু নতুন কোড পড়ে,
+  bank transfer-এর check শুধু `bank_transfer` method-এ (পুরনো কোড কখনো লেখে না), `plan_price_id` শুধু nullable হয়েছে।
+- **খোলা প্রশ্ন:** app-এর chunk-এ platform-এর `/admin/*` route-এর সংজ্ঞা আছে (ধাপ ২৩ থেকে; contracts-এ আলাদা entry
+  হলে বের হবে); `OMNIVO_SELLER` এখনো placeholder, bank transfer-এর রসিদেও; আসল SSLCommerz sandbox-এ পেমেন্ট এখনো
+  হয়নি, তাই "Check with SSLCommerz"-ও শুধু fake gateway-এ পরীক্ষিত। ২৪d-তে নেই: workspace হয়ে sign in, refund, টাকা
+  ছাড়া plan দেওয়া, এক workspace-এর কুপন, workspace suspend বা মোছা, payments-এর CSV।
+
+Guide: [step-24d-console-reminders.en.md](step-24d-console-reminders.en.md)।
 
 ---
 

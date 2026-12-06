@@ -14,6 +14,7 @@ import {
   storefrontSectionsSchema,
 } from './storefront-content.js';
 import { SHOP_BADGES, SHOP_PAYMENT_METHODS, shopDeliveryZoneSchema } from './storefront.js';
+import { SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
 
 // Step 26g: the ERP's Storefront screens. storefront.ts is what the shop reads, storefront-content.ts
 // the raw material both sides share (the sale, the sections, the photo {id, alt}); this file is what
@@ -271,6 +272,9 @@ export const storefrontSettingsSchema = z.object({
   deliveryVariantId: z.uuid().nullable(),
   // null = not open yet: the address answers "No shop has this address"
   launchedAt: z.iso.datetime().nullable(),
+  // Step 29a: the shop's design, read only until step 29e's Design card. The Storefront pages ask
+  // designHas() with it (from 29b) to show only the editors the design uses. Unknown = Classic
+  design: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT),
   readiness: storefrontReadinessSchema,
   version: z.number().int(),
   updatedAt: z.iso.datetime(),

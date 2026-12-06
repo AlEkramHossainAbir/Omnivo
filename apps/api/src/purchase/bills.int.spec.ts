@@ -59,7 +59,9 @@ import {
   type TestPostgres,
   type TestRedis,
 } from '../testing/containers.js';
+import { entitlementsOf, makeTestPlan, setPlan } from '../testing/billing.js';
 import { bearer, logIn, type SignedIn, signUp } from '../testing/http.js';
+import { tenantIdOf } from '../testing/storefront.js';
 import { joinWithoutRoles } from '../testing/workspace.js';
 
 // Step 17c: a knitwear factory books its suppliers' bills. The mill bills the fabric that came in
@@ -1485,5 +1487,45 @@ describe('a posted bill', () => {
     // what the posted bills still owe
     expect(row?.unbilled).toBe('0.0000');
     expect(row?.payable).toBe(row?.owed);
+  });
+});
+
+// Step 24a: a plan without approvals. The bill levels set above stay saved, but no level applies,
+// so a submitted bill is approved and posted at once: without this it would wait for ever for a
+// round its workspace may no longer set up. Last in the file: it changes the plan, then puts the
+// trial back
+describe('a plan without approvals', () => {
+  it('posts a submitted bill at once, and keeps the levels for when the flag comes back', async () => {
+    const tenantId = await superuserSql(async (sql) => {
+      const id = await tenantIdOf(sql, 'rupsha-knit');
+      await setPlan(app, sql, id, {
+        kind: 'paid',
+        plan: await makeTestPlan(sql),
+        entitlements: entitlementsOf({ flags: ['feature.purchase'] }),
+      });
+      return id;
+    });
+    try {
+      // Over the Finance manager's ৳1,00,000: with the flag on, this would wait for a step
+      const bill = await billed(
+        billForm(landlord, [billLine(servicing, '1', '150000')], {
+          supplierBillNumber: 'SRV-24A',
+          submit: true,
+        }),
+      );
+      expect(bill.status).toBe('posted');
+      expect(bill.approval.rounds[0]).toMatchObject({ status: 'approved', steps: [] });
+      // Setting the levels is what the flag closes; reading them is not
+      const rule = await send('PUT', '/approval-rules/bill', {
+        levels: [{ minAmount: '50000', roleId: financeManager.id }],
+        version: 1,
+      });
+      expect(rule.statusCode, rule.body).toBe(403);
+      expect(problemOf(rule).code).toBe('plan_feature_missing');
+      const { items } = approvalRuleListSchema.parse((await send('GET', '/approval-rules')).json());
+      expect(items.find((item) => item.document === 'bill')?.levels).toHaveLength(1);
+    } finally {
+      await superuserSql((sql) => setPlan(app, sql, tenantId, { kind: 'trial', endsInDays: 14 }));
+    }
   });
 });

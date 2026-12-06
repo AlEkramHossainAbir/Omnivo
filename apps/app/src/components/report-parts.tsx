@@ -37,6 +37,7 @@ import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { call } from '../lib/api';
 import { balanceSide } from '../lib/journal';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { type DateRange, PERIOD_PRESETS, type PeriodPreset, presetRange } from '../lib/reports';
 import { useSession } from '../lib/session-store';
 import { failureOf } from './journal-parts';
@@ -156,6 +157,10 @@ export function ExportMenu({
   const tenantId = useSession((state) => state.me?.tenant.id) ?? '';
   const queryClient = useQueryClient();
   const can = useCan();
+  // Step 24c (decision C9): a new schedule needs the plan's scheduled reports; the item goes, the
+  // export itself stays (a workspace always takes its data away, 24a)
+  const scheduledReports = usePlanFeature('feature.scheduled_reports');
+  const canSchedule = can('core.report.schedule') && scheduledReports;
   const [scheduling, setScheduling] = useState(false);
   const create = useMutation({
     mutationFn: (format: ExportFormat) =>
@@ -200,7 +205,7 @@ export function ExportMenu({
           >
             {t('reports.export.pdf')}
           </DropdownMenuItem>
-          {can('core.report.schedule') && (
+          {canSchedule && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem

@@ -12,7 +12,10 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthMiddleware } from './auth/auth.middleware.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { EntitlementGuard } from './billing/entitlement.guard.js';
 import { BranchesModule } from './branches/branches.module.js';
+import { ConsoleModule } from './console/console.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
@@ -87,6 +90,10 @@ export class AppModule implements NestModule {
         PlansModule,
         // Step 23b: the team's sign-in, the team page and the platform's audit log
         StaffModule,
+        // Step 24a: each workspace's plan, its guard and the limits
+        BillingModule,
+        // Step 24d: the Admin console's Workspaces, Payments and Coupons
+        ConsoleModule,
       ],
       controllers: [HealthController, ...(config.exposeDocs ? [DocsController] : [])],
       providers: [
@@ -95,6 +102,10 @@ export class AppModule implements NestModule {
         // Step 27a: "who" for the shop's server: its key, on the 'shop' routes only (→ 401)
         { provide: APP_GUARD, useClass: ShopKeyGuard },
         { provide: APP_GUARD, useClass: PermissionGuard },
+        // Step 24a: what the workspace's plan allows, on the 'bearer' routes only (→ 423 read only,
+        // 403 plan_feature_missing). After PermissionGuard: a removed member gets 401 and a person
+        // without the permission 403 first, before the plan is even read
+        { provide: APP_GUARD, useClass: EntitlementGuard },
         // Step 23a: "what may this staff member do", on the 'staff' routes only (→ 403). After
         // AuthGuard, which answered 401 when there was no staff token
         { provide: APP_GUARD, useClass: StaffGuard },

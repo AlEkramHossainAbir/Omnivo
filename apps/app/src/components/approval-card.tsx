@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 
 import { approvedByOwnSubmit, postsWhenApproved, roundNumber, stepState } from '../lib/purchase';
+import { usePlanFeature } from '../lib/plan';
 import { approvalRulesQuery, settingsQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
 import { RoundStatusPill, StepStatePill } from './purchase-pills';
@@ -130,14 +131,18 @@ export function ApprovalCard({
   const meId = useSession((state) => state.me?.user.id);
   const roleName = useRoleName();
   const timeZone = useQuery(settingsQuery(tenantId)).data?.timezone ?? DEFAULT_SETTINGS.timezone;
-  const rules = useQuery({ ...approvalRulesQuery(tenantId), enabled: draft }).data;
+  // Step 24c (decision C14): without approvals in the plan a submitted document needs none (the
+  // API treats it as no levels, 24a), so a draft lists none and says what submitting does now
+  const approvalsOn = usePlanFeature('feature.approvals');
+  const rules = useQuery({ ...approvalRulesQuery(tenantId), enabled: draft && approvalsOn }).data;
   const [deciding, setDeciding] = useState<'approve' | 'reject' | null>(null);
   const [current, ...earlier] = approval.rounds;
   const waiting = current ? waitingStep(current) : null;
   // The levels a draft would need if it were submitted now
-  const preview = draft
-    ? levelsFor(rules?.find((rule) => rule.document === document)?.levels ?? [], amount)
-    : [];
+  const preview =
+    draft && approvalsOn
+      ? levelsFor(rules?.find((rule) => rule.document === document)?.levels ?? [], amount)
+      : [];
 
   return (
     <Card>
@@ -146,6 +151,13 @@ export function ApprovalCard({
         {draft && (
           <div className="grid grid-cols-1 gap-2">
             <p className="text-body-sm text-ink-2">{t('approvals.notSubmitted')}</p>
+            {!approvalsOn && (
+              <p className="text-body-sm text-ink-2">
+                {postsWhenApproved(document)
+                  ? t('approvals.planOffPosted')
+                  : t('approvals.planOff')}
+              </p>
+            )}
             {preview.length > 0 && (
               <ol className="grid list-decimal grid-cols-1 gap-1 pl-5 text-body-sm text-ink">
                 {preview.map((level) => (

@@ -1,4 +1,9 @@
-import { addressKey, SHOP_TRACK_TRIES, SHOP_TRACK_WINDOW_MINUTES } from '@omnivo/contracts';
+import {
+  addressKey,
+  SHOP_TRACK_TRIES,
+  SHOP_TRACK_WINDOW_MINUTES,
+  shopDesignIdOf,
+} from '@omnivo/contracts';
 
 import type { ShopSource } from '../types';
 import { listListings, type BrowseContext } from './browse';
@@ -132,3 +137,15 @@ export function createMockSource(
 // The one the shop uses (data/source.ts). Its orders live as long as the server process; it starts
 // with the demo orders (step 26e), so tracking has something to show after every restart
 export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders);
+
+// Step 29a: the same source with its shop in another design (SHOP_MOCK_DESIGN, data/source.ts).
+// Unset or empty keeps the mock's own design; an id this code does not know is Classic, as the API
+// reads one (shopDesignIdOf)
+export function withMockDesign(source: ShopSource, design: string | undefined): ShopSource {
+  if (design === undefined || design === '') return source;
+  const id = shopDesignIdOf(design);
+  return {
+    ...source,
+    shop: async () => ({ ...(await source.shop()), design: { id } }),
+  };
+}

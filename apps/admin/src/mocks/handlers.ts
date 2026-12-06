@@ -1,6 +1,9 @@
 import {
   adminPlanReleaseRoutes,
   adminPlanRoutes,
+  consoleCouponRoutes,
+  consolePaymentRoutes,
+  consoleWorkspaceRoutes,
   platformAuditRoutes,
   type RouteDef,
   staffAuthRoutes,
@@ -10,7 +13,23 @@ import {
 } from '@omnivo/contracts';
 import type { HttpHandler, PathParams } from 'msw';
 
-import { listAudit } from './audit-data';
+import { listAudit, listWorkspaceAudit } from './audit-data';
+import {
+  addNote,
+  checkPayment,
+  createCoupon,
+  extendDays,
+  getPayment,
+  getWorkspace,
+  listCoupons,
+  listPayments,
+  listWorkspaces,
+  paymentSummary,
+  quoteTransfer,
+  recordTransfer,
+  setCouponArchived,
+  updateCoupon,
+} from './console-data';
 import { MOCK_SIGNED_IN_KEY, readMockKey } from './fixtures';
 import { mock, MockProblem, problem, readBody, readQuery, reply } from './mock';
 import {
@@ -215,5 +234,96 @@ export const handlers: HttpHandler[] = [
     const { id } = adminPlanReleaseRoutes.restore.params.parse(params);
     const body = await readBody(adminPlanReleaseRoutes.restore.body, request);
     return reply(adminPlanReleaseRoutes.restore, restoreRelease(id, body, actor));
+  }),
+
+  // -------------------------------------------------------------------------------------------
+  // Step 24d.6: the workspaces (console-data.ts)
+
+  staffRoute(consoleWorkspaceRoutes.list, ({ request }) => {
+    const query = readQuery(consoleWorkspaceRoutes.list.query, request);
+    return reply(consoleWorkspaceRoutes.list, listWorkspaces(query));
+  }),
+  staffRoute(consoleWorkspaceRoutes.get, ({ params }) => {
+    const { tenantId } = consoleWorkspaceRoutes.get.params.parse(params);
+    return reply(consoleWorkspaceRoutes.get, getWorkspace(tenantId));
+  }),
+  staffRoute(consoleWorkspaceRoutes.history, ({ request, params }) => {
+    const { tenantId } = consoleWorkspaceRoutes.history.params.parse(params);
+    const { limit, cursor } = readQuery(consoleWorkspaceRoutes.history.query, request);
+    // The API answers 404 for a workspace that does not exist, before its history
+    getWorkspace(tenantId);
+    return reply(consoleWorkspaceRoutes.history, listWorkspaceAudit(tenantId, limit, cursor));
+  }),
+  staffRoute(consoleWorkspaceRoutes.extendTrial, async ({ request, params, actor }) => {
+    const { tenantId } = consoleWorkspaceRoutes.extendTrial.params.parse(params);
+    const body = await readBody(consoleWorkspaceRoutes.extendTrial.body, request);
+    return reply(consoleWorkspaceRoutes.extendTrial, extendDays(tenantId, 'trial', body, actor));
+  }),
+  staffRoute(consoleWorkspaceRoutes.extendGrace, async ({ request, params, actor }) => {
+    const { tenantId } = consoleWorkspaceRoutes.extendGrace.params.parse(params);
+    const body = await readBody(consoleWorkspaceRoutes.extendGrace.body, request);
+    return reply(consoleWorkspaceRoutes.extendGrace, extendDays(tenantId, 'grace', body, actor));
+  }),
+  staffRoute(consoleWorkspaceRoutes.bankTransferQuote, async ({ request, params }) => {
+    const { tenantId } = consoleWorkspaceRoutes.bankTransferQuote.params.parse(params);
+    const body = await readBody(consoleWorkspaceRoutes.bankTransferQuote.body, request);
+    return reply(consoleWorkspaceRoutes.bankTransferQuote, quoteTransfer(tenantId, body));
+  }),
+  staffRoute(consoleWorkspaceRoutes.recordBankTransfer, async ({ request, params, actor }) => {
+    const { tenantId } = consoleWorkspaceRoutes.recordBankTransfer.params.parse(params);
+    const body = await readBody(consoleWorkspaceRoutes.recordBankTransfer.body, request);
+    return reply(consoleWorkspaceRoutes.recordBankTransfer, recordTransfer(tenantId, body, actor));
+  }),
+
+  // -------------------------------------------------------------------------------------------
+  // Step 24d.6: the payments
+
+  staffRoute(consolePaymentRoutes.list, ({ request }) => {
+    const query = readQuery(consolePaymentRoutes.list.query, request);
+    return reply(consolePaymentRoutes.list, listPayments(query));
+  }),
+  staffRoute(consolePaymentRoutes.summary, ({ request }) => {
+    const query = readQuery(consolePaymentRoutes.summary.query, request);
+    return reply(consolePaymentRoutes.summary, paymentSummary(query));
+  }),
+  staffRoute(consolePaymentRoutes.get, ({ params }) => {
+    const { paymentId } = consolePaymentRoutes.get.params.parse(params);
+    return reply(consolePaymentRoutes.get, getPayment(paymentId));
+  }),
+  staffRoute(consolePaymentRoutes.check, ({ params }) => {
+    const { paymentId } = consolePaymentRoutes.check.params.parse(params);
+    return reply(consolePaymentRoutes.check, checkPayment(paymentId));
+  }),
+  staffRoute(consolePaymentRoutes.addNote, async ({ request, params, actor }) => {
+    const { paymentId } = consolePaymentRoutes.addNote.params.parse(params);
+    const body = await readBody(consolePaymentRoutes.addNote.body, request);
+    return reply(consolePaymentRoutes.addNote, addNote(paymentId, body, actor));
+  }),
+
+  // -------------------------------------------------------------------------------------------
+  // Step 24d.6: the coupons
+
+  staffRoute(consoleCouponRoutes.list, ({ request }) => {
+    const query = readQuery(consoleCouponRoutes.list.query, request);
+    return reply(consoleCouponRoutes.list, listCoupons(query));
+  }),
+  staffRoute(consoleCouponRoutes.create, async ({ request, actor }) => {
+    const body = await readBody(consoleCouponRoutes.create.body, request);
+    return reply(consoleCouponRoutes.create, createCoupon(body, actor));
+  }),
+  staffRoute(consoleCouponRoutes.update, async ({ request, params, actor }) => {
+    const { id } = consoleCouponRoutes.update.params.parse(params);
+    const body = await readBody(consoleCouponRoutes.update.body, request);
+    return reply(consoleCouponRoutes.update, updateCoupon(id, body, actor));
+  }),
+  staffRoute(consoleCouponRoutes.archive, async ({ request, params, actor }) => {
+    const { id } = consoleCouponRoutes.archive.params.parse(params);
+    const { version } = await readBody(consoleCouponRoutes.archive.body, request);
+    return reply(consoleCouponRoutes.archive, setCouponArchived(id, version, true, actor));
+  }),
+  staffRoute(consoleCouponRoutes.restore, async ({ request, params, actor }) => {
+    const { id } = consoleCouponRoutes.restore.params.parse(params);
+    const { version } = await readBody(consoleCouponRoutes.restore.body, request);
+    return reply(consoleCouponRoutes.restore, setCouponArchived(id, version, false, actor));
   }),
 ];

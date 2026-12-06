@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   compareMoney,
   type ErrorCode,
+  hasFeature,
   type LanguageCode,
   maskPhone,
   type PublicOrderPlaced,
@@ -29,6 +30,8 @@ import {
 import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { EntitlementService } from '../../billing/entitlement.service.js';
+import { statusOf } from '../../billing/workspace-plan.js';
 import { AppError, notFound } from '../../common/http/app-error.js';
 import type { Transaction } from '../../common/tenant/with-tenant.js';
 import type { Config } from '../../config.js';
@@ -157,6 +160,7 @@ export class ShopOrdersService {
     private readonly limits: ShopLimits,
     private readonly accounts: GatewayAccounts,
     private readonly pages: PaymentPages,
+    private readonly entitlements: EntitlementService,
     @Inject(CONFIG) private readonly config: Config,
   ) {
     this.mediaUrl = config.storefront.mediaUrl;
@@ -177,6 +181,17 @@ export class ShopOrdersService {
       });
     }
 
+    // The shop's workspace, for the two questions the shop's role may not ask itself: the plan
+    // and the gateway account. Both are read as omnivo_app, before the order's transaction
+    const tenantId = await this.shopDb.read(host, (_tx, scope) => Promise.resolve(scope.tenantId));
+    // Step 24a (decision 8): a read-only workspace, or a plan with no online shop, takes no new
+    // order. Browsing, the orders already placed, their payments and their couriers go on: only
+    // this route starts new work. From the cache, so a busy shop does not read the row per order
+    const plan = await this.entitlements.forTenant(tenantId);
+    if (statusOf(plan) === 'read_only' || !hasFeature(plan.entitlements, 'feature.storefront')) {
+      throw refused(422, 'shop_not_taking_orders', 'The shop is not taking orders now.');
+    }
+
     const token = newToken();
     const orderTokenHash = tokenHash(token);
     const code = newCode();
@@ -184,11 +199,7 @@ export class ShopOrdersService {
     // Step 27d: the gateway account, before the order's transaction. It is read as omnivo_app (the
     // shop's role may not), and the try's row copies its provider and mode. null: online payment
     // cannot be taken now, which the transaction below refuses
-    const account = online
-      ? await this.shopDb
-          .read(host, (_tx, scope) => Promise.resolve(scope.tenantId))
-          .then((tenantId) => this.accounts.open(tenantId))
-      : null;
+    const account = online ? await this.accounts.open(tenantId) : null;
 
     const placed = await this.shopDb.orders(host, async (tx, scope) => {
       const settings = await checkoutSettingsOf(tx, scope);

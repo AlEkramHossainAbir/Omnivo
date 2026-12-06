@@ -133,6 +133,16 @@ export function prorateMoney(value: string, part: string, whole: string): string
   return fromUnits(divideRounded(toUnits(value) * toUnits(part), wholeUnits * PAISA) * PAISA);
 }
 
+// Step 24b: the same share, but cut DOWN to the paisa, never rounded up: the unused days of a plan
+// given back as money off (billing-payments.ts). Omnivo never gives back more than was paid, so
+// ৳1,000 with 1 of 3 days left is ৳333.33, not ৳333.34. Value, part and whole are never negative
+export function prorateMoneyDown(value: string, part: string, whole: string): string {
+  const wholeUnits = toUnits(whole);
+  if (wholeUnits <= 0n) throw new Error(`Cannot share a value over "${whole}"`);
+  // BigInt division cuts toward zero, which is down for amounts that are not negative
+  return fromUnits(((toUnits(value) * toUnits(part)) / (wholeUnits * PAISA)) * PAISA);
+}
+
 // A value cut into `count` pieces that add up to it exactly: ৳100 over 3 serial numbers is 33.33,
 // 33.33 and 33.34. The last piece takes what rounding left over.
 export function splitMoney(value: string, count: number): string[] {
