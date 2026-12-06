@@ -53,7 +53,7 @@ import { joinWithoutRoles } from '../testing/workspace.js';
 import { stateWhere } from './console-workspace-read.js';
 
 // Step 24d (D2–D5, D19): the console's Workspaces routes against a real database: the list with
-// its search and state filter, one workspace's page (its owners and its usage through 0099's view
+// its search and state filter, one workspace's page (its owners and its usage through 0100's view
 // and function), "more days" and the workspace's history, and who of the team may do what. The
 // describes run in order and build on each other: read a failure from the first one that failed.
 

@@ -44,8 +44,8 @@ const pages = shop.pages.map((slug) => ({ href: `/pages/${slug}`, label: pageLab
 const copyright = t('shop.footer.copyright', { year, shop: shop.name });
 ---
 
-<footer class="mt-4 md:mt-20">
-  <div class="relative overflow-hidden rounded-t-3xl bg-card py-8 md:rounded-2xl md:pt-16 md:pb-16">
+<footer class="mt-6 md:mt-16">
+  <div class="relative overflow-hidden rounded-t-3xl bg-card py-8 shadow-card md:rounded-2xl md:pt-14 md:pb-14">
     {/* Figma's Vector 2 and Vector 3: blurred lime strokes, each exported clipped to the footer frame,
         so each sits in its own bottom corner at its own size (see the asset list) */}
     <img
@@ -82,7 +82,7 @@ const copyright = t('shop.footer.copyright', { year, shop: shop.name });
                     rel="noopener"
                     target="_blank"
                     aria-label={network.label}
-                    class="grid size-10 place-items-center rounded-full bg-cream text-brand transition-colors duration-150 hover:bg-accent"
+                    class="grid size-10 place-items-center rounded-full bg-cream text-brand transition-[background-color,translate] duration-150 ease-shop hover:-translate-y-0.5 hover:bg-accent"
                   >
                     <HugeiconsIcon
                       icon={network.icon}

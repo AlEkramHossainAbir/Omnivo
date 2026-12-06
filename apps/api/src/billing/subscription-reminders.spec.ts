@@ -27,7 +27,7 @@ function at(day: number, hourUtc = 4): Date {
 }
 
 // Every hourly run from 1 to 20 December, as the job runs: the first run that finds a reminder
-// sends it, and the later ones find its row (0098's key: kind, end, day) and send nothing. Each
+// sends it, and the later ones find its row (0099's key: kind, end, day) and send nothing. Each
 // reminder with the day and the Dhaka hour it went, like "10 13:00"
 function walk(dates: ReminderDates, hasFreePlan: boolean) {
   const sent = new Map<string, { on: string } & DueReminder>();

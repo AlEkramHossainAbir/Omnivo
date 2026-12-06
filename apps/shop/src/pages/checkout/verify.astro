@@ -73,7 +73,7 @@ const textLink =
   >
     {/* The checkout card at 560px (CLAUDE.md), with the checkout's 4px glass frame, and the
         checkout's 160px to the footer */}
-    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 md:mt-9 md:mb-40">
+    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
       <div class="rounded-t-xl bg-cream p-6 text-center">
         <h1 class="trim-text text-sf-title font-semibold">{t('shop.verify.title')}</h1>
       </div>
@@ -135,7 +135,7 @@ const textLink =
           <button
             type="submit"
             data-submit
-            class="h-16 w-full rounded-sm bg-accent text-[18px] font-semibold transition-colors duration-150 not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
+            class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
           >
             {words.confirm}
           </button>
@@ -168,7 +168,7 @@ const textLink =
             data-start-again
             href="/checkout"
             hidden
-            class="flex h-11 items-center justify-center rounded-sm bg-cream font-semibold transition-colors duration-150 hover:bg-accent"
+            class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
           >
             {t('shop.verify.startAgain')}
           </a>

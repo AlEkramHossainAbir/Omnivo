@@ -29,7 +29,7 @@ import { tenantPlanOf, type NextPaymentRow } from '../billing/workspace-plan.js'
 // Step 24d (D3, D4): how the console reads a workspace. Every function takes a transaction that is
 // omnivo_platform already (PlatformDb.staff, or asPlatform), with no tenant context: the role's
 // policies see every workspace's subscription, add-ons and payments (0095, 0097), its column
-// grants show five columns of tenants and the time zone of tenant_settings (0099), and the rest
+// grants show five columns of tenants and the time zone of tenant_settings (0100), and the rest
 // comes through the owners view and the usage function. Nothing here may read another column of
 // a workspace: the grants refuse it, and that is the point (D4).
 
@@ -104,7 +104,7 @@ export function workspaceSearch(pattern: string): SQL {
 // The JSON the database built, checked: it is data from outside this process like any other
 export const ownerJsonSchema = z.object({ fullName: z.string(), email: z.string() }).nullable();
 
-// What platform_workspace_usage() answers (0099): one row of counts
+// What platform_workspace_usage() answers (0100): one row of counts
 const usageRowSchema = z.array(
   z.object({
     users: z.number().int(),

@@ -36,7 +36,7 @@ const cursorSchema = z.tuple([z.iso.datetime(), z.uuid()]);
 
 // Has any payment named the coupon, even a try that never paid? Then what it takes off stays (D9,
 // D25): that payment, its receipt and the console's payment page say it.
-// subscription_payments_coupon_idx (0098) makes it one index lookup per row.
+// subscription_payments_coupon_idx (0099) makes it one index lookup per row.
 //
 // Both columns name their table in the text. In a query of one table (every query below reads
 // only plan_coupons) Drizzle writes a column without its table, "id", and inside this subquery
@@ -60,7 +60,7 @@ function couponLocked(): AppError {
 }
 
 // The database's answers in the form's words. The unique key covers archived coupons too (a code
-// is never given to a second coupon). 0099's guard is the net for a payment that names the coupon
+// is never given to a second coupon). 0100's guard is the net for a payment that names the coupon
 // while the form is being saved: the check in update() below gave the same answer a moment before
 function mapped(error: unknown): unknown {
   if (isUniqueViolation(error, 'plan_coupons_code_key')) return codeTaken();

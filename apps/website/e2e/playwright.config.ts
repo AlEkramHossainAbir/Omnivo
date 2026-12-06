@@ -40,6 +40,10 @@ export default defineConfig({
     baseURL: siteUrl('release'),
     // On a failure, the whole record (DOM, network, screenshots): `pnpm exec playwright show-trace`
     trace: 'retain-on-failure',
+    // No WebGL: a CI runner has no GPU, so the book draws in software and holds the main thread
+    // long enough to time a test out. No test looks at the book; the page then runs its no-stage
+    // fallback, the same page a browser without WebGL gets
+    launchOptions: { args: ['--disable-webgl', '--disable-3d-apis'] },
   },
   // A desktop, and a 390px phone, where the plan cards stack and the header's nav goes
   projects: [

@@ -33,7 +33,7 @@ import { workspaceRow } from './console-workspace-read.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The day the money arrived, against Omnivo's own today (D14): not after it, and not more than
-// BANK_TRANSFER_MAX_AGE_DAYS before it. The table's check (0098) says the same against the row's
+// BANK_TRANSFER_MAX_AGE_DAYS before it. The table's check (0099) says the same against the row's
 // created_at; this answers first, under the box, in the person's words. ISO dates compare as text
 function checkReceivedOn(receivedOn: string, now: Date): void {
   const today = platformDayOf(now);

@@ -59,7 +59,7 @@ export interface DueReminder {
   kind: SubscriptionReminderKind;
   // 7, 3 or 1 days before `endsAt` (SUBSCRIPTION_REMINDER_DAYS)
   day: number;
-  // The end the series counts to, and part of the reminder's key (0098)
+  // The end the series counts to, and part of the reminder's key (0099)
   endsAt: Date;
   // Only before the end of a trial: the newest release has a Free plan, and the trial moves to it
   toFree: boolean;
@@ -106,7 +106,7 @@ export function dueReminder(
 // Step 24d (D10): every hour, the reminder emails that are due. Provided by WorkerModule only.
 //
 // The candidates are read across every workspace as omnivo_platform (PlatformDb): their dates,
-// their time zone (0099's column grant) and the newest release. Then each workspace in its own
+// their time zone (0100's column grant) and the newest release. Then each workspace in its own
 // short transaction, like 24b's sweep: the subscription locked and judged again, the reminder's row
 // added (the platform's table) and, only when that row is new, the email's outbox event (the
 // workspace's table, as omnivo_app). The row and the event commit together, so an email is never

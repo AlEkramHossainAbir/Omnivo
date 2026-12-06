@@ -432,6 +432,8 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     paymentMethods: payments,
     deliveryVariantId: null,
     launchedAt: daysAgo(12),
+    // Step 29a: the demo shop draws Classic, like every shop until it picks another design
+    design: 'classic',
     version: 4,
     updatedAt: daysAgo(3),
   };

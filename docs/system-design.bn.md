@@ -1249,7 +1249,7 @@ Guide: [step-24b-payments.en.md](step-24b-payments.en.md)।
 Guide: [step-24c-billing-screens.en.md](step-24c-billing-screens.en.md)।
 
 **যা বানানো হয়েছে (ধাপ ২৪d, ২০২৬-১২-০৬):** Admin console-এর Workspaces, Payments আর Coupons পেজ, Finance-এর bank
-transfer, ট্রায়াল বা grace বাড়ানো, আর রিমাইন্ডার ইমেইল। Migration 0098–0099, `.env`-এ নতুন নাম নেই। ২৪c-র সাথে যা যোগ
+transfer, ট্রায়াল বা grace বাড়ানো, আর রিমাইন্ডার ইমেইল। Migration 0099–0100, `.env`-এ নতুন নাম নেই। ২৪c-র সাথে যা যোগ
 হয়েছে:
 
 - **ছয়টা staff key:** `platform.workspaces.read` আর `.extend` (super admin, Support, Finance), `platform.payments.read`

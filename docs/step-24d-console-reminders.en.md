@@ -9279,7 +9279,7 @@ days, the Free plan, and a trial with a paid period waiting" fails.
 ## Part 2: The database
 
 Four changes to the tables, and the rights the console and the reminder job need. One migration made by drizzle-kit
-from the schema files (0098), and one written by hand (0099) for what drizzle cannot write: row-level security, the
+from the schema files (0099), and one written by hand (0100) for what drizzle cannot write: row-level security, the
 grants, a view, a function and two triggers.
 
 Every change here must work while the old API still runs, because production migrates at the `main` deploy and the
@@ -9297,7 +9297,7 @@ tables, new grants, a view, a function. Nothing the old code reads or writes cha
 +// the trial or the paid days (access_ends_at), `grace` the end of the grace (grace_ends_at). With
 +// the usual 7 grace days, 7, 4 and 1 days before its end are its 1st, 4th and 7th day. Counted
 +// from the end, the last one still says "read only tomorrow" after Support gave more grace days,
-+// which move only that end (D16). The database keeps one row per email sent (0098)
++// which move only that end (D16). The database keeps one row per email sent (0099)
 +export const SUBSCRIPTION_REMINDER_KINDS = ['before_end', 'grace'] as const;
 +export type SubscriptionReminderKind = (typeof SUBSCRIPTION_REMINDER_KINDS)[number];
 +export const SUBSCRIPTION_REMINDER_DAYS = {
@@ -9430,7 +9430,7 @@ looks at the emails.
      unique('subscription_payments_receipt_no_key').on(table.receiptNo),
 +    // Step 24d: the console's list of every workspace's payments, newest first (D8)
 +    index('subscription_payments_created_idx').on(table.createdAt, table.id),
-+    // Step 24d: has a payment named this coupon? (D9: then what it gives stays, 0099). A foreign
++    // Step 24d: has a payment named this coupon? (D9: then what it gives stays, 0100). A foreign
 +    // key's column has no index of its own in Postgres
 +    index('subscription_payments_coupon_idx')
 +      .on(table.couponId)
@@ -9475,7 +9475,7 @@ looks at the emails.
 +// Step 24d (D7, D17): what the team wrote about a payment, oldest first. Money given back from the
 +// bank by hand, a transfer that came in two parts, a call with the owner. Only ever added: a wrong
 +// note is put right by the next one, as a payment is put right outside Omnivo (24b's B9). The
-+// platform's role may only read and add (0099), so a note says for good who wrote what.
++// platform's role may only read and add (0100), so a note says for good who wrote what.
 +//
 +// A table of its own, not a column on subscription_payments: omnivo_app reads every column of a
 +// workspace's payments for its Plan and billing page, and the team's notes are not for the
@@ -9550,11 +9550,11 @@ with millions of rows it would be added `NOT VALID` first and validated in a sec
 
 **Two indexes.** `subscription_payments_created_idx` is for the console's list of every workspace's payments, newest
 first (D8): 24b's index starts with `tenant_id`, which a list across all workspaces can't use.
-`subscription_payments_coupon_idx` is for "has any payment named this coupon?", which the coupon's guard (0099) and
+`subscription_payments_coupon_idx` is for "has any payment named this coupon?", which the coupon's guard (0100) and
 the coupon list's `locked` ask. Postgres makes an index for a primary key or a unique key, but never for a foreign key's
 column, so without it every coupon save would read the whole payments table.
 
-**`subscription_payment_notes`** (D7, D17). A note is added, never changed or deleted: the grants in 0099 give the
+**`subscription_payment_notes`** (D7, D17). A note is added, never changed or deleted: the grants in 0100 give the
 platform's role `SELECT` and `INSERT` only. A table of its own, and not a `notes` column on the payment: the
 workspace's own role reads every column of its payments for its Plan and billing page, and a note like "owner was
 rude on the phone" is not for the workspace.
@@ -9585,7 +9585,7 @@ plan once its payment is applied. The column was already nullable (a trial has n
 
 Both are safe while the old API runs: they only allow an empty price, every existing row has one, and a looser check
 never refuses a row the old code writes. drizzle-kit writes the changed check as a `DROP CONSTRAINT` and an `ADD
-CONSTRAINT` in 0098, and the `ADD` checks every existing row once more; they all pass.
+CONSTRAINT` in 0099, and the `ADD` checks every existing row once more; they all pass.
 
 ### The reminders
 
@@ -9646,7 +9646,7 @@ CONSTRAINT` in 0098, and the `ADD` checks every existing row once more; they all
 +//
 +// A series is the days before one end (SUBSCRIPTION_REMINDER_DAYS), and that end is part of the
 +// key. More days or a payment move the end, so the next email belongs to a new series and goes by
-+// itself; the old rows stay, and say what was sent. Written only by the platform's role (0099)
++// itself; the old rows stay, and say what was sent. Written only by the platform's role (0100)
 +export const subscriptionReminders = pgTable(
 +  'subscription_reminders',
 +  {
@@ -9739,7 +9739,7 @@ crash, find the row there and send nothing.
  );
  
 +// Step 24d (D3, D4, D18): who owns each workspace, for the console's Workspaces pages. A view made
-+// by migration 0099, not a table: `.existing()` tells drizzle-kit to leave it alone, and gives the
++// by migration 0100, not a table: `.existing()` tells drizzle-kit to leave it alone, and gives the
 +// API its typed columns.
 +//
 +// The console's role reads no workspace table (decision D4), yet the list shows each workspace's
@@ -9769,13 +9769,13 @@ entries under `platform.workspaces.read`. The column is `NULL` for the entries a
 - The index is partial (`WHERE workspace_id IS NOT NULL`): most entries name no workspace, and an index of `NULL`s
   nobody looks up would only take space.
 
-**`platformWorkspaceOwners`** is a view that migration 0099 makes. `pgView(...).existing()` tells drizzle-kit that
+**`platformWorkspaceOwners`** is a view that migration 0100 makes. `pgView(...).existing()` tells drizzle-kit that
 the view exists already, so it never writes a `CREATE VIEW` or a `DROP VIEW` for it; the API still gets its columns as
-types, and can join it like a table in part 3. Why a view, and what it may show, is explained with 0099 below.
+types, and can join it like a table in part 3. Why a view, and what it may show, is explained with 0100 below.
 
 ### The migrations
 
-drizzle-kit writes 0098 from the three schema files:
+drizzle-kit writes 0099 from the three schema files:
 
 ```bash
 cd packages/db
@@ -9783,7 +9783,7 @@ pnpm generate --name=console
 pnpm generate --custom --name=console-rules
 ```
 
-The second command makes an empty 0099, which you fill with the file below. Both also write their snapshot in
+The second command makes an empty 0100, which you fill with the file below. Both also write their snapshot in
 `migrations/meta/` and a line in `_journal.json`; commit those with the SQL.
 
 ```sql
@@ -9838,12 +9838,12 @@ ALTER TABLE "tenant_subscriptions" ADD CONSTRAINT "tenant_subscriptions_period_c
           AND "tenant_subscriptions"."access_ends_at" IS NULL));
 ```
 
-Nothing to change by hand in 0098. The three new columns have no default, so every payment that exists gets `NULL`,
+Nothing to change by hand in 0099. The three new columns have no default, so every payment that exists gets `NULL`,
 and the new check passes for all of them: before 24d nothing made a bank transfer.
 
 ```sql
 -- Custom SQL migration file, put your code below! --
--- Step 24d: who may read and write what the Admin console and the reminder emails need. 0098 made
+-- Step 24d: who may read and write what the Admin console and the reminder emails need. 0099 made
 -- the payment notes and the reminders, and added the bank transfer's columns and the audit log's
 -- workspace; this file adds row-level security to the two new tables, keeps the ERP out of them,
 -- lets the platform's role read the few facts of a workspace the console shows, and adds the rules
@@ -10067,7 +10067,7 @@ END $$;
 --    (planCouponSchema's `locked`), and the database now agrees with it.
 --
 --    It runs as the role that made the change. The console's role sees every payment (0097's
---    platform_read), so the EXISTS is right for it, and subscription_payments_coupon_idx (0098)
+--    platform_read), so the EXISTS is right for it, and subscription_payments_coupon_idx (0099)
 --    makes it one index lookup. The migrator sees no payment through FORCE row-level security, so
 --    for a hand-run fix the lock stays 0097's: uses > 0
 CREATE OR REPLACE FUNCTION plan_coupons_guard() RETURNS trigger
@@ -10203,7 +10203,7 @@ database now agrees with the form.
      }
      // users has more columns than the four: SELECT * asks for all of them
      expect(await failureOf((tx) => tx`SELECT * FROM users`, 'omnivo_platform')).toBe(DENIED);
-+    // Step 24d (0099): five columns of tenants, for the console's lists, and nothing else of it
++    // Step 24d (0100): five columns of tenants, for the console's lists, and nothing else of it
 +    expect(
 +      await failureOf(
 +        (tx) => tx`SELECT id, name, slug, created_at, deleted_at FROM tenants`,
@@ -10228,7 +10228,7 @@ read for it, and a grant on one of them by mistake would make both pointless.
          VALUES (${A}, 'trial', now(), now())`,
 -      // Its policies are on this table only: still nothing of a workspace's books
 -      (tx: postgres.TransactionSql) => tx`SELECT 1 FROM tenant_settings LIMIT 1`,
-+      // Still nothing of a workspace's books. Of its settings, only the time zone (24d's 0099)
++      // Still nothing of a workspace's books. Of its settings, only the time zone (24d's 0100)
 +      (tx: postgres.TransactionSql) => tx`SELECT 1 FROM ledger_accounts LIMIT 1`,
 +      (tx: postgres.TransactionSql) => tx`SELECT legal_name FROM tenant_settings`,
      ]) {
@@ -10256,7 +10256,7 @@ cd apps/api && npx vitest run src/common/tenant/rls-coverage.tenant-leak.int.spe
 ```
 
 Running `pnpm generate` again must say "No schema changes": the schema files and the SQL agree. `pnpm db:migrate`
-applies 0098 and 0099 to your development database. Then, in `psql` as the superuser:
+applies 0099 and 0100 to your development database. Then, in `psql` as the superuser:
 
 ```sql
 -- The console's role reads the owners and the time zones of every workspace, and nothing else of them
@@ -10285,7 +10285,7 @@ ROLLBACK;
 ```
 
 While writing this part, a longer script ran on a throwaway database (11 groups of checks), with two workspaces made
-before 0098 (one with two owners, a member, a removed owner, an open and an expired invitation, an archived branch)
+before 0099 (one with two owners, a member, a removed owner, an open and an expired invitation, an archived branch)
 and a started payment that named a coupon: the old payment kept its row with the new columns empty; a bank transfer
 was taken, at 90 days back too, and each wrong one (no reference, no recorder, a day after today or 91 days back, a
 reference with a space, a gateway payment with a bank day) was refused by the new check's name; nobody, the superuser
@@ -10314,7 +10314,7 @@ in `billing/` and `mail/`, next to 24b's receipt. The tests are part 4.
 Three rules hold for every line of this part:
 
 - **The console's role, never the ERP's.** A staff route reaches the database through `PlatformDb`, as
-  `omnivo_platform`, with no workspace set. Its grants (0095, 0097, 0099) are the only reason the console can read a
+  `omnivo_platform`, with no workspace set. Its grants (0095, 0097, 0100) are the only reason the console can read a
   subscription or a coupon, and the only reason it can't read anything else of a workspace (D4). Where 24b's code must
   write a workspace's own rows (its audit log, its outbox), the transaction is the workspace's, switched to the
   platform's role for the platform's rows, as 24b's checkout does.
@@ -10776,7 +10776,7 @@ import { tenantPlanOf, type NextPaymentRow } from '../billing/workspace-plan.js'
 // Step 24d (D3, D4): how the console reads a workspace. Every function takes a transaction that is
 // omnivo_platform already (PlatformDb.staff, or asPlatform), with no tenant context: the role's
 // policies see every workspace's subscription, add-ons and payments (0095, 0097), its column
-// grants show five columns of tenants and the time zone of tenant_settings (0099), and the rest
+// grants show five columns of tenants and the time zone of tenant_settings (0100), and the rest
 // comes through the owners view and the usage function. Nothing here may read another column of
 // a workspace: the grants refuse it, and that is the point (D4).
 
@@ -10851,7 +10851,7 @@ export function workspaceSearch(pattern: string): SQL {
 // The JSON the database built, checked: it is data from outside this process like any other
 export const ownerJsonSchema = z.object({ fullName: z.string(), email: z.string() }).nullable();
 
-// What platform_workspace_usage() answers (0099): one row of counts
+// What platform_workspace_usage() answers (0100): one row of counts
 const usageRowSchema = z.array(
   z.object({
     users: z.number().int(),
@@ -11001,7 +11001,7 @@ async function nextPaymentOf(
 The readers the Workspaces pages share. Each takes a transaction that is already `omnivo_platform`, with no
 workspace set.
 
-- **`workspaceRow()`** reads the five columns of `tenants` the role may read (0099) and answers 404 for a deleted
+- **`workspaceRow()`** reads the five columns of `tenants` the role may read (0100) and answers 404 for a deleted
   workspace. Every route that names a workspace calls it first, so a typo in an id is a 404, never a 500 from a later
   query that found nothing.
 - **`stateWhere()`** is the list's filter, in SQL. A page of the list is 50 rows found by the database; filtering in
@@ -11010,7 +11010,7 @@ workspace set.
   pages through every state to check both. `now` is passed as text with a cast: a `Date` inside a raw `sql` template
   is sent as the driver likes, and `::timestamptz` makes it one exact instant.
 - **`ownersOf()`** is the `FROM … WHERE` of three correlated subqueries: the first owner, the count of owners, and the
-  search by an owner's email. They read the owners view (0099), joined to `users` for the name and the email (the
+  search by an owner's email. They read the owners view (0100), joined to `users` for the name and the email (the
   role may read those two), and leave out a deleted account. `${platformWorkspaceOwners}` inside the template
   becomes `"platform_workspace_owners"`, the same as a table.
 - **`firstOwner`** builds the name and the email as one JSON object, so one subquery gives both. The result is data
@@ -11022,7 +11022,7 @@ workspace set.
   - The owners are the view's rows, oldest first, with the name and the email only (D18).
   - `updatedBy` is a staff member's name when the team changed the dates last (more days, below), and `null` when
     the system did (a payment, a sweep), because those write `NULL` (24a's column).
-  - The usage is `platform_workspace_usage()` (0099): one row of counts, checked with zod, then each limit key
+  - The usage is `platform_workspace_usage()` (0100): one row of counts, checked with zod, then each limit key
     matched with its count by `COUNT_OF`. `satisfies Record<PlanLimitKey, …>` makes a new limit key without its count
     a compile error, instead of a missing row on the page.
   - `canExtendTrial` and `canExtendGrace` ask the same pure rules the routes use, with one day: the rules refuse by
@@ -11313,7 +11313,7 @@ import { workspaceRow } from './console-workspace-read.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The day the money arrived, against Omnivo's own today (D14): not after it, and not more than
-// BANK_TRANSFER_MAX_AGE_DAYS before it. The table's check (0098) says the same against the row's
+// BANK_TRANSFER_MAX_AGE_DAYS before it. The table's check (0099) says the same against the row's
 // created_at; this answers first, under the box, in the person's words. ISO dates compare as text
 function checkReceivedOn(receivedOn: string, now: Date): void {
   const today = platformDayOf(now);
@@ -11495,7 +11495,7 @@ export class ConsoleBankTransfersService {
 ```
 
 **`checkReceivedOn()`** checks the day the money arrived against Omnivo's today, in Dhaka (D14): not after it, not more
-than 90 days before it. The table's check (0098) says the same against the row's `created_at`; this one answers first,
+than 90 days before it. The table's check (0099) says the same against the row's `created_at`; this one answers first,
 as a field error under the box, with the number of days as a parameter for the error's words. ISO dates compare
 correctly as text (`'2026-09-04' < '2026-12-03'`). Subtracting 90 days from the day's first moment is exact because
 Dhaka has no summer time: every day there is 24 hours.
@@ -11517,7 +11517,7 @@ the receipt's outbox event as `omnivo_app`, and those need the workspace's tenan
   now, so the receipt's number and its fiscal year count from the moment it was recorded, and `received_on` keeps the
   bank's day. `created_by` is `NULL`: no member started it, so 24b's receipt email goes to the owners only, and the
   receipt is in English (24b's decision 65: the payer's language, and there is no payer). `recorded_by` is the staff
-  member, which 0098's check requires on a bank transfer.
+  member, which 0099's check requires on a bank transfer.
 - The note typed with it is the payment's first note (D17), in the same transaction.
 - `platformAudit()` writes `subscription_payment.recorded` with the workspace (D12, D19), before the settle switches
   roles: both run as `omnivo_platform` here.
@@ -11613,7 +11613,7 @@ function paymentsOff(): AppError {
 // Step 24d (D7, D8, D22): the console's Payments pages: every workspace's payments, their totals,
 // one payment with what only the team sees, "Check with SSLCommerz" and the notes. The reads as
 // omnivo_platform (PlatformDb), whose policy sees every workspace's payments (0097) and notes
-// (0099); "check" records the gateway's answer in the workspace's own transaction, like 24b's
+// (0100); "check" records the gateway's answer in the workspace's own transaction, like 24b's
 @Injectable()
 export class ConsolePaymentsService {
   private readonly logger = new Logger(ConsolePaymentsService.name);
@@ -11648,7 +11648,7 @@ export class ConsolePaymentsService {
           .from(subscriptionPayments)
           .innerJoin(tenants, eq(tenants.id, subscriptionPayments.tenantId))
           .where(and(...filters))
-          // subscription_payments_created_idx (0098)
+          // subscription_payments_created_idx (0099)
           .orderBy(desc(subscriptionPayments.createdAt), desc(subscriptionPayments.id))
           .limit(query.limit + 1);
         const page = toPage(rows, query.limit, (last) => [last.createdKey, last.payment.id]);
@@ -11854,7 +11854,7 @@ and the workspace's name and subdomain: what a bank statement, SSLCommerz's pane
 are empty on some payments; `lower(NULL) LIKE …` is `NULL`, and `NULL OR true` is true, so a payment with no receipt
 is still found by its workspace's name.
 
-**`list()`** joins `tenants` for the workspace's name (one of the five columns the role reads) and uses 0098's
+**`list()`** joins `tenants` for the workspace's name (one of the five columns the role reads) and uses 0099's
 `subscription_payments_created_idx` for the newest-first keyset.
 
 **`summary()`** groups the paid payments by method in the database, then fills in every method in the contracts'
@@ -11919,7 +11919,7 @@ const cursorSchema = z.tuple([z.iso.datetime(), z.uuid()]);
 
 // Has any payment named the coupon, even a try that never paid? Then what it takes off stays (D9,
 // D25): that payment, its receipt and the console's payment page say it.
-// subscription_payments_coupon_idx (0098) makes it one index lookup per row.
+// subscription_payments_coupon_idx (0099) makes it one index lookup per row.
 //
 // Both columns name their table in the text. In a query of one table (every query below reads
 // only plan_coupons) Drizzle writes a column without its table, "id", and inside this subquery
@@ -11943,7 +11943,7 @@ function couponLocked(): AppError {
 }
 
 // The database's answers in the form's words. The unique key covers archived coupons too (a code
-// is never given to a second coupon). 0099's guard is the net for a payment that names the coupon
+// is never given to a second coupon). 0100's guard is the net for a payment that names the coupon
 // while the form is being saved: the check in update() below gave the same answer a moment before
 function mapped(error: unknown): unknown {
   if (isUniqueViolation(error, 'plan_coupons_code_key')) return codeTaken();
@@ -12191,7 +12191,7 @@ export class ConsoleCouponsService {
 Built like the shop's coupons (27c's `coupons.service.ts`), as the platform's role.
 
 - **`locked`** is a correlated `EXISTS` over the payments (D9, D25): any payment that named the coupon, paid or not.
-  0098's `subscription_payments_coupon_idx` makes it one index lookup per row. Both columns are written with their
+  0099's `subscription_payments_coupon_idx` makes it one index lookup per row. Both columns are written with their
   table's name (`${subscriptionPayments}.coupon_id = ${planCoupons}.id`), not as `${planCoupons.id}`: every query here
   reads only `plan_coupons`, and in a query of one table Drizzle writes a column without its table. The subquery would
   then say `"coupon_id" = "id"`, and inside it `"id"` is the payment's own id, so no coupon would ever be locked. Part
@@ -12205,7 +12205,7 @@ Built like the shop's coupons (27c's `coupons.service.ts`), as the platform's ro
 - **The days** go through part 1's `couponRangeOf()` and `couponDaysOf()`: the form's two dates, both included, become
   the table's two instants in Dhaka time, and back.
 - **`update()`** locks the coupon, checks the version, and refuses a change to the code, kind, value or duration of a
-  locked coupon (`planCouponLockedChange()`, part 1). Its days, uses and plans may still change. 0099's guard says the
+  locked coupon (`planCouponLockedChange()`, part 1). Its days, uses and plans may still change. 0100's guard says the
   same in the database; `mapped()` turns its refusal (`plan_coupons_used_fixed`) into the same 409, for a payment that
   names the coupon while the form is saved. The unique key on the code is turned into `plan_coupon_code_taken`, a
   field error under the box.
@@ -12505,7 +12505,7 @@ export interface DueReminder {
   kind: SubscriptionReminderKind;
   // 7, 3 or 1 days before `endsAt` (SUBSCRIPTION_REMINDER_DAYS)
   day: number;
-  // The end the series counts to, and part of the reminder's key (0098)
+  // The end the series counts to, and part of the reminder's key (0099)
   endsAt: Date;
   // Only before the end of a trial: the newest release has a Free plan, and the trial moves to it
   toFree: boolean;
@@ -12552,7 +12552,7 @@ export function dueReminder(
 // Step 24d (D10): every hour, the reminder emails that are due. Provided by WorkerModule only.
 //
 // The candidates are read across every workspace as omnivo_platform (PlatformDb): their dates,
-// their time zone (0099's column grant) and the newest release. Then each workspace in its own
+// their time zone (0100's column grant) and the newest release. Then each workspace in its own
 // short transaction, like 24b's sweep: the subscription locked and judged again, the reminder's row
 // added (the platform's table) and, only when that row is new, the email's outbox event (the
 // workspace's table, as omnivo_app). The row and the event commit together, so an email is never
@@ -13177,7 +13177,7 @@ differ.
 
 While writing this part, these ran in a scratch copy of the repo: the packages' build, the API's and the whole repo's
 type check (17 of 17), ESLint and Prettier on every changed file, the API's 321 unit tests and the contracts' 814. The
-database checks of part 2 ran again with D26's 0098 (11 groups, all passed), and drizzle-kit said "No schema changes"
+database checks of part 2 ran again with D26's 0099 (11 groups, all passed), and drizzle-kit said "No schema changes"
 after it. The routes, the job and the email ran against a real database only in part 4, which also checks the owners'
 subquery, the usage function's counts and the reminder's once-only key from the API's side.
 
@@ -13456,7 +13456,7 @@ function at(day: number, hourUtc = 4): Date {
 }
 
 // Every hourly run from 1 to 20 December, as the job runs: the first run that finds a reminder
-// sends it, and the later ones find its row (0098's key: kind, end, day) and send nothing. Each
+// sends it, and the later ones find its row (0099's key: kind, end, day) and send nothing. Each
 // reminder with the day and the Dhaka hour it went, like "10 13:00"
 function walk(dates: ReminderDates, hasFreePlan: boolean) {
   const sent = new Map<string, { on: string } & DueReminder>();
@@ -13567,7 +13567,7 @@ describe('dueReminder', () => {
 ```
 
 - **`walk()` runs the job's rule every hour** from 1 to 20 December, as the worker does, and keeps the first answer of
-  each `(kind, end, day)`: 0098's key. So the test sees what the owners would get, not what one moment says. The
+  each `(kind, end, day)`: 0099's key. So the test sees what the owners would get, not what one moment says. The
   first version of this test looked at 10:00 each day only, and "missed" the grace's first email: on the day a trial
   ends at 12:00, 10:00 is still the trial, and the grace starts with the first run after 12:00. That is right (the
   email goes the same day, once the plan has really ended), and the hourly walk shows it as `'10 12:00'`.
@@ -13761,7 +13761,7 @@ import { joinWithoutRoles } from '../testing/workspace.js';
 import { stateWhere } from './console-workspace-read.js';
 
 // Step 24d (D2–D5, D19): the console's Workspaces routes against a real database: the list with
-// its search and state filter, one workspace's page (its owners and its usage through 0099's view
+// its search and state filter, one workspace's page (its owners and its usage through 0100's view
 // and function), "more days" and the workspace's history, and who of the team may do what. The
 // describes run in order and build on each other: read a failure from the first one that failed.
 
@@ -15790,7 +15790,7 @@ import { tenantIdOf } from '../testing/storefront.js';
 // Step 24d (D4, D7, D10): what the console may and may not reach. A workspace's member never
 // reaches a console route; the console's answers carry only what D4 lists (no address, no phone, no
 // books); the team's notes and the reminders' rows are closed to the roles the workspaces' routes
-// and the shop run as (0099); and a member's own view of a bank transfer shows none of what only
+// and the shop run as (0100); and a member's own view of a bank transfer shows none of what only
 // the team sees.
 
 const DENIED = '42501'; // insufficient_privilege
@@ -15959,7 +15959,7 @@ describe('a member’s own view of a bank transfer', () => {
   });
 });
 
-describe('the console’s own tables (0099)', () => {
+describe('the console’s own tables (0100)', () => {
   it('are closed to the workspaces’ role, the shop’s roles, in the workspace’s own context', async () => {
     for (const role of [undefined, 'omnivo_public', 'omnivo_shop'] as const) {
       const label = role ?? 'omnivo_app';
@@ -15999,7 +15999,7 @@ describe('the console’s own tables (0099)', () => {
       DENIED,
     );
     expect(await failureOf((tx) => tx`DELETE FROM subscription_reminders`, platform)).toBe(DENIED);
-    // The bank's reference is part of what the workspace paid (0099's guard; no grant either)
+    // The bank's reference is part of what the workspace paid (0100's guard; no grant either)
     expect(
       await failureOf(
         (tx) => tx`UPDATE subscription_payments SET bank_reference = 'X' WHERE id = ${paymentId}`,
@@ -16035,7 +16035,7 @@ describe('the console’s own tables (0099)', () => {
   compared with the schema's, and the company's legal name and phone, set on the workspace, appear nowhere in the
   answer or the list.
 - **A member's own view of a bank transfer** has none of the team's note, the bank reference or who typed it.
-- **0099's tables** are closed to `omnivo_app` (in the workspace's own context), `omnivo_public` and `omnivo_shop`:
+- **0100's tables** are closed to `omnivo_app` (in the workspace's own context), `omnivo_public` and `omnivo_shop`:
   the notes, the reminders, the owners view and the usage function. The platform's role may read and add notes and
   reminders but never change or delete one, and may not change a payment's bank reference. It reads the time zone of
   `tenant_settings` and no other column.
@@ -16046,7 +16046,7 @@ The first run of the payments test failed on `locked: true`: LAUNCH10 had one us
 Drizzle writes a column without its table's name when a query reads one table only, so part 3's subquery came out as
 `EXISTS (SELECT 1 FROM "subscription_payments" WHERE "coupon_id" = "id")`. Inside the subquery `"id"` is the
 payment's own id, so it compared each payment with itself and found nothing, for every coupon. The update's own check
-used the same expression, so only 0099's trigger kept a locked coupon from changing. Part 3's code above already has
+used the same expression, so only 0100's trigger kept a locked coupon from changing. Part 3's code above already has
 the fix: both columns are written with their table's name. The Workspaces list's owner subqueries are not affected:
 that query joins two tables, and Drizzle then writes every column with its table.
 
@@ -24265,7 +24265,7 @@ of the app; it is listed under "What comes next".
 
 ### Try it
 
-24d has two migrations (0098 and 0099) and no new name in `.env`. It needs what 23b and 24b set up: `ADMIN_ORIGIN` and
+24d has two migrations (0099 and 0100) and no new name in `.env`. It needs what 23b and 24b set up: `ADMIN_ORIGIN` and
 `CREDENTIALS_KEY` for the console's sign-in, the three `BILLING_STORE_*` lines, a super admin made by `staff add`, and
 a published release with paid plans. The steps below use 24b's example release (`growth` at ৳2,000 a month, `starter`
 at ৳800, the add-on `extra_users`); use your own codes and prices. Every step was run on the real API, the worker and
@@ -24275,7 +24275,7 @@ the console's production build, on throwaway containers (with a release of its o
 
    ```bash
    pnpm install
-   pnpm db:migrate        # 0098 and 0099
+   pnpm db:migrate        # 0099 and 0100
    pnpm dev               # the API, the worker and the apps; the console is on http://localhost:5174
    ```
 
@@ -24387,7 +24387,7 @@ The roles and the phone:
   the reminder emails) and the console's sidebar under "The Admin console"; `docs/system-design.bn.md` §13.4 (the
   console's reads through a view and a function, the reminders); `docs/build-plan.bn.md` step ২৪ (24d done, so step 24
   is done, and its line in section ৯ is ticked).
-- **On the servers:** no new name in `.env`. The migrations 0098 and 0099 run on production at the `main` deploy, on
+- **On the servers:** no new name in `.env`. The migrations 0099 and 0100 run on production at the `main` deploy, on
   real data, while the old API still runs. They work with the old code: the new columns are nullable, the new tables,
   the view and the function are only read by the new code, the bank-transfer check applies only to the method
   `bank_transfer` (which the old code never writes), and `plan_price_id` only became nullable (the old code always

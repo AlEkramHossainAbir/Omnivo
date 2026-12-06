@@ -132,7 +132,7 @@ describe('omnivo_platform, the Admin console', () => {
     }
     // users has more columns than the four: SELECT * asks for all of them
     expect(await failureOf((tx) => tx`SELECT * FROM users`, 'omnivo_platform')).toBe(DENIED);
-    // Step 24d (0099): five columns of tenants, for the console's lists, and nothing else of it
+    // Step 24d (0100): five columns of tenants, for the console's lists, and nothing else of it
     expect(
       await failureOf(
         (tx) => tx`SELECT id, name, slug, created_at, deleted_at FROM tenants`,

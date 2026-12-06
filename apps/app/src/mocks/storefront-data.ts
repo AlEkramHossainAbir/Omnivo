@@ -216,6 +216,8 @@ export function createShop(
   const shop: MockShop = {
     ...fieldsOf(input, []),
     launchedAt: null,
+    // Step 29a: every new shop starts on Classic, as the DB's default does
+    design: 'classic',
     version: 1,
     updatedAt: now(),
   };

@@ -691,15 +691,22 @@
     {
       "idx": 98,
       "version": "7",
-      "when": 1796293084940,
-      "tag": "0098_console",
+      "when": 1796388636402,
+      "tag": "0098_storefront-design",
       "breakpoints": true
     },
     {
       "idx": 99,
       "version": "7",
-      "when": 1796293086658,
-      "tag": "0099_console-rules",
+      "when": 1796388637402,
+      "tag": "0099_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796388638402,
+      "tag": "0100_console-rules",
       "breakpoints": true
     }
   ]

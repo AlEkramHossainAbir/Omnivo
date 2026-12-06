@@ -1,0 +1,26 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ListingView from '../components/ListingView.astro';
+import type { ListBodyProps } from './types';
+
+// Step 29a: a category's list, /c/all and a search, inside the frame, in the shop's design. The
+// pages (src/pages/c/[slug].astro, src/pages/search.astro) load the list; this picks who draws it.
+// Classic's list is ListingView, unchanged
+type Props = ListBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ListingView;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

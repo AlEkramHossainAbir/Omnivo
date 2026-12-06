@@ -36,7 +36,7 @@ import { tenantIdOf } from '../testing/storefront.js';
 // Step 24d (D4, D7, D10): what the console may and may not reach. A workspace's member never
 // reaches a console route; the console's answers carry only what D4 lists (no address, no phone, no
 // books); the team's notes and the reminders' rows are closed to the roles the workspaces' routes
-// and the shop run as (0099); and a member's own view of a bank transfer shows none of what only
+// and the shop run as (0100); and a member's own view of a bank transfer shows none of what only
 // the team sees.
 
 const DENIED = '42501'; // insufficient_privilege
@@ -205,7 +205,7 @@ describe('a member’s own view of a bank transfer', () => {
   });
 });
 
-describe('the console’s own tables (0099)', () => {
+describe('the console’s own tables (0100)', () => {
   it('are closed to the workspaces’ role, the shop’s roles, in the workspace’s own context', async () => {
     for (const role of [undefined, 'omnivo_public', 'omnivo_shop'] as const) {
       const label = role ?? 'omnivo_app';
@@ -245,7 +245,7 @@ describe('the console’s own tables (0099)', () => {
       DENIED,
     );
     expect(await failureOf((tx) => tx`DELETE FROM subscription_reminders`, platform)).toBe(DENIED);
-    // The bank's reference is part of what the workspace paid (0099's guard; no grant either)
+    // The bank's reference is part of what the workspace paid (0100's guard; no grant either)
     expect(
       await failureOf(
         (tx) => tx`UPDATE subscription_payments SET bank_reference = 'X' WHERE id = ${paymentId}`,

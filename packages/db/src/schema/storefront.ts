@@ -1,5 +1,6 @@
 import {
   LANGUAGE_CODES,
+  SHOP_DESIGN_ID_PATTERN,
   SHOP_PAYMENT_METHODS,
   SHOP_TEXT_PAGES,
   STOREFRONT_IMAGE_FAILURES,
@@ -50,6 +51,9 @@ const HEX_PATTERN = '^#[0-9a-fA-F]{6}$';
 // A link the tenant typed: a page of the shop itself or another https site. "//x.com" is not a
 // path, so a path's second character is never "/" (the contract's linkSchema)
 const LINK_PATTERN = '^(/([^/]|$)|https://)';
+// Step 29a: a design id's shape. The same as the contract's SHOP_DESIGN_ID_PATTERN (a string here,
+// because sql.raw takes the pattern's text)
+const DESIGN_ID_PATTERN = SHOP_DESIGN_ID_PATTERN.source;
 
 // `value ~ 'pattern'`, for the checks. sql.raw, because a CHECK cannot take a bound parameter ($1),
 // and drizzle would make one of a plain string. Safe here: the patterns are this file's constants,
@@ -95,6 +99,10 @@ export const storefrontSettings = pgTable(
     // contrast ratio is arithmetic SQL should not do
     brandColor: text('brand_color').notNull().default('#005859'),
     accentColor: text('accent_color').notNull().default('#b8ef69'),
+    // Step 29a: the shop's design (packages/contracts → storefront-designs.ts). The API checks it
+    // against SHOP_DESIGN_IDS; the DB checks only its shape, so adding a design needs no migration.
+    // Every shop starts on, and stays on, Classic until the tenant picks another (step 29e)
+    design: text('design').notNull().default('classic'),
     hotline: text('hotline').notNull(),
     address: text('address').notNull(),
     // One column per network, not a jsonb object: each can then be checked to be https
@@ -141,6 +149,8 @@ export const storefrontSettings = pgTable(
       'storefront_settings_colors_check',
       sql`${matches(table.brandColor, HEX_PATTERN)} AND ${matches(table.accentColor, HEX_PATTERN)}`,
     ),
+    // Step 29a: SHOP_DESIGN_ID_PATTERN, the shape of an id, not the list of designs
+    check('storefront_settings_design_check', sql`${matches(table.design, DESIGN_ID_PATTERN)}`),
     // Each link ends up in an <a href> on every page: never javascript: or plain http
     check(
       'storefront_settings_social_check',

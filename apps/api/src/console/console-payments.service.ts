@@ -81,7 +81,7 @@ function paymentsOff(): AppError {
 // Step 24d (D7, D8, D22): the console's Payments pages: every workspace's payments, their totals,
 // one payment with what only the team sees, "Check with SSLCommerz" and the notes. The reads as
 // omnivo_platform (PlatformDb), whose policy sees every workspace's payments (0097) and notes
-// (0099); "check" records the gateway's answer in the workspace's own transaction, like 24b's
+// (0100); "check" records the gateway's answer in the workspace's own transaction, like 24b's
 @Injectable()
 export class ConsolePaymentsService {
   private readonly logger = new Logger(ConsolePaymentsService.name);
@@ -116,7 +116,7 @@ export class ConsolePaymentsService {
           .from(subscriptionPayments)
           .innerJoin(tenants, eq(tenants.id, subscriptionPayments.tenantId))
           .where(and(...filters))
-          // subscription_payments_created_idx (0098)
+          // subscription_payments_created_idx (0099)
           .orderBy(desc(subscriptionPayments.createdAt), desc(subscriptionPayments.id))
           .limit(query.limit + 1);
         const page = toPage(rows, query.limit, (last) => [last.createdKey, last.payment.id]);

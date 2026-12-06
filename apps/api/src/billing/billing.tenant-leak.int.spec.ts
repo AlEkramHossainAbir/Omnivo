@@ -139,7 +139,7 @@ describe('tenant_subscriptions', () => {
       (tx: postgres.TransactionSql) => tx`
         INSERT INTO tenant_subscriptions (tenant_id, period_kind, access_ends_at, grace_ends_at)
         VALUES (${A}, 'trial', now(), now())`,
-      // Still nothing of a workspace's books. Of its settings, only the time zone (24d's 0099)
+      // Still nothing of a workspace's books. Of its settings, only the time zone (24d's 0100)
       (tx: postgres.TransactionSql) => tx`SELECT 1 FROM ledger_accounts LIMIT 1`,
       (tx: postgres.TransactionSql) => tx`SELECT legal_name FROM tenant_settings`,
     ]) {

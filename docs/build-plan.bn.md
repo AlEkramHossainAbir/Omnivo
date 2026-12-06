@@ -499,7 +499,7 @@ Stripe, সরাসরি bKash আর storage metering পরে। Omnivo-র
   পেমেন্টের note হিসেবে। Console workspace-এর ভেতরের কিছু পড়ে না: owner একটা view থেকে, usage একটা function থেকে
   (শুধু সংখ্যা)। প্রতিটা কাজ platform-এর audit log-এ, workspace-এর নাম সহ। রিমাইন্ডার ইমেইল: দিন শেষের ৭/৩/১ দিন আগে
   আর grace শেষের ৭/৪/১ দিন আগে, owner আর `core.billing.manage` থাকা সদস্যদের নিজের ভাষায়, workspace-এর সময়ে ০৯:০০-র
-  পরে, একটা টেবিল দিয়ে কখনো দুবার নয়। Migration 0098–0099, `.env`-এ নতুন নাম নেই। Guide:
+  পরে, একটা টেবিল দিয়ে কখনো দুবার নয়। Migration 0099–0100, `.env`-এ নতুন নাম নেই। Guide:
   [step-24d-console-reminders.en.md](step-24d-console-reminders.en.md)।
 
 **দেখবেন:** Admin Panel-এ দাম বদলে Publish চাপলে কয়েক সেকেন্ডে ওয়েবসাইটের pricing পেজে নতুন দাম। কেউ প্ল্যান কিনলে অটো টেন্যান্ট তৈরি হয়ে ওয়েলকাম ইমেইল যায়। 🎉

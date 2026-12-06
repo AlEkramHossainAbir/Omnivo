@@ -52,22 +52,25 @@ const panelOn = hasPanelFilters(query);
 // "Clear" in the panel: the price and the stock go, the rest stays
 const clearHref = listingHref(query, { minPrice: null, maxPrice: null, inStock: false });
 
+// 2026-12-04 polish: every chip has a 1px border and the card shadow, so a white chip on the
+// near-white page still reads as a button; hover warms the fill and darkens the border, a press
+// sinks it a little. The border is inside the 38px (border-box)
 const chip =
-  'flex h-[38px] items-center gap-2 rounded-lg px-3 text-sf-body whitespace-nowrap transition-colors duration-150';
-const chipOn = 'bg-brand font-medium text-accent';
-const chipOff = 'bg-card hover:bg-cream';
+  'flex h-[38px] items-center gap-2 rounded-lg border px-3 text-sf-body whitespace-nowrap shadow-card transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-shop active:scale-[0.97]';
+const chipOn = 'border-brand bg-brand font-medium text-accent';
+const chipOff = 'border-rule bg-card hover:border-brand/30 hover:bg-cream';
 // 36px like Figma's pills: the 1px border is inside that height, so 9px of padding, not 10
 const pill =
-  'block rounded-full border px-4 py-[9px] text-sf-small leading-4 transition-colors duration-150';
-// Not in Figma: the menus are white cards with the rule line, no shadow (the storefront has none)
+  'block rounded-full border px-4 py-[9px] text-sf-small leading-4 transition-[background-color,border-color,scale] duration-150 ease-shop active:scale-[0.97]';
+// Not in Figma: the menus are white cards with the rule line and the floating shadow
 const menu =
-  'chip-menu w-max max-w-80 min-w-56 rounded-lg border border-rule bg-card p-2 text-brand';
+  'chip-menu w-max max-w-80 min-w-56 rounded-xl border border-rule bg-card p-2 text-brand shadow-float';
 const item =
-  'flex items-center justify-between gap-3 rounded-sm py-2.5 pr-3 transition-colors duration-150 hover:bg-cream aria-[current]:font-semibold';
+  'flex items-center justify-between gap-3 rounded-lg py-2.5 pr-3 transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-cream aria-[current]:font-semibold';
 const field =
   'h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 tabular-nums transition-colors duration-150 hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand';
 const button =
-  'flex h-11 flex-1 items-center justify-center rounded-sm font-semibold transition-colors duration-150';
+  'flex h-11 flex-1 items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
 ---
 
 <nav aria-label={t('shop.home.categoryFilters')}>
@@ -262,7 +265,7 @@ const button =
       type="button"
       popovertarget="sort-menu"
       style="anchor-name: --chip-sort"
-      class:list={[chip, 'border border-brand font-medium hover:bg-cream']}
+      class:list={[chip, 'border-brand bg-card font-medium hover:bg-cream']}
     >
       {t('shop.home.sortBy')}
       <HugeiconsIcon icon={FilterHorizontalIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -298,7 +301,7 @@ const button =
           pill,
           query.category === null
             ? 'border-brand bg-brand font-semibold text-accent'
-            : 'border-rule bg-card',
+            : 'border-rule bg-card hover:border-brand/30 hover:bg-cream',
         ]}
       >
         {t('shop.home.all')}
@@ -311,7 +314,9 @@ const button =
           aria-current={selected ? 'true' : undefined}
           class:list={[
             pill,
-            selected ? 'border-brand bg-brand font-semibold text-accent' : 'border-rule bg-card',
+            selected
+              ? 'border-brand bg-brand font-semibold text-accent'
+              : 'border-rule bg-card hover:border-brand/30 hover:bg-cream',
           ]}
         >
           {category.name}

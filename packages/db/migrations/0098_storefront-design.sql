@@ -1,0 +1,2 @@
+ALTER TABLE "storefront_settings" ADD COLUMN "design" text DEFAULT 'classic' NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD CONSTRAINT "storefront_settings_design_check" CHECK ("storefront_settings"."design" ~ '^[a-z][a-z0-9-]{1,30}$');

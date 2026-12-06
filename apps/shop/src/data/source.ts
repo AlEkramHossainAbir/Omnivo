@@ -1,10 +1,10 @@
-import { SHOP_API_KEY, SHOP_API_URL, SHOP_SOURCE } from 'astro:env/server';
+import { SHOP_API_KEY, SHOP_API_URL, SHOP_MOCK_DESIGN, SHOP_SOURCE } from 'astro:env/server';
 
 import { createAnswerCache } from './api/answer-cache';
 import { createApiSource } from './api/api-source';
 import { createShopApi } from './api/shop-api';
 import { shopConfigOf } from './config';
-import { mockSource } from './mock/mock-source';
+import { mockSource, withMockDesign } from './mock/mock-source';
 import type { ShopSource } from './types';
 
 // Step 26a: the only door to the shop's data. No page or component imports the mock directly
@@ -24,8 +24,11 @@ const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 1_000 });
 // Step 27a: no mock order books here any more (26f.5's decision b kept one per host). The API keeps
 // every shop's orders in its own tables, numbered per shop
 
+// Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once
+const designedMockSource = withMockDesign(mockSource, SHOP_MOCK_DESIGN);
+
 export function sourceFor(url: URL): ShopSource {
-  if (config.source === 'mock') return mockSource;
+  if (config.source === 'mock') return designedMockSource;
   // The host without its port: the API strips it too, and "acme.localhost:4331" and
   // "acme.localhost" are one shop. URL has made it lower case already. Behind the proxy this is the
   // shopper's host, not the proxy's (security.allowedDomains in astro.config.ts)

@@ -1,5 +1,5 @@
 {
-  "id": "2a6b74a3-9493-4899-91d9-32b69c295915",
+  "id": "0d617ff4-09be-4c1e-a61e-7a91b699c769",
   "prevId": "6523ad34-1d52-48d5-bc7f-00ae3687b055",
   "version": "7",
   "dialect": "postgresql",
@@ -28956,6 +28956,13 @@
           "notNull": true,
           "default": "'#b8ef69'"
         },
+        "design": {
+          "name": "design",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'classic'"
+        },
         "hotline": {
           "name": "hotline",
           "type": "text",
@@ -29160,6 +29167,10 @@
         "storefront_settings_colors_check": {
           "name": "storefront_settings_colors_check",
           "value": "\"storefront_settings\".\"brand_color\" ~ '^#[0-9a-fA-F]{6}$' AND \"storefront_settings\".\"accent_color\" ~ '^#[0-9a-fA-F]{6}$'"
+        },
+        "storefront_settings_design_check": {
+          "name": "storefront_settings_design_check",
+          "value": "\"storefront_settings\".\"design\" ~ '^[a-z][a-z0-9-]{1,30}$'"
         },
         "storefront_settings_social_check": {
           "name": "storefront_settings_social_check",
@@ -32211,12 +32222,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payload": {
           "name": "payload",
           "type": "jsonb",
@@ -32300,34 +32305,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "platform_audit_logs_workspace_idx": {
-          "name": "platform_audit_logs_workspace_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"platform_audit_logs\".\"workspace_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -33577,111 +33554,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.subscription_payment_notes": {
-      "name": "subscription_payment_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_id": {
-          "name": "payment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "subscription_payment_notes_payment_idx": {
-          "name": "subscription_payment_notes_payment_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "payment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "subscription_payment_notes_payment_fk": {
-          "name": "subscription_payment_notes_payment_fk",
-          "tableFrom": "subscription_payment_notes",
-          "tableTo": "subscription_payments",
-          "columnsFrom": [
-            "tenant_id",
-            "payment_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "subscription_payment_notes_text_check": {
-          "name": "subscription_payment_notes_text_check",
-          "value": "char_length(\"subscription_payment_notes\".\"text\") BETWEEN 1 AND 500\n        AND \"subscription_payment_notes\".\"text\" = btrim(\"subscription_payment_notes\".\"text\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.subscription_payments": {
       "name": "subscription_payments",
       "schema": "",
@@ -33739,7 +33611,7 @@
           "name": "plan_price_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "plan_code": {
           "name": "plan_code",
@@ -33882,24 +33754,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "received_on": {
-          "name": "received_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bank_reference": {
-          "name": "bank_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -33977,43 +33831,6 @@
           ],
           "isUnique": true,
           "where": "\"subscription_payments\".\"val_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "subscription_payments_created_idx": {
-          "name": "subscription_payments_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "subscription_payments_coupon_idx": {
-          "name": "subscription_payments_coupon_idx",
-          "columns": [
-            {
-              "expression": "coupon_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"subscription_payments\".\"coupon_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -34160,14 +33977,6 @@
           "name": "subscription_payments_gateway_check",
           "value": "(\"subscription_payments\".\"store_amount\" IS NULL OR (\"subscription_payments\".\"store_amount\" >= 0\n          AND \"subscription_payments\".\"store_amount\" <= \"subscription_payments\".\"total\"\n          AND \"subscription_payments\".\"store_amount\" = round(\"subscription_payments\".\"store_amount\", 2)))\n        AND (\"subscription_payments\".\"val_id\" IS NULL OR char_length(\"subscription_payments\".\"val_id\") BETWEEN 1 AND 64)\n        AND (\"subscription_payments\".\"card_type\" IS NULL OR char_length(\"subscription_payments\".\"card_type\") BETWEEN 1 AND 100)\n        AND (\"subscription_payments\".\"bank_tran_id\" IS NULL OR char_length(\"subscription_payments\".\"bank_tran_id\") BETWEEN 1 AND 100)"
         },
-        "subscription_payments_bank_transfer_check": {
-          "name": "subscription_payments_bank_transfer_check",
-          "value": "(\"subscription_payments\".\"method\" = 'bank_transfer') = (\"subscription_payments\".\"received_on\" IS NOT NULL)\n        AND (\"subscription_payments\".\"method\" = 'bank_transfer') = (\"subscription_payments\".\"bank_reference\" IS NOT NULL)\n        AND (\"subscription_payments\".\"method\" = 'bank_transfer') = (\"subscription_payments\".\"recorded_by\" IS NOT NULL)\n        AND (\"subscription_payments\".\"received_on\" IS NULL OR \"subscription_payments\".\"received_on\" BETWEEN\n          (\"subscription_payments\".\"created_at\" AT TIME ZONE 'Asia/Dhaka')::date - 90\n          AND (\"subscription_payments\".\"created_at\" AT TIME ZONE 'Asia/Dhaka')::date)\n        AND (\"subscription_payments\".\"bank_reference\" IS NULL\n          OR (char_length(\"subscription_payments\".\"bank_reference\") BETWEEN 1 AND 64\n            AND \"subscription_payments\".\"bank_reference\" = btrim(\"subscription_payments\".\"bank_reference\")))"
-        },
-        "subscription_payments_price_check": {
-          "name": "subscription_payments_price_check",
-          "value": "\"subscription_payments\".\"plan_price_id\" IS NOT NULL OR \"subscription_payments\".\"method\" = 'bank_transfer'"
-        },
         "subscription_payments_receipt_check": {
           "name": "subscription_payments_receipt_check",
           "value": "(\"subscription_payments\".\"receipt_no\" IS NULL OR \"subscription_payments\".\"receipt_no\" ~ '^OMN-[0-9]{4}-[0-9]{2}-[0-9]{5,}$')\n        AND (\"subscription_payments\".\"receipt_file_key\" IS NULL OR char_length(\"subscription_payments\".\"receipt_file_key\") BETWEEN 1 AND 300)"
@@ -34205,79 +34014,6 @@
         "subscription_receipt_counters_number_check": {
           "name": "subscription_receipt_counters_number_check",
           "value": "\"subscription_receipt_counters\".\"last_number\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.subscription_reminders": {
-      "name": "subscription_reminders",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "subscription_reminders_subscription_fk": {
-          "name": "subscription_reminders_subscription_fk",
-          "tableFrom": "subscription_reminders",
-          "tableTo": "tenant_subscriptions",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "subscription_reminders_pkey": {
-          "name": "subscription_reminders_pkey",
-          "columns": [
-            "tenant_id",
-            "kind",
-            "ends_at",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "subscription_reminders_day_check": {
-          "name": "subscription_reminders_day_check",
-          "value": "(kind = 'before_end' AND day IN (7, 3, 1)) OR (kind = 'grace' AND day IN (7, 4, 1))"
         }
       },
       "isRLSEnabled": false
@@ -34666,7 +34402,7 @@
         },
         "tenant_subscriptions_period_check": {
           "name": "tenant_subscriptions_period_check",
-          "value": "(\"tenant_subscriptions\".\"period_kind\" = 'trial' AND \"tenant_subscriptions\".\"plan_product_id\" IS NULL\n          AND \"tenant_subscriptions\".\"access_ends_at\" IS NOT NULL AND \"tenant_subscriptions\".\"entitlements\" = '[]'::jsonb)\n        OR (\"tenant_subscriptions\".\"period_kind\" = 'paid' AND \"tenant_subscriptions\".\"plan_product_id\" IS NOT NULL\n          AND \"tenant_subscriptions\".\"access_ends_at\" IS NOT NULL)\n        OR (\"tenant_subscriptions\".\"period_kind\" = 'free' AND \"tenant_subscriptions\".\"plan_product_id\" IS NOT NULL\n          AND \"tenant_subscriptions\".\"access_ends_at\" IS NULL)"
+          "value": "(\"tenant_subscriptions\".\"period_kind\" = 'trial' AND \"tenant_subscriptions\".\"plan_product_id\" IS NULL\n          AND \"tenant_subscriptions\".\"access_ends_at\" IS NOT NULL AND \"tenant_subscriptions\".\"entitlements\" = '[]'::jsonb)\n        OR (\"tenant_subscriptions\".\"period_kind\" = 'paid' AND \"tenant_subscriptions\".\"plan_product_id\" IS NOT NULL\n          AND \"tenant_subscriptions\".\"plan_price_id\" IS NOT NULL AND \"tenant_subscriptions\".\"access_ends_at\" IS NOT NULL)\n        OR (\"tenant_subscriptions\".\"period_kind\" = 'free' AND \"tenant_subscriptions\".\"plan_product_id\" IS NOT NULL\n          AND \"tenant_subscriptions\".\"access_ends_at\" IS NULL)"
         },
         "tenant_subscriptions_plan_code_check": {
           "name": "tenant_subscriptions_plan_code_check",
@@ -34697,34 +34433,7 @@
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {
-    "public.platform_workspace_owners": {
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "joined_at": {
-          "name": "joined_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "name": "platform_workspace_owners",
-      "schema": "public",
-      "isExisting": true,
-      "materialized": false
-    }
-  },
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
