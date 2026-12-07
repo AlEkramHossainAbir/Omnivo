@@ -26,6 +26,9 @@ export const shopEn = {
     categoryFilters: 'Filter the products',
     all: 'All',
     offer: 'Offer',
+    // Step 29b (extra_badges): chips of a design that filters by the two new badges (badge=)
+    organic: 'Organic',
+    seasonal: 'Seasonal',
     allFilter: 'All Filter',
     sortBy: 'Sort By',
     featured: 'Featured Products',
@@ -46,6 +49,10 @@ export const shopEn = {
       most_picked: 'Most Picked',
       new: 'NEW',
       buy_one_get_one: 'Buy 1 Get 1',
+      // Step 29b: Classic's badge draws any badge by its key, so every badge needs one. Classic
+      // never gets these two: the ERP offers them only to a design with `extra_badges`
+      organic: 'Organic',
+      seasonal: 'Seasonal',
     },
   },
   // The product page (/p/<slug>)

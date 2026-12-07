@@ -24,6 +24,8 @@ export const shopBn: ShopMessages = {
     categoryFilters: 'পণ্য বাছাই করুন',
     all: 'সব',
     offer: 'অফার',
+    organic: 'অর্গানিক',
+    seasonal: 'মৌসুমি',
     allFilter: 'সব ফিল্টার',
     sortBy: 'সাজান',
     featured: 'বাছাই করা পণ্য',
@@ -42,6 +44,8 @@ export const shopBn: ShopMessages = {
       most_picked: 'সবচেয়ে জনপ্রিয়',
       new: 'নতুন',
       buy_one_get_one: '১টি কিনলে ১টি ফ্রি',
+      organic: 'অর্গানিক',
+      seasonal: 'মৌসুমি',
     },
   },
   product: {

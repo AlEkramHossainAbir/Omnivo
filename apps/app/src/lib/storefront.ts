@@ -351,9 +351,16 @@ const saleFormSchema = z.object({
 export function listingFormSchema(timeZone: string) {
   // A new object from the fields (`shape`), not `.extend()`: zod refuses to extend an object that
   // has a refinement, and the slug check is one. The pipe runs that check anyway
+  // Step 29b: the transform says it makes the schema's input. zod's pipe wants the target's input
+  // to fit what the transform gives, and a field with a default (altName) is optional in that
+  // input, while the copied field's output never is. A return type, not a cast: TypeScript still
+  // checks every field the transform builds
   return z
     .object({ ...updateStorefrontListingInputSchema.in.shape, sale: saleFormSchema })
-    .transform(({ sale, ...fields }) => ({ ...fields, sale: saleFromForm(sale, timeZone) }))
+    .transform(({ sale, ...fields }): z.input<typeof updateStorefrontListingInputSchema> => ({
+      ...fields,
+      sale: saleFromForm(sale, timeZone),
+    }))
     .pipe(updateStorefrontListingInputSchema);
 }
 
@@ -365,6 +372,8 @@ export function listingFormValues(listing: StorefrontListing, timeZone: string):
     name: listing.name,
     slug: listing.slug,
     packSize: listing.packSize,
+    // Step 29b: sent back even when the shop's design shows no box for it, so a save never wipes it
+    altName: listing.altName ?? '',
     categoryId: listing.categoryId,
     priceOverride: plainAmount(listing.priceOverride ?? ''),
     sale: saleToForm(listing.sale, timeZone),

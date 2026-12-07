@@ -4,19 +4,22 @@ import { type RouteInput, type RouteResponse, routes } from '@omnivo/contracts';
 import { Endpoint } from '../../common/http/endpoint.js';
 import { StorefrontAppearanceService } from './appearance.service.js';
 import { StorefrontCollectionsService } from './collections.service.js';
+import { StorefrontDesignSettingsService } from './design-settings.service.js';
 import { StorefrontPagesService } from './pages.service.js';
 
 type Routes = typeof routes.storefrontAppearance;
 
 // Step 26h: Appearance and the text pages, 16 routes behind storefront.manage (the contract says
 // so; the guard reads it). Its own controller, as the contract has its own group: 26g's
-// controller stays as it was. Thin on purpose, like that one
+// controller stays as it was. Thin on purpose, like that one. Step 29b: 21 routes, with the
+// spotlight, the tiles and a design's own options
 @Controller()
 export class StorefrontAppearanceController {
   constructor(
     private readonly appearance: StorefrontAppearanceService,
     private readonly collections: StorefrontCollectionsService,
     private readonly pages: StorefrontPagesService,
+    private readonly designSettings: StorefrontDesignSettingsService,
   ) {}
 
   @Endpoint(routes.storefrontAppearance.getAppearance)
@@ -86,6 +89,42 @@ export class StorefrontAppearanceController {
   @Endpoint(routes.storefrontAppearance.deleteCollection)
   deleteCollection({ params, query }: RouteInput<Routes['deleteCollection']>): Promise<void> {
     return this.collections.remove(params.id, query.version);
+  }
+
+  @Endpoint(routes.storefrontAppearance.saveSpotlight)
+  saveSpotlight({
+    body,
+  }: RouteInput<Routes['saveSpotlight']>): Promise<RouteResponse<Routes['saveSpotlight']>> {
+    return this.appearance.saveSpotlight(body);
+  }
+
+  @Endpoint(routes.storefrontAppearance.createTile)
+  createTile({
+    body,
+  }: RouteInput<Routes['createTile']>): Promise<RouteResponse<Routes['createTile']>> {
+    return this.appearance.createTile(body);
+  }
+
+  @Endpoint(routes.storefrontAppearance.updateTile)
+  updateTile({
+    params,
+    body,
+  }: RouteInput<Routes['updateTile']>): Promise<RouteResponse<Routes['updateTile']>> {
+    return this.appearance.updateTile(params.id, body);
+  }
+
+  @Endpoint(routes.storefrontAppearance.deleteTile)
+  deleteTile({ params, query }: RouteInput<Routes['deleteTile']>): Promise<void> {
+    return this.appearance.deleteTile(params.id, query.version);
+  }
+
+  @Endpoint(routes.storefrontAppearance.saveDesignSettings)
+  saveDesignSettings({
+    body,
+  }: RouteInput<Routes['saveDesignSettings']>): Promise<
+    RouteResponse<Routes['saveDesignSettings']>
+  > {
+    return this.designSettings.save(body);
   }
 
   @Endpoint(routes.storefrontAppearance.moveHomeBlock)

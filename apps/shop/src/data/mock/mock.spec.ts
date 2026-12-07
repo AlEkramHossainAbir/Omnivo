@@ -6,7 +6,9 @@ import {
 } from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { mockHome } from './home';
+import { mockProductSizes } from './groups';
+import { mockHome, mockHomeOf } from './home';
+import { mockBrowseContext } from './mock-source';
 import { mockCatalog, mockProductPage } from './products';
 import { mockCategories, mockShop } from './shop';
 
@@ -78,5 +80,42 @@ describe('the mock product pages', () => {
     const page = mockProductPage('himalaya-purifying-neem-face-wash-150ml', now);
     expect(page?.product.saleUntil).toBe('2026-11-12T16:10:32.000Z');
     expect(page?.product.images).toHaveLength(4);
+  });
+});
+
+// Step 29b.6: the sizes the grouped answers and the product pages use (groups.ts)
+describe('the mock sizes', () => {
+  const now = new Date('2026-11-11T10:00:00+06:00');
+
+  it('names only listings the catalog has, each in one product', () => {
+    // A typo would quietly make two products of one, which no type check sees
+    const slugs = new Set(mockCatalog.map((listing) => listing.slug));
+    const named = mockProductSizes.flat();
+    for (const slug of named) expect(slugs).toContain(slug);
+    expect(new Set(named).size).toBe(named.length);
+  });
+
+  it('gives a product page its sizes, and a one-size product none', () => {
+    const page = mockProductPage('sprite-cold-drink-1-25ltr', now);
+    expect(page?.product.options.map((option) => option.slug)).toEqual(mockProductSizes[0]);
+    expect(mockProductPage('davidoff-espresso-coffee', now)?.product.options).toEqual([]);
+    // The related row stays plain, as the API's
+    expect(page?.related.every((card) => card.options.length === 0)).toBe(true);
+  });
+
+  it('groups the home page only when asked', () => {
+    expect(mockHomeOf(false, mockBrowseContext)).toBe(mockHome);
+    const grouped = mockHomeOf(true, mockBrowseContext);
+    expect(() => shopHomeSchema.parse(grouped)).not.toThrow();
+    expect(grouped.featured).toHaveLength(mockHome.featured.length);
+    expect(grouped.featured.some((card) => card.options.length > 1)).toBe(true);
+    for (const block of grouped.blocks) {
+      if (block.kind !== 'collection') continue;
+      // One card per product in a row: a chip list's first size stands for its product
+      const products = block.collection.listings.map(
+        (card) => card.options[0]?.listingId ?? card.id,
+      );
+      expect(new Set(products).size).toBe(products.length);
+    }
   });
 });

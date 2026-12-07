@@ -100660,20 +100660,87 @@
                     },
                     "design": {
                       "default": {
-                        "id": "classic"
+                        "id": "classic",
+                        "settings": {}
                       },
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "default": "classic",
-                          "type": "string",
-                          "enum": [
-                            "classic"
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "const": "classic"
+                            },
+                            "settings": {
+                              "default": {},
+                              "type": "object",
+                              "properties": {}
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "settings"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "const": "bento"
+                            },
+                            "settings": {
+                              "default": {
+                                "promises": []
+                              },
+                              "type": "object",
+                              "properties": {
+                                "promises": {
+                                  "default": [],
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "icon": {
+                                        "type": "string",
+                                        "enum": [
+                                          "origin",
+                                          "delivery",
+                                          "payment",
+                                          "returns",
+                                          "quality",
+                                          "support"
+                                        ]
+                                      },
+                                      "title": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "line": {
+                                        "type": "string",
+                                        "maxLength": 90
+                                      }
+                                    },
+                                    "required": [
+                                      "icon",
+                                      "title",
+                                      "line"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "promises"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "settings"
                           ]
                         }
-                      },
-                      "required": [
-                        "id"
                       ]
                     }
                   },
@@ -100740,13 +100807,89 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "altName": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "icon": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "honey",
+                              "oil",
+                              "rice",
+                              "spice",
+                              "tea",
+                              "nut",
+                              "fruit",
+                              "milk",
+                              "bakery",
+                              "meat",
+                              "fish",
+                              "baby",
+                              "beauty",
+                              "medicine",
+                              "cleaning",
+                              "phone",
+                              "clothes",
+                              "shoes",
+                              "books",
+                              "toys",
+                              "gifts",
+                              "leaf",
+                              "jar",
+                              "bottle",
+                              "sack",
+                              "all"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tint": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "green",
+                              "honey",
+                              "amber",
+                              "clay",
+                              "olive",
+                              "date",
+                              "spice",
+                              "mint",
+                              "walnut"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
                       "id",
                       "slug",
                       "name",
-                      "parentId"
+                      "parentId",
+                      "altName",
+                      "icon",
+                      "tint"
                     ]
                   }
                 }
@@ -100767,7 +100910,17 @@
         ],
         "summary": "The shop's home page: hero banner, featured listings, banners and collections (no login)",
         "security": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "const": "product"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -100873,6 +101026,55 @@
                                 "button",
                                 "buttonText"
                               ]
+                            },
+                            "headlineHighlight": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "highlightColor": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-f]{6}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tileImage": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "url": {
+                                      "type": "string",
+                                      "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                                    },
+                                    "alt": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "url",
+                                    "alt"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -100885,7 +101087,10 @@
                             "buttonLabel",
                             "desktopImage",
                             "phoneImage",
-                            "colors"
+                            "colors",
+                            "headlineHighlight",
+                            "highlightColor",
+                            "tileImage"
                           ]
                         },
                         {
@@ -100909,6 +101114,18 @@
                           "name": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "altName": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "packSize": {
                             "type": "string"
@@ -101007,7 +101224,9 @@
                               "enum": [
                                 "most_picked",
                                 "new",
-                                "buy_one_get_one"
+                                "buy_one_get_one",
+                                "organic",
+                                "seasonal"
                               ]
                             }
                           },
@@ -101017,12 +101236,101 @@
                           "categoryId": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "options": {
+                            "default": [],
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "listingId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "slug": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "price": {
+                                  "type": "string"
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "discount": {
+                                  "anyOf": [
+                                    {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "amount"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "percent"
+                                            },
+                                            "value": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 99
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "inStock": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "listingId",
+                                "slug",
+                                "label",
+                                "price",
+                                "compareAtPrice",
+                                "discount",
+                                "inStock"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "id",
                           "slug",
                           "name",
+                          "altName",
                           "packSize",
                           "images",
                           "price",
@@ -101031,7 +101339,8 @@
                           "discount",
                           "badges",
                           "inStock",
-                          "categoryId"
+                          "categoryId",
+                          "options"
                         ]
                       }
                     },
@@ -101118,6 +101427,18 @@
                                     "type": "string",
                                     "minLength": 1
                                   },
+                                  "subtitle": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "icon": {
                                     "anyOf": [
                                       {
@@ -101148,6 +101469,18 @@
                                         "name": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "altName": {
+                                          "default": null,
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         },
                                         "packSize": {
                                           "type": "string"
@@ -101246,7 +101579,9 @@
                                             "enum": [
                                               "most_picked",
                                               "new",
-                                              "buy_one_get_one"
+                                              "buy_one_get_one",
+                                              "organic",
+                                              "seasonal"
                                             ]
                                           }
                                         },
@@ -101256,12 +101591,101 @@
                                         "categoryId": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "options": {
+                                          "default": [],
+                                          "maxItems": 8,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "listingId": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "slug": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "label": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "price": {
+                                                "type": "string"
+                                              },
+                                              "compareAtPrice": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "discount": {
+                                                "anyOf": [
+                                                  {
+                                                    "oneOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "amount"
+                                                          },
+                                                          "value": {
+                                                            "type": "string"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "value"
+                                                        ]
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "percent"
+                                                          },
+                                                          "value": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 99
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "value"
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "inStock": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "listingId",
+                                              "slug",
+                                              "label",
+                                              "price",
+                                              "compareAtPrice",
+                                              "discount",
+                                              "inStock"
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
                                         "id",
                                         "slug",
                                         "name",
+                                        "altName",
                                         "packSize",
                                         "images",
                                         "price",
@@ -101270,7 +101694,8 @@
                                         "discount",
                                         "badges",
                                         "inStock",
-                                        "categoryId"
+                                        "categoryId",
+                                        "options"
                                       ]
                                     }
                                   }
@@ -101278,6 +101703,7 @@
                                 "required": [
                                   "id",
                                   "title",
+                                  "subtitle",
                                   "icon",
                                   "listings"
                                 ]
@@ -101290,13 +101716,374 @@
                           }
                         ]
                       }
+                    },
+                    "tiles": {
+                      "default": [],
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "tile"
+                          },
+                          "href": {
+                            "type": "string",
+                            "pattern": "^(\\/(?!\\/)|https:\\/\\/)"
+                          },
+                          "eyebrow": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "headline": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "colors": {
+                            "type": "object",
+                            "properties": {
+                              "background": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              }
+                            },
+                            "required": [
+                              "background",
+                              "text"
+                            ]
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string",
+                                    "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                                  },
+                                  "alt": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "alt"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "href",
+                          "eyebrow",
+                          "headline",
+                          "colors",
+                          "image"
+                        ]
+                      }
+                    },
+                    "spotlight": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eyebrow": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 30
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "listing": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "slug": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "altName": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "packSize": {
+                                  "type": "string"
+                                },
+                                "images": {
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "url": {
+                                        "type": "string",
+                                        "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                                      },
+                                      "alt": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "url",
+                                      "alt"
+                                    ]
+                                  }
+                                },
+                                "price": {
+                                  "type": "string"
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "saleUntil": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "discount": {
+                                  "anyOf": [
+                                    {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "amount"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "percent"
+                                            },
+                                            "value": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 99
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "badges": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "most_picked",
+                                      "new",
+                                      "buy_one_get_one",
+                                      "organic",
+                                      "seasonal"
+                                    ]
+                                  }
+                                },
+                                "inStock": {
+                                  "type": "boolean"
+                                },
+                                "categoryId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "options": {
+                                  "default": [],
+                                  "maxItems": 8,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "listingId": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "slug": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "price": {
+                                        "type": "string"
+                                      },
+                                      "compareAtPrice": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "discount": {
+                                        "anyOf": [
+                                          {
+                                            "oneOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "kind": {
+                                                    "type": "string",
+                                                    "const": "amount"
+                                                  },
+                                                  "value": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "kind",
+                                                  "value"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "kind": {
+                                                    "type": "string",
+                                                    "const": "percent"
+                                                  },
+                                                  "value": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 99
+                                                  }
+                                                },
+                                                "required": [
+                                                  "kind",
+                                                  "value"
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "inStock": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "listingId",
+                                      "slug",
+                                      "label",
+                                      "price",
+                                      "compareAtPrice",
+                                      "discount",
+                                      "inStock"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "slug",
+                                "name",
+                                "altName",
+                                "packSize",
+                                "images",
+                                "price",
+                                "compareAtPrice",
+                                "saleUntil",
+                                "discount",
+                                "badges",
+                                "inStock",
+                                "categoryId",
+                                "options"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "eyebrow",
+                            "listing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "hero",
                     "featured",
                     "hasMoreFeatured",
-                    "blocks"
+                    "blocks",
+                    "tiles",
+                    "spotlight"
                   ]
                 }
               }
@@ -101387,6 +102174,30 @@
             }
           },
           {
+            "name": "badge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "most_picked",
+                "new",
+                "buy_one_get_one",
+                "organic",
+                "seasonal"
+              ]
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "const": "product"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -101422,6 +102233,18 @@
                           "name": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "altName": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "packSize": {
                             "type": "string"
@@ -101520,7 +102343,9 @@
                               "enum": [
                                 "most_picked",
                                 "new",
-                                "buy_one_get_one"
+                                "buy_one_get_one",
+                                "organic",
+                                "seasonal"
                               ]
                             }
                           },
@@ -101530,12 +102355,101 @@
                           "categoryId": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "options": {
+                            "default": [],
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "listingId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "slug": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "price": {
+                                  "type": "string"
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "discount": {
+                                  "anyOf": [
+                                    {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "amount"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "percent"
+                                            },
+                                            "value": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 99
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "inStock": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "listingId",
+                                "slug",
+                                "label",
+                                "price",
+                                "compareAtPrice",
+                                "discount",
+                                "inStock"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "id",
                           "slug",
                           "name",
+                          "altName",
                           "packSize",
                           "images",
                           "price",
@@ -101544,7 +102458,8 @@
                           "discount",
                           "badges",
                           "inStock",
-                          "categoryId"
+                          "categoryId",
+                          "options"
                         ]
                       }
                     },
@@ -101611,6 +102526,18 @@
                         "name": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "altName": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "packSize": {
                           "type": "string"
@@ -101710,7 +102637,9 @@
                             "enum": [
                               "most_picked",
                               "new",
-                              "buy_one_get_one"
+                              "buy_one_get_one",
+                              "organic",
+                              "seasonal"
                             ]
                           }
                         },
@@ -101720,6 +102649,94 @@
                         "categoryId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "options": {
+                          "default": [],
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "listingId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "slug": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "price": {
+                                "type": "string"
+                              },
+                              "compareAtPrice": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "discount": {
+                                "anyOf": [
+                                  {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "const": "amount"
+                                          },
+                                          "value": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "value"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "const": "percent"
+                                          },
+                                          "value": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 99
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "value"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "inStock": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "listingId",
+                              "slug",
+                              "label",
+                              "price",
+                              "compareAtPrice",
+                              "discount",
+                              "inStock"
+                            ]
+                          }
                         },
                         "sku": {
                           "anyOf": [
@@ -101762,6 +102779,7 @@
                         "id",
                         "slug",
                         "name",
+                        "altName",
                         "packSize",
                         "images",
                         "price",
@@ -101771,6 +102789,7 @@
                         "badges",
                         "inStock",
                         "categoryId",
+                        "options",
                         "sku",
                         "unitName",
                         "descriptionHtml",
@@ -101794,6 +102813,18 @@
                           "name": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "altName": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "packSize": {
                             "type": "string"
@@ -101892,7 +102923,9 @@
                               "enum": [
                                 "most_picked",
                                 "new",
-                                "buy_one_get_one"
+                                "buy_one_get_one",
+                                "organic",
+                                "seasonal"
                               ]
                             }
                           },
@@ -101902,12 +102935,101 @@
                           "categoryId": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "options": {
+                            "default": [],
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "listingId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "slug": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "price": {
+                                  "type": "string"
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "discount": {
+                                  "anyOf": [
+                                    {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "amount"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "percent"
+                                            },
+                                            "value": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 99
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "inStock": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "listingId",
+                                "slug",
+                                "label",
+                                "price",
+                                "compareAtPrice",
+                                "discount",
+                                "inStock"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "id",
                           "slug",
                           "name",
+                          "altName",
                           "packSize",
                           "images",
                           "price",
@@ -101916,7 +103038,8 @@
                           "discount",
                           "badges",
                           "inStock",
-                          "categoryId"
+                          "categoryId",
+                          "options"
                         ]
                       }
                     }
@@ -104046,7 +105169,8 @@
                               "default": "classic",
                               "type": "string",
                               "enum": [
-                                "classic"
+                                "classic",
+                                "bento"
                               ]
                             },
                             "readiness": {
@@ -104525,7 +105649,8 @@
                       "default": "classic",
                       "type": "string",
                       "enum": [
-                        "classic"
+                        "classic",
+                        "bento"
                       ]
                     },
                     "readiness": {
@@ -104949,7 +106074,8 @@
                       "default": "classic",
                       "type": "string",
                       "enum": [
-                        "classic"
+                        "classic",
+                        "bento"
                       ]
                     },
                     "readiness": {
@@ -105193,7 +106319,8 @@
                       "default": "classic",
                       "type": "string",
                       "enum": [
-                        "classic"
+                        "classic",
+                        "bento"
                       ]
                     },
                     "readiness": {
@@ -105320,6 +106447,71 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "altName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "honey",
+                                  "oil",
+                                  "rice",
+                                  "spice",
+                                  "tea",
+                                  "nut",
+                                  "fruit",
+                                  "milk",
+                                  "bakery",
+                                  "meat",
+                                  "fish",
+                                  "baby",
+                                  "beauty",
+                                  "medicine",
+                                  "cleaning",
+                                  "phone",
+                                  "clothes",
+                                  "shoes",
+                                  "books",
+                                  "toys",
+                                  "gifts",
+                                  "leaf",
+                                  "jar",
+                                  "bottle",
+                                  "sack",
+                                  "all"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tint": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "green",
+                                  "honey",
+                                  "amber",
+                                  "clay",
+                                  "olive",
+                                  "date",
+                                  "spice",
+                                  "mint",
+                                  "walnut"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -105338,6 +106530,9 @@
                           "name",
                           "position",
                           "listingCount",
+                          "altName",
+                          "icon",
+                          "tint",
                           "version",
                           "updatedAt"
                         ]
@@ -105406,6 +106601,92 @@
                   "slug": {
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "altName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "honey",
+                              "oil",
+                              "rice",
+                              "spice",
+                              "tea",
+                              "nut",
+                              "fruit",
+                              "milk",
+                              "bakery",
+                              "meat",
+                              "fish",
+                              "baby",
+                              "beauty",
+                              "medicine",
+                              "cleaning",
+                              "phone",
+                              "clothes",
+                              "shoes",
+                              "books",
+                              "toys",
+                              "gifts",
+                              "leaf",
+                              "jar",
+                              "bottle",
+                              "sack",
+                              "all"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tint": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "green",
+                              "honey",
+                              "amber",
+                              "clay",
+                              "olive",
+                              "date",
+                              "spice",
+                              "mint",
+                              "walnut"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -105458,6 +106739,71 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "honey",
+                            "oil",
+                            "rice",
+                            "spice",
+                            "tea",
+                            "nut",
+                            "fruit",
+                            "milk",
+                            "bakery",
+                            "meat",
+                            "fish",
+                            "baby",
+                            "beauty",
+                            "medicine",
+                            "cleaning",
+                            "phone",
+                            "clothes",
+                            "shoes",
+                            "books",
+                            "toys",
+                            "gifts",
+                            "leaf",
+                            "jar",
+                            "bottle",
+                            "sack",
+                            "all"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tint": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "green",
+                            "honey",
+                            "amber",
+                            "clay",
+                            "olive",
+                            "date",
+                            "spice",
+                            "mint",
+                            "walnut"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -105476,6 +106822,9 @@
                     "name",
                     "position",
                     "listingCount",
+                    "altName",
+                    "icon",
+                    "tint",
                     "version",
                     "updatedAt"
                   ]
@@ -105551,6 +106900,92 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "altName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "honey",
+                              "oil",
+                              "rice",
+                              "spice",
+                              "tea",
+                              "nut",
+                              "fruit",
+                              "milk",
+                              "bakery",
+                              "meat",
+                              "fish",
+                              "baby",
+                              "beauty",
+                              "medicine",
+                              "cleaning",
+                              "phone",
+                              "clothes",
+                              "shoes",
+                              "books",
+                              "toys",
+                              "gifts",
+                              "leaf",
+                              "jar",
+                              "bottle",
+                              "sack",
+                              "all"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tint": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "green",
+                              "honey",
+                              "amber",
+                              "clay",
+                              "olive",
+                              "date",
+                              "spice",
+                              "mint",
+                              "walnut"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -105608,6 +107043,71 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "honey",
+                            "oil",
+                            "rice",
+                            "spice",
+                            "tea",
+                            "nut",
+                            "fruit",
+                            "milk",
+                            "bakery",
+                            "meat",
+                            "fish",
+                            "baby",
+                            "beauty",
+                            "medicine",
+                            "cleaning",
+                            "phone",
+                            "clothes",
+                            "shoes",
+                            "books",
+                            "toys",
+                            "gifts",
+                            "leaf",
+                            "jar",
+                            "bottle",
+                            "sack",
+                            "all"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tint": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "green",
+                            "honey",
+                            "amber",
+                            "clay",
+                            "olive",
+                            "date",
+                            "spice",
+                            "mint",
+                            "walnut"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -105626,6 +107126,9 @@
                     "name",
                     "position",
                     "listingCount",
+                    "altName",
+                    "icon",
+                    "tint",
                     "version",
                     "updatedAt"
                   ]
@@ -105783,6 +107286,71 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "altName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "honey",
+                                  "oil",
+                                  "rice",
+                                  "spice",
+                                  "tea",
+                                  "nut",
+                                  "fruit",
+                                  "milk",
+                                  "bakery",
+                                  "meat",
+                                  "fish",
+                                  "baby",
+                                  "beauty",
+                                  "medicine",
+                                  "cleaning",
+                                  "phone",
+                                  "clothes",
+                                  "shoes",
+                                  "books",
+                                  "toys",
+                                  "gifts",
+                                  "leaf",
+                                  "jar",
+                                  "bottle",
+                                  "sack",
+                                  "all"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tint": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "green",
+                                  "honey",
+                                  "amber",
+                                  "clay",
+                                  "olive",
+                                  "date",
+                                  "spice",
+                                  "mint",
+                                  "walnut"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -105801,6 +107369,9 @@
                           "name",
                           "position",
                           "listingCount",
+                          "altName",
+                          "icon",
+                          "tint",
                           "version",
                           "updatedAt"
                         ]
@@ -106663,6 +108234,12 @@
                     "packSize": {
                       "type": "string"
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "priceOverride": {
                       "type": [
                         "string",
@@ -106814,7 +108391,9 @@
                         "enum": [
                           "most_picked",
                           "new",
-                          "buy_one_get_one"
+                          "buy_one_get_one",
+                          "organic",
+                          "seasonal"
                         ]
                       }
                     },
@@ -106928,6 +108507,7 @@
                     "slug",
                     "name",
                     "packSize",
+                    "altName",
                     "priceOverride",
                     "sale",
                     "badges",
@@ -107170,6 +108750,12 @@
                     "packSize": {
                       "type": "string"
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "priceOverride": {
                       "type": [
                         "string",
@@ -107321,7 +108907,9 @@
                         "enum": [
                           "most_picked",
                           "new",
-                          "buy_one_get_one"
+                          "buy_one_get_one",
+                          "organic",
+                          "seasonal"
                         ]
                       }
                     },
@@ -107435,6 +109023,7 @@
                     "slug",
                     "name",
                     "packSize",
+                    "altName",
                     "priceOverride",
                     "sale",
                     "badges",
@@ -107507,6 +109096,17 @@
                   "packSize": {
                     "type": "string",
                     "maxLength": 40
+                  },
+                  "altName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "categoryId": {
                     "type": "string",
@@ -107664,7 +109264,9 @@
                       "enum": [
                         "most_picked",
                         "new",
-                        "buy_one_get_one"
+                        "buy_one_get_one",
+                        "organic",
+                        "seasonal"
                       ]
                     }
                   },
@@ -107835,6 +109437,12 @@
                     "packSize": {
                       "type": "string"
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "priceOverride": {
                       "type": [
                         "string",
@@ -107986,7 +109594,9 @@
                         "enum": [
                           "most_picked",
                           "new",
-                          "buy_one_get_one"
+                          "buy_one_get_one",
+                          "organic",
+                          "seasonal"
                         ]
                       }
                     },
@@ -108100,6 +109710,7 @@
                     "slug",
                     "name",
                     "packSize",
+                    "altName",
                     "priceOverride",
                     "sale",
                     "badges",
@@ -108295,6 +109906,12 @@
                     "packSize": {
                       "type": "string"
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "priceOverride": {
                       "type": [
                         "string",
@@ -108446,7 +110063,9 @@
                         "enum": [
                           "most_picked",
                           "new",
-                          "buy_one_get_one"
+                          "buy_one_get_one",
+                          "organic",
+                          "seasonal"
                         ]
                       }
                     },
@@ -108560,6 +110179,7 @@
                     "slug",
                     "name",
                     "packSize",
+                    "altName",
                     "priceOverride",
                     "sale",
                     "badges",
@@ -108710,6 +110330,12 @@
                     "packSize": {
                       "type": "string"
                     },
+                    "altName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "priceOverride": {
                       "type": [
                         "string",
@@ -108861,7 +110487,9 @@
                         "enum": [
                           "most_picked",
                           "new",
-                          "buy_one_get_one"
+                          "buy_one_get_one",
+                          "organic",
+                          "seasonal"
                         ]
                       }
                     },
@@ -108975,6 +110603,7 @@
                     "slug",
                     "name",
                     "packSize",
+                    "altName",
                     "priceOverride",
                     "sale",
                     "badges",
@@ -109174,6 +110803,49 @@
                             "buttonTextColor": {
                               "type": "string"
                             },
+                            "headlineHighlight": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "highlightColor": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tileImage": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "alt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "alt",
+                                    "url"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -109198,6 +110870,9 @@
                             "panelColor",
                             "buttonColor",
                             "buttonTextColor",
+                            "headlineHighlight",
+                            "highlightColor",
+                            "tileImage",
                             "version",
                             "updatedAt"
                           ]
@@ -109321,6 +110996,12 @@
                                   "title": {
                                     "type": "string"
                                   },
+                                  "subtitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "icon": {
                                     "anyOf": [
                                       {
@@ -109358,6 +111039,7 @@
                                 "required": [
                                   "id",
                                   "title",
+                                  "subtitle",
                                   "icon",
                                   "listingCount",
                                   "publishedCount",
@@ -109373,13 +111055,379 @@
                           }
                         ]
                       }
+                    },
+                    "tiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "href": {
+                            "type": "string"
+                          },
+                          "eyebrow": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "headline": {
+                            "type": "string"
+                          },
+                          "backgroundColor": {
+                            "type": "string"
+                          },
+                          "textColor": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "alt": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "format": "uri"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "alt",
+                                  "url"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "href",
+                          "eyebrow",
+                          "headline",
+                          "backgroundColor",
+                          "textColor",
+                          "image",
+                          "version",
+                          "updatedAt"
+                        ]
+                      }
+                    },
+                    "spotlight": {
+                      "type": "object",
+                      "properties": {
+                        "listing": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "packSize": {
+                                  "type": "string"
+                                },
+                                "sku": {
+                                  "type": "string"
+                                },
+                                "categoryId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "categoryName": {
+                                  "type": "string"
+                                },
+                                "image": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "alt": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "url": {
+                                          "type": "string",
+                                          "format": "uri"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "alt",
+                                        "url"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "price": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "inStock": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "published",
+                                    "draft"
+                                  ]
+                                },
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "updatedAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "slug",
+                                "name",
+                                "packSize",
+                                "sku",
+                                "categoryId",
+                                "categoryName",
+                                "image",
+                                "price",
+                                "compareAtPrice",
+                                "inStock",
+                                "status",
+                                "publishedAt",
+                                "updatedAt"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "eyebrow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "listing",
+                        "eyebrow",
+                        "version"
+                      ]
+                    },
+                    "designSettings": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "design": {
+                              "type": "string",
+                              "const": "classic"
+                            },
+                            "settings": {
+                              "default": {},
+                              "type": "object",
+                              "properties": {}
+                            },
+                            "version": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "updatedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "design",
+                            "settings",
+                            "version",
+                            "updatedAt"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "design": {
+                              "type": "string",
+                              "const": "bento"
+                            },
+                            "settings": {
+                              "default": {
+                                "promises": []
+                              },
+                              "type": "object",
+                              "properties": {
+                                "promises": {
+                                  "default": [],
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "icon": {
+                                        "type": "string",
+                                        "enum": [
+                                          "origin",
+                                          "delivery",
+                                          "payment",
+                                          "returns",
+                                          "quality",
+                                          "support"
+                                        ]
+                                      },
+                                      "title": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "line": {
+                                        "type": "string",
+                                        "maxLength": 90
+                                      }
+                                    },
+                                    "required": [
+                                      "icon",
+                                      "title",
+                                      "line"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "promises"
+                              ]
+                            },
+                            "version": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "updatedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "design",
+                            "settings",
+                            "version",
+                            "updatedAt"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "shopUrl",
                     "theme",
                     "hero",
-                    "blocks"
+                    "blocks",
+                    "tiles",
+                    "spotlight",
+                    "designSettings"
                   ]
                 }
               }
@@ -109620,6 +111668,56 @@
                     "type": "string",
                     "pattern": "^#[0-9a-f]{6}$"
                   },
+                  "headlineHighlight": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "highlightColor": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tileImage": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "alt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "alt"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "anyOf": [
                       {
@@ -109745,6 +111843,49 @@
                     "buttonTextColor": {
                       "type": "string"
                     },
+                    "headlineHighlight": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "highlightColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tileImage": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "alt": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "alt",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -109769,6 +111910,9 @@
                     "panelColor",
                     "buttonColor",
                     "buttonTextColor",
+                    "headlineHighlight",
+                    "highlightColor",
+                    "tileImage",
                     "version",
                     "updatedAt"
                   ]
@@ -110258,6 +112402,12 @@
                     "title": {
                       "type": "string"
                     },
+                    "subtitle": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -110417,6 +112567,7 @@
                   "required": [
                     "id",
                     "title",
+                    "subtitle",
                     "icon",
                     "listingCount",
                     "publishedCount",
@@ -110469,6 +112620,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 60
+                  },
+                  "subtitle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "icon": {
                     "anyOf": [
@@ -110525,6 +112687,12 @@
                     "title": {
                       "type": "string"
                     },
+                    "subtitle": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -110684,6 +112852,7 @@
                   "required": [
                     "id",
                     "title",
+                    "subtitle",
                     "icon",
                     "listingCount",
                     "publishedCount",
@@ -110773,6 +112942,17 @@
                     "minLength": 1,
                     "maxLength": 60
                   },
+                  "subtitle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "icon": {
                     "anyOf": [
                       {
@@ -110821,6 +113001,12 @@
                     },
                     "title": {
                       "type": "string"
+                    },
+                    "subtitle": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "icon": {
                       "anyOf": [
@@ -110981,12 +113167,922 @@
                   "required": [
                     "id",
                     "title",
+                    "subtitle",
                     "icon",
                     "listingCount",
                     "publishedCount",
                     "version",
                     "updatedAt",
                     "listings"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/appearance/spotlight": {
+      "put": {
+        "operationId": "storefrontAppearance.saveSpotlight",
+        "tags": [
+          "storefrontAppearance"
+        ],
+        "summary": "Pick the listing a design shows large on the home page, and the word above it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "listingId": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "eyebrow": {
+                    "type": "string",
+                    "maxLength": 30
+                  }
+                },
+                "required": [
+                  "version",
+                  "listingId",
+                  "eyebrow"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "listing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "packSize": {
+                              "type": "string"
+                            },
+                            "sku": {
+                              "type": "string"
+                            },
+                            "categoryId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "categoryName": {
+                              "type": "string"
+                            },
+                            "image": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "alt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "alt",
+                                    "url"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "price": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "compareAtPrice": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "inStock": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "published",
+                                "draft"
+                              ]
+                            },
+                            "publishedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "slug",
+                            "name",
+                            "packSize",
+                            "sku",
+                            "categoryId",
+                            "categoryName",
+                            "image",
+                            "price",
+                            "compareAtPrice",
+                            "inStock",
+                            "status",
+                            "publishedAt",
+                            "updatedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "eyebrow": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "listing",
+                    "eyebrow",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/appearance/tiles": {
+      "post": {
+        "operationId": "storefrontAppearance.createTile",
+        "tags": [
+          "storefrontAppearance"
+        ],
+        "summary": "Add a tile (words on a color, a picture, a link) that some designs draw by the hero",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "pattern": "^(?:\\/(?!\\/)[^\\s\"'<>\\\\]*|https:\\/\\/[^\\s\"'<>\\\\/]+\\.[^\\s\"'<>\\\\]+)$"
+                  },
+                  "eyebrow": {
+                    "type": "string",
+                    "maxLength": 24
+                  },
+                  "headline": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "backgroundColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "textColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "alt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "alt"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "eyebrow",
+                  "headline",
+                  "backgroundColor",
+                  "textColor",
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "href": {
+                      "type": "string"
+                    },
+                    "eyebrow": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "headline": {
+                      "type": "string"
+                    },
+                    "backgroundColor": {
+                      "type": "string"
+                    },
+                    "textColor": {
+                      "type": "string"
+                    },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "alt": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "alt",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "href",
+                    "eyebrow",
+                    "headline",
+                    "backgroundColor",
+                    "textColor",
+                    "image",
+                    "version",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/appearance/tiles/{id}": {
+      "put": {
+        "operationId": "storefrontAppearance.updateTile",
+        "tags": [
+          "storefrontAppearance"
+        ],
+        "summary": "Change a tile's words, colors, picture or link",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "pattern": "^(?:\\/(?!\\/)[^\\s\"'<>\\\\]*|https:\\/\\/[^\\s\"'<>\\\\/]+\\.[^\\s\"'<>\\\\]+)$"
+                  },
+                  "eyebrow": {
+                    "type": "string",
+                    "maxLength": 24
+                  },
+                  "headline": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "backgroundColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "textColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "alt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "alt"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "href",
+                  "eyebrow",
+                  "headline",
+                  "backgroundColor",
+                  "textColor",
+                  "image",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "href": {
+                      "type": "string"
+                    },
+                    "eyebrow": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "headline": {
+                      "type": "string"
+                    },
+                    "backgroundColor": {
+                      "type": "string"
+                    },
+                    "textColor": {
+                      "type": "string"
+                    },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "alt": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "alt",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "href",
+                    "eyebrow",
+                    "headline",
+                    "backgroundColor",
+                    "textColor",
+                    "image",
+                    "version",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "storefrontAppearance.deleteTile",
+        "tags": [
+          "storefrontAppearance"
+        ],
+        "summary": "Delete a tile",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/design-settings": {
+      "put": {
+        "operationId": "storefrontAppearance.saveDesignSettings",
+        "tags": [
+          "storefrontAppearance"
+        ],
+        "summary": "Save a design's own options for this shop (Bento: its promise cards)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "design": {
+                        "type": "string",
+                        "const": "classic"
+                      },
+                      "version": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "required": [
+                      "design",
+                      "version",
+                      "settings"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "design": {
+                        "type": "string",
+                        "const": "bento"
+                      },
+                      "version": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "promises": {
+                            "default": [],
+                            "maxItems": 4,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "icon": {
+                                  "type": "string",
+                                  "enum": [
+                                    "origin",
+                                    "delivery",
+                                    "payment",
+                                    "returns",
+                                    "quality",
+                                    "support"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "line": {
+                                  "type": "string",
+                                  "maxLength": 90
+                                }
+                              },
+                              "required": [
+                                "icon",
+                                "title",
+                                "line"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "design",
+                      "version",
+                      "settings"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "design": {
+                          "type": "string",
+                          "const": "classic"
+                        },
+                        "settings": {
+                          "default": {},
+                          "type": "object",
+                          "properties": {}
+                        },
+                        "version": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "design",
+                        "settings",
+                        "version",
+                        "updatedAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "design": {
+                          "type": "string",
+                          "const": "bento"
+                        },
+                        "settings": {
+                          "default": {
+                            "promises": []
+                          },
+                          "type": "object",
+                          "properties": {
+                            "promises": {
+                              "default": [],
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "icon": {
+                                    "type": "string",
+                                    "enum": [
+                                      "origin",
+                                      "delivery",
+                                      "payment",
+                                      "returns",
+                                      "quality",
+                                      "support"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 40
+                                  },
+                                  "line": {
+                                    "type": "string",
+                                    "maxLength": 90
+                                  }
+                                },
+                                "required": [
+                                  "icon",
+                                  "title",
+                                  "line"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "promises"
+                          ]
+                        },
+                        "version": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "design",
+                        "settings",
+                        "version",
+                        "updatedAt"
+                      ]
+                    }
                   ]
                 }
               }
@@ -111171,6 +114267,12 @@
                                   "title": {
                                     "type": "string"
                                   },
+                                  "subtitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "icon": {
                                     "anyOf": [
                                       {
@@ -111208,6 +114310,7 @@
                                 "required": [
                                   "id",
                                   "title",
+                                  "subtitle",
                                   "icon",
                                   "listingCount",
                                   "publishedCount",
@@ -113063,9 +116166,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -113887,9 +116994,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -114762,9 +117873,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -115541,9 +118656,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -116829,9 +119948,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -117653,9 +120776,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -118528,9 +121655,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -119307,9 +122438,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -120865,9 +124000,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -121689,9 +124828,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -122564,9 +125707,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -123343,9 +126490,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -124631,9 +127782,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -125455,9 +128610,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -126330,9 +129489,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -127109,9 +130272,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -128407,9 +131574,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -129231,9 +132402,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -130106,9 +133281,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -130885,9 +134064,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -132185,9 +135368,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -133009,9 +136196,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -133884,9 +137075,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -134663,9 +137858,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -135961,9 +139160,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -136785,9 +139988,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -137660,9 +140867,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -138439,9 +141650,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -139739,9 +142954,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -140563,9 +143782,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -141438,9 +144661,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -142217,9 +145444,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -143511,9 +146742,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -144335,9 +147570,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -145210,9 +148449,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -145989,9 +149232,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -147483,9 +150730,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -148307,9 +151558,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -149182,9 +152437,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -149961,9 +153220,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -151261,9 +154524,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -152085,9 +155352,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -152960,9 +156231,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -153739,9 +157014,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -155037,9 +158316,13 @@
                             "storefront_accent_contrast",
                             "storefront_button_contrast",
                             "storefront_panel_contrast",
+                            "storefront_tile_contrast",
+                            "storefront_highlight_contrast",
+                            "storefront_highlight_not_in_headline",
                             "storefront_banners_full",
                             "storefront_collections_full",
                             "storefront_home_full",
+                            "storefront_tiles_full",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -155861,9 +159144,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -156736,9 +160023,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -157515,9 +160806,13 @@
                                   "storefront_accent_contrast",
                                   "storefront_button_contrast",
                                   "storefront_panel_contrast",
+                                  "storefront_tile_contrast",
+                                  "storefront_highlight_contrast",
+                                  "storefront_highlight_not_in_headline",
                                   "storefront_banners_full",
                                   "storefront_collections_full",
                                   "storefront_home_full",
+                                  "storefront_tiles_full",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",

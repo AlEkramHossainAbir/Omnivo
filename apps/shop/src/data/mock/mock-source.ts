@@ -3,16 +3,17 @@ import {
   SHOP_TRACK_TRIES,
   SHOP_TRACK_WINDOW_MINUTES,
   shopDesignIdOf,
+  shopDesignOf,
 } from '@omnivo/contracts';
 
 import type { ShopSource } from '../types';
 import { listListings, type BrowseContext } from './browse';
 import { mockCheckoutSettings, mockCoupons } from './checkout';
 import { mockDemoOrders } from './demo-orders';
-import { mockHome } from './home';
+import { mockHomeOf } from './home';
 import { createOrderBook, MOCK_CODE, type MockDemoOrder } from './orders';
 import { mockTextPages } from './pages';
-import { mockCatalog, mockProductPage, mockSkus } from './products';
+import { mockCatalog, mockGrouping, mockProductPage, mockSkus } from './products';
 import { quoteCart, type QuoteContext } from './quote';
 import { createRateLimiter } from './rate-limit';
 import { mockCategories, mockShop } from './shop';
@@ -39,6 +40,8 @@ export const mockBrowseContext: BrowseContext = {
   catalog: mockCatalog,
   categories: mockCategories,
   skus: mockSkus,
+  // Step 29b.6
+  grouping: mockGrouping,
 };
 
 // Step 26c: a mock source with its own order book and clock. The shop uses one (mockSource below);
@@ -65,7 +68,7 @@ export function createMockSource(
   return {
     shop: () => Promise.resolve(mockShop),
     categories: () => Promise.resolve(mockCategories),
-    home: () => Promise.resolve(mockHome),
+    home: ({ group }) => Promise.resolve(mockHomeOf(group, mockBrowseContext)),
     product: (slug) => Promise.resolve(mockProductPage(slug, now())),
     quote: (request) => Promise.resolve(quoteCart(request, context())),
     listings: (query) => Promise.resolve(listListings(query, mockBrowseContext)),
@@ -146,6 +149,7 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
   const id = shopDesignIdOf(design);
   return {
     ...source,
-    shop: async () => ({ ...(await source.shop()), design: { id } }),
+    // Step 29b: the design's default settings, as the API sends a shop with no settings row
+    shop: async () => ({ ...(await source.shop()), design: shopDesignOf(id, {}) }),
   };
 }

@@ -66,6 +66,7 @@ import {
   storefrontCollectionQuery,
   storefrontListingSearchQuery,
 } from '../lib/storefront-appearance';
+import { useDesignHas } from '../lib/storefront-design';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
@@ -163,6 +164,8 @@ function CollectionEditor({ collection }: { collection: StorefrontCollection | n
   const queryClient = useQueryClient();
   const refresh = useStorefrontRefresh();
   const money = useShopMoney();
+  // Step 29b: the subtitle only for a design that draws it; hidden, the saved one still goes back
+  const showSubtitle = useDesignHas('collection_subtitles');
   const [deleting, setDeleting] = useState(false);
   // The listings the rows draw, by id: the saved ones and every one picked since
   const [listings, setListings] = useState<ReadonlyMap<string, StorefrontListingSummary>>(
@@ -188,7 +191,12 @@ function CollectionEditor({ collection }: { collection: StorefrontCollection | n
       if (collection === null) {
         // The create route has no version: the new row starts at 1
         const next = await call(routes.storefrontAppearance.createCollection, {
-          body: { title: values.title, icon: values.icon, listingIds: values.listingIds },
+          body: {
+            title: values.title,
+            subtitle: values.subtitle,
+            icon: values.icon,
+            listingIds: values.listingIds,
+          },
         });
         queryClient.setQueryData(storefrontCollectionQuery(tenantId, next.id).queryKey, next);
         toast(t('storefront.collection.created', { title: next.title }));
@@ -209,7 +217,11 @@ function CollectionEditor({ collection }: { collection: StorefrontCollection | n
       toast(t('storefront.collection.saved', { title: next.title }));
       await refresh();
     } catch (error) {
-      applyApiError<CollectionFormValues>(error, ['title', 'icon', 'listingIds'], setError);
+      applyApiError<CollectionFormValues>(
+        error,
+        ['title', 'subtitle', 'icon', 'listingIds'],
+        setError,
+      );
     }
   });
 
@@ -292,6 +304,16 @@ function CollectionEditor({ collection }: { collection: StorefrontCollection | n
               {...register('title')}
               error={errors.title?.message}
             />
+            {showSubtitle && (
+              <TextField
+                label={t('storefront.collection.subtitle')}
+                optional
+                placeholder={t('storefront.collection.subtitlePlaceholder')}
+                hint={t('storefront.collection.subtitleHint')}
+                {...register('subtitle')}
+                error={errors.subtitle?.message}
+              />
+            )}
             <Controller
               control={control}
               name="icon"

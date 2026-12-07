@@ -353,6 +353,18 @@ function nameOfParent(data: WorkspaceData, parentId: string | null): string | nu
   return data.storefront.categories.find((category) => category.id === parentId)?.name ?? null;
 }
 
+// The audit's view, as the API's snapshot(): step 29b adds the second name, the icon and the tint
+function categorySnapshot(data: WorkspaceData, category: MockCategory) {
+  return {
+    name: category.name,
+    slug: category.slug,
+    parent: nameOfParent(data, category.parentId),
+    altName: category.altName,
+    icon: category.icon,
+    tint: category.tint,
+  };
+}
+
 export function createCategory(
   data: WorkspaceData,
   input: CreateStorefrontCategoryInput,
@@ -367,6 +379,10 @@ export function createCategory(
     slug: input.slug,
     name: input.name.normalize('NFC'),
     position: endOf(data, input.parentId),
+    // Step 29b: the schema made '' none and the second name NFC
+    altName: input.altName,
+    icon: input.icon,
+    tint: input.tint,
     version: 1,
     updatedAt: now(),
   };
@@ -376,10 +392,7 @@ export function createCategory(
     'storefront_category.created',
     'storefront_category',
     category.id,
-    diff(
-      {},
-      { name: category.name, slug: category.slug, parent: nameOfParent(data, input.parentId) },
-    ),
+    diff({}, categorySnapshot(data, category)),
   );
   return presentCategory(data, category);
 }
@@ -410,6 +423,9 @@ export function updateCategory(
     name: input.name.normalize('NFC'),
     // A new parent: the end of its list, with everything under it coming along
     position: moved ? endOf(data, input.parentId) : before.position,
+    altName: input.altName,
+    icon: input.icon,
+    tint: input.tint,
     version: before.version + 1,
     updatedAt: now(),
   };
@@ -421,10 +437,7 @@ export function updateCategory(
     'storefront_category.updated',
     'storefront_category',
     id,
-    diff(
-      { name: before.name, slug: before.slug, parent: nameOfParent(data, before.parentId) },
-      { name: after.name, slug: after.slug, parent: nameOfParent(data, after.parentId) },
-    ),
+    diff(categorySnapshot(data, before), categorySnapshot(data, after)),
   );
   return presentCategory(data, after);
 }
@@ -653,6 +666,7 @@ function toListing(data: WorkspaceData, listing: MockListing): StorefrontListing
     slug: listing.slug,
     name: listing.name,
     packSize: listing.packSize,
+    altName: listing.altName,
     priceOverride: listing.priceOverride,
     sale: listing.sale,
     badges: listing.badges,
@@ -755,6 +769,7 @@ function listingSnapshot(listing: MockListing) {
     name: listing.name,
     slug: listing.slug,
     packSize: listing.packSize,
+    altName: listing.altName,
     categoryId: listing.categoryId,
     priceOverride: listing.priceOverride,
     sale:
@@ -814,6 +829,7 @@ export function createListing(
     slug: freeSlug(data, name, found.variant.sku),
     name,
     packSize: '',
+    altName: null,
     priceOverride: null,
     sale: null,
     badges: [],
@@ -906,6 +922,7 @@ export function updateListing(
     name: input.name.normalize('NFC'),
     slug: input.slug,
     packSize: input.packSize,
+    altName: input.altName,
     categoryId: input.categoryId,
     priceOverride: input.priceOverride === null ? null : money(input.priceOverride),
     sale: saleToKeep(input.sale),

@@ -67,6 +67,9 @@ export const PLAN_GATED_ROUTES = {
     storefrontRoutes.publishListing,
     storefrontAppearanceRoutes.createBanner,
     storefrontAppearanceRoutes.createCollection,
+    // Step 29b: a tile is one more block of the look, like a banner. The spotlight and the design
+    // settings change what exists (saves of the settings row and its options), so they stay open
+    storefrontAppearanceRoutes.createTile,
     storefrontCouponRoutes.createCoupon,
     storefrontCouponRoutes.restoreCoupon,
     storefrontPaymentRoutes.createPaymentGateway,

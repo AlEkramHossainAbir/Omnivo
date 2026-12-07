@@ -1,14 +1,26 @@
 import {
+  createStorefrontTileInputSchema,
   saveStorefrontHeroInputSchema,
   STOREFRONT_HERO_DEFAULT_COLORS,
+  STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+  STOREFRONT_TILE_DEFAULT_COLORS,
   type StorefrontBanner,
   type StorefrontCollectionSummary,
   type StorefrontHero,
   type StorefrontHomeBlock,
+  type StorefrontTile,
 } from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { bannerFormValues, heroFormValues, homeRoom } from './storefront-appearance';
+import {
+  bannerFormValues,
+  heroFormInput,
+  heroFormValues,
+  homeRoom,
+  spotlightFormValues,
+  tileFormInput,
+  tileFormValues,
+} from './storefront-appearance';
 
 const IMAGE = {
   id: '0199a3f0-0000-7000-8000-000000000001',
@@ -33,6 +45,7 @@ const collection = (n: number): StorefrontHomeBlock => ({
   collection: {
     id: `0199a3f0-0000-7000-8000-00000000020${String(n)}`,
     title: `Row ${String(n)}`,
+    subtitle: null,
     icon: null,
     listingCount: 3,
     publishedCount: 3,
@@ -62,6 +75,9 @@ describe('heroFormValues', () => {
       desktopImage: IMAGE,
       phoneImage: IMAGE,
       ...STOREFRONT_HERO_DEFAULT_COLORS,
+      headlineHighlight: null,
+      highlightColor: null,
+      tileImage: null,
       version: 4,
       updatedAt: NOW,
     };
@@ -69,7 +85,80 @@ describe('heroFormValues', () => {
     expect(values).toMatchObject({ line: '', eyebrow: '', version: 4 });
     // The picture's address stays out of the form: the API takes {id, alt}
     expect(values.desktopImage).toEqual({ id: IMAGE.id, alt: IMAGE.alt });
-    expect(saveStorefrontHeroInputSchema.safeParse(values).success).toBe(true);
+    // Step 29b: the empty tile picture is a box with nothing in it, and the highlight's color box
+    // starts on the default, so the color picker has a color to show
+    expect(values.tileImage).toEqual({ id: '', alt: '' });
+    expect(values.highlightColor).toBe(STOREFRONT_HIGHLIGHT_DEFAULT_COLOR);
+    // heroFormInput() turns the empty box into the null the contract wants (the resolver's step)
+    const parsed = saveStorefrontHeroInputSchema.safeParse(heroFormInput(values));
+    expect(parsed.success && parsed.data).toMatchObject({ tileImage: null, highlightColor: null });
+  });
+
+  // Step 29b: Classic shows no box for these, so the form must carry them, or a save from a
+  // Classic shop would wipe what a Bento shop typed
+  it("keeps a saved hero's highlight and tile picture through a save", () => {
+    const hero: StorefrontHero = {
+      id: '0199a3f0-0000-7000-8000-000000000302',
+      href: '/c/honey',
+      headline: 'Honey straight from the hive',
+      line: null,
+      eyebrow: null,
+      buttonLabel: 'Shop now',
+      desktopImage: IMAGE,
+      phoneImage: IMAGE,
+      ...STOREFRONT_HERO_DEFAULT_COLORS,
+      headlineHighlight: 'straight from the hive',
+      highlightColor: '#f2b35a',
+      tileImage: IMAGE,
+      version: 2,
+      updatedAt: NOW,
+    };
+    const parsed = saveStorefrontHeroInputSchema.safeParse(heroFormInput(heroFormValues(hero)));
+    expect(parsed.success && parsed.data).toMatchObject({
+      headlineHighlight: 'straight from the hive',
+      highlightColor: '#f2b35a',
+      tileImage: { id: IMAGE.id, alt: IMAGE.alt },
+    });
+  });
+});
+
+// Step 29b
+describe('tileFormValues', () => {
+  it('starts a new tile on the default colors with no picture', () => {
+    const values = tileFormValues(null);
+    expect(values).toMatchObject({ ...STOREFRONT_TILE_DEFAULT_COLORS, image: { id: '', alt: '' } });
+    // Empty words are refused; the empty picture is not: it is optional
+    const parsed = createStorefrontTileInputSchema.safeParse(
+      tileFormInput({ ...values, href: '/c/honey', headline: 'Honey week' }),
+    );
+    expect(parsed.success && parsed.data).toMatchObject({ image: null, eyebrow: null });
+  });
+
+  // The version is not a box: the dialog sends the tile's own version with the update
+  it("keeps a saved tile's words and picture", () => {
+    const tile: StorefrontTile = {
+      id: '0199a3f0-0000-7000-8000-000000000401',
+      href: '/c/honey',
+      eyebrow: 'This week',
+      headline: 'Honey week',
+      ...STOREFRONT_TILE_DEFAULT_COLORS,
+      image: IMAGE,
+      version: 3,
+      updatedAt: NOW,
+    };
+    const values = tileFormValues(tile);
+    expect(values).toMatchObject({ href: '/c/honey', eyebrow: 'This week' });
+    expect(values.image).toEqual({ id: IMAGE.id, alt: IMAGE.alt });
+  });
+});
+
+describe('spotlightFormValues', () => {
+  it('puts no product and no word back as empty boxes', () => {
+    expect(spotlightFormValues({ listing: null, eyebrow: null, version: 7 })).toEqual({
+      version: 7,
+      listingId: '',
+      eyebrow: '',
+    });
   });
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { categoryPath, categoryTree, type CategoryNode } from './category-tree';
 
 function category(id: string, parentId: string | null = null): ShopCategory {
-  return { id, slug: id, name: id, parentId };
+  return { id, slug: id, name: id, parentId, altName: null, icon: null, tint: null };
 }
 
 // The tree as nested ids, so a failure shows its shape at a glance

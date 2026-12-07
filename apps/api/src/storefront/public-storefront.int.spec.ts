@@ -39,6 +39,7 @@ import {
   addCategory,
   addListing,
   createProduct,
+  createSizedProduct,
   insertedId,
   launchShop,
   photo,
@@ -744,5 +745,490 @@ describe('paging', () => {
       `/public/v1/listings?category=paging&sort=newest&cursor=${first.nextCursor ?? ''}`,
     );
     expect(mixed.statusCode).toBe(400);
+  });
+});
+
+// Step 29b: the shared data some designs draw (guide section 8). A Classic shop gets every field
+// too, empty unless the tenant filled it, and the tests above show its answers did not change
+describe('shared data for the designs', () => {
+  it('sends the second names, icons and tints, and searches the second names', async () => {
+    const honey = await addCategory(sql, tenantId, { slug: 'honey', name: 'Honey' });
+    const oils = await addCategory(sql, tenantId, { slug: 'oils', name: 'Oils' });
+    await sql`
+      UPDATE storefront_categories SET alt_name = 'মধু', icon = 'honey', tint = 'amber'
+       WHERE id = ${honey}`;
+    // Keys a newer version might write: no DB check refuses them (decision 7), the read drops them
+    await sql`UPDATE storefront_categories SET icon = 'rocket', tint = 'neon' WHERE id = ${oils}`;
+    await addListing(sql, tenantId, {
+      product: await product('Sundarban Honey', '650'),
+      categoryId: honey,
+      slug: 'sundarban-honey',
+    });
+    const oil = await addListing(sql, tenantId, {
+      product: await product('Mustard Oil', '320'),
+      categoryId: oils,
+      slug: 'mustard-oil',
+    });
+    await sql`UPDATE storefront_listings SET alt_name = 'সরিষার তেল' WHERE id = ${oil}`;
+
+    const tree = z.array(shopCategorySchema).parse((await get('/public/v1/categories')).json());
+    expect(tree.find((category) => category.slug === 'honey')).toMatchObject({
+      altName: 'মধু',
+      icon: 'honey',
+      tint: 'amber',
+    });
+    expect(tree.find((category) => category.slug === 'oils')).toMatchObject({
+      altName: null,
+      icon: null,
+      tint: null,
+    });
+    // The listing's own second name, on its card
+    expect(await page('q=সরিষার')).toMatchObject([{ slug: 'mustard-oil', altName: 'সরিষার তেল' }]);
+    // The category's second name finds the listings in it, like its name does
+    expect((await page('q=মধু')).map((card) => card.slug)).toEqual(['sundarban-honey']);
+    // A listing with no second name says so; it is never ''
+    expect((await page('q=sundarban'))[0]?.altName).toBeNull();
+  });
+
+  it('filters by a badge, and refuses a badge it does not know', async () => {
+    const organic = await addCategory(sql, tenantId, { slug: 'organic-test', name: 'Badge test' });
+    const rice = await addListing(sql, tenantId, {
+      product: await product('Kalijira Rice', '180'),
+      categoryId: organic,
+      slug: 'kalijira-rice',
+    });
+    await addListing(sql, tenantId, {
+      product: await product('Miniket Rice', '95'),
+      categoryId: organic,
+      slug: 'miniket-rice',
+    });
+    await sql`UPDATE storefront_listings SET badges = '{organic,new}' WHERE id = ${rice}`;
+    expect((await page('category=organic-test&badge=organic')).map((card) => card.slug)).toEqual([
+      'kalijira-rice',
+    ]);
+    expect(await page('category=organic-test&badge=seasonal')).toEqual([]);
+    // Only the shop's server calls this route, and it sends only the badges it knows
+    expect((await get('/public/v1/listings?badge=halal')).statusCode).toBe(400);
+  });
+
+  it('answers the tiles in the order they were added, at most four, never in the blocks', async () => {
+    const titles = ['Honey week', 'Organic staples', 'Ramadan basket', 'Winter oils', 'Fifth'];
+    for (const [index, headline] of titles.entries()) {
+      await sql`
+        INSERT INTO storefront_banners (id, tenant_id, kind, href, headline, eyebrow,
+          background_color, text_color, tile_image, created_at)
+        VALUES (gen_random_uuid(), ${tenantId}, 'tile', '/c/honey', ${headline},
+          ${index === 0 ? 'This week' : null}, '#0b3b24', '#ffffff',
+          ${index === 0 ? sql.json(photo(8)) : null}, now() - make_interval(mins => ${10 - index}))`;
+    }
+    const home = shopHomeSchema.parse((await get('/public/v1/home')).json());
+    expect(home.tiles.map((tile) => tile.headline)).toEqual(titles.slice(0, 4));
+    expect(home.tiles[0]).toMatchObject({
+      kind: 'tile',
+      href: '/c/honey',
+      eyebrow: 'This week',
+      colors: { background: '#0b3b24', text: '#ffffff' },
+    });
+    expect(home.tiles[0]?.image?.url).toMatch(/\/small\.webp$/);
+    expect(home.tiles[1]?.image).toBeNull();
+    // The blocks are the image banner and the row, as before the tiles
+    expect(home.blocks.map((block) => block.kind)).toEqual(['image', 'collection']);
+  });
+
+  it('answers the spotlight only while the shop shows its listing', async () => {
+    const spotlight = async () =>
+      shopHomeSchema.parse((await get('/public/v1/home')).json()).spotlight;
+    expect(await spotlight()).toBeNull();
+    try {
+      await sql`
+        UPDATE storefront_settings
+           SET spotlight_listing_id = ${listings.tea}, spotlight_eyebrow = 'Best seller'
+         WHERE tenant_id = ${tenantId}`;
+      const shown = await spotlight();
+      expect(shown).toMatchObject({ eyebrow: 'Best seller', listing: { slug: 'green-tea' } });
+      // One photo, large: the spotlight is drawn big
+      expect(shown?.listing.images.map((image) => image.url)).toEqual([
+        expect.stringMatching(/\/large\.webp$/),
+      ]);
+      // The soap's product is archived: the listing left the shop, so no spotlight
+      await sql`
+        UPDATE storefront_settings SET spotlight_listing_id = ${listings.old}, spotlight_eyebrow = NULL
+         WHERE tenant_id = ${tenantId}`;
+      expect(await spotlight()).toBeNull();
+      // Milk Powder is out of stock, but in the shop: it shows, with the design's own eyebrow
+      await sql`
+        UPDATE storefront_settings SET spotlight_listing_id = ${listings.milk}
+         WHERE tenant_id = ${tenantId}`;
+      expect(await spotlight()).toMatchObject({
+        eyebrow: null,
+        listing: { slug: 'milk-powder', inStock: false },
+      });
+    } finally {
+      await sql`
+        UPDATE storefront_settings SET spotlight_listing_id = NULL, spotlight_eyebrow = NULL
+         WHERE tenant_id = ${tenantId}`;
+    }
+  });
+
+  it('sends the collection subtitle, and the hero highlight and square picture', async () => {
+    await sql`
+      UPDATE storefront_collections SET subtitle = 'Most loved this week'
+       WHERE tenant_id = ${tenantId} AND title = 'Hot & Trending'`;
+    // The hero of "answers the hero once" above
+    await sql`
+      UPDATE storefront_banners
+         SET headline_highlight = 'Sylhet', highlight_color = '#b4430c', tile_image = ${sql.json(photo(9))}
+       WHERE tenant_id = ${tenantId} AND kind = 'hero'`;
+    let home = shopHomeSchema.parse((await get('/public/v1/home')).json());
+    const row = home.blocks.find((block) => block.kind === 'collection');
+    expect(row?.kind === 'collection' && row.collection.subtitle).toBe('Most loved this week');
+    expect(home.hero).toMatchObject({
+      headline: 'Fresh from Sylhet',
+      headlineHighlight: 'Sylhet',
+      highlightColor: '#b4430c',
+    });
+    expect(home.hero?.tileImage?.url).toMatch(/\/large\.webp$/);
+
+    // A headline changed by hand that lost the part: neither is sent, the picture still is
+    try {
+      await sql`
+        UPDATE storefront_banners SET headline = 'Fresh from the hills'
+         WHERE tenant_id = ${tenantId} AND kind = 'hero'`;
+      home = shopHomeSchema.parse((await get('/public/v1/home')).json());
+      expect(home.hero).toMatchObject({ headlineHighlight: null, highlightColor: null });
+      expect(home.hero?.tileImage).not.toBeNull();
+    } finally {
+      await sql`
+        UPDATE storefront_banners SET headline = 'Fresh from Sylhet'
+         WHERE tenant_id = ${tenantId} AND kind = 'hero'`;
+    }
+  });
+
+  it('answers the settings of the design the shop draws, and defaults for a shape it cannot read', async () => {
+    const design = async () => publicShopSchema.parse((await get('/public/v1/shop')).json()).design;
+    const promises = [{ icon: 'origin', title: 'From Sundarban', line: 'Honey from the forest' }];
+    // A Classic shop has no settings of its own
+    expect(await design()).toEqual({ id: 'classic', settings: {} });
+    await sql`
+      INSERT INTO storefront_design_settings (tenant_id, design, settings)
+      VALUES (${tenantId}, 'bento', ${sql.json({ promises })})`;
+    // Bento's row is kept for later, and a Classic shop still answers Classic's
+    expect(await design()).toEqual({ id: 'classic', settings: {} });
+    try {
+      await sql`UPDATE storefront_settings SET design = 'bento' WHERE tenant_id = ${tenantId}`;
+      expect(await design()).toEqual({ id: 'bento', settings: { promises } });
+      // A shape an older or a newer version wrote: Bento's defaults, never a failed answer
+      await sql`
+        UPDATE storefront_design_settings SET settings = '{"promises": "four"}'
+         WHERE tenant_id = ${tenantId} AND design = 'bento'`;
+      expect(await design()).toEqual({ id: 'bento', settings: { promises: [] } });
+    } finally {
+      await sql`UPDATE storefront_settings SET design = 'classic' WHERE tenant_id = ${tenantId}`;
+    }
+  });
+});
+
+// Step 29b.4 (variant_chips): group=product, one card per product with its sizes as chips. The
+// sizes are listings of one product's variants. Mustard Flower Honey: 250 g (out of stock), 500 g
+// and 1 kg. Cow Ghee: 400 g and 900 g, both out of stock, listed with no pack size, so their chips
+// are named by the variants. Black Seed Oil: one listing, so no chips
+describe('grouped cards (variant_chips)', () => {
+  let honey: Product;
+  let ghee: Product;
+  const SLUGS = ['honey-250', 'honey-500', 'honey-1kg', 'ghee-400', 'ghee-900', 'black-seed-oil'];
+
+  async function home(query = ''): Promise<z.infer<typeof shopHomeSchema>> {
+    const res = await get(`/public/v1/home${query}`);
+    expect(res.statusCode, res.body).toBe(200);
+    return shopHomeSchema.parse(res.json());
+  }
+
+  function variant(made: Product, index: number): string {
+    return made.variants[index]?.id ?? '';
+  }
+
+  // Stock in the shop's warehouse, so the variant's listing is in stock
+  async function stock(made: Product, index: number): Promise<void> {
+    await sql`
+      INSERT INTO stock_balances (tenant_id, warehouse_id, product_id, variant_id, quantity)
+      VALUES (${tenantId}, ${mainWarehouse}, ${made.id}, ${variant(made, index)}, 4)`;
+  }
+
+  beforeAll(async () => {
+    const sized = await addCategory(sql, tenantId, { slug: 'sized', name: 'Sized' });
+    honey = await createSizedProduct(app, owner, pcs, 'Mustard Flower Honey', [
+      { size: '250 g', salePrice: '200' },
+      { size: '500 g', salePrice: '340' },
+      { size: '1 kg', salePrice: '650' },
+    ]);
+    ghee = await createSizedProduct(app, owner, pcs, 'Cow Ghee', [
+      { size: '400 g', salePrice: '520' },
+      { size: '900 g', salePrice: '1100' },
+    ]);
+    const oil = await product('Black Seed Oil', '450');
+    await stock(honey, 1);
+    await stock(honey, 2);
+    await stock(oil, 0);
+    // Published days apart, so "Newest" has one known order, and older than every other test's
+    // listing, so they never land on a first page of /c/all that another test reads
+    const sizes: [Product, number, string, string][] = [
+      [honey, 0, 'honey-250', '250 g'],
+      [honey, 1, 'honey-500', '500 g'],
+      [honey, 2, 'honey-1kg', '1 kg'],
+      [ghee, 0, 'ghee-400', ''],
+      [ghee, 1, 'ghee-900', ''],
+      [oil, 0, 'black-seed-oil', '100 ml'],
+    ];
+    for (const [index, [made, at, slug, packSize]] of sizes.entries()) {
+      await addListing(sql, tenantId, {
+        product: made,
+        variantId: variant(made, at),
+        categoryId: sized,
+        slug,
+        packSize,
+        publishedDaysAgo: 30 + index,
+      });
+    }
+  });
+
+  it('groups the sizes of a product on one card, and leaves the plain answer as it was', async () => {
+    // Without group: one card per listing, with no chips, as before 29b.4
+    const plain = await page('category=sized');
+    expect(plain.map((card) => card.slug)).toEqual(SLUGS);
+    expect(plain.every((card) => card.options.length === 0)).toBe(true);
+
+    const grouped = await page('category=sized&group=product&sort=name');
+    // The honey's face is 500 g: in stock beats 250 g, and the earlier size beats 1 kg. The ghee
+    // has no size in stock, so its first size is the face
+    expect(grouped.map((card) => card.slug)).toEqual(['black-seed-oil', 'ghee-400', 'honey-500']);
+    const [oil, cowGhee, mustard] = grouped;
+    expect(oil?.options).toEqual([]);
+    // Every size, in the variants' order, also the ones the card does not show
+    expect(mustard?.options).toEqual([
+      expect.objectContaining({
+        slug: 'honey-250',
+        label: '250 g',
+        price: '200.0000',
+        inStock: false,
+      }),
+      expect.objectContaining({
+        slug: 'honey-500',
+        label: '500 g',
+        price: '340.0000',
+        inStock: true,
+      }),
+      expect.objectContaining({
+        slug: 'honey-1kg',
+        label: '1 kg',
+        price: '650.0000',
+        inStock: true,
+      }),
+    ]);
+    expect(mustard?.options.map((option) => option.listingId)).toContain(mustard?.id);
+    // No pack size: the chip says the variant's option value
+    expect(cowGhee?.options.map((option) => option.label)).toEqual(['400 g', '900 g']);
+
+    // The product page always has its sizes, so a design can link to the other pages
+    const page1kg = shopProductPageSchema.parse(
+      (await get('/public/v1/products/honey-1kg')).json(),
+    );
+    expect(page1kg.product.options.map((option) => option.slug)).toEqual([
+      'honey-250',
+      'honey-500',
+      'honey-1kg',
+    ]);
+    // Related cards are other listings of the category, never grouped
+    expect(page1kg.related.every((card) => card.options.length === 0)).toBe(true);
+    const oilPage = shopProductPageSchema.parse(
+      (await get('/public/v1/products/black-seed-oil')).json(),
+    );
+    expect(oilPage.product.options).toEqual([]);
+  });
+
+  it('picks the face: in stock, then on sale, then the first size; a filter picks among the sizes', async () => {
+    try {
+      // 1 kg on sale at ৳600: in stock and on sale beats 500 g in stock
+      await sql`
+        UPDATE storefront_listings SET sale_kind = 'price', sale_value = 600
+         WHERE tenant_id = ${tenantId} AND slug = 'honey-1kg'`;
+      const faces = async (query: string) =>
+        (await page(`category=sized&group=product&${query}`)).map((card) => card.slug);
+      expect(await faces('sort=name')).toEqual(['black-seed-oil', 'ghee-400', 'honey-1kg']);
+      // A filter runs before the face is picked: at most ৳500 leaves 250 g and 500 g (and the oil)
+      expect(await faces('sort=name&maxPrice=500')).toEqual(['black-seed-oil', 'honey-500']);
+      // …and the card still offers 1 kg as a chip
+      const [, cheap] = await page('category=sized&group=product&sort=name&maxPrice=500');
+      expect(cheap?.options.map((option) => option.slug)).toContain('honey-1kg');
+      // At least ৳550: only the honey's 1 kg (৳600) and the ghee's 900 g, out of stock as it is
+      expect(await faces('sort=name&minPrice=550')).toEqual(['ghee-900', 'honey-1kg']);
+      // In stock only: the ghee has no card at all
+      expect(await faces('sort=name&inStock=1')).toEqual(['black-seed-oil', 'honey-1kg']);
+      // The sort is by what each card shows: the oil ৳450, the ghee ৳520, the honey ৳600
+      expect(await faces('sort=price_asc')).toEqual(['black-seed-oil', 'ghee-400', 'honey-1kg']);
+      expect(
+        (await page('category=sized&group=product&sort=price_asc')).map((card) => card.price),
+      ).toEqual(['450.0000', '520.0000', '600.0000']);
+    } finally {
+      await sql`
+        UPDATE storefront_listings SET sale_kind = NULL, sale_value = NULL
+         WHERE tenant_id = ${tenantId} AND slug = 'honey-1kg'`;
+    }
+  });
+
+  it('pages over groups with a cursor, each product once, and keeps the two cursors apart', async () => {
+    const category = await addCategory(sql, tenantId, {
+      slug: 'sized-paging',
+      name: 'Sized paging',
+    });
+    // 21 products of two sizes: more than one page of products, and 42 listings
+    for (let n = 0; n < 21; n += 1) {
+      // Three prices for many products: ties that only the id can order
+      const made = await createSizedProduct(app, owner, pcs, `Chips item ${String(n)}`, [
+        { size: 'Small', salePrice: String(100 + (n % 3)) },
+        { size: 'Large', salePrice: String(200 + (n % 3)) },
+      ]);
+      for (const at of [0, 1]) {
+        await addListing(sql, tenantId, {
+          product: made,
+          variantId: variant(made, at),
+          categoryId: category,
+          slug: `chips-item-${String(n)}-${String(at)}`,
+          publishedDaysAgo: 40,
+        });
+      }
+    }
+    async function walk(query: string): Promise<{ ids: string[]; first: string | null }> {
+      const ids: string[] = [];
+      let first: string | null = null;
+      let cursor: string | null = null;
+      do {
+        const after: string = cursor === null ? '' : `&cursor=${cursor}`;
+        const res = await get(`/public/v1/listings?category=sized-paging&${query}${after}`);
+        expect(res.statusCode, res.body).toBe(200);
+        const next = shopListingPageSchema.parse(res.json());
+        ids.push(...next.items.map((card) => card.id));
+        first ??= next.nextCursor;
+        cursor = next.nextCursor;
+      } while (cursor !== null);
+      return { ids, first };
+    }
+    for (const sort of ['newest', 'price_asc', 'price_desc', 'name']) {
+      const grouped = await walk(`group=product&sort=${sort}`);
+      expect(grouped.ids, sort).toHaveLength(21);
+      expect(new Set(grouped.ids).size, sort).toBe(21);
+      // Every face is the Small size: both sizes have no stock, and Small is the first
+      expect(
+        (await page(`category=sized-paging&group=product&sort=${sort}`)).every((card) =>
+          card.slug.endsWith('-0'),
+        ),
+      ).toBe(true);
+      const plain = await walk(`sort=${sort}`);
+      expect(plain.ids, sort).toHaveLength(42);
+    }
+    // A grouped cursor on a plain page, and a plain cursor on a grouped page: both refused
+    const grouped = await walk('group=product');
+    const plain = await walk('');
+    const crossed = [
+      await get(`/public/v1/listings?category=sized-paging&cursor=${grouped.first ?? ''}`),
+      await get(
+        `/public/v1/listings?category=sized-paging&group=product&cursor=${plain.first ?? ''}`,
+      ),
+    ];
+    for (const res of crossed) {
+      expect(res.statusCode).toBe(400);
+      expect(problemOf(res).code).toBe('invalid_cursor');
+    }
+  });
+
+  it('keeps the card own size among at most eight chips', async () => {
+    const category = await addCategory(sql, tenantId, { slug: 'many-sizes', name: 'Many sizes' });
+    const sizes = Array.from({ length: 10 }, (_, n) => ({
+      size: `Size ${String(n + 1)}`,
+      salePrice: String(100 + n),
+    }));
+    const shoe = await createSizedProduct(app, owner, pcs, 'Rubber Sandal', sizes);
+    // Only the tenth size is in stock, so it is the face
+    await stock(shoe, 9);
+    for (const at of sizes.keys()) {
+      await addListing(sql, tenantId, {
+        product: shoe,
+        variantId: variant(shoe, at),
+        categoryId: category,
+        slug: `rubber-sandal-${String(at + 1)}`,
+        packSize: '',
+        publishedDaysAgo: 50,
+      });
+    }
+    const [card] = await page('category=many-sizes&group=product');
+    expect(card?.slug).toBe('rubber-sandal-10');
+    expect(card?.options.map((option) => option.label)).toEqual([
+      'Size 1',
+      'Size 2',
+      'Size 3',
+      'Size 4',
+      'Size 5',
+      'Size 6',
+      'Size 7',
+      'Size 10',
+    ]);
+  });
+
+  it('groups the home page: the grid, a row without a second size, the spotlight', async () => {
+    const row = insertedId(
+      await sql`
+      INSERT INTO storefront_collections (id, tenant_id, title)
+      VALUES (gen_random_uuid(), ${tenantId}, 'Honey corner') RETURNING id::text`,
+    );
+    const id = (slug: string) =>
+      sql`(SELECT id FROM storefront_listings WHERE tenant_id = ${tenantId} AND slug = ${slug})`;
+    await sql`
+      INSERT INTO storefront_collection_items (tenant_id, collection_id, listing_id, position)
+      VALUES (${tenantId}, ${row}, ${id('honey-1kg')}, 1), (${tenantId}, ${row}, ${id('honey-250')}, 2),
+             (${tenantId}, ${row}, ${id('black-seed-oil')}, 3)`;
+    await sql`
+      INSERT INTO storefront_home_blocks (tenant_id, position, banner_id, collection_id)
+      VALUES (${tenantId}, 10, NULL, ${row})`;
+    await sql`
+      UPDATE storefront_settings SET spotlight_listing_id = ${id('honey-500')}
+       WHERE tenant_id = ${tenantId}`;
+    try {
+      const corner = (answer: z.infer<typeof shopHomeSchema>) => {
+        const block = answer.blocks.find(
+          (each) => each.kind === 'collection' && each.collection.title === 'Honey corner',
+        );
+        return block?.kind === 'collection' ? block.collection.listings : [];
+      };
+      const plain = await home();
+      // Without group: the tenant's three picks, no chips anywhere
+      expect(corner(plain).map((card) => card.slug)).toEqual([
+        'honey-1kg',
+        'honey-250',
+        'black-seed-oil',
+      ]);
+      expect(corner(plain).every((card) => card.options.length === 0)).toBe(true);
+      expect(plain.featured.every((card) => card.options.length === 0)).toBe(true);
+      expect(plain.spotlight?.listing.options).toEqual([]);
+
+      const grouped = await home('?group=product');
+      // The tenant's first pick stays the face; the second honey is one of its chips
+      expect(corner(grouped).map((card) => card.slug)).toEqual(['honey-1kg', 'black-seed-oil']);
+      expect(corner(grouped)[0]?.options.map((option) => option.slug)).toEqual([
+        'honey-250',
+        'honey-500',
+        'honey-1kg',
+      ]);
+      // The grid is the first grouped page of /c/all (decision 18), so Load More goes on from it
+      expect(grouped.featured.map((card) => card.id)).toEqual(
+        (await page('group=product')).map((card) => card.id),
+      );
+      expect(grouped.spotlight?.listing).toMatchObject({ slug: 'honey-500' });
+      expect(grouped.spotlight?.listing.options).toHaveLength(3);
+      // A grouping this API does not know is a 400, never the plain answer in disguise
+      expect((await get('/public/v1/home?group=pack')).statusCode).toBe(400);
+    } finally {
+      await sql`UPDATE storefront_settings SET spotlight_listing_id = NULL WHERE tenant_id = ${tenantId}`;
+      await sql`DELETE FROM storefront_home_blocks WHERE collection_id = ${row}`;
+      await sql`DELETE FROM storefront_collections WHERE id = ${row}`;
+    }
   });
 });

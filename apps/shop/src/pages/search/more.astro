@@ -9,15 +9,13 @@ const { source } = Astro.locals;
 // Step 26d.3: Load More's cards for the search page, like /c/<slug>/more
 export const partial = true;
 
-const [shop, load] = await Promise.all([
-  source.shop(),
-  loadListing(null, Astro.url.searchParams, source),
-]);
+// Step 29b.6: loadListing reads the shop too, so these cards are grouped like the page's
+const load = await loadListing(null, Astro.url.searchParams, source);
 
 if (load.kind !== 'found') return new Response(null, { status: 409 });
 
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(load.shop.language);
 ---
 
 <ListingGrid query={load.query} page={load.page} locale={locale} />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { encodeCursor } from '../data/mock/browse';
-import { createMockSource } from '../data/mock/mock-source';
+import { createMockSource, withMockDesign } from '../data/mock/mock-source';
 import { loadListing, type ListingLoad } from './listing-page';
 import { listingHref } from './listing-query';
 
@@ -64,5 +64,29 @@ describe('loadListing', () => {
     if (second.kind !== 'found') throw new Error(`expected a list, got ${second.kind}`);
     const firstIds = first.page.items.map((item) => item.id);
     expect(second.page.items.some((item) => firstIds.includes(item.id))).toBe(false);
+  });
+
+  // Step 29b.6: the query is read with the shop's design, and the page gets the shop with it
+  it('reads the address with the shop it hands back', async () => {
+    const plain = await load('all');
+    const badged = await load('all', 'badge=most_picked');
+    if (plain.kind !== 'found' || badged.kind !== 'found') throw new Error('expected lists');
+    expect(plain.shop.design.id).toBe('classic');
+    // Classic ignores the badge: the same cards
+    expect(badged.page.items.map((card) => card.id)).toEqual(
+      plain.page.items.map((card) => card.id),
+    );
+
+    const bento = await loadListing(
+      'all',
+      new URLSearchParams('badge=most_picked'),
+      withMockDesign(createMockSource(), 'bento'),
+    );
+    if (bento.kind !== 'found') throw new Error(`expected a list, got ${bento.kind}`);
+    expect(bento.shop.design.id).toBe('bento');
+    expect(bento.query).toMatchObject({ badge: 'most_picked', group: true });
+    expect(bento.page.items.every((card) => card.badges.includes('most_picked'))).toBe(true);
+    // Grouped: one card per product, some with sizes to pick
+    expect(bento.page.items.some((card) => card.options.length > 1)).toBe(true);
   });
 });

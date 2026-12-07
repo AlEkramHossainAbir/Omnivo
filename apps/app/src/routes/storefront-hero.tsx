@@ -5,13 +5,10 @@ import {
   PaintBoardIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CONTRAST_LARGE_TEXT,
   CONTRAST_TEXT,
-  contractErrorMap,
   routes,
-  saveStorefrontHeroInputSchema,
   type SaveStorefrontHeroInput,
   SHOP_WHITE,
   type StorefrontAppearance,
@@ -57,7 +54,12 @@ import { HeroDesktopPreview, HeroPhonePreview } from '../components/storefront-s
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { type PhotoState, storefrontSetupQuery } from '../lib/storefront';
-import { heroFormValues, storefrontAppearanceQuery } from '../lib/storefront-appearance';
+import {
+  heroFormValues,
+  heroResolver,
+  storefrontAppearanceQuery,
+} from '../lib/storefront-appearance';
+import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
 
@@ -83,6 +85,11 @@ const FIELDS: Path<ReturnType<typeof heroFormValues>>[] = [
   'panelColor',
   'buttonColor',
   'buttonTextColor',
+  'headlineHighlight',
+  'highlightColor',
+  'tileImage',
+  'tileImage.id',
+  'tileImage.alt',
 ];
 
 const COLOR_FIELDS = [
@@ -100,6 +107,9 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
   const refresh = useStorefrontRefresh();
   const [view, setView] = useState<'desktop' | 'phone'>('desktop');
   const [deleting, setDeleting] = useState(false);
+  // Step 29b: the words and the picture a tile layout draws (Bento's 2 × 2 hero). Classic draws
+  // neither: the card stays away, and the saved values go back with every save (heroFormValues)
+  const showTileLayout = useDesignHas('spotlight');
   const [pictures, setPictures] = useState<ReadonlyMap<string, PhotoState>>(
     () =>
       new Map(
@@ -108,6 +118,9 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
           : [
               [hero.desktopImage.id, { status: 'ready', url: hero.desktopImage.url }],
               [hero.phoneImage.id, { status: 'ready', url: hero.phoneImage.url }],
+              ...(hero.tileImage === null
+                ? []
+                : [[hero.tileImage.id, { status: 'ready', url: hero.tileImage.url }] as const]),
             ],
       ),
   );
@@ -124,17 +137,20 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
     setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
-    resolver: zodResolver(saveStorefrontHeroInputSchema, { error: contractErrorMap }),
+    resolver: heroResolver,
     defaultValues: heroFormValues(hero),
   });
   const look = useWatch({ control });
   const desktopId = look.desktopImage?.id ?? '';
   const phoneId = look.phoneImage?.id ?? '';
+  const tileId = look.tileImage?.id ?? '';
   const urlOf = (id: string) => {
     const state = pictures.get(id);
     return state?.status === 'ready' ? state.url : null;
   };
-  const busy = [desktopId, phoneId].some((id) => id !== '' && pictures.get(id)?.status !== 'ready');
+  const busy = [desktopId, phoneId, tileId].some(
+    (id) => id !== '' && pictures.get(id)?.status !== 'ready',
+  );
   const preview = {
     headline: look.headline ?? '',
     line: look.line ?? '',
@@ -393,6 +409,71 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
             />
           </div>
         </Card>
+
+        {showTileLayout && (
+          <Card>
+            <CardHeader
+              title={t('storefront.appearance.hero.tileTitle')}
+              subtitle={t('storefront.appearance.hero.tileDescription')}
+            />
+            <div className="grid gap-5 p-5">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+                <TextField
+                  label={t('storefront.appearance.hero.headlineHighlight')}
+                  optional
+                  placeholder={t('storefront.appearance.hero.headlineHighlightPlaceholder')}
+                  hint={t('storefront.appearance.hero.headlineHighlightHint')}
+                  {...register('headlineHighlight')}
+                  error={errors.headlineHighlight?.message}
+                />
+                <FormField
+                  control={control}
+                  name="highlightColor"
+                  label={t('storefront.appearance.hero.highlightColor')}
+                  hint={t('storefront.appearance.hero.highlightColorHint')}
+                >
+                  {(field) => (
+                    <ColorInput
+                      {...field}
+                      // null only for a request from before 29b; the box shows it empty
+                      value={field.value ?? ''}
+                      label={t('storefront.appearance.hero.highlightColor')}
+                    />
+                  )}
+                </FormField>
+              </div>
+              {(look.headlineHighlight ?? '') !== '' && (
+                <ContrastList
+                  lines={[
+                    {
+                      label: t('storefront.appearance.hero.contrastHighlight'),
+                      first: look.highlightColor ?? '',
+                      second: preview.panelColor,
+                      min: CONTRAST_LARGE_TEXT,
+                    },
+                  ]}
+                />
+              )}
+              <div className="max-w-sm">
+                <PictureField
+                  label={t('storefront.appearance.hero.tileImage')}
+                  hint={t('storefront.appearance.hero.tileImageHint')}
+                  aspectClass="aspect-square"
+                  value={tileId}
+                  state={pictures.get(tileId)}
+                  onPicked={(id) => {
+                    setValue('tileImage.id', id, { shouldDirty: true });
+                  }}
+                  onState={onPictureState}
+                  alt={register('tileImage.alt')}
+                  altPlaceholder={t('storefront.appearance.hero.tileAltPlaceholder')}
+                  altError={errors.tileImage?.alt?.message}
+                  idError={errors.tileImage?.id?.message ?? errors.tileImage?.message}
+                />
+              </div>
+            </div>
+          </Card>
+        )}
 
         {/* A new hero has nothing saved yet, so its buttons always show */}
         {(isDirty || hero === null) && (

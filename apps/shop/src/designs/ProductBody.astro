@@ -12,6 +12,11 @@ function bodyFor(id: ShopDesignId) {
   switch (id) {
     case 'classic':
       return ClassicProductBody;
+    // Step 29b (way A): Bento is in the registry before its own product page exists, so the ERP and
+    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
+    // own, not one more label on Classic's: 29c then changes only this line
+    case 'bento':
+      return ClassicProductBody;
     default: {
       const missing: never = id;
       return missing;

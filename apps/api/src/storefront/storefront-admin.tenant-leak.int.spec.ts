@@ -7,6 +7,7 @@ import {
   storefrontAppearanceSchema,
   storefrontBannerSchema,
   storefrontCollectionSchema,
+  storefrontDesignSettingsSchema,
   storefrontPageSchema,
   storefrontCandidatePageSchema,
   storefrontCategoryListSchema,
@@ -16,6 +17,7 @@ import {
   storefrontListingSchema,
   type StorefrontSettings,
   storefrontSettingsSchema,
+  storefrontTileSchema,
   unitListSchema,
   warehouseListSchema,
 } from '@omnivo/contracts';
@@ -603,6 +605,136 @@ describe('another workspace’s look and pages', () => {
     expect(theirTerms).toMatchObject({
       version: 1,
       sections: [{ heading: 'Acme terms', body: 'Wholesale only.' }],
+    });
+  });
+});
+
+// Step 29b: the tiles are banner rows, the spotlight two columns of the settings row and a
+// design's options a row per shop and design. Each stays its own workspace's
+describe('another workspace’s tiles, spotlight and design options', () => {
+  let theirTile: string;
+
+  function tileForm(imageId: string | null) {
+    return {
+      href: '/c/all',
+      eyebrow: '',
+      headline: 'Fresh tea',
+      backgroundColor: '#f6e7c8',
+      textColor: '#5a3a0a',
+      image: imageId === null ? null : { id: imageId, alt: 'Green tea' },
+    };
+  }
+
+  async function lookOf(who: SignedIn) {
+    return storefrontAppearanceSchema.parse(
+      (await send(who, 'GET', '/storefront/appearance')).json(),
+    );
+  }
+
+  beforeAll(async () => {
+    let res = await send(acme, 'POST', '/storefront/appearance/tiles', tileForm(theirs.photoId));
+    expect(res.statusCode, res.body).toBe(201);
+    theirTile = storefrontTileSchema.parse(res.json()).id;
+    res = await send(acme, 'PUT', '/storefront/design-settings', {
+      design: 'bento',
+      version: null,
+      settings: { promises: [{ icon: 'delivery', title: 'Acme delivery', line: '' }] },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }, 60_000);
+
+  it('finds their tile by no route, and shows us none', async () => {
+    for (const [method, url, payload] of [
+      ['PUT', `/storefront/appearance/tiles/${theirTile}`, { ...tileForm(null), version: 1 }],
+      ['DELETE', `/storefront/appearance/tiles/${theirTile}?version=1`, undefined],
+      // Nor through the banners' routes, which take only picture banners
+      [
+        'PUT',
+        `/storefront/appearance/banners/${theirTile}`,
+        {
+          href: '/c/all',
+          desktopImage: { id: ours.photoId, alt: 'x' },
+          phoneImage: { id: ours.photoId, alt: 'x' },
+          version: 1,
+        },
+      ],
+    ] as const) {
+      expect(await answer(method, url, payload), `${method} ${url}`).toMatchObject({
+        status: 404,
+      });
+    }
+    expect((await lookOf(nirvor)).tiles).toEqual([]);
+    expect((await lookOf(acme)).tiles.map((tile) => [tile.id, tile.version])).toEqual([
+      [theirTile, 1],
+    ]);
+  });
+
+  it('cannot put their photo on our tile or our hero’s tile picture', async () => {
+    expect(await answer('POST', '/storefront/appearance/tiles', tileForm(theirs.photoId))).toEqual({
+      status: 409,
+      code: 'storefront_image_not_ready',
+      fieldErrors: { image: ['storefront_image_not_ready'] },
+    });
+    expect(
+      await answer('PUT', '/storefront/appearance/hero', {
+        version: null,
+        href: '/c/all',
+        headline: 'Fresh tea every morning',
+        line: '',
+        eyebrow: '',
+        buttonLabel: 'Shop now',
+        desktopImage: { id: ours.photoId, alt: 'Tea' },
+        phoneImage: { id: ours.photoId, alt: 'Tea' },
+        ...STOREFRONT_HERO_DEFAULT_COLORS,
+        tileImage: { id: theirs.photoId, alt: 'Their tea' },
+      }),
+    ).toEqual({
+      status: 409,
+      code: 'storefront_image_not_ready',
+      fieldErrors: { tileImage: ['storefront_image_not_ready'] },
+    });
+  });
+
+  it('cannot put their listing in our spotlight', async () => {
+    const before = (await lookOf(nirvor)).spotlight;
+    expect(
+      await answer('PUT', '/storefront/appearance/spotlight', {
+        version: before.version,
+        listingId: theirs.listing.id,
+        eyebrow: '',
+      }),
+    ).toEqual({
+      status: 409,
+      code: 'storefront_listing_invalid',
+      fieldErrors: { listingId: ['storefront_listing_invalid'] },
+    });
+    // And the table says no too: the FK names the listing with our tenant (migration 0102)
+    await expect(
+      sql`UPDATE storefront_settings SET spotlight_listing_id = ${theirs.listing.id}
+           WHERE tenant_id = ${ours.tenantId}`,
+    ).rejects.toMatchObject({ code: '23503' });
+    expect((await lookOf(nirvor)).spotlight).toEqual(before);
+  });
+
+  it('keeps each workspace’s design options its own', async () => {
+    // Their row does not make our first save a conflict, and ours is not theirs
+    const res = await send(nirvor, 'PUT', '/storefront/design-settings', {
+      design: 'bento',
+      version: null,
+      settings: { promises: [] },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(storefrontDesignSettingsSchema.parse(res.json())).toMatchObject({
+      settings: { promises: [] },
+      version: 1,
+    });
+    const rows = await sql`
+      SELECT tenant_id::text, settings FROM storefront_design_settings
+       WHERE design = 'bento' ORDER BY tenant_id`;
+    expect(rows).toHaveLength(2);
+    const theirRow = rows.find((row) => row.tenant_id === theirs.tenantId);
+    expect(theirRow?.settings).toEqual({
+      promises: [{ icon: 'delivery', title: 'Acme delivery', line: '' }],
     });
   });
 });

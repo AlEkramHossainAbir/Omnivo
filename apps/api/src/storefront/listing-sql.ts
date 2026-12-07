@@ -2,6 +2,7 @@ import {
   isMoneyAmount,
   listingPricing,
   SHOP_BADGES,
+  SHOP_LISTING_OPTIONS_MAX,
   SHOP_PAGE_SIZE,
   SHOP_SORTS,
   STOREFRONT_SALE_KINDS,
@@ -10,6 +11,7 @@ import {
   type ShopCategory,
   type ShopImage,
   type ShopListing,
+  type ShopListingOption,
   type ShopListingPage,
   type ShopListingQuery,
   type ShopSort,
@@ -38,11 +40,13 @@ import type { ShopScope } from './shop-db.js';
 function shownListings(shop: ShopScope): SQL {
   const now = sql`${shop.now.toISOString()}::timestamptz`;
   return sql`
-    SELECT l.id, l.slug, l.name, l.pack_size, l.category_id, l.badges, l.images, l.published_at,
+    SELECT l.id, l.slug, l.name, l.alt_name, l.pack_size, l.category_id, l.badges, l.images,
+           l.published_at,
            l.description_sections, l.seo_title, l.seo_description,
            l.sale_kind, l.sale_value, l.sale_starts_at, l.sale_ends_at,
            l.product_id, l.variant_id,
-           v.sku, u.name AS unit_name, r.regular, s.on_sale,
+           v.sku, v.position AS variant_position, v.option_values,
+           u.name AS unit_name, r.regular, s.on_sale,
            CASE WHEN s.on_sale THEN r.regular - o.off ELSE r.regular END AS price,
            f.free, f.free > 0 AS in_stock
       FROM storefront_listings l
@@ -96,7 +100,8 @@ export function isoText(column: SQL): SQL {
 
 // The columns every read selects from the subquery, as text where Postgres would send its own types
 const LISTING_COLUMNS = sql`
-  shown.id::text, shown.slug, shown.name, shown.pack_size, shown.category_id::text, shown.badges,
+  shown.id::text, shown.slug, shown.name, shown.alt_name, shown.pack_size, shown.category_id::text,
+  shown.badges,
   shown.images, shown.sku, shown.unit_name, shown.description_sections, shown.seo_title,
   shown.seo_description, shown.regular::text, shown.sale_kind, shown.sale_value::text,
   ${isoText(sql`shown.sale_starts_at`)} AS sale_starts_at,
@@ -112,6 +117,8 @@ const listingRowSchema = z.object({
   id: z.uuid(),
   slug: z.string(),
   name: z.string(),
+  // Step 29b (alt_names): NULL = none. Never '' (storefront_listings_alt_name_check: 1 to 80)
+  alt_name: z.string().min(1).nullable(),
   pack_size: z.string(),
   category_id: z.uuid(),
   badges: z.array(z.enum(SHOP_BADGES)),
@@ -149,9 +156,11 @@ export async function selectListings(
   return z.array(listingRowSchema).parse(await tx.execute(listingsSql(shop, sql``, rest)));
 }
 
-// `extra` adds columns to the select list (the page's sort key)
-function listingsSql(shop: ShopScope, extra: SQL, rest: SQL): SQL {
-  return sql`SELECT ${LISTING_COLUMNS}${extra} FROM (${shownListings(shop)}) shown ${rest}`;
+// `extra` adds columns to the select list (the page's sort key). `from` is what `shown` is: the
+// shown listings, or (step 29b.4) one face per product of them (facesOf). Both have the same
+// columns, so LISTING_COLUMNS and every ORDER BY read either one
+function listingsSql(shop: ShopScope, extra: SQL, rest: SQL, from: SQL = shownListings(shop)): SQL {
+  return sql`SELECT ${LISTING_COLUMNS}${extra} FROM (${from}) shown ${rest}`;
 }
 
 function saleOf(row: ListingRow): StorefrontSale | null {
@@ -177,13 +186,150 @@ export function listingWith(row: ListingRow, shop: ShopScope, images: ShopImage[
     id: row.id,
     slug: row.slug,
     name: row.name,
+    // Step 29b: every card sends it; only a design with alt_names draws it, and the ERP offers the
+    // box only to such a shop, so a Classic shop's column stays NULL
+    altName: row.alt_name,
     packSize: row.pack_size,
     images,
     ...listingPricing(row.regular, saleOf(row), shop.now),
     badges: row.badges,
     inStock: row.in_stock,
     categoryId: row.category_id,
+    // Step 29b: none here. The reads that group (a page with group=product, a grouped collection,
+    // the product page) put the sizes in with optionsFor, so every other read stays as it was
+    options: [],
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 29b.4 (variant_chips): a product's sizes. A size is a sibling listing (same product_id),
+// read through `shown` like every card, so a draft size, an archived variant or one with no price
+// is never a chip
+
+// The columns a chip needs on top of a card's: its place among the variants, and the words that
+// name it when the listing has no pack size
+const optionRowSchema = listingRowSchema.extend({
+  variant_position: z.number().int(),
+  option_values: z.array(z.string()),
+});
+
+type OptionRow = z.infer<typeof optionRowSchema>;
+
+// Every shown listing of these products, in each product's variant order. One query for a whole
+// page (or a home page's rows), never one per card. The id breaks a tie: two variants can share a
+// position after an edit in the ERP, and the chips must never swap places between two calls
+export async function siblingsOf(
+  tx: Transaction,
+  shop: ShopScope,
+  productIds: readonly string[],
+): Promise<Map<string, OptionRow[]>> {
+  const rows = z.array(optionRowSchema).parse(
+    await tx.execute(
+      listingsSql(
+        shop,
+        sql`, shown.variant_position, shown.option_values`,
+        sql`WHERE ${idIn(sql`shown.product_id`, [...new Set(productIds)])}
+            ORDER BY shown.product_id, shown.variant_position, shown.id`,
+      ),
+    ),
+  );
+  const byProduct = new Map<string, OptionRow[]>();
+  for (const row of rows) {
+    const list = byProduct.get(row.product_id);
+    if (list === undefined) byProduct.set(row.product_id, [row]);
+    else list.push(row);
+  }
+  return byProduct;
+}
+
+// A card's chips: its product's shown listings, this one included, in the variants' order.
+// [] for a product with one listing: one chip is no choice, and the design draws the pack size
+// as it always did. At most SHOP_LISTING_OPTIONS_MAX, and the card's own listing is always one of
+// them (a chip row without the size the card shows would be wrong), so with more sizes than that
+// the last ones in the order give way
+export function optionsFor(
+  card: ListingRow,
+  siblings: readonly OptionRow[] | undefined,
+  shop: ShopScope,
+): ShopListingOption[] {
+  if (siblings === undefined || siblings.length < 2) return [];
+  const others = siblings
+    .filter((row) => row.id !== card.id)
+    .slice(0, SHOP_LISTING_OPTIONS_MAX - 1)
+    .map((row) => row.id);
+  const kept = new Set([card.id, ...others]);
+  // filter, not a sort: it keeps the order the query gave
+  return siblings.filter((row) => kept.has(row.id)).map((row) => optionOf(row, shop));
+}
+
+function optionOf(row: OptionRow, shop: ShopScope): ShopListingOption {
+  // The same price rules as the card (listingPricing), so a chip and the card it turns into
+  // never show two prices
+  const { price, compareAtPrice, discount } = listingPricing(row.regular, saleOf(row), shop.now);
+  return {
+    listingId: row.id,
+    slug: row.slug,
+    label: chipLabel(row),
+    price,
+    compareAtPrice,
+    discount,
+    inStock: row.in_stock,
+  };
+}
+
+// The chip's words: the pack size the tenant typed ("500 g"), else the variant's option values
+// ("Red / XL"), else the listing's name. The contract wants a label that is never empty: the
+// pack size defaults to '' (0063), and a simple product has no option values. Empty values are
+// left out, so a variant with a blank second option is "Red", not "Red / "
+function chipLabel(row: OptionRow): string {
+  const pack = row.pack_size.trim();
+  if (pack !== '') return pack;
+  const values = row.option_values
+    .map((value) => value.trim())
+    .filter((value) => value !== '')
+    .join(' / ');
+  return values !== '' ? values : row.name;
+}
+
+// Cards with their chips, for a list of rows that already holds one row per product
+export async function cardsWithOptions(
+  tx: Transaction,
+  shop: ShopScope,
+  rows: readonly ListingRow[],
+  cardOf: (row: ListingRow) => ShopListing,
+): Promise<ShopListing[]> {
+  const siblings = await siblingsOf(
+    tx,
+    shop,
+    rows.map((row) => row.product_id),
+  );
+  return rows.map((row) => ({
+    ...cardOf(row),
+    options: optionsFor(row, siblings.get(row.product_id), shop),
+  }));
+}
+
+// One face per product among the listings that pass the filters: in stock before out of stock,
+// then on sale before not, then the lowest variant position, then the id (two variants can share a
+// position). The filters run first (inside), so a price filter of ৳100 to ৳500 on a honey sold at
+// ৳650 (1 kg) and ৳340 (500 g) picks the 500 g listing, and a product with no matching size has no
+// row at all. The sort, the cursor and the limit run after (outside, on the faces), so "Price: low
+// to high" sorts by the price the card shows, and a page of 20 is 20 products.
+// `SELECT shown.*`: the same columns as shownListings plus face_rank, so the caller's `shown`
+// reads it like the plain subquery
+function facesOf(shop: ShopScope, filters: SQL): SQL {
+  return sql`
+    SELECT ranked.* FROM (
+      SELECT shown.*,
+             row_number() OVER (
+               PARTITION BY shown.product_id
+               ORDER BY shown.in_stock DESC, shown.on_sale DESC, shown.variant_position ASC,
+                        shown.id ASC
+             ) AS face_rank
+        FROM (${shownListings(shop)}) shown
+       WHERE ${filters}
+    ) ranked
+    WHERE ranked.face_rank = 1`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -209,8 +355,15 @@ function sortKeyText(sort: ShopSort): SQL {
 }
 
 // A cursor is [sort, key, id]. The sort is in it, so a cursor from "Price: low to high" sent with
-// "Newest" is refused instead of landing in the middle of another order
-const cursorSchema = z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid()]);
+// "Newest" is refused instead of landing in the middle of another order. Step 29b.4: a grouped
+// page's cursor ends with 'product'. Its key and id are a face's, and a face is not a row of the
+// plain list (the plain list has the product's other sizes before and after it), so each kind of
+// cursor is refused by the other kind of page. The plain cursor keeps its three items: a shop's
+// cached "Load More" link from before 29b.4 still works
+const cursorSchema = z.union([
+  z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid()]),
+  z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid(), z.literal('product')]),
+]);
 
 const pageRowSchema = z.object({ sort_key: z.string() });
 
@@ -218,11 +371,15 @@ function invalidCursor(): AppError {
   return new AppError(400, 'invalid_cursor', 'The cursor is not valid for this list.');
 }
 
-function readCursor(cursor: string | null, sort: ShopSort): [string, string] | null {
+function readCursor(
+  cursor: string | null,
+  sort: ShopSort,
+  group: boolean,
+): [string, string] | null {
   const decoded = decodeCursor(cursor ?? undefined, cursorSchema);
   if (decoded === undefined) return null;
   const [cursorSort, key, id] = decoded;
-  if (cursorSort !== sort) throw invalidCursor();
+  if (cursorSort !== sort || (decoded.length === 4) !== group) throw invalidCursor();
   // The key goes into SQL with a cast: a bad one would be Postgres's cast error, a 500
   const valid =
     sort === 'newest' ? isoSchema.safeParse(key).success : sort === 'name' || isMoneyAmount(key);
@@ -245,6 +402,8 @@ export function idIn(column: SQL, ids: readonly string[]): SQL {
 // - a category and every category under it; an unknown slug finds nothing
 // - every search word in the name, the SKU or the category trail
 // - the price the shopper pays, in stock, on sale
+// Step 29b adds the second names to the search and a badge. The mock learns both in 29b.6, with
+// the shop's badge= query; until then no mock listing has a second name, and nothing sends a badge
 export async function listingPage(
   tx: Transaction,
   shop: ShopScope,
@@ -253,7 +412,7 @@ export async function listingPage(
   mediaUrl: string,
 ): Promise<ShopListingPage> {
   const order = ORDERS[query.sort];
-  const after = readCursor(query.cursor, query.sort);
+  const after = readCursor(query.cursor, query.sort, query.group);
   const conditions: SQL[] = [sql`true`];
 
   if (query.category !== null) {
@@ -262,8 +421,11 @@ export async function listingPage(
   for (const word of searchWords(query.q)) {
     const pattern = containsPattern(word);
     // lower(name) LIKE: the trigram index of 0064. A SKU is looked for anywhere in it, like the
-    // ERP's product search
+    // ERP's product search. Step 29b: the second name too ("মধু" finds the honey), written as
+    // lower(alt_name) to match 0102's index. No coalesce: a NULL second name makes its LIKE NULL,
+    // and NULL OR true is true, NULL OR false is not true, so the other fields decide alone
     conditions.push(sql`(lower(shown.name) LIKE ${pattern}
+      OR lower(shown.alt_name) LIKE ${pattern}
       OR lower(coalesce(shown.sku, '')) LIKE ${pattern}
       OR ${idIn(sql`shown.category_id`, categoriesMatching(word, categories))})`);
   }
@@ -272,33 +434,55 @@ export async function listingPage(
   if (query.inStock) conditions.push(sql`shown.in_stock`);
   // On sale: a ribbon or a struck-out price, which listingPricing gives exactly when on_sale
   if (query.offer) conditions.push(sql`shown.on_sale`);
-  if (after !== null) {
-    const [key, id] = after;
-    conditions.push(
-      sql`(${order.key}, shown.id) ${order.desc ? sql`<` : sql`>`} (${key}::${order.cast}, ${id}::uuid)`,
-    );
-  }
+  // Step 29b (extra_badges): a design's "Organic" chip. The value comes parsed (z.enum(SHOP_BADGES))
+  // and goes in as a parameter; ::text because Postgres cannot tell the type of a parameter on the
+  // left of = ANY by itself
+  if (query.badge !== null) conditions.push(sql`${query.badge}::text = ANY(shown.badges)`);
+  // Step 29b.4: the cursor compares with what the page is sorted by. On a grouped page that is the
+  // faces, so it goes outside facesOf with the ORDER BY, never in with the filters: inside, it
+  // would drop the earlier sizes of a product and make a later size its face on the next page
+  const cursorCondition =
+    after === null
+      ? sql`true`
+      : sql`(${order.key}, shown.id) ${order.desc ? sql`<` : sql`>`} (${after[0]}::${order.cast}, ${after[1]}::uuid)`;
+  const filters = sql.join(conditions, sql` AND `);
 
   const direction = order.desc ? sql`DESC` : sql`ASC`;
+  const orderAndLimit = sql`ORDER BY ${order.key} ${direction}, shown.id ${direction}
+            LIMIT ${SHOP_PAGE_SIZE + 1}`;
+  const sortKey = sql`, ${sortKeyText(query.sort)} AS sort_key`;
   // One more than a page: if it comes, there is a next page (toPage in pagination/cursor.ts)
-  const rows = z.array(listingRowSchema.extend(pageRowSchema.shape)).parse(
-    await tx.execute(
-      listingsSql(
-        shop,
-        sql`, ${sortKeyText(query.sort)} AS sort_key`,
-        sql`WHERE ${sql.join(conditions, sql` AND `)}
-            ORDER BY ${order.key} ${direction}, shown.id ${direction}
-            LIMIT ${SHOP_PAGE_SIZE + 1}`,
+  const rows = z
+    .array(listingRowSchema.extend(pageRowSchema.shape))
+    .parse(
+      await tx.execute(
+        query.group
+          ? listingsSql(
+              shop,
+              sortKey,
+              sql`WHERE ${cursorCondition} ${orderAndLimit}`,
+              facesOf(shop, filters),
+            )
+          : listingsSql(
+              shop,
+              sortKey,
+              sql`WHERE ${filters} AND ${cursorCondition} ${orderAndLimit}`,
+            ),
       ),
-    ),
-  );
+    );
   const items = rows.slice(0, SHOP_PAGE_SIZE);
   const last = items.at(-1);
+  const cardOf = (row: ListingRow) => listingOf(row, shop, mediaUrl);
   return {
-    items: items.map((row) => listingOf(row, shop, mediaUrl)),
+    // Not grouped: no chips, and no second query, so a Classic shop's page costs what it did
+    items: query.group ? await cardsWithOptions(tx, shop, items, cardOf) : items.map(cardOf),
     nextCursor:
       rows.length > SHOP_PAGE_SIZE && last !== undefined
-        ? encodeCursor([query.sort, last.sort_key, last.id])
+        ? encodeCursor(
+            query.group
+              ? [query.sort, last.sort_key, last.id, 'product']
+              : [query.sort, last.sort_key, last.id],
+          )
         : null,
   };
 }

@@ -8,8 +8,14 @@ import {
   CONTRAST_TEXT,
   formatContrast,
   relativeLuminance,
+  createStorefrontTileInputSchema,
+  saveStorefrontDesignSettingsInputSchema,
   saveStorefrontHeroInputSchema,
   saveStorefrontPageInputSchema,
+  saveStorefrontSpotlightInputSchema,
+  STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+  STOREFRONT_TILE_DEFAULT_COLORS,
+  storefrontDesignSettingsSchema,
   SHOP_CREAM,
   SHOP_WHITE,
   STOREFRONT_COLLECTION_ITEMS_MAX,
@@ -285,6 +291,170 @@ describe('a text page', () => {
         sections: [{ heading: 'Returns', body: 'Unopened items within 7 days.' }],
       }).version,
     ).toBeNull();
+  });
+});
+
+// Step 29b: what only some designs draw. Shared data: the contract takes them from any shop
+describe('the hero’s highlight and tile picture', () => {
+  it('saves a hero without them as none, as a form from before 29b sends it', () => {
+    expect(saveStorefrontHeroInputSchema.parse(HERO)).toMatchObject({
+      headlineHighlight: null,
+      highlightColor: null,
+      tileImage: null,
+    });
+  });
+
+  it('takes a part of the headline with a color that keeps 3:1 on the panel', () => {
+    const hero = saveStorefrontHeroInputSchema.parse({
+      ...HERO,
+      headline: 'Pure honey, straight from the hive',
+      headlineHighlight: 'straight from the hive',
+      highlightColor: STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+      tileImage: { id: PHOTO, alt: 'A jar of honey' },
+    });
+    expect(hero.headlineHighlight).toBe('straight from the hive');
+    expect(hero.highlightColor).toBe(STOREFRONT_HIGHLIGHT_DEFAULT_COLOR);
+    expect(hero.tileImage).toEqual({ id: PHOTO, alt: 'A jar of honey' });
+  });
+
+  // As typed, case and all: the design colors exactly those letters
+  it('refuses words that are not in the headline, and a highlight with no color', () => {
+    const result = saveStorefrontHeroInputSchema.safeParse({
+      ...HERO,
+      headline: 'Pure honey',
+      headlineHighlight: 'Honey',
+      highlightColor: null,
+    });
+    expect(errorsOf(result)).toEqual({
+      headlineHighlight: ['storefront_highlight_not_in_headline'],
+      highlightColor: ['required'],
+    });
+  });
+
+  it('refuses a highlight color too close to the panel', () => {
+    const result = saveStorefrontHeroInputSchema.safeParse({
+      ...HERO,
+      headline: 'Pure honey',
+      headlineHighlight: 'honey',
+      highlightColor: '#6b3410',
+    });
+    expect(errorsOf(result)).toEqual({ highlightColor: ['storefront_highlight_contrast'] });
+  });
+
+  // The table keeps the two together; the color box keeps a color while the words are empty
+  it('drops the color when the highlight is emptied', () => {
+    expect(
+      saveStorefrontHeroInputSchema.parse({
+        ...HERO,
+        headlineHighlight: '  ',
+        highlightColor: '#6b3410',
+      }),
+    ).toMatchObject({ headlineHighlight: null, highlightColor: null });
+  });
+});
+
+describe('a tile', () => {
+  const TILE = {
+    href: '/c/honey',
+    eyebrow: '',
+    headline: 'Honey week',
+    ...STOREFRONT_TILE_DEFAULT_COLORS,
+    image: null,
+  };
+
+  it('starts with colors that pass, and saves an empty eyebrow as none', () => {
+    expect(createStorefrontTileInputSchema.parse(TILE)).toMatchObject({
+      eyebrow: null,
+      image: null,
+    });
+  });
+
+  it('refuses words that do not stand out from the tile’s color', () => {
+    const result = createStorefrontTileInputSchema.safeParse({
+      ...TILE,
+      backgroundColor: '#f6e7c8',
+      textColor: '#c9a86a',
+    });
+    expect(errorsOf(result)).toEqual({ textColor: ['storefront_tile_contrast'] });
+  });
+
+  it('needs a headline, and the picture’s alt text when it has one', () => {
+    const result = createStorefrontTileInputSchema.safeParse({
+      ...TILE,
+      headline: '',
+      image: { id: PHOTO, alt: '' },
+    });
+    expect(errorsOf(result)).toEqual({ headline: ['required'], 'image.alt': ['required'] });
+  });
+});
+
+describe('the spotlight', () => {
+  it('saves "None" and an empty word as null: the design picks its own', () => {
+    expect(
+      saveStorefrontSpotlightInputSchema.parse({ version: 4, listingId: '', eyebrow: ' ' }),
+    ).toEqual({ version: 4, listingId: null, eyebrow: null });
+  });
+
+  it('keeps the word to 30 letters', () => {
+    const result = saveStorefrontSpotlightInputSchema.safeParse({
+      version: 4,
+      listingId: LISTING,
+      eyebrow: 'B'.repeat(31),
+    });
+    expect(errorsOf(result)).toEqual({ eyebrow: ['too_long'] });
+  });
+});
+
+describe('a collection’s subtitle', () => {
+  it('is none when empty or not sent', () => {
+    const base = { title: 'Best sellers', icon: null, listingIds: [LISTING] };
+    expect(createStorefrontCollectionInputSchema.parse(base).subtitle).toBeNull();
+    expect(
+      createStorefrontCollectionInputSchema.parse({ ...base, subtitle: ' Most loved this week ' })
+        .subtitle,
+    ).toBe('Most loved this week');
+  });
+});
+
+describe('design settings', () => {
+  const PROMISE = { icon: 'delivery', title: 'Delivery in Dhaka', line: 'Next day' } as const;
+
+  it('checks a save with the schema of the design it names', () => {
+    expect(
+      saveStorefrontDesignSettingsInputSchema.parse({
+        design: 'bento',
+        version: null,
+        settings: { promises: [PROMISE] },
+      }),
+    ).toEqual({ design: 'bento', version: null, settings: { promises: [PROMISE] } });
+    const five = saveStorefrontDesignSettingsInputSchema.safeParse({
+      design: 'bento',
+      version: 2,
+      settings: { promises: [PROMISE, PROMISE, PROMISE, PROMISE, PROMISE] },
+    });
+    expect(Object.keys(errorsOf(five))).toEqual(['settings.promises']);
+  });
+
+  it('refuses a design this code does not know', () => {
+    expect(
+      saveStorefrontDesignSettingsInputSchema.safeParse({
+        design: 'marble',
+        version: null,
+        settings: {},
+      }).success,
+    ).toBe(false);
+  });
+
+  // A row another version wrote never breaks the Appearance page
+  it('reads a saved shape it cannot use as the design’s defaults', () => {
+    expect(
+      storefrontDesignSettingsSchema.parse({
+        design: 'bento',
+        settings: { promises: 'four cards' },
+        version: 3,
+        updatedAt: '2026-12-06T08:00:00.000Z',
+      }).settings,
+    ).toEqual({ promises: [] });
   });
 });
 

@@ -11,10 +11,8 @@ const { source } = Astro.locals;
 // page's link would show
 export const partial = true;
 
-const [shop, load] = await Promise.all([
-  source.shop(),
-  loadListing(Astro.params.slug ?? '', Astro.url.searchParams, source),
-]);
+// Step 29b.6: loadListing reads the shop too, so these cards are grouped like the page's
+const load = await loadListing(Astro.params.slug ?? '', Astro.url.searchParams, source);
 
 // No redirect here: fetch() would follow it to the first page and the script would add those
 // cards a second time. A status the script reads as "follow the link" instead, and the page itself
@@ -24,7 +22,7 @@ if (load.kind === 'restart') return new Response(null, { status: 409 });
 
 // A piece of a page, not a page: search engines skip it
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(load.shop.language);
 ---
 
 <ListingGrid query={load.query} page={load.page} locale={locale} />

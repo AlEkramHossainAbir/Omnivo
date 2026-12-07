@@ -1,4 +1,6 @@
 ---
+import { designHas } from '@omnivo/contracts';
+
 import HomeBody from '../designs/HomeBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
@@ -13,11 +15,12 @@ const shop = await source.shop();
 const [locale, categories, home] = await Promise.all([
   shopLocale(shop.language),
   source.categories(),
-  source.home(),
+  // Step 29b.6: a design with size chips gets one card per product, as on its other pages
+  source.home({ group: designHas(shop.design.id, 'variant_chips') }),
 ]);
 const { t } = locale;
 // Step 26d.3: the filter row works from the defaults here, so every chip leads to /c/all
-const query = readListingQuery(null, new URLSearchParams());
+const query = readListingQuery(null, new URLSearchParams(), shop.design.id);
 ---
 
 <ShopLayout

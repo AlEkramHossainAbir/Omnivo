@@ -14,6 +14,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
+  isExtraBadge,
   routes,
   sectionsSummary,
   SHOP_BADGES,
@@ -78,6 +79,7 @@ import {
   storefrontListingQuery,
   storefrontSetupQuery,
 } from '../lib/storefront';
+import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
 
@@ -95,6 +97,7 @@ const FIELDS: Path<ListingFormValues>[] = [
   'name',
   'slug',
   'packSize',
+  'altName',
   'categoryId',
   'priceOverride',
   'badges',
@@ -218,6 +221,10 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const categories = useQuery(storefrontCategoriesQuery(tenantId)).data;
   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
   const [deleting, setDeleting] = useState(false);
+  // Step 29b: the boxes only some designs show. Hidden, their saved values still go back with every
+  // save (listingFormValues), so a save from a Classic shop never wipes a Bento shop's words
+  const showAltName = useDesignHas('alt_names');
+  const showExtraBadges = useDesignHas('extra_badges');
   // The photos' states beside the form: the saved ones are ready (they have their small file)
   const [photos, setPhotos] = useState<ReadonlyMap<string, PhotoState>>(
     () => new Map(listing.images.map((image) => [image.id, { status: 'ready', url: image.url }])),
@@ -440,6 +447,18 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                 {...register('packSize')}
                 error={errors.packSize?.message}
               />
+              {showAltName && (
+                <div className="sm:col-span-2">
+                  <TextField
+                    label={t('storefront.listing.altName')}
+                    optional
+                    placeholder={t('storefront.listing.altNamePlaceholder')}
+                    hint={t('storefront.listing.altNameHint')}
+                    {...register('altName')}
+                    error={errors.altName?.message}
+                  />
+                </div>
+              )}
               <SelectField
                 label={t('storefront.listing.category')}
                 icon={FolderLibraryIcon}
@@ -453,7 +472,11 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                 render={({ field }) => (
                   <CheckboxGroup
                     legend={t('storefront.listing.badges')}
-                    options={SHOP_BADGES.map((badge) => ({
+                    // Step 29b: Organic and Seasonal only for a design that draws them. A box
+                    // left out keeps its value: the group changes only the boxes it shows
+                    options={SHOP_BADGES.filter(
+                      (badge) => showExtraBadges || !isExtraBadge(badge),
+                    ).map((badge) => ({
                       value: badge,
                       label: t(`storefront.badges.${badge}`),
                     }))}

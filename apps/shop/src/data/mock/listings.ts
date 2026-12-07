@@ -26,6 +26,9 @@ export function listing(product: MockProduct): ShopListing {
     id: `lst-${product.slug}`,
     slug: product.slug,
     name: product.name,
+    // Step 29b: the mock's cards have no second name (29c gives Bento's mock its own), and no
+    // chips here: the grouped answers add them (groups.ts, step 29b.6)
+    altName: null,
     packSize: product.packSize,
     images: [{ url: `/mock/products/${product.photo ?? product.slug}.png`, alt: product.name }],
     price: product.price,
@@ -35,6 +38,7 @@ export function listing(product: MockProduct): ShopListing {
     badges: product.badges ?? [],
     inStock: product.inStock ?? true,
     categoryId: product.categoryId,
+    options: [],
   };
 }
 

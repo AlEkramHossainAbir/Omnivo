@@ -6,6 +6,8 @@ import {
   PLAN_LIMIT_KEYS,
   type Preferences,
   type SetupStatus,
+  shopDesignIdOf,
+  type ShopDesignId,
   SUBSCRIPTION_PERIOD_KINDS,
 } from '@omnivo/contracts';
 import { z } from 'zod';
@@ -121,6 +123,20 @@ export function seedsShopPayouts(): boolean {
     return localStorage.getItem(MOCK_NO_SHOP_PAYOUTS_KEY) === null;
   } catch {
     return true;
+  }
+}
+
+// Step 29b: the demo shop's design. Without a key it is Classic, as every shop is until it picks
+// another one, so the earlier tests see the Storefront pages they always saw. A test of the design
+// editors leaves `bento` here before the app starts (e2e/helpers.ts → withShopDesign); the seed
+// reads it once, when it makes the shop. An id the registry does not know is Classic, like the API's
+export const MOCK_SHOP_DESIGN_KEY = 'omnivo.mock.shopDesign';
+
+export function mockShopDesign(): ShopDesignId {
+  try {
+    return shopDesignIdOf(localStorage.getItem(MOCK_SHOP_DESIGN_KEY) ?? '');
+  } catch {
+    return shopDesignIdOf('');
   }
 }
 

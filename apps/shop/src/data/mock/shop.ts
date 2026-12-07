@@ -1,4 +1,9 @@
-import { type PublicShop, SHOP_TEXT_PAGES, type ShopCategory } from '@omnivo/contracts';
+import {
+  type PublicShop,
+  SHOP_TEXT_PAGES,
+  type ShopCategory,
+  shopDesignOf,
+} from '@omnivo/contracts';
 
 // Step 26a: a made-up shop with the words and colors of the Figma design. Its name is the tenant's
 // shop name; the Figma file shows "Omnivo" there, so the mock uses it too.
@@ -19,11 +24,12 @@ export const mockShop = {
   // Step 26h: the mock has written all four (pages.ts; tracking.spec.ts checks each is there)
   pages: [...SHOP_TEXT_PAGES],
   // Step 29a: the mock's design. The server's SHOP_MOCK_DESIGN may pick another (data/source.ts),
-  // so the e2e tests can run one server per design
-  design: { id: 'classic' },
+  // so the e2e tests can run one server per design. Step 29b: with its settings, built the way the
+  // API builds them
+  design: shopDesignOf('classic', {}),
 } satisfies PublicShop;
 
-export const mockCategories = [
+const categoryRows = [
   { id: 'cat-food', slug: 'food', name: 'Food', parentId: null },
   { id: 'cat-cosmetics', slug: 'cosmetics', name: 'Cosmetics', parentId: null },
   { id: 'cat-beverages', slug: 'beverages', name: 'Beverages', parentId: null },
@@ -34,4 +40,13 @@ export const mockCategories = [
   // and the category drawer has a top category with more than one child
   { id: 'cat-skin-care', slug: 'skin-care', name: 'Skin care', parentId: 'cat-cosmetics' },
   { id: 'cat-hair-care', slug: 'hair-care', name: 'Hair care', parentId: 'cat-cosmetics' },
-] satisfies ShopCategory[];
+] satisfies Omit<ShopCategory, 'altName' | 'icon' | 'tint'>[];
+
+// Step 29b: the mock's categories have no second name, icon or tint; 29b.6 gives Bento's mock its
+// own. Added in one place, so the rows above stay as they were
+export const mockCategories: ShopCategory[] = categoryRows.map((category) => ({
+  ...category,
+  altName: null,
+  icon: null,
+  tint: null,
+}));

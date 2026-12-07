@@ -81,6 +81,50 @@ export async function createProduct(
   return productSchema.parse(res.json());
 }
 
+// Step 29b.4: a product sold in sizes, through the ERP's API like createProduct: one option
+// ("Size") and one variant per size, in the order given, so the variants' positions follow it. The
+// SKU is the name's letters with the size's number ("HONEY-2")
+export async function createSizedProduct(
+  app: NestFastifyApplication,
+  who: SignedIn,
+  unitId: string,
+  name: string,
+  sizes: readonly { size: string; salePrice: string }[],
+): Promise<Product> {
+  const base = name.replace(/\W/g, '').toUpperCase();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/products',
+    headers: bearer(who.accessToken),
+    payload: {
+      code: '',
+      name,
+      type: 'goods',
+      categoryId: '',
+      description: '',
+      baseUnitId: unitId,
+      salesUnitId: '',
+      purchaseUnitId: '',
+      tracking: 'none',
+      hasExpiry: false,
+      taxRateId: '',
+      options: [{ name: 'Size', values: sizes.map((size) => size.size) }],
+      variants: sizes.map((size, index) => ({
+        id: null,
+        sku: `${base}-${String(index + 1)}`,
+        optionValues: [size.size],
+        barcode: '',
+        salePrice: size.salePrice,
+        archived: false,
+      })),
+      units: [],
+      customFields: {},
+    },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return productSchema.parse(res.json());
+}
+
 export function variantOf(product: Product): string {
   const [variant] = product.variants;
   if (variant === undefined) throw new Error(`${product.name} has no variant`);
@@ -127,9 +171,13 @@ export interface ListingInput {
   seo?: { title: string; description: string };
   // How long ago it was published. null: a draft. Different ages give "Newest" a known order
   publishedDaysAgo?: number | null;
+  // Step 29b.4: which of the product's variants (the first when left out), and the pack size
+  // printed under the name ('150ml' when left out; '' = none, so a chip falls back to the variant)
+  variantId?: string;
+  packSize?: string;
 }
 
-// One listing of the product's first variant, with two photos and one description section. The
+// One listing of the product's first variant (or `variantId`), with two photos and one description section. The
 // section holds a <script> on purpose: the API must send it as text (decision 8)
 export async function addListing(
   sql: postgres.Sql,
@@ -142,8 +190,9 @@ export async function addListing(
     INSERT INTO storefront_listings (id, tenant_id, product_id, variant_id, category_id, slug, name,
       pack_size, price_override, sale_kind, sale_value, sale_starts_at, sale_ends_at, images,
       description_sections, seo_title, seo_description, published_at)
-    VALUES (gen_random_uuid(), ${tenantId}, ${listing.product.id}, ${variantOf(listing.product)},
-      ${listing.categoryId}, ${listing.slug}, ${listing.name ?? listing.product.name}, '150ml',
+    VALUES (gen_random_uuid(), ${tenantId}, ${listing.product.id},
+      ${listing.variantId ?? variantOf(listing.product)}, ${listing.categoryId}, ${listing.slug},
+      ${listing.name ?? listing.product.name}, ${listing.packSize ?? '150ml'},
       ${listing.priceOverride ?? null}, ${listing.sale?.kind ?? null}, ${listing.sale?.value ?? null},
       ${listing.sale?.startsAt ?? null}, ${listing.sale?.endsAt ?? null},
       ${sql.json(published === null ? [] : [photo(1), photo(2)])},

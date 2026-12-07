@@ -34,6 +34,8 @@ import { notSetUp, StorefrontSettingsService } from './settings.service.js';
 const summaryRowSchema = z.object({
   id: z.uuid(),
   title: z.string(),
+  // Step 29b (collection_subtitles)
+  subtitle: z.string().nullable(),
   icon: z.enum(STOREFRONT_COLLECTION_ICONS).nullable(),
   version: z.number().int(),
   updated_at: z.iso.datetime(),
@@ -46,7 +48,7 @@ const summaryRowSchema = z.object({
 // waits there until it is published
 function summarySql(where: SQL): SQL {
   return sql`
-    SELECT c.id::text, c.title, c.icon, c.version, ${isoText(sql`c.updated_at`)} AS updated_at,
+    SELECT c.id::text, c.title, c.subtitle, c.icon, c.version, ${isoText(sql`c.updated_at`)} AS updated_at,
            count(i.listing_id)::int AS listing_count,
            (count(i.listing_id) FILTER (
              WHERE l.published_at IS NOT NULL AND p.archived_at IS NULL AND v.archived_at IS NULL
@@ -68,9 +70,18 @@ function listingGone(error: unknown): AppError | null {
   return new AppError(409, 'storefront_listing_invalid', 'A listing is not in the shop.');
 }
 
-// The audit's view: the title, the icon and the listings in their order, as text
-function snapshot(row: { title: string; icon: string | null }, listingIds: readonly string[]) {
-  return { title: row.title, icon: row.icon, listings: listingIds.join(', ') };
+// The audit's view: the title, the subtitle (step 29b), the icon and the listings in their order,
+// as text
+function snapshot(
+  row: { title: string; subtitle: string | null; icon: string | null },
+  listingIds: readonly string[],
+) {
+  return {
+    title: row.title,
+    subtitle: row.subtitle,
+    icon: row.icon,
+    listings: listingIds.join(', '),
+  };
 }
 
 // Step 26h: the rows of hand-picked listings on the home page ("Hot & Trending Right Now"). Each
@@ -112,6 +123,7 @@ export class StorefrontCollectionsService {
           .values({
             tenantId: getTenantId(),
             title: input.title.normalize('NFC'),
+            subtitle: input.subtitle === null ? null : input.subtitle.normalize('NFC'),
             icon: input.icon,
             updatedBy: currentPrincipal().userId,
           })
@@ -144,6 +156,7 @@ export class StorefrontCollectionsService {
           .update(storefrontCollections)
           .set({
             title: input.title.normalize('NFC'),
+            subtitle: input.subtitle === null ? null : input.subtitle.normalize('NFC'),
             icon: input.icon,
             // The listings are part of the collection: a form open on it should know they changed
             version: sql`${storefrontCollections.version} + 1`,
@@ -192,6 +205,7 @@ export class StorefrontCollectionsService {
         entityId: id,
         changes: diff(snapshot(before, listingIdsBefore), {
           title: null,
+          subtitle: null,
           icon: null,
           listings: null,
         }),
@@ -296,6 +310,7 @@ function toSummary(row: z.infer<typeof summaryRowSchema>): StorefrontCollectionS
   return {
     id: row.id,
     title: row.title,
+    subtitle: row.subtitle,
     icon: row.icon,
     listingCount: row.listing_count,
     publishedCount: row.published_count,

@@ -376,9 +376,10 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, the rest not yet):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
-  Classic guard; nothing visible changed) → 29b (shared data) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
+  Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
+  editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
   grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
   [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
   "Bento design" below. **Continuing on another machine:** start with the guide's § 16 (what to check on the demo,
@@ -474,6 +475,23 @@ it from this list once it is done.
   stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
   work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
   the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
+- **Share a product on Facebook (added 2026-12-06, agreed: after 29b):** for every design, Classic too. (1) Link
+  previews: the product page gives the layout a `share` prop (`LayoutProps` in `apps/shop/src/designs/types.ts`), and
+  the layout's `<head>` gets `og:type` `product`, `og:site_name`, `og:title` and `og:description` (from `product.seo`),
+  `og:image` (the first photo's `large`, 1200px) with `og:image:alt`, `og:url`, `product:price:amount` and
+  `product:price:currency` `BDT`, and `twitter:card` `summary_large_image`. Every address is absolute `https://` on
+  the host the middleware names, never `Astro.url` (behind Caddy it can be the inner `http` address). `og:url` is the
+  page's own address, never the canonical: with variant chips the canonical is the first size, and Facebook draws the
+  preview from `og:url`. (2) `/p/<slug>?add=1`: the page's script calls `ensureInCart()` (once, never a second piece)
+  when the listing is in stock, shows "Added to cart" and bumps the badge, then drops `add` with
+  `history.replaceState` so a reload after removing it does not add it again. Out of stock adds nothing; a draft is
+  404 as today; `fbclid` is ignored; Facebook's crawler runs no script, so it never adds anything. (3) The listing
+  editor's "In the shop now" column gets a "Share link" box with Copy. Points to check: Facebook's Sharing
+  Debugger with our WebP photos, and whether a square photo cut to 1.91:1 looks bad (then the image job adds a
+  1200 × 630 `share.jpg`, the photo on white, plus a one-time job for old photos); Cloudflare's bot rules must let
+  `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
+  shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
+  `og:image` in the HTML.
 
 ## App UI design system (approved 2026-09-24)
 
@@ -2445,11 +2463,11 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a built, 29b–29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a and 29b built, 29c–29f not yet)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
-[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29e).
+[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29f).
 
 - **Clients:** nirvorshop sells on Classic in production and must never notice step 29 (no visible change, no break,
   no slowdown). Sunan Mart opens directly on **Bento** (below) with all of its features, after 29e; it never starts on
@@ -2498,6 +2516,20 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   1440 and 390px, `maxDiffPixels: 100` for Chromium's photo noise, pictures gitignored and never in CI because fonts
   render differently per OS) is run before and after every sub-step. Each sub-step goes to the demo first, and nirvorshop's shop is
   checked after each production deploy.
+- **Shared data as built (29b, 2026-12-07):** migrations `0101`–`0103`. Second names (`alt_name` on categories and
+  listings, searched by the shop), a category's `icon` and `tint` (keys, no DB list), the `organic` and `seasonal`
+  badges, tiles (`storefront_banners.kind = 'tile'`, no pictures, at most 4, ordered by `created_at, id`, no reorder),
+  the spotlight (`storefront_settings.spotlight_listing_id`, `SET NULL` when the listing goes), the hero's
+  `headline_highlight` and tile picture, a collection's `subtitle`, and `storefront_design_settings` (one JSON per shop
+  and design, `omnivo_public` reads a launched shop's). Admin routes: `POST`/`PUT`/`DELETE
+  /storefront/appearance/tiles…`, `PUT /storefront/appearance/spotlight`, `PUT /storefront/design-settings` (`design`
+  in the body); the Appearance answer carries only the current design's settings. ERP editors show through
+  `useDesignHas()` (`apps/app/src/lib/storefront-design.ts`, `false` while loading), and every form sends the saved 29b
+  values back, so a save from a Classic screen never wipes Bento data. `group=product` (one card per product, sizes as
+  `options`) is asked only by a design with `variant_chips`, never written in the address; `?badge=` is read only with
+  `extra_badges`; with `variant_chips` a size's page has a canonical to `options[0]`. The `bento` Playwright project
+  (`apps/shop/e2e/bento/`, port 4332, desktop only for now) runs in the same `test:e2e`. The Appearance route's chunk is
+  at 164.5 of its 165 KB budget: anything new on that page is a lazy chunk (the design cards and the tile dialog are).
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

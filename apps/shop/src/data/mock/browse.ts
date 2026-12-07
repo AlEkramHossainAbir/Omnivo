@@ -8,6 +8,8 @@ import {
   type ShopSort,
 } from '@omnivo/contracts';
 
+import { facesOf, withOptions, type Grouping } from './groups';
+
 // Step 26d: the mock's category and search pages, worked out the way the real API will: filter,
 // sort, then cut one page. What the mock reads, in one object like QuoteContext, so a test can give
 // it a small catalog of its own
@@ -17,6 +19,8 @@ export interface BrowseContext {
   categories: ShopCategory[];
   // SKUs by listing id: a card has no SKU, but the search looks in it
   skus: ReadonlyMap<string, string>;
+  // Step 29b.6: which listings are sizes of one product, for group=product (groups.ts)
+  grouping: Grouping;
 }
 
 // The mock's cursor is the number of cards already shown, in base64url like the API's cursors. The
@@ -115,13 +119,19 @@ function matches(
   // compareMoney, never Number or a string compare: a price may have paisa ("339.50")
   if (query.minPrice !== null && compareMoney(listing.price, query.minPrice) < 0) return false;
   if (query.maxPrice !== null && compareMoney(listing.price, query.maxPrice) > 0) return false;
+  // Step 29b.6: the badge chip ("Organic"), as the API's `= ANY(badges)` (29b.3)
+  if (query.badge !== null && !listing.badges.includes(query.badge)) return false;
   if (words !== null) {
-    // The name, the category trail and the SKU, joined with a line break: no word holds one after
-    // the split, so a word never matches across two fields
+    // The name, the second name (step 29b.6: the API searches it since 29b.3), the category trail
+    // and the SKU, joined with a line break: no word holds one after the split, so a word never
+    // matches across two fields
     const text = fold(
-      [listing.name, ...(trails.get(listing.categoryId) ?? []), skus.get(listing.id) ?? ''].join(
-        '\n',
-      ),
+      [
+        listing.name,
+        listing.altName ?? '',
+        ...(trails.get(listing.categoryId) ?? []),
+        skus.get(listing.id) ?? '',
+      ].join('\n'),
     );
     if (!words.every((word) => text.includes(word))) return false;
   }
@@ -155,14 +165,24 @@ export function listListings(
   const words = searchWords(query.q);
   const trails = categoryTrails(context.categories);
   // filter() makes a new array, so sort() never reorders the catalog itself
-  const found = context.catalog
+  const matching = context.catalog
     .filter((listing) => ids === null || ids.has(listing.categoryId))
-    .filter((listing) => matches(listing, query, words, trails, context.skus))
-    .sort(ORDERS[query.sort]);
+    .filter((listing) => matches(listing, query, words, trails, context.skus));
+  // Step 29b.6: grouped, the faces first (filters on the sizes, then one card per product), and
+  // then the sort, so "Price: low to high" sorts by the price the card shows, as in the API. The
+  // faces keep catalog order, so "Newest" still needs no work. The cursor stays an offset into
+  // this list: unlike the API's, a grouped cursor is not refused on a plain page, because a mock
+  // server never changes its design while it runs
+  const found = (query.group ? facesOf(matching, context.grouping) : matching).sort(
+    ORDERS[query.sort],
+  );
 
   const end = offset + SHOP_PAGE_SIZE;
+  const items = found.slice(offset, end);
   return {
-    items: found.slice(offset, end),
+    // Chips only for the page's own cards, and only when grouped: a plain answer keeps the
+    // catalog's `options: []`, so Classic's cards are the objects they always were
+    items: query.group ? items.map((card) => withOptions(card, context.grouping)) : items,
     nextCursor: end < found.length ? encodeCursor(end) : null,
   };
 }

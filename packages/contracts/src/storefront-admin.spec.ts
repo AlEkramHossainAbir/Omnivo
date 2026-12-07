@@ -100,7 +100,15 @@ describe('a shop category', () => {
         name: 'Diabetic Corner',
         slug: '',
       }),
-    ).toEqual({ parentId: null, name: 'Diabetic Corner', slug: 'diabetic-corner' });
+    ).toEqual({
+      parentId: null,
+      name: 'Diabetic Corner',
+      slug: 'diabetic-corner',
+      // Step 29b: a request without them (an older form, a script) saves none
+      altName: null,
+      icon: null,
+      tint: null,
+    });
   });
 
   it('keeps a slug the tenant typed, lower-cased', () => {
@@ -156,6 +164,46 @@ describe('a shop category', () => {
       createStorefrontCategoryInputSchema.parse({ parentId: '', name: 'All Natural', slug: '' })
         .slug,
     ).toBe('all-natural');
+  });
+
+  // Step 29b (alt_names, category_icons): the selects' "None" is '', a typed second name is NFC
+  it('takes a second name, an icon and a tint, and the empty boxes as none', () => {
+    const decomposed = 'মধু'.normalize('NFD');
+    expect(
+      createStorefrontCategoryInputSchema.parse({
+        parentId: '',
+        name: 'Honey',
+        slug: '',
+        altName: ` ${decomposed} `,
+        icon: 'honey',
+        tint: 'amber',
+      }),
+    ).toMatchObject({ altName: 'মধু'.normalize('NFC'), icon: 'honey', tint: 'amber' });
+    expect(
+      updateStorefrontCategoryInputSchema.parse({
+        parentId: '',
+        name: 'Honey',
+        slug: 'honey',
+        version: 2,
+        altName: '',
+        icon: '',
+        tint: '',
+      }),
+    ).toMatchObject({ altName: null, icon: null, tint: null });
+  });
+
+  // Decision 7: the DB does not check the lists, so the contract is the only door
+  it('refuses an icon or a tint that is not in the lists, and a second name over 80', () => {
+    const result = createStorefrontCategoryInputSchema.safeParse({
+      parentId: '',
+      name: 'Honey',
+      slug: '',
+      altName: 'ম'.repeat(81),
+      icon: 'beehive',
+      tint: 'purple',
+    });
+    expect(Object.keys(errorsOf(result)).sort()).toEqual(['altName', 'icon', 'tint']);
+    expect(errorsOf(result).altName).toEqual(['too_long']);
   });
 });
 
@@ -310,7 +358,20 @@ describe('the listing editor', () => {
       priceOverride: null,
       seoTitle: null,
       seoDescription: null,
+      // Step 29b: not in LISTING (the form before 29b) = no second name
+      altName: null,
     });
+  });
+
+  // Step 29b: shared data, so any shop may save them; the editor shows them by design
+  it('takes a second name and the extra badges, in the shop’s order', () => {
+    expect(
+      updateStorefrontListingInputSchema.parse({
+        ...LISTING,
+        altName: 'নিম ফেস ওয়াশ',
+        badges: ['seasonal', 'new', 'organic'],
+      }),
+    ).toMatchObject({ altName: 'নিম ফেস ওয়াশ', badges: ['new', 'organic', 'seasonal'] });
   });
 
   it('keeps each badge once, in the shop’s order', () => {

@@ -20,6 +20,7 @@ function quoted(id: string, name: string, price: string, free = '10.0000'): Quot
     id,
     slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     name,
+    altName: null,
     packSize: '',
     images: [image],
     price,
@@ -29,6 +30,7 @@ function quoted(id: string, name: string, price: string, free = '10.0000'): Quot
     badges: [],
     inStock: Number(free) > 0,
     categoryId: '7c1e5d1a-1d1f-4f4e-9b65-3a0f7f1c2a10',
+    options: [],
   };
   return { listing, image, free };
 }

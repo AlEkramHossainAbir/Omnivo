@@ -1,29 +1,39 @@
 import {
   type CreateStorefrontBannerInput,
   type CreateStorefrontCollectionInput,
+  type CreateStorefrontTileInput,
   type ErrorCode,
+  shopDesignIdOf,
   type MoveStorefrontHomeBlockInput,
+  type SaveStorefrontDesignSettingsInput,
   type SaveStorefrontHeroInput,
   type SaveStorefrontPageInput,
+  type SaveStorefrontSpotlightInput,
   SHOP_TEXT_PAGES,
   type ShopTextPageSlug,
   STOREFRONT_BANNERS_MAX,
   STOREFRONT_COLLECTIONS_MAX,
   STOREFRONT_HOME_BLOCKS_MAX,
+  STOREFRONT_TILES_MAX,
   type StorefrontAppearance,
   type StorefrontBanner,
   type StorefrontCollection,
   type StorefrontCollectionSummary,
+  type StorefrontDesignSettings,
+  storefrontDesignSettingsSchema,
   type StorefrontHero,
   type StorefrontHomeBlock,
   type StorefrontImage,
   type StorefrontPage,
   type StorefrontPageSummary,
   type StorefrontSection,
+  type StorefrontSpotlight,
   type StorefrontTheme,
+  type StorefrontTile,
   type UpdateStorefrontBannerInput,
   type UpdateStorefrontCollectionInput,
   type UpdateStorefrontThemeInput,
+  type UpdateStorefrontTileInput,
 } from '@omnivo/contracts';
 
 import { MockProblem } from './mock';
@@ -43,6 +53,7 @@ import type {
   MockHero,
   MockHomeBlock,
   MockShop,
+  MockTile,
 } from './storefront-seed';
 import { checkVersion, diff, record, type WorkspaceData } from './workspace-data';
 
@@ -71,15 +82,28 @@ function imagesNotReady(fields: readonly string[]): MockProblem {
 }
 
 // Both pictures ready; a picture the banner has already is not asked again
-function checkImages(
-  data: WorkspaceData,
-  input: { desktopImage: StorefrontImage; phoneImage: StorefrontImage },
-  before: { desktopImage: StorefrontImage; phoneImage: StorefrontImage } | null,
-): void {
-  const saved = new Set(before === null ? [] : [before.desktopImage.id, before.phoneImage.id]);
-  const missing = (['desktopImage', 'phoneImage'] as const).filter(
-    (field) => !saved.has(input[field].id) && !isReady(data, input[field].id),
+interface Pictures {
+  desktopImage: StorefrontImage;
+  phoneImage: StorefrontImage;
+  // Step 29b: the hero's tile picture, which may be empty (a picture banner has none)
+  tileImage?: StorefrontImage | null;
+}
+
+function checkImages(data: WorkspaceData, input: Pictures, before: Pictures | null): void {
+  // A picture the row already has is fine whatever its job says now (the API's rule)
+  const saved = new Set(
+    before === null
+      ? []
+      : [before.desktopImage.id, before.phoneImage.id, before.tileImage?.id].filter(
+          (id) => id !== undefined,
+        ),
   );
+  const missing = (['desktopImage', 'phoneImage', 'tileImage'] as const).filter((field) => {
+    const image = input[field];
+    return (
+      image !== undefined && image !== null && !saved.has(image.id) && !isReady(data, image.id)
+    );
+  });
   if (missing.length > 0) throw imagesNotReady(missing);
 }
 
@@ -103,6 +127,26 @@ function bannerSnapshot(kind: 'hero' | 'image', banner: MockBanner | MockHero) {
     panelColor: hero?.panelColor ?? null,
     buttonColor: hero?.buttonColor ?? null,
     buttonTextColor: hero?.buttonTextColor ?? null,
+    // Step 29b: the hero's tile picture and highlight (the API's bannerSnapshot names them too)
+    tileImage: hero?.tileImage?.id ?? null,
+    tileAlt: hero?.tileImage?.alt ?? null,
+    headlineHighlight: hero?.headlineHighlight ?? null,
+    highlightColor: hero?.highlightColor ?? null,
+  };
+}
+
+// Step 29b: a tile's view, with the same names as the API's bannerSnapshot() of a tile row (its
+// desktop and phone pictures are NULL there, so they say null here too)
+function tileSnapshot(tile: MockTile) {
+  return {
+    kind: 'tile',
+    href: tile.href,
+    eyebrow: tile.eyebrow,
+    headline: tile.headline,
+    backgroundColor: tile.backgroundColor,
+    textColor: tile.textColor,
+    tileImage: tile.image?.id ?? null,
+    tileAlt: tile.image?.alt ?? null,
   };
 }
 
@@ -111,8 +155,16 @@ function gone(snapshot: Record<string, string | null>): Record<string, null> {
   return Object.fromEntries(Object.keys(snapshot).map((key) => [key, null]));
 }
 
-function collectionSnapshot(collection: { title: string; icon: string | null }, ids: string[]) {
-  return { title: collection.title, icon: collection.icon, listings: ids.join(', ') };
+function collectionSnapshot(
+  collection: { title: string; subtitle: string | null; icon: string | null },
+  ids: string[],
+) {
+  return {
+    title: collection.title,
+    subtitle: collection.subtitle,
+    icon: collection.icon,
+    listings: ids.join(', '),
+  };
 }
 
 function headings(sections: readonly StorefrontSection[] | undefined): string | null {
@@ -150,7 +202,13 @@ function toHero(data: WorkspaceData, hero: MockHero): StorefrontHero {
     ...hero,
     desktopImage: viewOf(data, hero.desktopImage),
     phoneImage: viewOf(data, hero.phoneImage),
+    tileImage: hero.tileImage === null ? null : viewOf(data, hero.tileImage),
   };
+}
+
+// Step 29b: a tile, its picture as the page shows it
+function toTile(data: WorkspaceData, tile: MockTile): StorefrontTile {
+  return { ...tile, image: tile.image === null ? null : viewOf(data, tile.image) };
 }
 
 // The counts: every listing in it, and those the shop shows now (the launch checklist's
@@ -199,7 +257,36 @@ export function appearanceOf(data: WorkspaceData): StorefrontAppearance {
     theme: toTheme(data, shop),
     hero: hero === null ? null : toHero(data, hero),
     blocks: blocksOf(data),
+    // Step 29b: the tiles oldest first, the spotlight (a listing that is gone reads as none, like
+    // the API's SET NULL), and the options of the shop's design, read through its schema
+    tiles: data.storefront.tiles.map((tile) => toTile(data, tile)),
+    spotlight: spotlightOf(data, shop),
+    designSettings: designSettingsOf(data, shop),
   };
+}
+
+function spotlightOf(data: WorkspaceData, shop: MockShop): StorefrontAppearance['spotlight'] {
+  const { listingId, eyebrow } = data.storefront.spotlight;
+  const listing = data.storefront.listings.find((item) => item.id === listingId);
+  return {
+    listing: listing === undefined ? null : toSummary(data, listing),
+    eyebrow,
+    version: shop.version,
+  };
+}
+
+function designSettingsOf(
+  data: WorkspaceData,
+  shop: MockShop,
+): StorefrontAppearance['designSettings'] {
+  const design = shopDesignIdOf(shop.design);
+  const row = data.storefront.designSettings.get(design);
+  return storefrontDesignSettingsSchema.parse({
+    design,
+    settings: row?.settings ?? {},
+    version: row?.version ?? null,
+    updatedAt: row?.updatedAt ?? null,
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -258,6 +345,10 @@ export function saveHero(data: WorkspaceData, input: SaveStorefrontHeroInput): S
     panelColor: input.panelColor,
     buttonColor: input.buttonColor,
     buttonTextColor: input.buttonTextColor,
+    // Step 29b: the schema already dropped the color of a hero with no highlight
+    headlineHighlight: input.headlineHighlight,
+    highlightColor: input.highlightColor,
+    tileImage: input.tileImage,
     version: before === null ? 1 : before.version + 1,
     updatedAt: now(),
   };
@@ -415,6 +506,161 @@ export function deleteBanner(data: WorkspaceData, id: string, version: number): 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Step 29b: tiles, the spotlight and the design's own options (the API's createTile(),
+// updateTile(), deleteTile(), saveSpotlight() and StorefrontDesignSettingsService.save())
+
+function findTile(data: WorkspaceData, id: string): MockTile {
+  const found = data.storefront.tiles.find((tile) => tile.id === id);
+  if (!found) throw notFound();
+  return found;
+}
+
+// A tile's picture is optional: only a picture that is there and new is asked about, on its box
+function checkTileImage(
+  data: WorkspaceData,
+  image: StorefrontImage | null,
+  before: MockTile | null,
+) {
+  if (image === null || image.id === before?.image?.id) return;
+  if (!isReady(data, image.id)) throw imagesNotReady(['image']);
+}
+
+// After the others, and not a home block: only the four of its own kind are counted
+export function createTile(data: WorkspaceData, input: CreateStorefrontTileInput): StorefrontTile {
+  requireShop(data);
+  if (data.storefront.tiles.length >= STOREFRONT_TILES_MAX) throw full('storefront_tiles_full');
+  checkTileImage(data, input.image, null);
+  const tile: MockTile = {
+    id: crypto.randomUUID(),
+    href: input.href,
+    eyebrow: input.eyebrow,
+    headline: input.headline,
+    backgroundColor: input.backgroundColor,
+    textColor: input.textColor,
+    image: input.image,
+    version: 1,
+    updatedAt: now(),
+  };
+  data.storefront.tiles.push(tile);
+  record(
+    data,
+    'storefront_banner.created',
+    'storefront_banner',
+    tile.id,
+    diff({}, tileSnapshot(tile)),
+  );
+  return toTile(data, tile);
+}
+
+export function updateTile(
+  data: WorkspaceData,
+  id: string,
+  input: UpdateStorefrontTileInput,
+): StorefrontTile {
+  const before = findTile(data, id);
+  checkVersion(before.version, input.version);
+  checkTileImage(data, input.image, before);
+  const after: MockTile = {
+    ...before,
+    href: input.href,
+    eyebrow: input.eyebrow,
+    headline: input.headline,
+    backgroundColor: input.backgroundColor,
+    textColor: input.textColor,
+    image: input.image,
+    version: before.version + 1,
+    updatedAt: now(),
+  };
+  data.storefront.tiles = data.storefront.tiles.map((tile) => (tile.id === id ? after : tile));
+  record(
+    data,
+    'storefront_banner.updated',
+    'storefront_banner',
+    id,
+    diff(tileSnapshot(before), tileSnapshot(after)),
+  );
+  return toTile(data, after);
+}
+
+export function deleteTile(data: WorkspaceData, id: string, version: number): void {
+  const before = findTile(data, id);
+  checkVersion(before.version, version);
+  data.storefront.tiles = data.storefront.tiles.filter((tile) => tile.id !== id);
+  const snapshot = tileSnapshot(before);
+  record(
+    data,
+    'storefront_banner.deleted',
+    'storefront_banner',
+    id,
+    diff(snapshot, gone(snapshot)),
+  );
+}
+
+// Two columns of the settings row, on its one version, like the logo and the colors. A listing of
+// this workspace, drafts too; the saved one is not asked again
+export function saveSpotlight(
+  data: WorkspaceData,
+  tenantId: string,
+  input: SaveStorefrontSpotlightInput,
+): StorefrontSpotlight {
+  const shop = requireShop(data);
+  checkVersion(shop.version, input.version);
+  const before = data.storefront.spotlight;
+  if (
+    input.listingId !== null &&
+    input.listingId !== before.listingId &&
+    !data.storefront.listings.some((listing) => listing.id === input.listingId)
+  ) {
+    throw new MockProblem(409, 'storefront_listing_invalid', {
+      listingId: ['storefront_listing_invalid'],
+    });
+  }
+  const after = { listingId: input.listingId, eyebrow: input.eyebrow };
+  data.storefront.spotlight = after;
+  const updated: MockShop = { ...shop, version: shop.version + 1, updatedAt: now() };
+  data.storefront.shop = updated;
+  record(
+    data,
+    'storefront.spotlight_updated',
+    'storefront',
+    tenantId,
+    diff(
+      { spotlightListingId: before.listingId, spotlightEyebrow: before.eyebrow },
+      { spotlightListingId: after.listingId, spotlightEyebrow: after.eyebrow },
+    ),
+  );
+  return spotlightOf(data, updated);
+}
+
+// version null makes the row, a number changes it (the hero's rule). The settings arrive already
+// in the design's shape: the contract's union checked them
+export function saveDesignSettings(
+  data: WorkspaceData,
+  tenantId: string,
+  input: SaveStorefrontDesignSettingsInput,
+): StorefrontDesignSettings {
+  requireShop(data);
+  const before = data.storefront.designSettings.get(input.design);
+  if ((before === undefined) !== (input.version === null)) {
+    throw new MockProblem(409, 'version_conflict');
+  }
+  if (before !== undefined && input.version !== null) checkVersion(before.version, input.version);
+  const after = {
+    settings: input.settings,
+    version: before === undefined ? 1 : before.version + 1,
+    updatedAt: now(),
+  };
+  data.storefront.designSettings.set(input.design, after);
+  const changed =
+    before === undefined || JSON.stringify(before.settings) !== JSON.stringify(after.settings);
+  record(data, 'storefront.design_settings_saved', 'storefront', tenantId, {
+    design: { from: null, to: input.design },
+    ...(changed && { settings: { from: null, to: 'changed' } }),
+  });
+  return storefrontDesignSettingsSchema.parse({ design: input.design, ...after });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Collections
 
 function findCollection(data: WorkspaceData, id: string): MockCollection {
@@ -454,6 +700,7 @@ export function createCollection(
   const collection: MockCollection = {
     id: crypto.randomUUID(),
     title: input.title.normalize('NFC'),
+    subtitle: input.subtitle === null ? null : input.subtitle.normalize('NFC'),
     icon: input.icon,
     listingIds: [...input.listingIds],
     version: 1,
@@ -483,6 +730,7 @@ export function updateCollection(
   const after: MockCollection = {
     ...before,
     title: input.title.normalize('NFC'),
+    subtitle: input.subtitle === null ? null : input.subtitle.normalize('NFC'),
     icon: input.icon,
     listingIds: [...input.listingIds],
     // The listings are part of it: a form open on it should know they changed
@@ -518,6 +766,7 @@ export function deleteCollection(data: WorkspaceData, id: string, version: numbe
     id,
     diff(collectionSnapshot(before, before.listingIds), {
       title: null,
+      subtitle: null,
       icon: null,
       listings: null,
     }),

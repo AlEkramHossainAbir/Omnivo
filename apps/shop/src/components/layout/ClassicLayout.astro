@@ -18,6 +18,7 @@ const {
   locale,
   title,
   description = '',
+  canonical,
   search = null,
   categories,
   currentList = null,
@@ -37,6 +38,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
     <meta name="theme-color" content={shop.theme.brand} />
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
+    {/* Step 29b.6: only when the page sends one, so a Classic page's <head> is unchanged */}
+    {canonical !== undefined && <link rel="canonical" href={canonical} />}
   </head>
   <body>
     <a
