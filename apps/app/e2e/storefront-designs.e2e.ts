@@ -17,6 +17,10 @@ import {
 // crew-neck T-shirt a second name and the Seasonal badge; For the kids the subtitle "Ready for
 // Eid"; the hero the highlight "20% off"; one tile, Winter week; and the navy polo as the
 // spotlight. Without a key the shop is Classic; withShopDesign() makes it Bento.
+//
+// The tests that save three or four times wait for each toast to close (toastShown), about 4
+// seconds a save: test.slow() gives them three times the usual 30 seconds. Without it the last
+// toast came at 29.2 seconds, and a busy CI runner ran out of time before it closed.
 
 async function start(page: Page): Promise<void> {
   await page.goto('/');
@@ -44,6 +48,7 @@ function card(page: Page, title: string) {
 test('a Classic shop shows no design box, and its saves keep what Bento typed', async ({
   page,
 }) => {
+  test.slow();
   await start(page);
 
   // The listing: no second name, and only Figma's three badges. Its save sends both back
@@ -115,6 +120,7 @@ test('a Classic shop shows no design box, and its saves keep what Bento typed', 
 test('a Bento shop edits second names, icons, badges, subtitles and the highlight', async ({
   page,
 }) => {
+  test.slow();
   await withShopDesign(page, 'bento');
   await start(page);
 
@@ -176,6 +182,7 @@ async function openBentoAppearance(page: Page): Promise<void> {
 }
 
 test('a Bento shop adds, changes and deletes tiles', async ({ page }) => {
+  test.slow();
   await openBentoAppearance(page);
   await expectNoSideScroll(page);
 
