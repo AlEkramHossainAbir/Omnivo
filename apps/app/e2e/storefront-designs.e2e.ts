@@ -18,9 +18,10 @@ import {
 // Eid"; the hero the highlight "20% off"; one tile, Winter week; and the navy polo as the
 // spotlight. Without a key the shop is Classic; withShopDesign() makes it Bento.
 //
-// The tests that save three or four times wait for each toast to close (toastShown), about 4
-// seconds a save: test.slow() gives them three times the usual 30 seconds. Without it the last
-// toast came at 29.2 seconds, and a busy CI runner ran out of time before it closed.
+// Every test here waits for each toast to close (toastShown), about 4 seconds a save, after a
+// first page load that takes up to 12 seconds on a cold dev server: test.slow() gives them three
+// times the usual 30 seconds. Without it the last toast came at 29.2 seconds, and a busy CI runner
+// ran out of time before it closed.
 
 async function start(page: Page): Promise<void> {
   await page.goto('/');
@@ -224,6 +225,7 @@ test('a Bento shop adds, changes and deletes tiles', async ({ page }) => {
 // The spotlight shares the settings row's version with the colors, so the colors save after it
 // with no conflict
 test('a Bento shop changes its spotlight, and the colors still save', async ({ page }) => {
+  test.slow();
   await openBentoAppearance(page);
   const spotlight = card(page, 'Spotlight');
   await expect(spotlight.getByLabel('Word above it')).toHaveValue('Eid pick');
@@ -242,6 +244,7 @@ test('a Bento shop changes its spotlight, and the colors still save', async ({ p
 // None yet, so the shop shows its own facts. The first save makes the row, the second changes it
 // (its version came back with the first)
 test('a Bento shop writes its promise cards', async ({ page }) => {
+  test.slow();
   await openBentoAppearance(page);
   const promises = card(page, 'Promise cards');
   await expect(promises.getByText(/^No cards yet/)).toBeVisible();
