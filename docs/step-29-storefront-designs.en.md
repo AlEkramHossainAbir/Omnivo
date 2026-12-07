@@ -12668,6 +12668,461 @@ whole file):
 The look is specified in CLAUDE.md → "Bento design". The reference is Option C on the design canvas, and the
 version adapted to Omnivo's data is `https://claude.ai/artifact/2kwzxhmYAeLZcWnE6PXcpG`.
 
+**Parts built so far (2026-12-07):** 29c is built part by part in a copy of the repo on top of `0e66242`, and each
+part's code is shown below as it was checked (copied by a script, not typed again). The plan of the parts is in
+[step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) and this section's 9.1–9.5 notes; the parts not shown yet
+(29c.2–29c.8) are not built yet.
+
+#### 29c.0: the Classic guard's pictures
+
+> Done on 2026-12-07 in a copy of the repo on `0e66242` (29b). The pictures taken before 29b (on `492f9a5`) still
+> matched all 18 pages, so they were kept: that also shows 29b changed nothing a Classic shopper sees. Two runs, 18 of
+> 18 each.
+
+Run the guard on your own machine before any 29c change, as in 16.4: `pnpm --filter @omnivo/shop test:guard`. If the
+pictures are missing (a new machine), take them first with `--update-snapshots` on the commit before 29c, never
+after a 29c change.
+
+#### 29c.1: stale answers in the shop's answer cache (every shop)
+
+> Built and checked on 2026-12-07 on top of `0e66242`. Checked: the shop's type check (`astro check` and the e2e and
+> script projects); ESLint and Prettier on the changed files; the shop's unit tests (296, of which 13 are the cache's);
+> the shop's e2e tests (53 passed, 2 skipped, as before); the Classic guard (18 of 18). Broken on purpose, one at a
+> time, and each caught by a test: many stale reads each starting a request; a request still on the way served as
+> stale; a late background answer put back for a key the full cache had dropped.
+
+This is layer C of fast navigation (step-29c-bento-pages.en.md § 1.6), and the only part of 29c that runs for a
+Classic shop too. It changes no HTML and nothing a shopper sees; it changes when the shop's server asks the API. Ship
+it on its own pull request, so it reaches nirvorshop before the Bento parts.
+
+Before, an answer was kept for 30 seconds and then the next page waited for the API. Each product has its own
+address, so most product pages waited. Now an answer is **fresh** for 30 seconds (used as it is) and **stale** for 30
+more: a stale answer is used at once, and one request in the background fetches a new one. Only after 60 seconds does
+a page wait again. A price changed in the ERP still shows within a minute, as the ERP's pages promise.
+
+##### The cache
+
+`apps/shop/src/data/api/answer-cache.ts`:
+
+```diff
+@@ -2,6 +2,10 @@
+ // says no-store, because a cache in front of it would key an answer by its address and could hand
+ // one shop's page to another. This cache is inside the shop's server and keys every answer by the
+ // shop's host too, so it cannot.
++// Step 29c.1 (fast navigation, layer C): an answer has two ages. While it is fresh (30 seconds) it
++// is used as it is. While it is stale (up to 60 seconds) it is still used at once, and one request
++// in the background fetches a new one. So a page that anyone opened in the last minute never waits
++// for the API, and the ERP's "Changes show in the shop within a minute" still holds.
+ 
+ // What is kept: the status and the body as JSON, before the contract's parse. The client parses
+ // each time it reads, so one cache holds every route's answer without a cast to each one's type
+@@ -18,60 +22,121 @@ export interface AnswerCache {
+ }
+ 
+ interface Entry {
+-  expiresAt: number;
++  // Until then the answer is used as it is
++  freshUntil: number;
++  // Until then a stale answer is still used while a new one is fetched; after it, a read waits
++  keptUntil: number;
+   answer: Promise<ApiAnswer>;
++  // True once the answer arrived and is one to keep. A request still on the way is never served
++  // stale: if it hangs past freshUntil, the next read starts a new one (as before 29c)
++  ready: boolean;
++  // True while a background request for this key is on the way, so many stale reads start one
++  refreshing: boolean;
+ }
+ 
+ export function createAnswerCache({
+-  ttlMs,
++  freshMs,
++  keptMs,
+   maxEntries,
+   now = () => Date.now(),
+ }: {
+-  ttlMs: number;
++  freshMs: number;
++  // At least freshMs. Equal to it turns the stale answers off (the cache before 29c)
++  keptMs: number;
+   maxEntries: number;
+   // For the tests, which move time
+   now?: () => number;
+ }): AnswerCache {
+   // A Map keeps the order keys went in, so its first key is the oldest. Dropping that one when the
+-  // map is full is enough here: every entry ends after ttlMs anyway
++  // map is full is enough here: every entry ends after keptMs anyway
+   const entries = new Map<string, Entry>();
+ 
++  // Deleted before the set, so the key moves to the end of the order (the newest)
++  function put(key: string, entry: Entry) {
++    entries.delete(key);
++    entries.set(key, entry);
++    // The map's size is the only thing that grows with traffic. A crawler walking every filter of
++    // every shop makes new keys all day; without the limit they would fill the memory
++    for (const oldest of entries.keys()) {
++      if (entries.size <= maxEntries) break;
++      entries.delete(oldest);
++    }
++  }
++
+   // Only the entry that failed: a newer one for the same key (asked after this one ended) stays
+   function forget(key: string, entry: Entry) {
+     if (entries.get(key) === entry) entries.delete(key);
+   }
+ 
++  // A read that waits: nothing kept, the kept answer is past keptUntil, or still on the way
++  function start(key: string, load: () => Promise<ApiAnswer>, at: number): Entry {
++    const entry: Entry = {
++      freshUntil: at + freshMs,
++      keptUntil: at + keptMs,
++      answer: load(),
++      ready: false,
++      refreshing: false,
++    };
++    put(key, entry);
++    // A failure is never kept: no answer at all (the API down, a timeout) or a 5xx. The next page
++    // asks again instead of showing the error for 30 seconds. A 4xx is an answer ("no such
++    // product") and is kept like a 200, so a wrong link asked again and again costs one request.
++    // `void`: the caller awaits the same promise and handles its rejection; this branch only
++    // tidies up, and its own rejection handler stops an "unhandled rejection"
++    void entry.answer.then(
++      (answer) => {
++        if (answer.status >= 500) forget(key, entry);
++        else entry.ready = true;
++      },
++      () => {
++        forget(key, entry);
++      },
++    );
++    return entry;
++  }
++
++  // Step 29c.1: the background request for a stale entry. Its ages count from when it was asked
++  // (`at`), like start's, so no answer is ever served more than keptMs after it was fetched
++  function refresh(key: string, stale: Entry, load: () => Promise<ApiAnswer>, at: number) {
++    stale.refreshing = true;
++    void load().then(
++      (answer) => {
++        // A 5xx is not an answer: the stale one stays until its keptUntil, and the next stale read
++        // tries again. Never more than one request at a time, so an API that is down gets at most
++        // one request per read, never a burst
++        if (answer.status >= 500) {
++          stale.refreshing = false;
++          return;
++        }
++        // The stale entry was dropped (the map was full) or replaced while this was on the way:
++        // the newer entry wins, and this answer is not put back
++        if (entries.get(key) !== stale) return;
++        put(key, {
++          freshUntil: at + freshMs,
++          keptUntil: at + keptMs,
++          answer: Promise.resolve(answer),
++          ready: true,
++          refreshing: false,
++        });
++      },
++      () => {
++        stale.refreshing = false;
++      },
++    );
++  }
++
+   return {
+     read(key, load) {
+       const at = now();
+       const kept = entries.get(key);
+-      if (kept !== undefined && kept.expiresAt > at) return kept.answer;
+-      // Deleted before the set below, so the key moves to the end of the order (the newest)
+-      entries.delete(key);
+-
+-      const entry: Entry = { expiresAt: at + ttlMs, answer: load() };
+-      entries.set(key, entry);
+-      // The map's size is the only thing that grows with traffic. A crawler walking every filter
+-      // of every shop makes new keys all day; without the limit they would fill the memory
+-      for (const oldest of entries.keys()) {
+-        if (entries.size <= maxEntries) break;
+-        entries.delete(oldest);
++      if (kept !== undefined) {
++        if (kept.freshUntil > at) return kept.answer;
++        if (kept.ready && kept.keptUntil > at) {
++          if (!kept.refreshing) refresh(key, kept, load, at);
++          return kept.answer;
++        }
+       }
+-
+-      // A failure is never kept: no answer at all (the API down, a timeout) or a 5xx. The next
+-      // page asks again instead of showing the error for 30 seconds. A 4xx is an answer ("no such
+-      // product") and is kept like a 200, so a wrong link asked again and again costs one request.
+-      // `void`: the caller awaits the same promise and handles its rejection; this branch only
+-      // tidies up, and its own rejection handler stops an "unhandled rejection"
+-      void entry.answer.then(
+-        (answer) => {
+-          if (answer.status >= 500) forget(key, entry);
+-        },
+-        () => {
+-          forget(key, entry);
+-        },
+-      );
+-      return entry.answer;
++      return start(key, load, at).answer;
+     },
+     get size() {
+       return entries.size;
+```
+
+Why it is written this way:
+
+- **Two times per entry, `freshUntil` and `keptUntil`, both counted from when the request was sent (`at`), not from
+  when the answer came.** So "at most 60 seconds old" is about the data: an answer fetched at second 0 is never served
+  at second 61, however slow the API was.
+- **`ready`.** An entry starts as a promise of an answer. Only a promise that has come back with something to keep (a
+  2xx or a 4xx) may be served stale. Without this check, a request that hung past its 30 seconds would be handed to
+  every later reader, and they would all wait for a hung API (the test "never serves a request that is still on the
+  way as stale" fails without it). With it, the next read starts a new request, as before 29c.
+- **`refreshing`.** A busy page asks for the shop's header data on every request. Without the flag, every stale read
+  in that second would start its own background request, a burst to the API exactly when it may be slow. With it,
+  there is one request per key at a time (the test "starts one background request for many stale reads").
+- **A failed background request keeps the stale answer and clears `refreshing`.** The page keeps working on the old
+  answer until its 60 seconds end; the next stale read tries again. An API that is down gets at most one request per
+  read, and after 60 seconds the pages fail as they did before (the user sees the 500 page, not data older than a
+  minute).
+- **`entries.get(key) !== stale`.** The map holds at most 1,000 answers. If the stale entry was dropped while its
+  background request was on the way, putting the late answer back would push out a newer entry for nothing; and if a
+  newer entry replaced it (a read after 60 seconds), the older answer must not win.
+- **`put()`** is the old "delete, set, trim" code, now shared by the two places that add an entry, so the limit can
+  never be forgotten in one of them.
+- **`keptMs` equal to `freshMs` turns the stale answers off.** That is the way back if this ever causes trouble: one
+  number in `source.ts`, no other change.
+- **Why not `setTimeout` to refresh before an answer goes stale.** A timer per key would ask the API for pages nobody
+  opens any more (every filter a crawler tried). Refreshing on read asks only for pages people still open.
+
+##### The numbers
+
+`apps/shop/src/data/source.ts`:
+
+```diff
+@@ -18,8 +18,9 @@ import type { ShopSource } from './types';
+ const config = shopConfigOf(SHOP_SOURCE, SHOP_API_URL, SHOP_API_KEY);
+ 
+ // One cache for the whole server, every shop's answers in it, keyed by host (decision 24):
+-// 30 seconds, so a price changed in the ERP shows within half a minute, and at most 1,000 answers
+-const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 1_000 });
++// fresh for 30 seconds, then (step 29c.1) used while a new one is fetched for 30 more, so a price
++// changed in the ERP shows within a minute, as the ERP's pages promise; at most 1,000 answers
++const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1_000 });
+ 
+ // Step 27a: no mock order books here any more (26f.5's decision b kept one per host). The API keeps
+ // every shop's orders in its own tables, numbered per shop
+```
+
+30 and 60 seconds: 30 is the old number (fresh), and 60 keeps the ERP's promise. A bigger `keptMs` would make the
+shop faster still but break "Changes show in the shop within a minute".
+
+##### The tests
+
+`apps/shop/src/data/api/answer-cache.spec.ts`:
+
+```diff
+@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
+ 
+ import { type ApiAnswer, createAnswerCache } from './answer-cache';
+ 
++// Lets the background request's answer reach the cache: its `.then` runs on a later turn
++function settle() {
++  return new Promise((resolve) => setTimeout(resolve, 0));
++}
++
+ // A cache on a clock the test moves, and a loader that counts its calls
+ function setup(maxEntries = 10) {
+   let time = 0;
+-  const cache = createAnswerCache({ ttlMs: 30_000, maxEntries, now: () => time });
++  const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries, now: () => time });
+   let loads = 0;
+   const load = (answer: ApiAnswer = { status: 200, body: { n: loads + 1 } }) => {
+     return () => {
+@@ -30,7 +35,11 @@ describe('createAnswerCache', () => {
+     wait(29_999);
+     expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 1 } });
+     expect(loads()).toBe(1);
++    // Step 29c.1: at 30 seconds the read still answers the kept one, and asks in the background
+     wait(1);
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 1 } });
++    expect(loads()).toBe(2);
++    await settle();
+     expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 2 } });
+     expect(loads()).toBe(2);
+   });
+@@ -86,3 +95,106 @@ describe('createAnswerCache', () => {
+     expect(loads()).toBe(4);
+   });
+ });
++
++// Step 29c.1: fresh for 30 seconds, stale (answered at once, fetched again in the background) up to
++// 60, then a read waits
++describe('createAnswerCache, stale answers', () => {
++  it('answers a stale answer at once and fetches a new one in the background', async () => {
++    const { cache, load, wait } = setup();
++    await cache.read('a', load());
++    wait(45_000);
++    // The background request is on the way and never answers here: the read must not wait for it
++    let answered = false;
++    const stale = cache.read('a', () => new Promise<ApiAnswer>(() => undefined));
++    void stale.then(() => (answered = true));
++    await settle();
++    expect(answered).toBe(true);
++    expect(await stale).toEqual({ status: 200, body: { n: 1 } });
++  });
++
++  it('starts one background request for many stale reads', async () => {
++    const { cache, load, loads, wait } = setup();
++    await cache.read('a', load());
++    wait(30_000);
++    let finish: (answer: ApiAnswer) => void = () => undefined;
++    let started = 0;
++    const slow = () => {
++      started += 1;
++      return new Promise<ApiAnswer>((resolve) => (finish = resolve));
++    };
++    await Promise.all([cache.read('a', slow), cache.read('a', slow), cache.read('a', slow)]);
++    expect(started).toBe(1);
++    finish({ status: 200, body: { n: 'new' } });
++    await settle();
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 'new' } });
++    expect(loads()).toBe(1);
++  });
++
++  it('counts the new answer as fresh for 30 seconds from when it was asked', async () => {
++    const { cache, load, loads, wait } = setup();
++    await cache.read('a', load());
++    wait(40_000);
++    await cache.read('a', load());
++    await settle();
++    // 29 seconds after the background request: still fresh, no new request
++    wait(29_000);
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 2 } });
++    expect(loads()).toBe(2);
++    // 30 seconds after it: stale, so one more background request
++    wait(1_000);
++    await cache.read('a', load());
++    expect(loads()).toBe(3);
++  });
++
++  it('keeps the stale answer when the background request fails, and tries again', async () => {
++    const { cache, load, loads, wait } = setup();
++    await cache.read('a', load());
++    wait(30_000);
++    expect(await cache.read('a', load({ status: 503, body: null }))).toEqual({
++      status: 200,
++      body: { n: 1 },
++    });
++    await settle();
++    expect(await cache.read('a', () => Promise.reject(new Error('down')))).toEqual({
++      status: 200,
++      body: { n: 1 },
++    });
++    await settle();
++    // Each failure freed the way for the next try: this read starts a third request, which works
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 1 } });
++    await settle();
++    expect(loads()).toBe(3);
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 3 } });
++  });
++
++  it('waits for a new answer after 60 seconds', async () => {
++    const { cache, load, loads, wait } = setup();
++    await cache.read('a', load());
++    wait(60_000);
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 2 } });
++    expect(loads()).toBe(2);
++  });
++
++  it('never serves a request that is still on the way as stale', async () => {
++    const { cache, load, loads, wait } = setup();
++    // The first request hangs past its 30 seconds: the next read does not wait for it
++    void cache.read('a', () => new Promise<ApiAnswer>(() => undefined));
++    wait(30_000);
++    expect(await cache.read('a', load())).toEqual({ status: 200, body: { n: 1 } });
++    expect(loads()).toBe(1);
++  });
++
++  it('does not put back a background answer for a key that was dropped meanwhile', async () => {
++    const { cache, load, wait } = setup(1);
++    await cache.read('a', load());
++    wait(30_000);
++    let finish: (answer: ApiAnswer) => void = () => undefined;
++    await cache.read('a', () => new Promise<ApiAnswer>((resolve) => (finish = resolve)));
++    // A second key fills the cache of one, so 'a' is dropped before its new answer comes
++    await cache.read('b', load());
++    finish({ status: 200, body: { n: 'late' } });
++    await settle();
++    expect(cache.size).toBe(1);
++    expect(await cache.read('b', load())).toEqual({ status: 200, body: { n: 2 } });
++  });
++});
+```
+
+- The first test changed: at 30 seconds the read now answers the kept answer and asks in the background, and only the
+  read after that sees the new one.
+- `settle()` waits one turn of the event loop, so the background request's `.then` has run before the test reads
+  again. Without it, the test would read before the cache had the new answer and pass or fail by luck.
+- "answers a stale answer at once" uses a background request that never answers: if the read waited for it, the test
+  would hang. That is exactly what layer C exists to stop.
+- "counts the new answer as fresh for 30 seconds from when it was asked" pins the timing rule above.
+
+`apps/shop/src/data/api/api-source.spec.ts` builds its own caches; only their options change:
+
+```diff
+@@ -192,7 +192,7 @@ function fakeApi(data: ShopSource = createMockSource()) {
+ 
+ // A shop source on the fake API, with its own cache, as data/source.ts makes one
+ function setup({ host = HOST, api = fakeApi(), key = KEY } = {}) {
+-  const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
++  const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
+   const source = createApiSource(
+     createShopApi({ apiUrl: API, host, key, cache, fetch: api.fetch }),
+   );
+@@ -307,7 +307,7 @@ describe('the API source', () => {
+ 
+   it('keeps answers per host for 30 seconds, and never a quote', async () => {
+     const api = fakeApi();
+-    const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
++    const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
+     const sourceOf = (host: string) =>
+       createApiSource(createShopApi({ apiUrl: API, host, key: KEY, cache, fetch: api.fetch }));
+     await sourceOf(HOST).shop();
+@@ -355,7 +355,7 @@ describe('the API source', () => {
+       apiUrl: API,
+       host: HOST,
+       key: KEY,
+-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
++      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
+       fetch: () => Promise.reject(new TypeError('fetch failed')),
+     });
+     await expect(createApiSource(down).shop()).rejects.toMatchObject({
+@@ -368,7 +368,7 @@ describe('the API source', () => {
+       apiUrl: API,
+       host: HOST,
+       key: KEY,
+-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
++      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
+       timeoutMs: 20,
+       fetch: (_input, init) =>
+         new Promise((_resolve, reject) => {
+```
+
+##### 29c.1 checks
+
+```sh
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src/data
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+```
+
+The e2e tests run on the mock source, which has no answer cache, so they only show that nothing else broke. The
+cache itself is tested by its unit tests.
+
 ### 9.1 Tokens
 
 `apps/shop/src/designs/bento/bento.css`, imported by Bento's `Layout.astro`:
@@ -12725,8 +13180,10 @@ The inline stepper on a card: `src/lib/cart.ts` gets `setQuantity(listingId, qua
 ### 9.3 Pages a shopper sees in Bento
 
 Option C draws only the home page and a checkout sheet. The other pages (list, product, cart drawer, verify, paid,
-order, track, text pages, 404, no shop) are drawn in the same style. Draw them on the design canvas first and agree
-on them before building them, as with "Storefront screens not in Figma".
+order, track, text pages, 404, no shop) are drawn in the same style. Since 2026-12-07 they are specified in
+[step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (a Markdown spec in place of canvas pictures, agreed), together
+with fast navigation: a click inside a Bento shop swaps the page without a full load (Astro's `ClientRouter`, intent
+prefetch, stale answers on the shop's server). Build 29c from that file.
 
 ### 9.4 What Bento keeps from Omnivo's rules, unlike Option C
 
@@ -12970,7 +13427,7 @@ the work stands, what to check first, how to set the machine up, and what went w
 | --- | --- |
 | 29a foundation | Built and checked on Windows (section 7). Committed and pushed by the owner; check that it is on `dev` |
 | 29b shared data | Built on the Mac on 2026-12-06 (section 8, parts 29b.0–29b.6), in the repo's working tree on 2026-12-07 for the owner to commit. Migrations `0101`–`0103` |
-| 29c Bento in the shop | Not started. First draw Bento's other pages on the design canvas and get them agreed (16.6) |
+| 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.0 and 29c.1 (the stale-answer cache, every shop) built and in the repo's working tree on 2026-12-07, for the owner to commit as their own pull request; 29c.2–29c.8 not started |
 | 29d, 29e, 29f | Not started. 29f (own domain) must be done before Sunan Mart opens |
 
 Files 29a added or changed, so you know what is new when you read the code:
@@ -13069,6 +13526,9 @@ already allowed for, but a page that loads slowly can still differ once. A real 
   step 29.
 
 ### 16.6 Before 29c: the pictures of Bento's other pages
+
+Done on 2026-12-07 as a Markdown spec, not pictures: [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md). The
+text below is the plan it replaced.
 
 Option C (`https://claude.ai/artifact/987ce282-079a-4bb1-8a5f-9256b1bbd3ca`, the board "C · Bento Market
 storefront") draws only the home page and the checkout. The version adapted to Omnivo's data is on

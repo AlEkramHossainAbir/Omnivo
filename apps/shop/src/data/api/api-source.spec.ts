@@ -192,7 +192,7 @@ function fakeApi(data: ShopSource = createMockSource()) {
 
 // A shop source on the fake API, with its own cache, as data/source.ts makes one
 function setup({ host = HOST, api = fakeApi(), key = KEY } = {}) {
-  const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
+  const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
   const source = createApiSource(
     createShopApi({ apiUrl: API, host, key, cache, fetch: api.fetch }),
   );
@@ -307,7 +307,7 @@ describe('the API source', () => {
 
   it('keeps answers per host for 30 seconds, and never a quote', async () => {
     const api = fakeApi();
-    const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
+    const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
     const sourceOf = (host: string) =>
       createApiSource(createShopApi({ apiUrl: API, host, key: KEY, cache, fetch: api.fetch }));
     await sourceOf(HOST).shop();
@@ -355,7 +355,7 @@ describe('the API source', () => {
       apiUrl: API,
       host: HOST,
       key: KEY,
-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
+      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
       fetch: () => Promise.reject(new TypeError('fetch failed')),
     });
     await expect(createApiSource(down).shop()).rejects.toMatchObject({
@@ -368,7 +368,7 @@ describe('the API source', () => {
       apiUrl: API,
       host: HOST,
       key: KEY,
-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
+      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
       timeoutMs: 20,
       fetch: (_input, init) =>
         new Promise((_resolve, reject) => {
