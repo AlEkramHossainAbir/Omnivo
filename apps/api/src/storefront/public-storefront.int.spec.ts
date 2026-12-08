@@ -690,6 +690,12 @@ describe('the checkout', () => {
       total: '538.0000',
       coupon: { status: 'refused', code: 'WELCOME10' },
     });
+    // Step 29c: Bento's cart bar, ৳1,000 − ৳458. Read from the raw answer: the parse above would
+    // fill in null for a field the API left out, and this test would still pass
+    expect(res.json()).toMatchObject({
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '542.0000',
+    });
   });
 
   it('answers the checkout settings and the text pages', async () => {

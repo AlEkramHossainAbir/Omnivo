@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 // Step 29b.6: what the shop does with 29b's shared data before Bento draws its own pages (29c).
 // These run on the `bento` project (SHOP_MOCK_DESIGN=bento, port 4332), where every page still
 // draws Classic's parts. Each test also opens the Classic server (port 4331, started by the same
-// config) with the same address, to show that a Classic shop answers as it did before step 29
+// config) with the same address, to show that a Classic shop answers as it did before step 29.
+// Step 29c.5: the list and product pages are Bento's own now; the data under them is the same
 
 const CLASSIC = 'http://127.0.0.1:4331';
 
@@ -37,9 +38,10 @@ test('the badge in the address filters the list and stays in its links', async (
   for (const card of await cards.all()) await expect(card).toContainText('Most Picked');
   // A choice made on the page keeps the badge (listingHref)
   const filters = page.getByRole('navigation', { name: 'Filter the products' });
-  await filters.getByRole('button', { name: 'Sort By' }).click();
+  await filters.getByRole('button', { name: 'Sort', exact: true }).click();
   await page.getByRole('link', { name: 'Price: low to high' }).click();
-  await expect(page).toHaveURL('/c/all?sort=price_asc&badge=most_picked');
+  // Step 29c.5: Bento's chips end in #bento-filters, so the list stays at its filter row
+  await expect(page).toHaveURL('/c/all?sort=price_asc&badge=most_picked#bento-filters');
 
   // Classic has no badge chip, so the address's badge changes nothing: the whole first page,
   // with cards that are not Most Picked

@@ -1,5 +1,5 @@
 ---
-import ListingGrid from '../../components/ListingGrid.astro';
+import ListGrid from '../../designs/ListGrid.astro';
 import { loadListing } from '../../lib/listing-page';
 import { shopLocale } from '../../lib/locale';
 
@@ -18,4 +18,12 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const locale = await shopLocale(load.shop.language);
 ---
 
-<ListingGrid query={load.query} page={load.page} locale={locale} />
+{/* Step 29c.5: in the shop's design (designs/ListGrid.astro), so the cards added are the ones
+    the page drew */}
+<ListGrid
+  shop={load.shop}
+  query={load.query}
+  page={load.page}
+  categories={load.categories}
+  locale={locale}
+/>

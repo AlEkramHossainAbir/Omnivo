@@ -1,0 +1,222 @@
+---
+import {
+  Add01Icon,
+  Alert02Icon,
+  BarCode01Icon,
+  Call02Icon,
+  CheckmarkBadge01Icon,
+  MinusSignIcon,
+  ShoppingBag01Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { PublicShop, ShopProduct } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import SaleTimer from './SaleTimer.astro';
+
+// Step 29c.5: the product page's right column (docs/step-29c-bento-pages.en.md § 3.2, items 1–6):
+// the name, the sizes, the price, Add to basket and Order now, the facts, the hotline card.
+// The buttons work with no script of their own: their box is marked as a card
+// (data-bento-card, data-listing, data-card-add, data-card-stepper, …), so card-controls.ts, which
+// serves every card, shows Add or the stepper from the cart and steps the count. "Order now" is
+// data-order-now, which card-controls.ts handles too.
+interface Props {
+  shop: PublicShop;
+  product: ShopProduct;
+  locale: ShopLocale;
+  saleUntil: Date | null;
+}
+
+const { shop, product, locale, saleUntil } = Astro.props;
+const { t } = locale;
+const name = product.name;
+
+// Sizes only when there is a choice: one size, or a product the API did not group, has no chips
+const options = product.options.length > 1 ? product.options : [];
+const phoneHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+
+const sizeChip =
+  'flex h-11 items-center rounded-full border bg-card px-4 text-[15px] font-semibold transition-[border-color,background-color] duration-150 ease-shop';
+---
+
+<div class="min-w-0">
+  <h1 class="text-[26px] leading-[1.15] font-extrabold tracking-[-0.8px] text-wrap text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {name}
+  </h1>
+  {product.altName !== null && (
+    <p lang="bn" class="mt-1 font-bangla text-[18px] font-medium text-muted md:text-[20px]">
+      {product.altName}
+    </p>
+  )}
+
+  {options.length > 0 && (
+    // Links, not buttons: each size has its own page (29b). replace: Back leaves the product
+    // instead of walking back through every size looked at (D6). The page names options[0] as its
+    // canonical, so a search engine keeps one page per product
+    <nav aria-label={t('shop.product.size')} class="mt-3 md:mt-4">
+      <ul class="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const here = option.listingId === product.id;
+          return (
+            <li class="flex">
+              <a
+                href={`/p/${option.slug}`}
+                data-astro-history="replace"
+                aria-current={here ? 'page' : undefined}
+                class:list={[
+                  sizeChip,
+                  here
+                    ? 'border-2 border-brand bg-soft px-[15px] text-ink'
+                    : 'border-field hover:border-brand',
+                  !option.inStock && !here && 'text-muted line-through',
+                  option.inStock && !here && 'text-ink',
+                ]}
+              >
+                {option.label}
+                {/* The strike says "out of stock" to the eye only */}
+                {!option.inStock && <span class="sr-only">, {t('shop.product.outOfStock')}</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  )}
+  {options.length === 0 && product.packSize !== '' && (
+    <p class="mt-3 text-[15px] font-semibold text-muted">{product.packSize}</p>
+  )}
+
+  <div class="mt-4 md:mt-6">
+    <p class="flex flex-wrap items-baseline gap-x-3 tabular-nums">
+      <span class="text-[28px] leading-none font-extrabold tracking-[-0.8px] text-ink md:text-[34px]">
+        {locale.money(product.price)}
+      </span>
+      {product.compareAtPrice !== null && (
+        <span class="text-[18px] font-semibold text-muted">
+          <span class="sr-only">
+            {t('shop.product.wasPrice', { price: locale.money(product.compareAtPrice) })}
+          </span>
+          <s aria-hidden="true">{locale.money(product.compareAtPrice)}</s>
+        </span>
+      )}
+    </p>
+    <p class="mt-1.5 text-[14px] text-muted">
+      {t('shop.product.perUnit', { unit: product.unitName })}
+    </p>
+    {saleUntil !== null && <SaleTimer until={saleUntil} timeZone={shop.timeZone} locale={locale} />}
+  </div>
+
+  {/* The buttons as a card for card-controls.ts (see the top of this file). Add and the stepper
+      share the first half; Order now the second. Out of stock: one disabled button instead */}
+  <div
+    data-bento-card
+    data-listing={product.id}
+    data-sold-out={product.inStock ? undefined : ''}
+    class="mt-4 flex flex-col gap-3 sm:flex-row md:mt-6"
+  >
+    <div class="sm:w-[200px]" hidden={!product.inStock}>
+      <button
+        type="button"
+        data-card-add
+        hidden={!product.inStock}
+        class="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-bold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+      >
+        <HugeiconsIcon icon={Add01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.bento.product.addToBasket')}
+      </button>
+      <div
+        data-card-stepper
+        role="group"
+        aria-label={t('shop.bento.card.inBasket', { name })}
+        hidden
+        class="flex h-14 items-center justify-between rounded-2xl bg-accent p-1.5 text-brand"
+      >
+        <button
+          type="button"
+          data-card-step="-1"
+          aria-label={t('shop.bento.card.less', { name })}
+          class="grid size-11 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+        >
+          <HugeiconsIcon icon={MinusSignIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <span data-card-qty aria-live="polite" class="text-[18px] font-extrabold tabular-nums">
+          1
+        </span>
+        <button
+          type="button"
+          data-card-step="1"
+          aria-label={t('shop.bento.card.more', { name })}
+          class="grid size-11 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+        >
+          <HugeiconsIcon icon={Add01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+    {product.inStock && (
+      <button
+        type="button"
+        data-order-now={product.id}
+        class="flex h-14 items-center justify-center gap-2 rounded-2xl bg-soft text-[16px] font-bold text-ink transition-[background-color,scale] duration-150 ease-shop hover:bg-field active:scale-[0.97] sm:w-[200px]"
+      >
+        <HugeiconsIcon icon={ShoppingBag01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.bento.product.orderNow')}
+      </button>
+    )}
+    <button
+      type="button"
+      data-card-sold-out
+      disabled
+      hidden={product.inStock}
+      class="flex h-14 items-center justify-center rounded-2xl bg-soft text-[16px] font-bold text-muted sm:w-[200px]"
+    >
+      {t('shop.bento.card.outOfStock')}
+    </button>
+  </div>
+
+  <ul class="mt-7 border-y border-rule text-[14px] font-semibold text-ink">
+    <li class="flex items-center gap-2.5 py-3">
+      {product.inStock ? (
+        <HugeiconsIcon
+          icon={CheckmarkBadge01Icon}
+          size={18}
+          strokeWidth={1.5}
+          className="text-brand"
+          aria-hidden="true"
+        />
+      ) : (
+        <HugeiconsIcon
+          icon={Alert02Icon}
+          size={18}
+          strokeWidth={1.5}
+          className="text-sale"
+          aria-hidden="true"
+        />
+      )}
+      {product.inStock ? t('shop.bento.inStock') : t('shop.product.outOfStock')}
+    </li>
+    {product.sku !== null && (
+      <li class="flex items-center gap-2.5 border-t border-rule py-3">
+        <HugeiconsIcon icon={BarCode01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.product.sku', { sku: product.sku })}
+      </li>
+    )}
+  </ul>
+
+  {shop.hotline !== '' && (
+    <div class="mt-5 flex items-center gap-3.5 rounded-3xl bg-soft px-5 py-4">
+      <span class="grid size-11 shrink-0 place-items-center rounded-full bg-card text-brand">
+        <HugeiconsIcon icon={Call02Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </span>
+      <div>
+        <p class="text-[13px] text-muted">{t('shop.bento.product.orderByPhone')}</p>
+        <a
+          href={phoneHref}
+          aria-label={t('shop.product.callHotline', { phone: shop.hotline })}
+          class="text-[18px] font-extrabold text-ink tabular-nums hover:underline"
+        >
+          {shop.hotline}
+        </a>
+      </div>
+    </div>
+  )}
+</div>

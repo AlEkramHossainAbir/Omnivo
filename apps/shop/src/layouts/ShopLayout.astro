@@ -2,6 +2,7 @@
 import type { ShopDesignId } from '@omnivo/contracts';
 
 import ClassicLayout from '../components/layout/ClassicLayout.astro';
+import BentoLayout from '../designs/bento/Layout.astro';
 import type { LayoutProps } from '../designs/types';
 
 // Step 29a: the frame of every shop page, in the shop's design (docs/step-29-storefront-designs.en.md).
@@ -16,11 +17,10 @@ function layoutFor(id: ShopDesignId) {
   switch (id) {
     case 'classic':
       return ClassicLayout;
-    // Step 29b (way A): Bento is in the registry before its own frame exists, so the ERP and
-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
-    // own, not one more label on Classic's: 29c then changes only this line
+    // Step 29c: Bento's own frame (the router, its header and footer). Its pages' bodies come
+    // part by part in 29c; until each comes, the body dispatchers draw Classic's inside this frame
     case 'bento':
-      return ClassicLayout;
+      return BentoLayout;
     default: {
       const missing: never = id;
       return missing;

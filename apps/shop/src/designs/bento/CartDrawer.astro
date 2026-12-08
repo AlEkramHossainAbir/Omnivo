@@ -1,0 +1,581 @@
+---
+import {
+  Add01Icon,
+  Alert02Icon,
+  ArrowRight01Icon,
+  Cancel01Icon,
+  Delete02Icon,
+  Loading03Icon,
+  MinusSignIcon,
+  ShoppingBasket01Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.6: Bento's cart drawer (docs/step-29c-bento-pages.en.md § 3.3). Opened by the cart bar's
+// basket button. A native <dialog> with showModal(), like Classic's (decision 21 of 26b): the focus
+// trap, Escape, the inert page and the backdrop come with it. From the right, 440px (the whole
+// width on a phone), with no slide (Classic's rule).
+// Persisted, so a product name clicked inside it swaps the next page in behind it; the drawer then
+// closes. The prices come from the store the bar uses too (basket-quote.ts), so opening it after
+// the bar has shown asks for nothing new before the fresh answer.
+// The server draws the frame, the four states and one line as a <template>; the script clones the
+// line for each item and fills in the text, so all markup and classes stay in this file.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { locale } = Astro.props;
+const { t } = locale;
+
+const name = { name: '{{name}}' };
+const count = { count: 1, replace: { count: '{{count}}' } };
+const many = { count: 2, replace: { count: '{{count}}' } };
+// The stepper's buttons: 36px, the accent fill, round ends (spec § 3.3)
+const stepButton =
+  'grid size-9 place-items-center rounded-2xl text-brand transition-colors duration-150 not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:opacity-40';
+---
+
+<bento-cart-drawer
+  transition:persist="bento-cart-drawer"
+  class="group/basket block"
+  data-language={locale.language}
+  data-number-locale={numberLocale(locale.language)}
+  data-label-items-one={t('shop.bento.basket.items', count)}
+  data-label-items-other={t('shop.bento.basket.items', many)}
+  data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
+  data-label-less={t('shop.bento.card.less', name)}
+  data-label-more-one={t('shop.bento.card.more', name)}
+  data-label-remove={t('shop.cart.remove', name)}
+  data-label-removed-one={t('shop.bento.basket.removed', count)}
+  data-label-removed-other={t('shop.bento.basket.removed', many)}
+>
+  {/* The native dialog is centered and padded; these classes pin it to the right edge, full
+      height. `max-w-none max-h-none`: the browser's own style keeps a modal 2em off every edge */}
+  <dialog
+    data-basket-drawer
+    aria-labelledby="bento-basket-title"
+    class="m-0 ml-auto h-dvh max-h-none w-full max-w-none border-0 bg-card p-0 text-ink backdrop:bg-overlay md:w-[440px]"
+  >
+    <div class="flex h-full flex-col">
+      <div class="flex items-start justify-between gap-4 border-b border-rule p-5 md:p-6">
+        <div>
+          <h2 id="bento-basket-title" class="text-[24px] leading-7 font-extrabold">
+            {t('shop.bento.basket.title')}
+          </h2>
+          <p data-basket-items class="mt-1 text-[14px] text-muted tabular-nums"></p>
+        </div>
+        <button
+          type="button"
+          data-close
+          aria-label={t('shop.bento.basket.close')}
+          class="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-soft"
+        >
+          <HugeiconsIcon icon={Cancel01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Only the first time: later answers keep the lines on screen and fade the amounts */}
+      <div data-state="loading" class="grid flex-1 place-items-center p-6">
+        <p role="status" class="flex items-center gap-2.5 font-medium text-muted">
+          <HugeiconsIcon
+            icon={Loading03Icon}
+            size={24}
+            strokeWidth={1.5}
+            className="animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          {t('shop.cart.loading')}
+        </p>
+      </div>
+
+      {/* role="alert": the shopper is waiting for prices, so a failure is said at once */}
+      <div data-state="failed" hidden class="p-5 md:p-6">
+        <div
+          role="alert"
+          class="flex flex-col items-center gap-4 rounded-[26px] bg-soft p-8 text-center"
+        >
+          <span class="grid size-[72px] place-items-center rounded-full bg-card text-sale">
+            <HugeiconsIcon icon={Alert02Icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <p class="max-w-80 text-[15px] leading-6 text-body">{t('shop.bento.basket.failed')}</p>
+          <button
+            type="button"
+            data-retry
+            class="h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+          >
+            {t('shop.cart.retry')}
+          </button>
+        </div>
+      </div>
+
+      {/* The empty state (spec § 2.6), with a button that closes the drawer, not a link */}
+      <div data-state="empty" hidden class="p-5 md:p-6">
+        <div class="flex flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:p-12">
+          <span class="grid size-[72px] place-items-center rounded-full bg-card text-brand">
+            <HugeiconsIcon
+              icon={ShoppingBasket01Icon}
+              size={30}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </span>
+          <h3 class="mt-5 text-[22px] leading-7 font-extrabold">
+            {t('shop.bento.basket.emptyTitle')}
+          </h3>
+          <p class="mt-2 max-w-[420px] text-[15px] leading-6 text-body">
+            {t('shop.bento.basket.emptyText')}
+          </p>
+          <button
+            type="button"
+            data-close
+            data-continue
+            class="mt-6 h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+          >
+            {t('shop.cart.continueShopping')}
+          </button>
+        </div>
+      </div>
+
+      <div data-state="ready" hidden class="flex min-h-0 flex-1 flex-col">
+        {/* The free-delivery bar, as the cart bar's, only when the shop has free delivery */}
+        <div data-progress hidden class="px-5 pt-4 md:px-6">
+          <div class="rounded-2xl bg-soft px-4 py-3">
+            <p class="flex items-center gap-1.5 text-[14px] font-semibold">
+              <span data-progress-free hidden class="flex items-center gap-1.5 text-brand">
+                <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+                {t('shop.bento.basket.freeDelivery')}
+              </span>
+              <span data-progress-more></span>
+            </p>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-field">
+              <div
+                data-progress-fill
+                class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-shop"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        {/* The lines scroll; the subtotal and Checkout stay at the bottom */}
+        <ul
+          data-lines
+          class="min-h-0 flex-1 divide-y divide-rule overflow-y-auto px-5 md:px-6"
+        ></ul>
+
+        <div class="border-t border-rule px-5 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] md:px-6 md:pb-6">
+          <p class="flex items-center justify-between gap-4">
+            <span class="text-[15px] font-semibold text-body">
+              {t('shop.bento.basket.subtotal')}
+            </span>
+            {/* Faded while a newer cart is being priced: the amount is not today's answer yet */}
+            <span
+              data-subtotal
+              class="text-[22px] font-extrabold tabular-nums transition-opacity duration-150 group-data-pricing/basket:opacity-60"
+            ></span>
+          </p>
+          <p class="mt-1 text-[13px] text-muted">{t('shop.bento.basket.deliveryLater')}</p>
+          {/* A link, not a button: the checkout is a page. aria-disabled (and no href) when nothing
+              in the cart can be sold now */}
+          <a
+            href="/checkout"
+            data-checkout
+            class="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-brand transition-[scale,opacity] duration-150 ease-shop active:scale-[0.98] aria-disabled:pointer-events-none aria-disabled:opacity-40"
+          >
+            {t('shop.bento.basket.checkout')}
+            <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={2} aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {/* "2 items are no longer sold…": nothing on screen says it, so a screen reader hears it */}
+      <p data-announce role="status" class="sr-only"></p>
+    </div>
+
+    <template data-line-template>
+      <li data-line class="group/line flex gap-3.5 py-4">
+        {/* The listing's tint is not in the quote, so every line sits on `soft` (bg-tint's value
+            with no data-tint above it). A block, not a grid: see Classic's drawer on tall photos */}
+        <span class="block size-20 shrink-0 overflow-hidden rounded-[18px] bg-tint">
+          {/* alt="": the name next to it says what it is */}
+          <img
+            data-image
+            alt=""
+            class="size-full object-contain p-1.5 mix-blend-multiply group-data-[out]/line:opacity-60 group-data-[out]/line:grayscale"
+          />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <a data-name class="line-clamp-2 text-[16px] leading-5 font-bold hover:underline"></a>
+          <p data-pack class="mt-0.5 text-[13px] text-muted"></p>
+          <p
+            data-out-of-stock
+            hidden
+            class="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sale"
+          >
+            <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            {t('shop.bento.basket.outOfStock')}
+          </p>
+          <div class="mt-2.5 flex items-center justify-between gap-3">
+            {/* The stepper; at a count of 1 the minus is a delete button. aria-disabled, not
+                disabled: a disabled button loses the focus */}
+            <div data-stepper class="flex items-center rounded-2xl bg-accent">
+              <button type="button" data-decrease class={stepButton}>
+                <span data-icon-minus>
+                  <HugeiconsIcon
+                    icon={MinusSignIcon}
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span data-icon-delete hidden>
+                  <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+                </span>
+              </button>
+              <span
+                data-quantity
+                class="min-w-8 text-center text-[15px] font-bold text-brand tabular-nums"
+              ></span>
+              <button type="button" data-increase class={stepButton}>
+                <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            {/* An out-of-stock line keeps only this */}
+            <button
+              type="button"
+              data-remove
+              hidden
+              class="grid size-9 place-items-center rounded-2xl bg-soft text-sale transition-colors duration-150 hover:bg-sale hover:text-white"
+            >
+              <HugeiconsIcon icon={Delete02Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <span
+              data-line-total
+              class="ml-auto shrink-0 text-[16px] font-extrabold tabular-nums transition-opacity duration-150 group-data-pricing/basket:opacity-60"
+            ></span>
+          </div>
+        </div>
+      </li>
+    </template>
+  </dialog>
+</bento-cart-drawer>
+
+<script>
+  import type { ShopCartQuoteLine } from '@omnivo/contracts';
+  import type { Language } from '@omnivo/i18n';
+  import { formatNumber } from '@omnivo/i18n/format';
+
+  import { $cart, MAX_QUANTITY, removeFromCart, stepInCart, type CartLine } from '../../lib/cart';
+  import { shopMoney } from '../../lib/money';
+  import { freeDeliveryProgress } from './basket';
+  import { $basketQuote, askAgain, type BasketQuote } from './basket-quote';
+
+  type State = 'loading' | 'failed' | 'empty' | 'ready';
+  // The lines the drawer draws: an unavailable one has only its id, and leaves the cart
+  type ShownLine = Exclude<ShopCartQuoteLine, { status: 'unavailable' }>;
+
+  function part<T extends Element>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once, not to skip
+    if (!element) throw new Error(`basket drawer: ${selector} is missing`);
+    return element;
+  }
+
+  class BentoCartDrawer extends HTMLElement {
+    #listeners: AbortController | null = null;
+    #stops: (() => void)[] = [];
+    #language: Language = 'en';
+    #plural = new Intl.PluralRules('en-IN');
+    // The answer last said aloud. The store makes a new state object when only `fresh` changes,
+    // so the quote itself tells one answer from another
+    #said: unknown = null;
+
+    get #dialog(): HTMLDialogElement {
+      return part(this, 'dialog');
+    }
+
+    get #list(): HTMLUListElement {
+      return part(this, '[data-lines]');
+    }
+
+    connectedCallback(): void {
+      this.#language = this.dataset.language === 'bn' ? 'bn' : 'en';
+      this.#plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
+      // The router moves the persisted drawer from page to page, which runs this again: one
+      // AbortController takes every listener away in disconnectedCallback (spec § 1.4)
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      const dialog = this.#dialog;
+
+      // The cart bar's basket button (any [data-open-basket]) opens it: one listener on the
+      // document, so the button needs no script of its own
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-open-basket]')) {
+            this.open();
+          }
+        },
+        { signal },
+      );
+      // A link inside it (a product's name) swaps the next page in behind it: then it closes, as
+      // Classic's drawer would after a full page load
+      document.addEventListener(
+        'astro:after-swap',
+        () => {
+          if (this.#dialog.open) this.#dialog.close();
+        },
+        { signal },
+      );
+      this.addEventListener(
+        'click',
+        (event) => {
+          if (!(event.target instanceof Element)) return;
+          // A click on the dim backdrop lands on the <dialog> itself
+          if (event.target === dialog || event.target.closest('[data-close]')) {
+            dialog.close();
+            return;
+          }
+          // Checkout is a page: the router opens it, and the drawer gets out of its way
+          if (event.target.closest('[data-checkout]:not([aria-disabled])')) {
+            dialog.close();
+            return;
+          }
+          if (event.target.closest('[data-retry]')) {
+            askAgain();
+            return;
+          }
+          this.#onLineClick(event.target);
+        },
+        { signal },
+      );
+      // Escape, the close button, the backdrop, Checkout: every way out ends here. The browser
+      // puts the focus back on the basket button by itself
+      dialog.addEventListener(
+        'close',
+        () => {
+          this.#stop();
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+      this.#stop();
+    }
+
+    open(): void {
+      const dialog = this.#dialog;
+      if (dialog.open) return;
+      dialog.showModal();
+      // While open only. Both called back at once: the drawer draws what it has, then asks again,
+      // because the shop may have changed a price since the bar's answer
+      this.#stops.push(
+        $cart.subscribe((lines) => {
+          this.#draw(lines, $basketQuote.get());
+        }),
+        $basketQuote.subscribe((state) => {
+          this.#draw($cart.get(), state);
+        }),
+      );
+      askAgain();
+    }
+
+    #stop(): void {
+      for (const stop of this.#stops) stop();
+      this.#stops = [];
+    }
+
+    #show(state: State): void {
+      for (const element of this.querySelectorAll<HTMLElement>('[data-state]')) {
+        element.hidden = element.dataset.state !== state;
+      }
+    }
+
+    #count(count: number): string {
+      const one = this.#plural.select(count) === 'one';
+      const template =
+        (one ? this.dataset.labelItemsOne : this.dataset.labelItemsOther) ?? '{{count}}';
+      return template.replace('{{count}}', formatNumber(count, this.#language));
+    }
+
+    #draw(cart: readonly CartLine[], state: BasketQuote): void {
+      const items = cart.reduce((sum, line) => sum + line.quantity, 0);
+      const itemsText = part(this, '[data-basket-items]');
+      itemsText.textContent = items > 0 ? this.#count(items) : '';
+      if (cart.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      if (state.status === 'failed') {
+        this.#show('failed');
+        return;
+      }
+      if (state.status !== 'ready') {
+        this.#show('loading');
+        return;
+      }
+      this.#say(state);
+      this.#render(cart, state);
+    }
+
+    #say(state: Extract<BasketQuote, { status: 'ready' }>): void {
+      if (state.removed === 0 || this.#said === state.quote) return;
+      this.#said = state.quote;
+      const one = this.#plural.select(state.removed) === 'one';
+      const template =
+        (one ? this.dataset.labelRemovedOne : this.dataset.labelRemovedOther) ?? '{{count}}';
+      part(this, '[data-announce]').textContent = template.replace(
+        '{{count}}',
+        formatNumber(state.removed, this.#language),
+      );
+    }
+
+    // Draws the quote's lines that are still in the cart, with the cart's counts. Lines are kept
+    // by listing and only moved when the order changed: replacing them would drop the focus from
+    // the stepper button the shopper is pressing (Classic's drawer does the same)
+    #render(cart: readonly CartLine[], state: Extract<BasketQuote, { status: 'ready' }>): void {
+      const { quote } = state;
+      const quantities = new Map(cart.map((line) => [line.listingId, line.quantity]));
+      const shown = quote.lines.filter(
+        (line): line is ShownLine =>
+          line.status !== 'unavailable' && quantities.has(line.listingId),
+      );
+      // Everything in the cart came from another tab after this answer: wait for the next one
+      if (shown.length === 0) {
+        this.#show('loading');
+        return;
+      }
+
+      const list = this.#list;
+      const existing = new Map(
+        [...list.querySelectorAll<HTMLLIElement>('[data-line]')].map((li) => [li.dataset.line, li]),
+      );
+      shown.forEach((line, index) => {
+        const li = existing.get(line.listingId) ?? this.#newLine();
+        existing.delete(line.listingId);
+        this.#fill(li, line, quantities.get(line.listingId) ?? line.quantity);
+        if (list.children[index] !== li) list.insertBefore(li, list.children[index] ?? null);
+      });
+      for (const li of existing.values()) li.remove();
+
+      part(this, '[data-subtotal]').textContent = shopMoney(quote.subtotal, this.#language);
+      this.toggleAttribute('data-pricing', !state.fresh);
+
+      const progress = freeDeliveryProgress(quote);
+      part<HTMLElement>(this, '[data-progress]').hidden = progress === null;
+      if (progress !== null) {
+        part<HTMLElement>(this, '[data-progress-fill]').style.width =
+          `${String(progress.percent)}%`;
+        part<HTMLElement>(this, '[data-progress-free]').hidden = !progress.free;
+        part(this, '[data-progress-more]').textContent = progress.free
+          ? ''
+          : (this.dataset.labelMore ?? '').replace(
+              '{{amount}}',
+              shopMoney(progress.left, this.#language),
+            );
+      }
+
+      const checkout = part<HTMLAnchorElement>(this, '[data-checkout]');
+      // Every line out of stock: nothing to order
+      if (quote.itemCount > 0) {
+        checkout.href = '/checkout';
+        checkout.removeAttribute('aria-disabled');
+      } else {
+        checkout.removeAttribute('href');
+        checkout.setAttribute('aria-disabled', 'true');
+      }
+      this.#show('ready');
+    }
+
+    #newLine(): HTMLLIElement {
+      const template = part<HTMLTemplateElement>(this, '[data-line-template]');
+      // importNode, not cloneNode: same copy, but typed as the fragment it is
+      return part<HTMLLIElement>(document.importNode(template.content, true), 'li');
+    }
+
+    #fill(li: HTMLLIElement, line: ShownLine, quantity: number): void {
+      const label = (template: string | undefined): string =>
+        (template ?? '').replace('{{name}}', line.name);
+      const inStock = line.status === 'available';
+      li.dataset.line = line.listingId;
+      li.toggleAttribute('data-out', !inStock);
+
+      const image = part<HTMLImageElement>(li, '[data-image]');
+      if (image.getAttribute('src') !== line.image.url) image.src = line.image.url;
+      const name = part<HTMLAnchorElement>(li, '[data-name]');
+      // The slug comes from the server; encoded, it can only ever be a path under /p/
+      name.href = `/p/${encodeURIComponent(line.slug)}`;
+      name.textContent = line.name;
+      part(li, '[data-pack]').textContent = line.packSize;
+      part<HTMLElement>(li, '[data-out-of-stock]').hidden = inStock;
+
+      const total = part<HTMLElement>(li, '[data-line-total]');
+      total.hidden = !inStock;
+      total.textContent = inStock ? shopMoney(line.lineTotal, this.#language) : '';
+
+      // An out-of-stock line can only be removed: its count changes nothing
+      part<HTMLElement>(li, '[data-stepper]').hidden = !inStock;
+      const remove = part<HTMLButtonElement>(li, '[data-remove]');
+      remove.hidden = inStock;
+      remove.setAttribute('aria-label', label(this.dataset.labelRemove));
+
+      const decrease = part<HTMLButtonElement>(li, '[data-decrease]');
+      const atOne = quantity <= 1;
+      part<HTMLElement>(li, '[data-icon-minus]').hidden = atOne;
+      part<HTMLElement>(li, '[data-icon-delete]').hidden = !atOne;
+      decrease.setAttribute(
+        'aria-label',
+        label(atOne ? this.dataset.labelRemove : this.dataset.labelLess),
+      );
+      const increase = part<HTMLButtonElement>(li, '[data-increase]');
+      increase.setAttribute('aria-label', label(this.dataset.labelMoreOne));
+      increase.setAttribute('aria-disabled', String(quantity >= MAX_QUANTITY));
+      part(li, '[data-quantity]').textContent = formatNumber(quantity, this.#language);
+    }
+
+    #onLineClick(target: Element): void {
+      const button = target.closest('button');
+      const li = button?.closest<HTMLLIElement>('[data-line]');
+      const id = li?.dataset.line;
+      if (!button || !li || id === undefined || button.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
+      const current = $cart.get().find((line) => line.listingId === id)?.quantity;
+      if (current === undefined) return;
+
+      if (button.hasAttribute('data-increase')) {
+        stepInCart(id, 1);
+      } else if (button.hasAttribute('data-remove')) {
+        this.#removeLine(li, id);
+      } else if (button.hasAttribute('data-decrease')) {
+        // At 1 the minus is the delete button: the line goes, and the focus moves on
+        if (current <= 1) this.#removeLine(li, id);
+        else stepInCart(id, -1);
+      }
+    }
+
+    // The focus goes to the next line's first button (or the one before), so a shopper clearing
+    // the basket from the keyboard keeps pressing Enter; with nothing left, to "Continue shopping"
+    #removeLine(li: HTMLLIElement, id: string): void {
+      const neighbour = li.nextElementSibling ?? li.previousElementSibling;
+      const next = neighbour instanceof HTMLElement ? neighbour.dataset.line : undefined;
+      removeFromCart(new Set([id]));
+      // The cart's subscriber has drawn the new list by now: set() calls it straight away
+      const line = next
+        ? this.#list.querySelector<HTMLElement>(`[data-line="${CSS.escape(next)}"]`)
+        : null;
+      const target = line
+        ? line.querySelector<HTMLElement>('button:not([hidden]):not([hidden] *)')
+        : this.querySelector<HTMLElement>('[data-continue]');
+      target?.focus();
+    }
+  }
+
+  customElements.define('bento-cart-drawer', BentoCartDrawer);
+</script>

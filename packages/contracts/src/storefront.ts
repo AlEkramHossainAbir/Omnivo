@@ -458,6 +458,13 @@ export const shopCouponResultSchema = z.discriminatedUnion('status', [
 //   checkout does not offer Confirm Order until a zone is picked
 // - belowMinimum: the subtotal is under the shop's minimum order; Confirm Order is disabled and
 //   says how much more is needed (the shop's settings have the minimum)
+// Step 29c adds what Bento's cart bar needs on every page, where the checkout settings are not
+// loaded ("৳260 more for free delivery" and its bar):
+// - freeDeliveryFrom: the shop's free-delivery amount, null when the shop never delivers free
+// - freeDeliveryLeft: how much more the items need for it, '0' once reached, null with no amount.
+//   Worked out from the subtotal like freeDelivery, so a coupon never moves it
+// Both default to null: a shop server newer than its API still reads the API's older answer (and
+// shows no bar), and Classic, which never reads them, sees no change.
 export const shopCartQuoteSchema = z.object({
   lines: z.array(shopCartQuoteLineSchema),
   itemCount: z.number().int().min(0),
@@ -468,6 +475,8 @@ export const shopCartQuoteSchema = z.object({
   freeDelivery: z.boolean(),
   total: shopMoneySchema,
   belowMinimum: z.boolean(),
+  freeDeliveryFrom: shopMoneySchema.nullable().default(null),
+  freeDeliveryLeft: shopMoneySchema.nullable().default(null),
 });
 
 export type ShopProduct = z.infer<typeof shopProductSchema>;

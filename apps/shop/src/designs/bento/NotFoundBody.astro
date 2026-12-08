@@ -1,0 +1,27 @@
+---
+import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
+
+import type { NotFoundBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import EmptyState from './EmptyState.astro';
+
+// Step 29c.7: page not found in Bento (docs/step-29c-bento-pages.en.md § 4.8): the category rail
+// first, so a shopper who followed an old link can go on at once, then the empty state 32px under
+// it. The status is 404 whatever draws it (src/pages/404.astro)
+type Props = NotFoundBodyProps;
+
+const { locale, categories } = Astro.props;
+const { t } = locale;
+---
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+<div class="mt-8">
+  <EmptyState
+    icon={FileNotFoundIcon}
+    level="h1"
+    title={t('shop.notFound.title')}
+    text={t('shop.bento.flow.notFoundText')}
+    action={{ href: '/', label: t('shop.notFound.action') }}
+  />
+</div>

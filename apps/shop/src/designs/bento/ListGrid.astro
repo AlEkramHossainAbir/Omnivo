@@ -1,0 +1,37 @@
+---
+import { listingHref, listingMoreHref } from '../../lib/listing-query';
+import type { ListGridProps } from '../types';
+import { createListingTint } from './category-icons';
+import LoadMore from './LoadMore.astro';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.5: one page of Bento's cards and the "Load more" after it. The list page draws it, and
+// so does the partial that "Load more" fetches (pages/c/[slug]/more.astro, pages/search/more.astro,
+// through designs/ListGrid.astro): list-controls.ts moves the partial's <li>s into the page's grid
+// and takes the partial's links. One file for both, so the cards it adds are the very markup the
+// page drew, as on Classic (ListingGrid.astro).
+type Props = ListGridProps;
+
+const { query, page, locale, categories } = Astro.props;
+const tintOf = createListingTint(categories);
+const cursor = page.nextCursor;
+---
+
+{/* 4 columns from 1100px, 3 from 860px, 2 below, two on a phone too (open point D4) */}
+<ul
+  data-listing-grid
+  class="grid grid-cols-2 gap-3 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4"
+>
+  {page.items.map((listing) => (
+    <li>
+      <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+    </li>
+  ))}
+</ul>
+{cursor !== null && (
+  <LoadMore
+    href={listingHref(query, { cursor })}
+    more={listingMoreHref(query, cursor)}
+    locale={locale}
+  />
+)}

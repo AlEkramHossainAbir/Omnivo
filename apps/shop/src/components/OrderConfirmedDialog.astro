@@ -50,12 +50,14 @@ const button =
     </h2>
     {/* Two words around the phone, so Bangla can put it in the middle of its sentence. The
         script writes the sentence when it knows the phone: written here, the line breaks of the
-        markup would put a space before the full stop */}
+        markup would put a space before the full stop. CLAUDE.md: the number at 500 in `body`
+        (data-phone-class, step 29c.7: the script is shared with Bento's dialog) */}
     <p
       id="order-confirmed-text"
       data-text
       data-before={t('shop.confirmed.textBefore')}
       data-after={t('shop.confirmed.textAfter')}
+      data-phone-class="font-medium whitespace-nowrap text-body tabular-nums"
       class="trim-text mx-auto mt-6 max-w-[307px] leading-6 text-muted"
     ></p>
 
@@ -72,65 +74,11 @@ const button =
 </order-confirmed>
 
 <script>
-  import type { ShopOrderConfirmed } from '@omnivo/contracts';
+  import { defineOrderConfirmed } from '../lib/order-confirmed-element';
 
-  import { ORDER_CONFIRMED_EVENT, type OrderConfirmedEvent } from '../lib/order-events';
-  import { spacedPhone } from '../lib/phone';
-
-  function part<T extends Element>(root: ParentNode, selector: string): T {
-    const element = root.querySelector<T>(selector);
-    // The markup is in the same file: a missing part is a bug to see at once
-    if (!element) throw new Error(`order confirmed dialog: ${selector} is missing`);
-    return element;
-  }
-
-  class OrderConfirmed extends HTMLElement {
-    private readonly onConfirmed = (event: OrderConfirmedEvent): void => {
-      this.open(event.detail);
-    };
-
-    connectedCallback(): void {
-      document.addEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
-      const dialog = part<HTMLDialogElement>(this, 'dialog');
-
-      part(this, '[data-close]').addEventListener('click', () => {
-        dialog.close();
-      });
-      // A click on the dim backdrop lands on the <dialog> itself (see the cart drawer)
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) dialog.close();
-      });
-      // CLAUDE.md: closing it any way is "Continue shopping". The cart is already empty and the
-      // page behind is an order that is done, so there is nothing to go back to. "View Order
-      // Details" is a link: it leaves the page without closing the dialog, so it never gets here
-      dialog.addEventListener('close', () => {
-        window.location.assign('/');
-      });
-    }
-
-    disconnectedCallback(): void {
-      document.removeEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
-    }
-
-    private open(order: ShopOrderConfirmed): void {
-      const dialog = part<HTMLDialogElement>(this, 'dialog');
-      if (dialog.open) return;
-      const text = part<HTMLElement>(this, '[data-text]');
-      const phone = document.createElement('span');
-      // CLAUDE.md: the number at 500 in `body`. nowrap: "01786 120356" stays on one line
-      phone.className = 'font-medium whitespace-nowrap text-body tabular-nums';
-      phone.textContent = spacedPhone(order.phone);
-      // Text nodes, never innerHTML: the words and the phone are text, whatever they hold
-      text.replaceChildren(text.dataset.before ?? '', phone, text.dataset.after ?? '');
-      // encodeURIComponent: the number comes from the server, but a link is built from it
-      part<HTMLAnchorElement>(this, '[data-details]').href =
-        `/order/${encodeURIComponent(order.orderNo)}`;
-      dialog.showModal();
-      // CLAUDE.md: "Continue shopping" has the focus. showModal() would give it to the first
-      // button (the close X), so it is moved here
-      part<HTMLAnchorElement>(this, '[data-continue]').focus();
-    }
-  }
-
-  customElements.define('order-confirmed', OrderConfirmed);
+  // Step 29c.7: the element's code is shared with Bento's dialog (lib/order-confirmed-element.ts).
+  // Classic's pages have no router, so leaving for the home page is a page load, as before
+  defineOrderConfirmed('order-confirmed', (href) => {
+    window.location.assign(href);
+  });
 </script>

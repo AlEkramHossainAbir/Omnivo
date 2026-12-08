@@ -1,0 +1,191 @@
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopProduct, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import { BADGE_ICONS, offText } from './marks';
+import { photoTransitionName, smallPhotoOf } from './photo';
+
+// Step 29c.5: the product page's gallery (docs/step-29c-bento-pages.en.md § 3.2, left column). The
+// photo on the top category's tint, the discount pill and the badges on it, and up to four
+// thumbnails under it. Layer D of fast navigation (§ 1.7):
+// - the small photo the card showed (small.webp, in the browser's cache) is the photo's
+//   background, under the large one, so the box is never empty after a swap;
+// - the box has the listing's view-transition-name, the one card-controls.ts gives the card that
+//   was clicked, so the photo moves from the card into this box.
+interface Props {
+  product: ShopProduct;
+  locale: ShopLocale;
+  tint: ShopTint | null;
+}
+
+const { product, locale, tint } = Astro.props;
+const { t } = locale;
+const { images } = product;
+const first = images[0];
+
+// Each photo's two sizes. Without the API's small one (the mock's pictures), the large one stands
+// in: the thumbnail then loads it, which costs one request more and breaks nothing
+const photos = images.map((image) => ({
+  ...image,
+  small: smallPhotoOf(image.url) ?? image.url,
+}));
+const firstSmall = photos[0]?.small;
+const off = offText(product.discount, locale);
+
+// The small photo under the large one: the <img>'s own background, cut to its content box and
+// fitted like the photo (object-contain), so the two lie exactly on top of each other and the large
+// one, once drawn, hides it. On the <img>, not a box under it: mix-blend-multiply then blends the
+// two with the tint as one picture, never one photo over the other (which would darken the photo).
+// A URL from the API (imageUrlSchema allows no quote or bracket), quoted anyway
+const under =
+  firstSmall === undefined || firstSmall === first?.url
+    ? undefined
+    : `background-image: url("${firstSmall}")`;
+---
+
+{/* data-tint once here: the big box and every thumbnail take the same pair from it (bento.css) */}
+<bento-gallery data-tint={tint ?? undefined} class="block min-w-0">
+  {/* 1:1 up to 640px, on the column's left edge; on a phone at most 280px tall, so the price and
+      Add are in the first screen of a 390 × 844 phone with a sale's pill (the spec's 320px left Add
+      under the fold). The name in style, not transition:name: card-controls.ts writes the same
+      name on a card at run time, which Astro's scoped attribute could not match */}
+  <div
+    data-photo-box
+    style={`view-transition-name: ${photoTransitionName(product.id)}`}
+    class="relative aspect-square max-h-[280px] w-full max-w-[640px] overflow-hidden rounded-[30px] bg-tint min-[860px]:max-h-none"
+  >
+    {first && (
+      // The page's main picture: loaded first, never lazily
+      <img
+        data-main
+        src={first.url}
+        alt={first.alt}
+        fetchpriority="high"
+        style={under}
+        class="size-full bg-contain bg-center bg-no-repeat bg-origin-content bg-clip-content object-contain p-6 mix-blend-multiply md:p-10"
+      />
+    )}
+    {off !== '' && (
+      <p class="absolute top-5 left-5 rounded-full bg-sale px-3 py-1.5 text-[13px] leading-4 font-extrabold text-white">
+        {off}
+      </p>
+    )}
+    {product.badges.length > 0 && (
+      <ul class="absolute top-5 right-5 flex flex-col items-end gap-1.5">
+        {product.badges.map((badge) => {
+          const icon = BADGE_ICONS[badge];
+          return (
+            <li class="flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] leading-4 font-bold text-ink">
+              {icon && <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} aria-hidden="true" />}
+              {t(`shop.card.badge.${badge}`)}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+
+  {
+    // One photo needs no row of one thumbnail: a button that changes nothing
+    photos.length > 1 && (
+      <ul
+        aria-label={t('shop.product.gallery', { name: product.name })}
+        class="mt-3 flex max-w-[640px] gap-2.5 md:mt-3.5 md:gap-3"
+      >
+        {photos.map((photo, index) => (
+          <li>
+            {/* The button's label names it; the photo's own words are said once, on the big one */}
+            <button
+              type="button"
+              data-thumb
+              data-large={photo.url}
+              data-small={photo.small}
+              data-alt={photo.alt}
+              aria-label={t('shop.product.showPhoto', { index: index + 1, count: photos.length })}
+              aria-pressed={index === 0 ? 'true' : 'false'}
+              class="block size-14 overflow-hidden rounded-[18px] bg-tint ring-brand ring-offset-2 ring-offset-canvas transition-shadow duration-150 ease-shop hover:ring-1 aria-pressed:ring-2 md:size-[88px]"
+            >
+              <img
+                src={photo.small}
+                alt=""
+                loading="lazy"
+                class="size-full object-contain p-2 mix-blend-multiply"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</bento-gallery>
+
+<script>
+  // A thumbnail shows its photo in the big box at once: its small photo is the one in the thumbnail
+  // (already loaded), and the large one replaces it once it has arrived. A custom element, so a
+  // gallery swapped in by the router sets itself up and its listener goes with it (spec § 1.4)
+  class BentoGallery extends HTMLElement {
+    #listeners: AbortController | null = null;
+    // The photo asked for last: a large photo that arrives after another thumbnail was pressed is
+    // not shown
+    #wanted = '';
+
+    connectedCallback(): void {
+      const main = this.querySelector<HTMLImageElement>('[data-main]');
+      if (!main) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      this.addEventListener(
+        'click',
+        (event) => {
+          if (!(event.target instanceof Element)) return;
+          const thumb = event.target.closest<HTMLButtonElement>('[data-thumb]');
+          if (thumb) this.#show(main, thumb);
+        },
+        { signal },
+      );
+      // Leaving the page: the photo keeps its name only when a card's link was clicked (a related
+      // product), where the old photo fades while the new one grows in its place. Anywhere else
+      // (Back to the list, the rail, the cart) the new page has no box of that name, and the photo
+      // would linger as a fading ghost over it for 250ms
+      document.addEventListener(
+        'astro:before-preparation',
+        (event) => {
+          const box = this.querySelector<HTMLElement>('[data-photo-box]');
+          const source = event.sourceElement;
+          if (box && !(source instanceof Element && source.closest('[data-card-link]'))) {
+            box.style.viewTransitionName = 'none';
+          }
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+
+    #show(main: HTMLImageElement, thumb: HTMLButtonElement): void {
+      const { large = '', small = '', alt = '' } = thumb.dataset;
+      if (large === '') return;
+      for (const other of this.querySelectorAll('[data-thumb]')) {
+        other.setAttribute('aria-pressed', String(other === thumb));
+      }
+      main.alt = alt;
+      // The first photo's small one is under the big one (Gallery.astro); another photo's would
+      // show through around it
+      main.style.backgroundImage = '';
+      this.#wanted = large;
+      main.src = small === '' ? large : small;
+      if (small === '' || small === large) return;
+      const sharp = new Image();
+      sharp.addEventListener('load', () => {
+        if (this.#wanted === large) main.src = large;
+      });
+      sharp.src = large;
+    }
+  }
+
+  if (!customElements.get('bento-gallery')) customElements.define('bento-gallery', BentoGallery);
+</script>

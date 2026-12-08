@@ -1,0 +1,153 @@
+---
+import { Alert02Icon, Clock01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { PaidBodyProps } from '../types';
+import { spacedPhone } from '../../lib/phone';
+import OrderConfirmedDialog from './OrderConfirmedDialog.astro';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: back from the payment, in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.3). The
+// same three states and words as Classic's; the shared <payment-wait> element
+// (lib/payment-wait-element.ts) finds this markup by the same hooks (data-retry, data-cod,
+// data-error). Its presses end in full loads on purpose: "Try again" goes to the gateway's site,
+// which the router cannot follow (spec § 1.4)
+type Props = PaidBodyProps;
+
+const { locale, wait, words } = Astro.props;
+const { t, money } = locale;
+const numbers = new Intl.NumberFormat(numberLocale(locale.language));
+
+const title =
+  wait.state === 'paid'
+    ? t('shop.bento.flow.confirmedTitle')
+    : wait.state === 'checking'
+      ? t('shop.paid.checkingTitle')
+      : t(`shop.paid.titles.${wait.problem}`);
+
+const button =
+  'flex w-full items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+const primary = `${button} h-14 bg-accent text-[16px] text-brand not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-soft aria-disabled:text-muted`;
+const secondary = `${button} h-12 bg-soft text-[15px] text-ink not-aria-disabled:hover:bg-field aria-disabled:text-muted`;
+---
+
+<payment-wait
+  data-state={wait.state}
+  data-words={JSON.stringify(words)}
+  data-listing-ids={wait.state === 'paid' ? JSON.stringify(wait.listingIds) : undefined}
+  data-order-no={wait.state === 'paid' ? wait.orderNo : undefined}
+  data-phone={wait.state === 'paid' ? wait.phone : undefined}
+>
+  <Sheet title={title} width="form">
+    <div class="flex flex-col gap-6">
+      {wait.state === 'paid' && (
+        // What the dialog says, for a page without its script; the dialog opens over it
+        <>
+          <p class="text-[16px] leading-6 text-body">
+            {t('shop.bento.flow.confirmedBefore')}
+            <span class="font-bold whitespace-nowrap text-ink tabular-nums">
+              {spacedPhone(wait.phone)}
+            </span>
+            {t('shop.bento.flow.confirmedAfter')}
+          </p>
+          <a href={`/order/${encodeURIComponent(wait.orderNo)}`} class={secondary}>
+            {t('shop.bento.flow.details')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'checking' && (
+        <>
+          {/* No spinner (spec § 4.3): a clock in a soft circle, and the line says why it waits */}
+          <div class="flex items-start gap-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-soft text-brand">
+              <HugeiconsIcon icon={Clock01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <p role="status" class="text-[16px] leading-6 text-body">
+              {t('shop.paid.checkingText')}
+            </p>
+          </div>
+          {/* A link to this page: it works without the script too, and the router swaps it in */}
+          <a
+            href="/checkout/paid"
+            class="text-center text-[15px] font-semibold text-brand underline-offset-3 hover:underline"
+          >
+            {t('shop.paid.checkAgain')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'unpaid' && (
+        <>
+          <div class="flex flex-col gap-2 text-[16px] leading-6 text-body">
+            <p>{t(`shop.paid.texts.${wait.problem}`)}</p>
+            <p>{t('shop.paid.kept', { total: money(wait.total) })}</p>
+            <p class="font-bold text-ink">
+              {wait.triesLeft > 0
+                ? t('shop.paid.triesLeft', {
+                    count: wait.triesLeft,
+                    replace: { count: numbers.format(wait.triesLeft) },
+                  })
+                : t('shop.paid.noTriesLeft')}
+            </p>
+          </div>
+
+          <div class="flex flex-col">
+            {/* role="alert" from the start, so a screen reader hears the line when it shows. The
+                block on `sale` at 8% (spec § 4.3), 20px above the buttons only then */}
+            <div role="alert" class="has-[>p:not([hidden])]:pb-5">
+              <p
+                data-error
+                hidden
+                class="flex items-start gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--sale)_8%,transparent)] px-4 py-3 text-sf-small font-semibold text-sale"
+              >
+                <HugeiconsIcon
+                  icon={Alert02Icon}
+                  size={16}
+                  strokeWidth={1.5}
+                  className="mt-1 shrink-0"
+                  aria-hidden="true"
+                />
+                <span data-error-text />
+              </p>
+            </div>
+            <div class="flex flex-col gap-4">
+              {wait.triesLeft > 0 && (
+                <button type="button" data-retry class={primary}>
+                  {words.tryAgain}
+                </button>
+              )}
+              {wait.payOnDelivery && (
+                <div class="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    data-cod
+                    aria-describedby="paid-cod-hint"
+                    class={wait.triesLeft > 0 ? secondary : primary}
+                  >
+                    {words.payOnDelivery}
+                  </button>
+                  <p id="paid-cod-hint" class="text-center text-sf-small text-muted">
+                    {t('shop.paid.payOnDeliveryHint')}
+                  </p>
+                </div>
+              )}
+              {wait.triesLeft === 0 && !wait.payOnDelivery && (
+                <a href="/checkout" class={secondary}>
+                  {t('shop.paid.startAgain')}
+                </a>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  </Sheet>
+</payment-wait>
+
+{wait.state === 'paid' && <OrderConfirmedDialog locale={locale} />}
+
+<script>
+  import '../../lib/payment-wait-element';
+</script>

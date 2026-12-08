@@ -1,0 +1,164 @@
+---
+import {
+  Calendar03Icon,
+  DiscountIcon,
+  FilterHorizontalIcon,
+  Leaf01Icon,
+  PackageDeliveredIcon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import { SHOP_SORTS, type ShopListingQuery } from '@omnivo/contracts';
+
+import { listingHref } from '../../lib/listing-query';
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.4: Bento's filter chips (docs/step-29c-bento-pages.en.md § 3.1 → Filter row): All,
+// Offer, Organic, Seasonal, In stock, and Sort on the right. Every chip is a link that changes one
+// choice of `query`, so a link keeps the choices and the router swaps the list in. The home page's
+// "Shop everything" passes the defaults, so there every chip leads to /c/all; the list page (29c.5)
+// passes its own query. Organic and Seasonal are the badge filter (`?badge=`), which only a design
+// with `extra_badges` reads (29b), and Bento has it.
+// Sort is a native popover under its chip, as on Classic (the browser opens and shuts it, with
+// Escape and a click outside); `chip-menu` places it with anchor positioning.
+// Step 29c.5, on the list page (`keepPlace`): a chip changes only a filter of the list on screen, so
+// the shopper stays where they were (spec § 3.1, § 1.4). Every link then ends in #bento-filters:
+// after the swap the router scrolls to this row instead of the page's top, and list-controls.ts puts
+// the focus back on the chip with the same data-filter-chip. On the home page the chips open
+// /c/all from its top, as before.
+interface Props {
+  query: ShopListingQuery;
+  locale: ShopLocale;
+  keepPlace?: boolean;
+}
+
+const { query, locale, keepPlace = false } = Astro.props;
+const { t } = locale;
+
+// The row's id, the end of its links' addresses on a list
+const FILTERS_ID = 'bento-filters';
+const at = (href: string): string => (keepPlace ? `${href}#${FILTERS_ID}` : href);
+
+interface Chip {
+  // Which chip it is, the same on every page, for list-controls.ts's focus
+  key: string;
+  label: string;
+  icon: IconSvgElement | null;
+  on: boolean;
+  href: string;
+}
+
+// All: every filter of this row off (the price range is a list-page thing and stays)
+const allOn = !query.offer && !query.inStock && query.badge === null;
+const chips: Chip[] = [
+  {
+    key: 'all',
+    label: t('shop.home.all'),
+    icon: null,
+    on: allOn,
+    href: at(listingHref(query, { offer: false, inStock: false, badge: null })),
+  },
+  {
+    key: 'offer',
+    label: t('shop.home.offer'),
+    icon: DiscountIcon,
+    on: query.offer,
+    href: at(listingHref(query, { offer: !query.offer })),
+  },
+  // One badge at a time (the query has one): picking Seasonal while Organic is on moves to it
+  {
+    key: 'organic',
+    label: t('shop.home.organic'),
+    icon: Leaf01Icon,
+    on: query.badge === 'organic',
+    href: at(listingHref(query, { badge: query.badge === 'organic' ? null : 'organic' })),
+  },
+  {
+    key: 'seasonal',
+    label: t('shop.home.seasonal'),
+    icon: Calendar03Icon,
+    on: query.badge === 'seasonal',
+    href: at(listingHref(query, { badge: query.badge === 'seasonal' ? null : 'seasonal' })),
+  },
+  {
+    key: 'stock',
+    label: t('shop.bento.inStock'),
+    icon: PackageDeliveredIcon,
+    on: query.inStock,
+    href: at(listingHref(query, { inStock: !query.inStock })),
+  },
+];
+
+const chip =
+  'flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 ease-shop active:scale-[0.97]';
+const chipOff = 'border-field bg-card text-ink hover:border-brand';
+const chipOn = 'border-brand bg-brand text-white';
+---
+
+{/* scroll-mt: the header is sticky (60px, 76px from md), so the row stops below it */}
+<nav
+  id={keepPlace ? FILTERS_ID : undefined}
+  aria-label={t('shop.listing.filter.title')}
+  class="flex scroll-mt-[76px] items-center gap-2 md:scroll-mt-[92px]"
+>
+  {/* The chips scroll sideways inside their own box on a phone; Sort stays at the right, outside
+      it, so it is always in reach */}
+  <ul class="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+    {chips.map(({ key, label, icon, on, href }) => (
+      <li class="flex">
+        <a
+          href={href}
+          data-filter-chip={key}
+          aria-current={on ? 'true' : undefined}
+          aria-label={on && icon !== null ? t('shop.listing.on', { filter: label }) : undefined}
+          class:list={[chip, on ? chipOn : chipOff]}
+        >
+          {on ? (
+            <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            icon && <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+          )}
+          {label}
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  <button
+    type="button"
+    popovertarget="bento-sort-menu"
+    data-filter-chip="sort"
+    style="anchor-name: --bento-sort"
+    class:list={[chip, chipOff]}
+  >
+    <HugeiconsIcon icon={FilterHorizontalIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+    {t('shop.bento.sort')}
+  </button>
+  <div
+    id="bento-sort-menu"
+    popover
+    style="position-anchor: --bento-sort"
+    class="chip-menu w-max min-w-56 rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento"
+  >
+    <ul aria-label={t('shop.listing.sort.title')}>
+      {SHOP_SORTS.map((sort) => (
+        <li>
+          <a
+            href={at(listingHref(query, { sort }))}
+            data-filter-chip="sort"
+            aria-current={query.sort === sort ? 'true' : undefined}
+            class:list={[
+              'flex min-h-10 items-center justify-between gap-3 rounded-xl px-3 text-[15px] transition-colors duration-150 hover:bg-soft',
+              query.sort === sort && 'font-semibold',
+            ]}
+          >
+            {t(`shop.listing.sort.${sort}`)}
+            {query.sort === sort && (
+              <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</nav>

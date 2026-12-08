@@ -37,6 +37,10 @@ export const SHOP_DESIGN_FEATURES = [
   'delivery_slots',
   'language_switch',
   'wishlist',
+  // Step 29c.8: the router's page changes with intent prefetch (docs/step-29c-bento-pages.en.md
+  // § 1). The shop then lets the browser keep a browsing page for a few seconds
+  // (apps/shop/src/server/browser-cache.ts), or the router fetches a prefetched page again
+  'fast_navigation',
 ] as const;
 export type ShopDesignFeature = (typeof SHOP_DESIGN_FEATURES)[number];
 
@@ -161,6 +165,7 @@ export const SHOP_DESIGNS = {
       'delivery_slots',
       'language_switch',
       'wishlist',
+      'fast_navigation',
     ],
     settings: bentoSettingsSchema,
     limits: { tiles: 2 },

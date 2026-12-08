@@ -1,0 +1,36 @@
+---
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+
+// Step 29c.5: Bento's empty state (docs/step-29c-bento-pages.en.md § 2.6): a `soft` block with a
+// round icon, a title, one line that says what to do, and an optional button. The list page's three
+// reasons use it now; the cart drawer and page not found use it from 29c.6 and 29c.7.
+interface Props {
+  icon: IconSvgElement;
+  title: string;
+  text: string;
+  action?: { href: string; label: string } | undefined;
+  // Step 29c.7: h1 when the empty state is the whole page (page not found, a tracking link that
+  // does not work), as Classic's EmptyState does; h2 under a page's own title (a list)
+  level?: 'h1' | 'h2';
+}
+
+const { icon, title, text, action, level = 'h2' } = Astro.props;
+const Heading = level;
+---
+
+<div class="flex flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:p-12">
+  <span class="grid size-[72px] place-items-center rounded-full bg-card text-brand">
+    <HugeiconsIcon icon={icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+  </span>
+  {/* A heading, so a screen reader's list of headings says why the page has no cards */}
+  <Heading class="mt-5 text-[22px] leading-7 font-extrabold text-balance text-ink">{title}</Heading>
+  <p class="mt-2 max-w-[420px] text-[15px] leading-6 text-body">{text}</p>
+  {action && (
+    <a
+      href={action.href}
+      class="mt-6 flex h-12 items-center rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+    >
+      {action.label}
+    </a>
+  )}
+</div>

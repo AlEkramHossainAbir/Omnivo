@@ -1,0 +1,177 @@
+---
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { HeroBanner, ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import type { BentoGridPlan, Span } from './bento-grid';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.4: the bento grid at the top of Bento's home page (CLAUDE.md → Bento design → Layout).
+// What goes where is worked out in bento-grid.ts (planBentoGrid); this file only draws it.
+// 4 columns of 230px rows from 1100px, 2 columns from 640px, one column on a phone, where the rows
+// take their content's height and each block has its own least height. A row is 230px at least,
+// not exactly: a tenant's long headline grows the row instead of being cut off at the tile's edge.
+interface Props {
+  plan: BentoGridPlan;
+  locale: ShopLocale;
+  tintOf: (listing: ShopListing) => ShopTint | null;
+}
+
+const { plan, locale, tintOf } = Astro.props;
+const { t } = locale;
+const { hero, side } = plan;
+
+// The hero's headline with the highlighted part in its own color. The API checks that the part is
+// in the headline (29b); indexOf still guards an answer that broke the rule: no highlight then
+function headlineParts(banner: HeroBanner): { before: string; part: string; after: string } | null {
+  if (banner.headlineHighlight === null || banner.highlightColor === null) return null;
+  const at = banner.headline.indexOf(banner.headlineHighlight);
+  if (at < 0) return null;
+  return {
+    before: banner.headline.slice(0, at),
+    part: banner.headlineHighlight,
+    after: banner.headline.slice(at + banner.headlineHighlight.length),
+  };
+}
+
+// The side block's 2 × 2 cells as classes. Whole class names, never built from parts, so Tailwind
+// finds them in this file. From 640px only: on a phone everything is one column
+function spanClass(span: Span): string {
+  return [
+    span.cols === 2 ? 'min-[640px]:col-span-2' : '',
+    span.rows === 2 ? 'min-[640px]:row-span-2' : '',
+  ].join(' ');
+}
+
+const parts = hero === null ? null : headlineParts(hero);
+---
+
+<section aria-label={t('shop.bento.gridLabel')} class="mt-4 md:mt-6">
+  <div class="grid grid-cols-1 gap-3 min-[640px]:auto-rows-[minmax(230px,auto)] min-[640px]:grid-cols-2 min-[640px]:gap-[18px] min-[1100px]:grid-cols-4">
+    {hero && (
+      // The hero as a 2 × 2 tile in its panel color. The whole tile is the link; the "button" is
+      // a look only (a span), so the tile is one link for the keyboard. The headline is white on
+      // the panel, which the ERP keeps at 3:1 or more: large text only, so the line under it is
+      // bold and 19px (large text from 18.7px bold)
+      <a
+        href={hero.href}
+        style={`background-color: ${hero.colors.panel}`}
+        class:list={[
+          'group/hero relative isolate flex min-h-[360px] flex-col overflow-hidden rounded-[30px] p-6 transition-[translate] duration-300 ease-shop hover:-translate-y-[5px] md:p-9 min-[640px]:col-span-2 min-[640px]:row-span-2',
+          side === null && 'min-[1100px]:col-span-4',
+        ]}
+      >
+        {hero.eyebrow !== null && (
+          <p class="self-start rounded-full bg-accent px-3 py-1.5 text-[12px] font-bold tracking-wide text-brand uppercase">
+            {hero.eyebrow}
+          </p>
+        )}
+        {/* 56px, 64px from 1280px (Option C's size, on the widest tile). With a picture the words
+            keep to the left 62% from 640px, so the picture's plate never
+            covers them (on a phone the picture is not drawn: the headline needs the width) */}
+        <h2
+          class:list={[
+            'mt-4 max-w-[14ch] text-[44px] leading-[1.02] font-black tracking-[-1.5px] text-balance text-white md:text-[56px] md:tracking-[-2px] min-[1280px]:text-[64px]',
+            hero.tileImage && 'min-[640px]:max-w-[62%]',
+          ]}
+        >
+          {parts === null ? (
+            hero.headline
+          ) : (
+            <>
+              {parts.before}
+              <span style={`color: ${hero.highlightColor ?? ''}`}>{parts.part}</span>
+              {parts.after}
+            </>
+          )}
+        </h2>
+        {hero.line !== null && (
+          <p
+            class:list={[
+              'mt-3 max-w-[30ch] text-[19px] leading-6 font-bold text-white',
+              hero.tileImage && 'min-[640px]:max-w-[62%]',
+            ]}
+          >
+            {hero.line}
+          </p>
+        )}
+        <span
+          style={`background-color: ${hero.colors.button}; color: ${hero.colors.buttonText}`}
+          class="mt-auto inline-flex h-12 items-center gap-2 self-start rounded-full px-6 text-[15px] font-semibold"
+        >
+          {hero.buttonLabel}
+          <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        {/* The square picture on a white plate, low on the right. A plate, not the photo straight
+            on the panel: product photos come on white, and white (or multiply) on a dark panel
+            would show a box or darken the product. Decorative: the headline says what it is about */}
+        {hero.tileImage && (
+          <span class="pointer-events-none absolute right-6 bottom-6 hidden aspect-square w-[30%] max-w-[240px] rounded-[24px] bg-white p-4 transition-[rotate] duration-500 ease-shop group-hover/hero:-rotate-3 min-[640px]:block md:right-9 md:bottom-9">
+            <img
+              src={hero.tileImage.url}
+              alt=""
+              class="size-full object-contain transition-[scale] duration-500 ease-shop group-hover/hero:scale-110"
+            />
+          </span>
+        )}
+      </a>
+    )}
+
+    {side && (
+      <div
+        class:list={[
+          'grid grid-cols-1 gap-3 min-[640px]:col-span-2 min-[640px]:row-span-2 min-[640px]:grid-cols-2 min-[640px]:grid-rows-2 min-[640px]:gap-[18px]',
+          side.wide && 'min-[1100px]:col-span-4',
+        ]}
+      >
+        {side.spotlight && (
+          <div class:list={['min-[640px]:min-h-0', spanClass(side.spotlight.span)]}>
+            <ProductCard
+              listing={side.spotlight.item.listing}
+              locale={locale}
+              tint={tintOf(side.spotlight.item.listing)}
+              spotlight={{ eyebrow: side.spotlight.item.eyebrow ?? t('shop.bento.spotlight') }}
+            />
+          </div>
+        )}
+        {side.tiles.map(({ item, span }) => (
+          // A tile: words on its own color (the ERP keeps them 4.5:1), an optional picture, and
+          // the whole tile is the link. The picture multiplies into the tile's light color, so a
+          // product photo's white background disappears, as on the cards
+          <a
+            href={item.href}
+            style={`background-color: ${item.colors.background}; color: ${item.colors.text}`}
+            class:list={[
+              'group/tile relative isolate flex min-h-[180px] flex-col overflow-hidden rounded-[30px] p-6 transition-[translate] duration-300 ease-shop hover:-translate-y-[5px]',
+              spanClass(span),
+            ]}
+          >
+            {item.eyebrow !== null && (
+              <p class="text-[13px] font-bold tracking-wide uppercase">{item.eyebrow}</p>
+            )}
+            <h2 class="mt-1.5 max-w-[16ch] text-[26px] leading-[1.1] font-extrabold tracking-[-0.6px] text-balance">
+              {item.headline}
+            </h2>
+            <span class="mt-auto grid size-10 place-items-center rounded-full border border-current">
+              <HugeiconsIcon
+                icon={ArrowRight01Icon}
+                size={18}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </span>
+            {item.image && (
+              <img
+                src={item.image.url}
+                alt=""
+                loading="lazy"
+                class="pointer-events-none absolute right-[-6%] bottom-[-10%] -z-10 h-[78%] max-h-[200px] object-contain mix-blend-multiply transition-[rotate] duration-500 ease-shop group-hover/tile:-rotate-6"
+              />
+            )}
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</section>

@@ -1,0 +1,74 @@
+---
+import { Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { TimelineState } from '../../lib/order-timeline';
+
+// Step 29c.7: Bento's steps (docs/step-29c-bento-pages.en.md § 4.5), for an order's status and for
+// a parcel's news. Which steps there are and which is current is worked out once for both designs
+// (lib/order-timeline.ts, lib/tracking-view.ts); this file only draws them. Drawn on the server, with
+// no script, like Classic's OrderTimeline.
+export interface Step {
+  label: string;
+  // ISO time, or null for a step still ahead
+  at: string | null;
+  // The time as the shop writes it ("11 Nov 2026, 10:02"), worked out by the caller in the shop's
+  // time zone
+  when: string | null;
+  state: TimelineState;
+  // The courier's own words under a parcel's step
+  note?: string | null;
+}
+
+interface Props {
+  steps: Step[];
+  // The id of the heading that names the list
+  labelledBy: string;
+}
+
+const { steps, labelledBy } = Astro.props;
+
+// 28px dots. Done: brand with a white tick. Current: accent with a brand dot and a 4px accent ring
+// at 30%. Later: an empty 2px field ring. The ring is a shadow, so it takes no room in the line
+const DOT: Record<TimelineState, string> = {
+  done: 'bg-brand text-white',
+  current: 'bg-accent shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_30%,transparent)]',
+  later: 'border-2 border-field bg-card',
+};
+---
+
+<ol aria-labelledby={labelledBy} class="flex flex-col">
+  {steps.map((step, index) => {
+    const last = index === steps.length - 1;
+    // The line to the next dot is brand while the next step is reached, field after that. A
+    // parcel's news are all reached, so its line is brand all the way
+    const next = steps[index + 1];
+    const line = next !== undefined && next.state !== 'later' ? 'bg-brand' : 'bg-field';
+    return (
+      <li
+        class:list={['relative flex gap-4', !last && 'pb-6']}
+        aria-current={step.state === 'current' ? 'step' : undefined}
+      >
+        {/* The 2px line from under this dot to the next one; 13px centers it under the 28px dot */}
+        {!last && <span class={`absolute top-7 bottom-0 left-[13px] w-0.5 ${line}`} />}
+        <span class={`grid size-7 shrink-0 place-items-center rounded-full ${DOT[step.state]}`}>
+          {step.state === 'done' && (
+            <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+          )}
+          {step.state === 'current' && <span class="size-2.5 rounded-full bg-brand" />}
+        </span>
+        <span class="flex min-w-0 flex-col pt-0.5">
+          <span class="text-[16px] leading-6 font-bold text-ink">{step.label}</span>
+          {step.at !== null && step.when !== null && (
+            <time datetime={step.at} class="text-sf-small text-muted tabular-nums">
+              {step.when}
+            </time>
+          )}
+          {step.note !== undefined && step.note !== null && (
+            <span class="wrap-break-word text-sf-small text-body">{step.note}</span>
+          )}
+        </span>
+      </li>
+    );
+  })}
+</ol>

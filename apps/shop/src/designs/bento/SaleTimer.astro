@@ -1,0 +1,83 @@
+---
+import { Clock01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { formatDateTime, numberLocale } from '@omnivo/i18n';
+
+import { countdownText } from '../../lib/countdown';
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.5: the product page's "Sale ends in …" pill (docs/step-29c-bento-pages.en.md § 3.2, item
+// 3). The time left in Classic's countdown words (lib/countdown.ts: days : hours : minutes :
+// seconds), so the two designs never count a sale two ways. The server writes the first value and
+// the script below makes it tick.
+// Bento's own element, not Classic's <sale-countdown>: that one's script defines its element
+// without asking whether it exists, and under the router it must clean its timer up when the page
+// is swapped out (spec § 1.4), which this one does.
+interface Props {
+  // When the sale ends. The page passes only a sale that has not ended yet
+  until: Date;
+  timeZone: string;
+  locale: ShopLocale;
+}
+
+const { until, timeZone, locale } = Astro.props;
+const { t } = locale;
+const number = numberLocale(locale.language);
+---
+
+<bento-sale-timer
+  data-until={until.toISOString()}
+  data-locale={number}
+  class="mt-3 inline-flex items-center gap-2 rounded-full bg-sale/8 px-3 py-1.5 text-[14px] font-bold text-sale"
+>
+  <HugeiconsIcon icon={Clock01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+  {/* Hidden from a screen reader, which would read the clock again every second; the line after
+      it says the end once */}
+  <span aria-hidden="true">
+    {t('shop.bento.product.saleEndsIn')}{' '}
+    <span data-clock class="tabular-nums">
+      {countdownText(until.getTime() - Date.now(), number)}
+    </span>
+  </span>
+  <span class="sr-only">
+    {t('shop.product.saleEnds', { date: formatDateTime(until, locale.language, timeZone) })}
+  </span>
+</bento-sale-timer>
+
+<script>
+  import { countdownText } from '../../lib/countdown';
+
+  class BentoSaleTimer extends HTMLElement {
+    #timer: number | undefined;
+
+    connectedCallback(): void {
+      const clock = this.querySelector<HTMLElement>('[data-clock]');
+      const until = Date.parse(this.dataset.until ?? '');
+      const locale = this.dataset.locale ?? 'en-IN';
+      if (!clock || Number.isNaN(until)) return;
+
+      const tick = (): void => {
+        const left = until - Date.now();
+        clock.textContent = countdownText(left, locale);
+        if (left > 0) return;
+        // The sale is over: the pill goes. The price on the page stays the sale's until the next
+        // page; the cart and the checkout ask the server, so nobody pays it by mistake
+        window.clearInterval(this.#timer);
+        this.hidden = true;
+      };
+      tick();
+      // Every second. Not paused under reduced motion: changing text is not motion
+      this.#timer = window.setInterval(tick, 1000);
+    }
+
+    // A swap takes the page away: its timer goes with it, or every product page visited would
+    // leave one ticking
+    disconnectedCallback(): void {
+      window.clearInterval(this.#timer);
+    }
+  }
+
+  if (!customElements.get('bento-sale-timer')) {
+    customElements.define('bento-sale-timer', BentoSaleTimer);
+  }
+</script>

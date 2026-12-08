@@ -378,6 +378,139 @@ export const shopEn = {
     title: 'No shop has this address',
     text: 'Check the address for a typo. A shop that is still being set up opens here once it is launched.',
   },
+  // Step 29c: words only Bento's frame uses (docs/step-29c-bento-pages.en.md § 2). The header and
+  // footer reuse header.* and footer.* where the words are the same
+  bento: {
+    searchPlaceholder: 'Search for honey, ghee, dates…',
+    shop: 'Shop',
+    help: 'Help',
+    track: 'Track your order',
+    hotline: 'Hotline',
+    copyright: '© {{year}} {{shop}}',
+    madeWith: 'Made with Omnivo',
+    // Step 29c.4: the home page (docs/step-29c-bento-pages.en.md, CLAUDE.md → Bento design)
+    rail: 'Categories',
+    railAll: 'All',
+    gridLabel: 'Offers and picks',
+    // The spotlight's word when the tenant typed none
+    spotlight: 'Best seller',
+    everything: 'Shop everything',
+    inStock: 'In stock',
+    sort: 'Sort',
+    loadMore: 'Load more',
+    promisesTitle: 'Why shop with us',
+    card: {
+      add: 'Add',
+      addLabel: 'Add {{name}} to the basket',
+      // The stepper's group and its two buttons; the count is said on its own after each press
+      inBasket: '{{name}} in the basket',
+      less: 'One less {{name}}',
+      more: 'One more {{name}}',
+      outOfStock: 'Out of stock',
+      sizes: 'Sizes of {{name}}',
+      // The discount pill on the photo: "10% off", "৳10 off"
+      off: '{{amount}} off',
+    },
+    // The promise strip's cards when the tenant wrote none: the shop's own facts
+    promise: {
+      delivery: 'Home delivery',
+      freeDelivery: 'Free delivery',
+      freeDeliveryLine: 'On orders from {{amount}}',
+      cod: 'Cash on Delivery',
+      codLine: 'Pay the rider when your order comes',
+      codAndOnline: 'Or pay online when you order',
+      online: 'Pay online',
+      onlineLine: 'Card or mobile banking, when you order',
+      track: 'Track your order',
+      trackLine: 'With the order number and your mobile number',
+      hotline: 'Hotline',
+    },
+    // Step 29c.5: the list page (docs/step-29c-bento-pages.en.md § 3.1)
+    list: {
+      // The names of two navigation landmarks: the way up from a sub-category, and its kinds
+      trail: 'Where you are',
+      kinds: 'Kinds of {{category}}',
+      noMatchTitle: 'Nothing matches these filters',
+      noMatchText: 'Clear the filters to see everything here.',
+      clearFilters: 'Clear the filters',
+      noResultsTitle: 'Nothing found for “{{q}}”',
+      noResultsText: 'Check the spelling, or try a shorter word, like “honey”.',
+      emptyTitle: 'Nothing here yet',
+      emptyText: 'New products come soon. Until then, look in another category.',
+    },
+    // Step 29c.5: the product page (§ 3.2)
+    product: {
+      // Before the ticking time left, "01 : 12 : 10 : 32"
+      saleEndsIn: 'Sale ends in',
+      addToBasket: 'Add to basket',
+      orderNow: 'Order now',
+      orderByPhone: 'Order by phone',
+      about: 'About this product',
+      related: 'You may also like',
+    },
+    // Step 29c.6: the cart bar and the cart drawer (docs/step-29c-bento-pages.en.md § 2.3, § 3.3).
+    // Bento calls the cart a basket, as Option C does
+    basket: {
+      // The bar's round button, for a screen reader: what it is and how much is in it
+      open_one: 'Basket, {{count}} item',
+      open_other: 'Basket, {{count}} items',
+      items_one: '{{count}} item',
+      items_other: '{{count}} items',
+      moreForFree: '{{amount}} more for free delivery',
+      freeDelivery: 'Free delivery',
+      checkout: 'Checkout',
+      title: 'Your basket',
+      close: 'Close the basket',
+      outOfStock: 'Out of stock: not in the total',
+      subtotal: 'Subtotal',
+      deliveryLater: 'Delivery is added at checkout',
+      failed: 'The prices did not load. Check the connection and try again.',
+      emptyTitle: 'Your basket is empty',
+      emptyText: 'Add something you like from the shop.',
+      removed_one: '{{count}} item is no longer sold, so it left your basket.',
+      removed_other: '{{count}} items are no longer sold, so they left your basket.',
+    },
+    // Step 29c.6: the checkout sheet (CLAUDE.md → Bento design → Checkout). The form's checks, its
+    // errors and the coupon's lines are Classic's words (shop.checkout.*, errors.*)
+    checkout: {
+      title: 'Checkout',
+      basket: 'Your basket',
+      details: 'Your details',
+      name: 'Your name',
+      phone: 'Mobile number',
+      // The box's prefix says the country code; a screen reader hears it with the label
+      phoneHint: 'With or without +880',
+      address: 'Delivery address',
+      addressPlaceholder: 'House, road, area',
+      area: 'Delivery area',
+      payment: 'Payment',
+      codLine: 'Pay the rider when your order comes',
+      onlineLine: 'bKash, Nagad, a card or internet banking',
+      promoPlaceholder: 'Promo code',
+      apply: 'Apply',
+      delivery: 'Delivery',
+      placeOrder: 'Place order {{amount}}',
+      placeOrderPlain: 'Place order',
+    },
+    // Step 29c.7: the flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4). Their rules,
+    // errors and the rest of their words are Classic's (verify.*, paid.*, order.*, track.*); these
+    // are the ones Bento says in sentence case or in other words
+    flow: {
+      verifyTitle: 'Check your phone',
+      sent: 'We sent a 6-digit code to {{phone}}.',
+      confirm: 'Confirm order',
+      confirmedTitle: 'Order confirmed',
+      // The phone sits between two parts, in bold
+      confirmedBefore: 'We’ve got your order. We’ll send updates by SMS to ',
+      confirmedAfter: '.',
+      details: 'View order details',
+      trackTitle: 'Track your order',
+      phone: 'Mobile number',
+      orderNo: 'Order number',
+      trackSubmit: 'Track order',
+      notFoundText: 'The link may have a typo, or the product is no longer sold.',
+    },
+  },
   footer: {
     pages: 'Shop pages',
     social: '{{shop}} on social media',

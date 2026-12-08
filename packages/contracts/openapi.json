@@ -103405,6 +103405,20 @@
                     },
                     "belowMinimum": {
                       "type": "boolean"
+                    },
+                    "freeDeliveryFrom": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "freeDeliveryLeft": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -103416,7 +103430,9 @@
                     "deliveryCharge",
                     "freeDelivery",
                     "total",
-                    "belowMinimum"
+                    "belowMinimum",
+                    "freeDeliveryFrom",
+                    "freeDeliveryLeft"
                   ]
                 }
               }

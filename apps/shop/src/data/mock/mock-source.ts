@@ -7,6 +7,7 @@ import {
 } from '@omnivo/contracts';
 
 import type { ShopSource } from '../types';
+import { bentoCategories, bentoHome, bentoListings, bentoProductPage } from './bento';
 import { listListings, type BrowseContext } from './browse';
 import { mockCheckoutSettings, mockCoupons } from './checkout';
 import { mockDemoOrders } from './demo-orders';
@@ -147,9 +148,19 @@ export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders
 export function withMockDesign(source: ShopSource, design: string | undefined): ShopSource {
   if (design === undefined || design === '') return source;
   const id = shopDesignIdOf(design);
-  return {
+  const designed: ShopSource = {
     ...source,
     // Step 29b: the design's default settings, as the API sends a shop with no settings row
     shop: async () => ({ ...(await source.shop()), design: shopDesignOf(id, {}) }),
+  };
+  if (id !== 'bento') return designed;
+  // Step 29c.4: a Bento shop gets the shared data only Bento draws (bento.ts), so its pages show
+  // every part. The settings stay the defaults: no promise cards, so the strip says the shop's facts
+  return {
+    ...designed,
+    categories: async () => bentoCategories(await source.categories()),
+    home: async (params) => bentoHome(await source.home(params)),
+    listings: async (query) => bentoListings(await source.listings(query)),
+    product: async (slug) => bentoProductPage(await source.product(slug)),
   };
 }

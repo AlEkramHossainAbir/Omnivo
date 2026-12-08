@@ -1,0 +1,226 @@
+---
+import { ArrowRight01Icon, ShoppingBasket01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.6: Bento's cart bar (docs/step-29c-bento-pages.en.md § 2.3, D10). The only way to the
+// cart: the header has no cart button. Fixed at the bottom of the screen once the cart has a line,
+// on every page a shopper browses; off on the checkout and the order pages (basket.ts →
+// basketBarShows).
+// Persisted (transition:persist), so it is the same element on every page: the count does not
+// flash on a click, and the amount already on screen stays until a newer answer.
+// The server draws it hidden: the cart is in the browser, so only the script knows whether to show
+// it. Words with a count or an amount in them go to the script as templates, like Classic's drawer.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { locale } = Astro.props;
+const { t } = locale;
+const count = { count: 1, replace: { count: '{{count}}' } };
+const many = { count: 2, replace: { count: '{{count}}' } };
+---
+
+<bento-cart-bar
+  transition:persist="bento-cart-bar"
+  hidden
+  data-language={locale.language}
+  data-number-locale={numberLocale(locale.language)}
+  data-label-open-one={t('shop.bento.basket.open', count)}
+  data-label-open-other={t('shop.bento.basket.open', many)}
+  data-label-items-one={t('shop.bento.basket.items', count)}
+  data-label-items-other={t('shop.bento.basket.items', many)}
+  data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
+  class="fixed inset-x-3 bottom-3 z-40 mx-auto block max-w-[720px] md:inset-x-4 md:bottom-4"
+>
+  <div class="flex items-center gap-3 rounded-[26px] bg-brand p-2.5 text-white shadow-bento">
+    {/* aria-haspopup: the button opens the basket's dialog (CartDrawer.astro listens for
+        [data-open-basket] on the document) */}
+    <button
+      type="button"
+      data-open-basket
+      aria-haspopup="dialog"
+      class="relative grid size-12 shrink-0 place-items-center rounded-full bg-accent text-brand transition-[scale] duration-150 ease-shop active:scale-[0.95]"
+    >
+      <HugeiconsIcon icon={ShoppingBasket01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+      {/* The count is in the button's name already, so the badge is hidden from a screen reader */}
+      <span
+        data-bar-count
+        aria-hidden="true"
+        class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-[12px] leading-none font-bold text-brand tabular-nums"
+      ></span>
+    </button>
+
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[15px] leading-5 font-bold tabular-nums">
+        <span data-bar-items></span>
+        {/* The amount waits for the first answer; until a newer one, the old one shows faded */}
+        <span
+          data-bar-amount-box
+          hidden
+          class="transition-opacity duration-150 data-[stale]:opacity-60"
+        >
+          {/* A written space: Astro drops the one at the start of a line */}
+          {' · '}
+          <span data-bar-amount></span>
+        </span>
+      </p>
+      {/* No bar when the shop has no free delivery */}
+      <div data-bar-progress hidden class="mt-1.5">
+        <div class="h-1 overflow-hidden rounded-full bg-white/20">
+          <div
+            data-bar-fill
+            class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-shop"
+          ></div>
+        </div>
+        <p class="mt-1 flex items-center gap-1 truncate text-[12px] leading-4 font-medium text-white/80">
+          <span data-bar-free hidden class="flex items-center gap-1">
+            <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} aria-hidden="true" />
+            {t('shop.bento.basket.freeDelivery')}
+          </span>
+          <span data-bar-more></span>
+        </p>
+      </div>
+    </div>
+
+    {/* Through the router like any link: the checkout's island starts after the swap */}
+    <a
+      href="/checkout"
+      class="flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-accent px-4 text-[15px] font-bold text-brand transition-[scale] duration-150 ease-shop active:scale-[0.97]"
+    >
+      {t('shop.bento.basket.checkout')}
+      <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={2} aria-hidden="true" />
+    </a>
+  </div>
+</bento-cart-bar>
+
+<script>
+  import type { Language } from '@omnivo/i18n';
+  import { formatNumber } from '@omnivo/i18n/format';
+
+  import { $cart, $cartCount } from '../../lib/cart';
+  import { shopMoney } from '../../lib/money';
+  import { basketBarShows, freeDeliveryProgress } from './basket';
+  import { $basketQuote, type BasketQuote } from './basket-quote';
+
+  function part<T extends Element>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once, not to skip
+    if (!element) throw new Error(`cart bar: ${selector} is missing`);
+    return element;
+  }
+
+  // A custom element, like the header (spec § 1.4): the router moves the persisted bar from page to
+  // page, which disconnects it and connects it again. Everything it listens to is added in
+  // connectedCallback and taken away in disconnectedCallback, so nothing is ever listened to twice
+  class BentoCartBar extends HTMLElement {
+    #stops: (() => void)[] = [];
+    #stopQuote: (() => void) | null = null;
+    #listeners: AbortController | null = null;
+    #rose = false;
+    #language: Language = 'en';
+    #plural = new Intl.PluralRules('en-IN');
+
+    connectedCallback(): void {
+      this.#language = this.dataset.language === 'bn' ? 'bn' : 'en';
+      this.#plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
+      this.#listeners = new AbortController();
+      // After a swap the path is the new page's: the bar may have to go (the checkout) or come back
+      document.addEventListener(
+        'astro:page-load',
+        () => {
+          this.#update();
+        },
+        { signal: this.#listeners.signal },
+      );
+      // subscribe: called at once with the stored cart too (its first subscriber loads it)
+      this.#stops.push(
+        $cartCount.subscribe((items) => {
+          this.#drawCount(items);
+        }),
+        $cart.listen(() => {
+          this.#update();
+        }),
+      );
+      this.#update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+      for (const stop of this.#stops) stop();
+      this.#stops = [];
+      // Nanostores waits a second before it stops asking for prices, so the move to the next page
+      // (which connects the bar again at once) never asks twice
+      this.#stopQuote?.();
+      this.#stopQuote = null;
+    }
+
+    // Shown or not, and listening to the prices only while shown: on the checkout, the page's own
+    // island prices the cart with the zone and the coupon, and the bar must not ask too
+    #update(): void {
+      const shows = $cart.get().length > 0 && basketBarShows(window.location.pathname);
+      this.hidden = !shows;
+      if (shows && this.#stopQuote === null) {
+        this.#stopQuote = $basketQuote.subscribe((state) => {
+          this.#drawQuote(state);
+        });
+      } else if (!shows && this.#stopQuote !== null) {
+        this.#stopQuote();
+        this.#stopQuote = null;
+      }
+      // The first time it shows in this visit it rises into place (bento.css → bento-rise). Not on
+      // every page: it is the same bar, and it never left
+      if (shows && !this.#rose) {
+        this.#rose = true;
+        this.classList.add('bento-rise');
+      }
+    }
+
+    #words(key: 'Open' | 'Items', count: number): string {
+      const one = this.#plural.select(count) === 'one';
+      const template =
+        (one ? this.dataset[`label${key}One`] : this.dataset[`label${key}Other`]) ?? '';
+      return template.replace('{{count}}', formatNumber(count, this.#language));
+    }
+
+    // The count follows the cart at once; the prices follow the answer
+    #drawCount(items: number): void {
+      part(this, '[data-bar-count]').textContent = formatNumber(items, this.#language);
+      part(this, '[data-bar-items]').textContent = this.#words('Items', items);
+      part(this, '[data-open-basket]').setAttribute('aria-label', this.#words('Open', items));
+    }
+
+    #drawQuote(state: BasketQuote): void {
+      const amountBox = part<HTMLElement>(this, '[data-bar-amount-box]');
+      const progressBox = part<HTMLElement>(this, '[data-bar-progress]');
+      // Loading for the first time, failed, or an empty cart: only the count shows. A failure is
+      // said in the drawer, where "Try again" is; the bar has no room for it
+      if (state.status !== 'ready') {
+        amountBox.hidden = true;
+        progressBox.hidden = true;
+        return;
+      }
+      const { quote, fresh } = state;
+      amountBox.hidden = false;
+      amountBox.toggleAttribute('data-stale', !fresh);
+      part(this, '[data-bar-amount]').textContent = shopMoney(quote.subtotal, this.#language);
+
+      const progress = freeDeliveryProgress(quote);
+      progressBox.hidden = progress === null;
+      if (progress === null) return;
+      part<HTMLElement>(this, '[data-bar-fill]').style.width = `${String(progress.percent)}%`;
+      part<HTMLElement>(this, '[data-bar-free]').hidden = !progress.free;
+      part(this, '[data-bar-more]').textContent = progress.free
+        ? ''
+        : (this.dataset.labelMore ?? '').replace(
+            '{{amount}}',
+            shopMoney(progress.left, this.#language),
+          );
+    }
+  }
+
+  customElements.define('bento-cart-bar', BentoCartBar);
+</script>

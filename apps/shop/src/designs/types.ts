@@ -1,14 +1,23 @@
 import type {
   PublicShop,
   ShopCategory,
+  ShopCheckoutSettings,
+  ShopCodeWait,
   ShopHome,
   ShopListingPage,
   ShopListingQuery,
+  ShopOrder,
+  ShopPaymentWait,
   ShopProduct,
   ShopListing,
+  ShopTextPage,
+  ShopTracking,
 } from '@omnivo/contracts';
 
+import type { ShopTestTracking } from '../data/types';
 import type { ShopLocale } from '../lib/locale';
+import type { PaymentWaitWordKey } from '../lib/payment-wait-element';
+import type { VerifyWordKey } from '../lib/verify-code-element';
 
 // Step 29a: what each part of a page receives, whatever the shop's design
 // (docs/step-29-storefront-designs.en.md). The page files in src/pages load the data once and pass
@@ -50,6 +59,9 @@ export interface HomeBodyProps {
   home: ShopHome;
   // The filter row works from the defaults on the home page, so every chip leads to /c/all
   query: ShopListingQuery;
+  // Step 29c.4: loaded only when the design asks for them (designs/needs.ts): Bento's promise strip
+  // says the shop's facts with them. null on every Classic page
+  checkout: ShopCheckoutSettings | null;
 }
 
 // A category's list, /c/all and a search, inside the frame
@@ -57,6 +69,19 @@ export interface ListBodyProps {
   shop: PublicShop;
   locale: ShopLocale;
   title: string;
+  query: ShopListingQuery;
+  page: ShopListingPage;
+  categories: ShopCategory[];
+  // Step 29c.5: the list's category, null on /c/all and /search. Bento's list draws its second
+  // name, its trail and its sub-categories with it (Classic's finds what it needs in `query`)
+  category: ShopCategory | null;
+}
+
+// Step 29c.5: one page of cards and its "Load more", drawn by the list page and by the partial that
+// "Load more" fetches (designs/ListGrid.astro). The categories give Bento's cards their tints
+export interface ListGridProps {
+  shop: PublicShop;
+  locale: ShopLocale;
   query: ShopListingQuery;
   page: ShopListingPage;
   categories: ShopCategory[];
@@ -71,7 +96,103 @@ export interface ProductBodyProps {
   // The product's own category, for "Load More" under the related row. Missing when the category
   // was taken away between the two reads
   category: ShopCategory | undefined;
+  // Step 29c.5: every category. Bento's page draws the rail with the product's top category chosen,
+  // and gives the photo and the related cards their tints
+  categories: ShopCategory[];
   // The end of a sale still running, else null: worked out once in the page, so every part agrees
   // on "now"
   saleUntil: Date | null;
+}
+
+// Step 29c.6: the checkout's body (designs/CheckoutBody.astro). The cart is in the browser, so the
+// page passes only what the island needs before its first quote: the zones, the payment methods
+// and the amounts the page explains
+export interface CheckoutBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  settings: ShopCheckoutSettings;
+}
+
+// Step 29c.7: the flow pages (docs/step-29c-bento-pages.en.md § 4). Each page still finds its order
+// by its cookie, its token or its form, exactly as before; it passes what it found to a dispatcher
+// in this folder, and the shop's design draws it. The words the pages' elements read
+// (lib/verify-code-element.ts, lib/payment-wait-element.ts) are built once in the page, so both
+// designs say the same things; a design may only restyle one (Bento's "Confirm order")
+
+// /checkout/verify: the order that waits for its phone code
+export interface VerifyBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  wait: ShopCodeWait;
+  // The mock's code, shown on the page because it sends no SMS (ShopSource.testCode)
+  testCode: string | null;
+  words: Record<VerifyWordKey, string>;
+}
+
+// /checkout/paid: where an online order's payment is
+export interface PaidBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  wait: ShopPaymentWait;
+  words: Record<PaymentWaitWordKey, string>;
+}
+
+// /order/<no>: one order of this browser's
+export interface OrderBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  order: ShopOrder;
+}
+
+// /t/<token>: a tracking link, or null for one that does not work (the page answers 404 then)
+export interface TrackingLinkBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  tracking: ShopTracking | null;
+}
+
+// One box of the /track form, worked out by the page from its answer (src/server/track.ts, which
+// only the page may import): what the shopper typed, and the first thing to fix in it
+export interface TrackField {
+  name: 'phone' | 'orderNo';
+  label: string;
+  placeholder: string;
+  value: string;
+  // The words of the first error code of the box, or null
+  error: string | null;
+  // The first box with an error takes the focus when the page opens
+  autofocus: boolean;
+  // The keyboard and autofill attributes of the box (type, inputmode, autocomplete…)
+  attributes: Readonly<Record<string, string>>;
+}
+
+// /track: the form, or the order it found
+export interface TrackBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  // The order the form found, else null (the form is drawn, with `fields` and `refusal`)
+  found: ShopTracking | null;
+  fields: readonly TrackField[];
+  // "No order has this number and mobile number", "Too many tries…": about both boxes
+  refusal: string | null;
+  // The mock's demo orders, shown because it sends no SMS (ShopSource.testTracking)
+  testTracking: readonly ShopTestTracking[] | null;
+}
+
+// /pages/<slug>: one of the four text pages
+export interface TextPageBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  page: ShopTextPage;
+  // The footer's word for the page, which is its title
+  title: string;
+  // "Last updated 1 Nov 2026", or null for a page with no date
+  updated: string | null;
+}
+
+// Page not found. The categories give Bento's rail, so a shopper can go on at once
+export interface NotFoundBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  categories: ShopCategory[];
 }

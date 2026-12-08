@@ -1,0 +1,59 @@
+---
+import type { ProductBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import { createListingTint, topCategoryOf } from './category-icons';
+import CollectionRow from './CollectionRow.astro';
+import Gallery from './Gallery.astro';
+import ProductInfo from './ProductInfo.astro';
+
+// Step 29c.5: Bento's product page inside its frame (docs/step-29c-bento-pages.en.md § 3.2): the
+// rail with the product's top category chosen, the gallery beside the info, then "About this
+// product" and "You may also like". The page (src/pages/p/[slug].astro) loads the product, its
+// related listings and the categories, names the first size as the canonical page (29b), and keeps
+// Classic's Place Order script, which Bento's buttons never trigger (they are data-order-now).
+type Props = ProductBodyProps;
+
+const { shop, locale, product, related, categories, saleUntil } = Astro.props;
+const { t } = locale;
+
+const tintOf = createListingTint(categories);
+const top = topCategoryOf(categories, product.categoryId);
+---
+
+<CategoryRail categories={categories} locale={locale} current={top?.slug ?? null} />
+
+{/* Two columns from 860px, 56% and 44% with a 40px gap (spec § 3.2); one column on a phone */}
+<div class="mt-4 grid items-start gap-4 min-[860px]:mt-6 min-[860px]:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] min-[860px]:gap-10">
+  <Gallery product={product} locale={locale} tint={tintOf(product)} />
+  <ProductInfo shop={shop} product={product} locale={locale} saleUntil={saleUntil} />
+</div>
+
+{product.descriptionHtml !== '' && (
+  <section aria-labelledby="bento-about" class="mt-12 md:mt-14">
+    <h2
+      id="bento-about"
+      class="text-[24px] leading-[1.15] font-extrabold tracking-[-0.6px] text-ink md:text-[30px] md:tracking-[-0.9px]"
+    >
+      {t('shop.bento.product.about')}
+    </h2>
+    {/* set:html: the ERP's own cleaned HTML (<section>s with an <h2> each), never the shopper's */}
+    <div
+      class="bento-prose mt-4 max-w-[880px] rounded-[26px] border border-rule bg-card"
+      set:html={product.descriptionHtml}
+    />
+  </section>
+)}
+
+{related.length > 0 && (
+  <CollectionRow
+    collection={{
+      id: 'related',
+      title: t('shop.bento.product.related'),
+      subtitle: null,
+      icon: null,
+      listings: related,
+    }}
+    locale={locale}
+    tintOf={tintOf}
+  />
+)}

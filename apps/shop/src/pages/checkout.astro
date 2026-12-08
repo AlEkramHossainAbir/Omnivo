@@ -1,9 +1,5 @@
 ---
-import { numberLocale } from '@omnivo/i18n';
-
-import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
-import CheckoutForm from '../islands/checkout/CheckoutForm';
-import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
+import CheckoutBody from '../designs/CheckoutBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { shopLocale } from '../lib/locale';
 
@@ -22,7 +18,6 @@ const [shop, settings, categories] = await Promise.all([
 ]);
 const locale = await shopLocale(shop.language);
 const { t } = locale;
-const choices = checkoutChoices(locale, settings);
 
 // The page answers per shopper (their cookie may hold an order), so no cache may keep it
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -34,19 +29,6 @@ Astro.response.headers.set('Cache-Control', 'no-store');
   title={t('shop.checkout.pageTitle', { shop: shop.name })}
   categories={categories}
 >
-  {/* Only what is serializable goes to an island: Astro writes these props into the HTML as
-      JSON for the browser. Words, labels, amounts as strings; never a function like t() */}
-  <CheckoutForm
-    client:load
-    words={checkoutWords(locale, settings)}
-    zones={choices.zones}
-    payments={choices.payments}
-    minimumOrder={settings.minimumOrder}
-    language={locale.language}
-    numberLocale={numberLocale(locale.language)}
-  />
-  {/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is
-      confirmed here any more (Pay online confirms on /checkout/paid); the island keeps the event
-      for the contract's `confirmed` answer */}
-  <OrderConfirmedDialog locale={locale} />
+  {/* Step 29c.6: the form in the shop's design (Classic's island, or Bento's sheet) */}
+  <CheckoutBody shop={shop} locale={locale} settings={settings} />
 </ShopLayout>

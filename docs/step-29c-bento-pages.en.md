@@ -134,13 +134,20 @@ Astro's `prefetch(url)` from `astro:prefetch`:
 
 Rules:
 
-- A link is prefetched once. Astro keeps the fetched page in memory for the router.
+- A link is prefetched once. Astro puts the fetched page in the browser's HTTP cache (`<link rel="prefetch">`), and
+  the router's click asks for it again with `fetch()`. **Changed in 29c.8 (2026-12-08):** the browser uses the kept
+  page only while it is fresh, and the shop's pages had no `Cache-Control`, so the click went to the server again and
+  the prefetch saved nothing. A design with the feature `fast_navigation` (Bento) now sends
+  `Cache-Control: private, max-age=10` and `Vary: Cookie` on the pages a shopper browses (`/`, `/c/…` and its `/more`,
+  `/search` and its `/more`, `/p/…`, `/pages/…`; never the checkout, an order, a tracking link or `/track`), from
+  `apps/shop/src/server/browser-cache.ts`. `max-age=0` is not enough. `private` keeps Cloudflare out.
 - The script never prefetches `/api/*`, `/checkout/*`, `/order/*` or any POST.
 - A crawler runs no script, so it never prefetches anything.
 - Server load: each prefetch is one page request (about 9 KB brotli). Layer C answers most of them from memory, so
   the API sees about the same traffic as today.
 - Prices on a prefetched page are at most as old as today's (the server's 30 seconds, plus at most 30 more with
-  layer C). The quote stays the only source of the money a shopper pays.
+  layer C), plus the browser's 10 seconds since 29c.8: a change in the ERP can take up to about 70 seconds to show on
+  a Bento shop. The quote stays the only source of the money a shopper pays.
 
 ### 1.6 Layer C: stale answers on the server
 
@@ -560,7 +567,7 @@ Each had a recommendation (R). On 2026-12-07 the owner answered "R": every recom
 
 ---
 
-## 7. Tests (added to the `bento` Playwright project)
+## 7. Tests (added to the `bento` and `bento-phone` Playwright projects)
 
 Fast navigation:
 
@@ -568,11 +575,13 @@ Fast navigation:
   `window.__marker` is still 1 (a full load would clear it). The same for a rail chip, a filter chip, a size chip,
   Back and Forward.
 - **Instant after prefetch:** hover a card, wait for its prefetch request to finish, click, and check that the `h1`
-  shows within 150 ms (the mock server answers at once, so this checks the swap, not the network).
+  shows within 150 ms (the mock server answers at once, so this checks the swap, not the network). As built, the
+  test also checks with Chrome's own record that the click's answer came from the prefetch cache, desktop only (a
+  phone has no hover).
 - **Persisted parts:** the cart bar is the same element before and after a click (`elementHandle` equality), and its
   count did not flash.
 - **Back keeps the list:** load a second page of cards, open a product, go Back, and check that 40 cards show and the
-  scroll place is the same.
+  scroll place is the same. (As built: the mock's Bento shop has 27 products, so 27 cards, 20 then 7.)
 - **Full loads where they belong:** "Try again" on `/checkout/paid` reaches the fake gateway page.
 - **Reduced motion:** with `reducedMotion: 'reduce'`, no view-transition animation runs.
 

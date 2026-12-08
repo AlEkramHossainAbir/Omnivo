@@ -1,7 +1,9 @@
+import type { ShopDesignId } from '@omnivo/contracts';
 import { defineMiddleware } from 'astro:middleware';
 
 import { ShopMissingError } from './data/api/shop-api';
 import { sourceFor } from './data/source';
+import { addBrowserCache } from './server/browser-cache';
 import { crossSiteForbidden, isForbiddenCrossSite } from './server/origin-check';
 import { problemResponse } from './server/problem';
 
@@ -21,10 +23,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const source = sourceFor(context.url);
   context.locals.source = source;
 
+  let design: ShopDesignId;
   try {
     // The page asks for the shop again; the API source's cache answers that one, and the mock
     // answers at once, so the check costs one request per host every 30 seconds
-    await source.shop();
+    design = (await source.shop()).design.id;
     context.locals.shopMissing = false;
   } catch (error) {
     // Any other failure (the API down) is the page's normal 500: only "no such shop" is answered
@@ -41,5 +44,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // middleware again, so it cannot loop
     return next('/404');
   }
-  return next();
+  // Step 29c.8: a browsing page of a shop with fast navigation may stay in the browser for a few
+  // seconds, so the router uses the page its prefetch fetched (server/browser-cache.ts)
+  const response = await next();
+  addBrowserCache(design, context.request, context.url.pathname, response);
+  return response;
 });

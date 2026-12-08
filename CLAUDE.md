@@ -376,7 +376,7 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c built 2026-12-08, the rest not yet):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -480,7 +480,8 @@ it from this list once it is done.
   ([docs/step-29c-bento-pages.en.md](docs/step-29c-bento-pages.en.md) § 1). The stale-answer cache (layer C) already
   ships with 29c for every shop. This item gives Classic layers A, B and D: `<ClientRouter fallback="swap" />` in
   `ClassicLayout.astro`, the header, cart drawer and category drawer persisted, intent prefetch, the gallery's small
-  photo under the large one. Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
+  photo under the large one, and `fast_navigation` in Classic's feature list (so the browser keeps a prefetched page
+  for 10 seconds, 29c.8; it also moves Classic's "within a minute" to about 70 seconds). Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
   `setInterval` cleared in `disconnectedCallback`, `CartDrawer`'s and `CategoryDrawer`'s `document` listeners removed
   there, `LoadMore`'s focus and Back keeping the loaded cards, Place Order's `window.location.assign`, and
   `data-astro-reload` on the forms that end at the gateway. The Classic guard and Classic's e2e tests must pass
@@ -2473,7 +2474,7 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a and 29b built, 29c–29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a, 29b and 29c built, 29d–29f not yet)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
@@ -2591,8 +2592,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
   "We'll call to confirm" is not used.
 - **Fast navigation (agreed 2026-12-07, spec § 1):** a click inside a Bento shop never loads a new page. Bento's
-  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar, the
-  cart drawer and the category drawer are `transition:persist`. Bento's script `prefetch-intent.ts` prefetches a link
+  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar and the
+  cart drawer are `transition:persist` (Bento has no category drawer: the rail takes its place). Bento's script `prefetch-intent.ts` prefetches a link
   after the mouse rests on it 60 ms, on `touchstart`, a card on a touch screen after 400 ms on screen (at most 6, never
   with Save-Data or 2G), and the next list page when Load More nears the screen; `astro.config.ts` has `prefetch` on
   with `prefetchAll: false`. No spinner for a page change: the old page stays, and only after 400 ms a 2px `accent`
@@ -2605,6 +2606,15 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
   cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
   the background, so "within a minute" still holds.
+- **The browser keeps a prefetched page (since 2026-12-08, 29c.8):** Astro's prefetch puts the page in the browser's
+  HTTP cache and the router's click fetches it again, so without a `Cache-Control` the click went back to the server
+  and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento only) sends `Cache-Control:
+  private, max-age=10` and `Vary: Cookie` on the browsing pages only (`/`, `/c/…` and `/more`, `/search` and `/more`,
+  `/p/…`, `/pages/…`; never the checkout, an order, a tracking link, `/track` or a 404), from
+  `apps/shop/src/server/browser-cache.ts`, called by the middleware. `max-age=0` is not enough. So an ERP change can
+  take up to about 70 seconds to show on a Bento shop. Tests: the `bento-phone` Playwright project (Pixel 7, every
+  Bento test at 390px) and `e2e/bento/navigation.e2e.ts` (no page load on the way, the click's answer from the
+  prefetch cache, the cart bar never redrawn, no view-transition motion under reduced motion).
 - **Pages (spec § 2–5):** the cart bar is the only way to the cart (no header cart button); its amount and its
   free-delivery bar come from the quote, which gets `freeDeliveryFrom` and `freeDeliveryLeft` (additive, defaults).
   The phone grid is 2 columns. Order numbers use Outfit `tabular-nums`, not Geist Mono. Flow pages sit in the sheet

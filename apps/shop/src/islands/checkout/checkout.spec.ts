@@ -49,6 +49,8 @@ function quote(lines: ShopCartQuoteLine[], total = '500.0000'): ShopCartQuote {
     freeDelivery: false,
     total,
     belowMinimum: false,
+    freeDeliveryFrom: null,
+    freeDeliveryLeft: null,
   };
 }
 

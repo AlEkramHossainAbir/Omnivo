@@ -1,0 +1,317 @@
+/* Step 29c: Bento's tokens (CLAUDE.md → Bento design; docs/step-29c-bento-pages.en.md § 2).
+
+   This file is imported by Bento's Layout.astro, but Astro puts the CSS of every imported component
+   on every page, and src/layouts/ShopLayout.astro imports both designs' layouts. So this file also
+   loads on a Classic page. That is why every rule here sits inside :root[data-design='bento']: on
+   a Classic page (data-design="classic") none of them applies. Never add a rule outside the scope.
+
+   The rules are not in a cascade layer on purpose: they must beat Tailwind's theme and base layers
+   (shop.css's :root values and its body rule). They set only variables and the body's own color
+   and font, so they never fight a utility on an element. */
+
+/* Self-hosted like Classic's fonts. A @font-face downloads nothing until a page draws text in that
+   font, so a Classic page carries these few lines and never fetches a file */
+@import '@fontsource-variable/outfit';
+/* Bangla in Bento: the second names and every Bangla word. Outfit has no Bangla letters (and no ৳
+   sign), so the browser takes them from the next font in the stack */
+@import '@fontsource/hind-siliguri/500.css';
+@import '@fontsource/hind-siliguri/600.css';
+/* Only a collection's subtitle, at 24px or more */
+@import '@fontsource/caveat/700.css';
+
+:root[data-design='bento'] {
+  /* Classic's names, Bento's values: the shop's utilities (bg-canvas, border-rule, text-muted) read
+     these variables, so a shared part (the order timeline, the empty state) takes Bento's colors
+     without a change to its file */
+  --canvas: #fbfcfa;
+  --card: #ffffff;
+  --rule: #e6eee8;
+  --field: #e1eae3;
+  --body: #3e5246;
+  /* Option C's #6b7c71 is 4.4:1 on white; this one is 5.8:1 on card and 5.3:1 on soft */
+  --muted: #566a5e;
+  /* Bento's own names (shop.css maps them to text-ink, bg-soft, text-sale) */
+  --ink: #0f2419;
+  --soft: #f1f6f2;
+  /* The discount pill: 5.6:1 with white text */
+  --sale: #b4430c;
+  /* No --brand or --accent here: they always come from the tenant, on <html style>, which beats
+     any stylesheet. A shop that never set its colors sends the database's defaults (Classic's
+     #005859 and #b8ef69), so Bento's own pair (#0b3b24, #2bb24c) reaches a shop only when it is
+     saved as its colors (step 29e's Design card) */
+
+  /* Outfit for everything, Hind Siliguri for the Bangla letters. The body rule in shop.css reads
+     --font-sans, so changing the variable here is enough */
+  --font-sans:
+    'Outfit Variable', 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', system-ui, sans-serif;
+
+  /* The nine tints (spec § 2, open point D9). Each pair is a background and the icon drawn on it;
+     every icon is 4.7:1 or more on its background, and ink text 13:1 or more, so a badge can sit on
+     a tint too. Picked by name with data-tint (below), never written into a component */
+  --tint-green: #e3f4e6;
+  --tint-green-icon: #1e7a3a;
+  --tint-honey: #fbf0d2;
+  --tint-honey-icon: #8a5a00;
+  --tint-amber: #fde9d3;
+  --tint-amber-icon: #9a4a08;
+  --tint-clay: #f6e3dc;
+  --tint-clay-icon: #9a3f25;
+  --tint-olive: #ecefd9;
+  --tint-olive-icon: #5b6416;
+  --tint-date: #f0e4da;
+  --tint-date-icon: #6b3f22;
+  --tint-spice: #fbe4de;
+  --tint-spice-icon: #a3301b;
+  --tint-mint: #dff4ee;
+  --tint-mint-icon: #11735a;
+  --tint-walnut: #ede6df;
+  --tint-walnut-icon: #5a4232;
+  /* An element with no data-tint above it (a card whose product has no category) */
+  --tint: var(--soft);
+  --tint-icon: var(--brand);
+
+  /* Step 29c.4: the lift of a card under the pointer (shadow-bento), tinted with the shop's own
+     brand like Option C's, never black */
+  --bento-shadow:
+    0 2px 6px color-mix(in srgb, var(--brand) 6%, transparent),
+    0 22px 44px -18px color-mix(in srgb, var(--brand) 32%, transparent);
+}
+
+/* Bento's text is ink, not Classic's brand. The background reads --canvas, which is Bento's above */
+:root[data-design='bento'] body {
+  color: var(--ink);
+}
+
+/* data-tint="honey" on a card or a rail chip: its bg-tint and text-tint-icon take the honey pair.
+   One rule per tint, because CSS cannot build a variable's name from an attribute */
+:root[data-design='bento'] [data-tint='green'] {
+  --tint: var(--tint-green);
+  --tint-icon: var(--tint-green-icon);
+}
+:root[data-design='bento'] [data-tint='honey'] {
+  --tint: var(--tint-honey);
+  --tint-icon: var(--tint-honey-icon);
+}
+:root[data-design='bento'] [data-tint='amber'] {
+  --tint: var(--tint-amber);
+  --tint-icon: var(--tint-amber-icon);
+}
+:root[data-design='bento'] [data-tint='clay'] {
+  --tint: var(--tint-clay);
+  --tint-icon: var(--tint-clay-icon);
+}
+:root[data-design='bento'] [data-tint='olive'] {
+  --tint: var(--tint-olive);
+  --tint-icon: var(--tint-olive-icon);
+}
+:root[data-design='bento'] [data-tint='date'] {
+  --tint: var(--tint-date);
+  --tint-icon: var(--tint-date-icon);
+}
+:root[data-design='bento'] [data-tint='spice'] {
+  --tint: var(--tint-spice);
+  --tint-icon: var(--tint-spice-icon);
+}
+:root[data-design='bento'] [data-tint='mint'] {
+  --tint: var(--tint-mint);
+  --tint-icon: var(--tint-mint-icon);
+}
+:root[data-design='bento'] [data-tint='walnut'] {
+  --tint: var(--tint-walnut);
+  --tint-icon: var(--tint-walnut-icon);
+}
+
+/* Fast navigation (spec § 1.2): a page change swaps at once. The browser's own cross-fade of the
+   whole page lasts 250ms, so it is turned off; a part with its own transition:name (the product
+   photo, D7) still moves. Astro's own CSS already turns every view transition off under
+   prefers-reduced-motion (astro/components/viewtransitions.css), so that needs no rule here */
+:root[data-design='bento']::view-transition-old(root),
+:root[data-design='bento']::view-transition-new(root) {
+  animation: none;
+}
+
+/* Step 29c.4: the stepper's count pops when it changes (card-controls.ts adds the class), with a
+   short overshoot (Option C's motion). The base layer's reduced-motion rule turns it off. A
+   keyframes name cannot be scoped; nothing on a Classic page uses this one */
+@keyframes bento-pop {
+  0% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.3;
+  }
+  75% {
+    scale: 0.94;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+:root[data-design='bento'] .bento-pop {
+  display: inline-block;
+  animation: bento-pop 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The category rail's fades (CategoryRail.astro): 24px at an edge while the row can scroll that
+   way, so a shopper sees there is more. A mask, not a white overlay: it fades the chips into
+   whatever is behind them. The custom element sets the two attributes */
+:root[data-design='bento'] .rail-fade {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+:root[data-design='bento'] .rail-fade[data-more-start] {
+  --fade-start: 24px;
+}
+:root[data-design='bento'] .rail-fade[data-more-end] {
+  --fade-end: 24px;
+}
+
+/* A collection row (CollectionRow.astro): one row of cards that scrolls sideways with snap. The
+   padding and the negative margin give a lifted card room inside the scroll box (overflow-x clips
+   the other axis too), as Classic's row-track does. A card and a bit on a phone, so the next card
+   shows; 2, 3 and 4 in view from 560, 860 and 1100px */
+:root[data-design='bento'] .bento-row-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 78%;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 8px 8px 24px;
+  margin: -8px -8px -24px;
+  scroll-padding-inline: 8px;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+:root[data-design='bento'] .bento-row-track::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 560px) {
+  :root[data-design='bento'] .bento-row-track {
+    grid-auto-columns: calc((100% - 12px) / 2);
+  }
+}
+@media (min-width: 860px) {
+  :root[data-design='bento'] .bento-row-track {
+    grid-auto-columns: calc((100% - 2 * 18px) / 3);
+    gap: 18px;
+  }
+}
+@media (min-width: 1100px) {
+  :root[data-design='bento'] .bento-row-track {
+    grid-auto-columns: calc((100% - 3 * 18px) / 4);
+  }
+}
+
+/* Step 29c.5: the product page's "About this product" (ProductBody.astro, spec § 3.2): the
+   description's <section>s, each a block with 28px padding (20px on a phone) and a 1px rule between
+   them, inside the card. One class for the ERP's cleaned HTML, as Classic's shop-prose; never
+   markup of its own per section */
+:root[data-design='bento'] .bento-prose {
+  & > section {
+    padding: 20px;
+  }
+  & > section + section {
+    border-top: 1px solid var(--color-rule);
+  }
+  & h2 {
+    font-size: 20px;
+    line-height: 1.3;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  & p,
+  & ul,
+  & ol {
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--color-body);
+  }
+  & section > * + * {
+    margin-top: 12px;
+  }
+  /* Preflight takes list markers away; a description's lists keep theirs, in the shop's brand */
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li {
+    margin-inline-start: 20px;
+  }
+  & li::marker {
+    color: var(--color-brand);
+  }
+  & strong {
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  & a {
+    color: var(--color-brand);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (min-width: 768px) {
+  :root[data-design='bento'] .bento-prose > section {
+    padding: 28px;
+  }
+}
+
+/* Step 29c.6: the cart bar (CartBar.astro, spec § 2.3). The first time it shows in a visit it rises
+   16px into place with a short overshoot (Option C's motion); the base layer's reduced-motion rule
+   turns it off, and the bar is simply there */
+@keyframes bento-rise {
+  0% {
+    translate: 0 16px;
+    opacity: 0;
+  }
+  70% {
+    translate: 0 -3px;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+:root[data-design='bento'] .bento-rise {
+  animation: bento-rise 250ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* While the bar shows, the page gets 96px more at its bottom, so the bar never covers the footer's
+   last line. :has() and not a class the script sets: the router replaces <body> on every page
+   change (the bar is moved into the new one), and a class on the old body would be lost */
+:root[data-design='bento'] body:has(> bento-cart-bar:not([hidden])) {
+  padding-bottom: 96px;
+}
+
+/* Step 29c.7: the order confirmed dialog's tick (OrderConfirmedDialog.astro, spec § 4.2) pops in
+   when the dialog opens: 0.6 → 1.08 → 1 over 400ms. A <dialog> that is shown again plays it again,
+   because the circle is display: none while the dialog is closed. The base layer's reduced-motion
+   rule turns it off */
+@keyframes bento-tick-in {
+  0% {
+    scale: 0.6;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.08;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+:root[data-design='bento'] dialog[open] .bento-tick-in {
+  animation: bento-tick-in 400ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}

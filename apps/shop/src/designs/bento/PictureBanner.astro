@@ -1,0 +1,27 @@
+---
+import type { ImageBanner } from '@omnivo/contracts';
+
+// Step 29c.4: a picture banner among Bento's home blocks: the same data as Classic's (its words are
+// in the picture), in Bento's shape: a tile's 30px corners and its lift. 280px on a computer, the
+// phone picture at 140px below md, as on Classic, so a tenant's pictures fit both designs.
+interface Props {
+  banner: ImageBanner;
+}
+
+const { banner } = Astro.props;
+---
+
+<a
+  href={banner.href}
+  class="group/banner mt-12 block overflow-hidden rounded-[30px] transition-[translate] duration-300 ease-shop hover:-translate-y-[5px] md:mt-16"
+>
+  <picture>
+    <source media="(min-width: 768px)" srcset={banner.desktopImage.url} />
+    <img
+      src={banner.phoneImage.url}
+      alt={banner.desktopImage.alt}
+      loading="lazy"
+      class="h-35 w-full object-cover transition-[scale] duration-500 ease-shop group-hover/banner:scale-[1.03] md:h-70"
+    />
+  </picture>
+</a>

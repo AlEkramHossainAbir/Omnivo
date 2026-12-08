@@ -85,6 +85,18 @@ export function quoteCart(
   const belowMinimum =
     settings.minimumOrder !== null && compareMoney(subtotal, settings.minimumOrder) < 0;
 
+  // Step 29c: Bento's cart bar ("৳260 more for free delivery"). From the same subtotal as
+  // freeDelivery, so the two never disagree: left is '0.0000' exactly when freeDelivery is true.
+  // sumMoney writes the amount with four decimals, like every other amount in the answer
+  const freeDeliveryFrom =
+    settings.freeDeliveryFrom === null ? null : sumMoney([settings.freeDeliveryFrom]);
+  const freeDeliveryLeft =
+    freeDeliveryFrom === null
+      ? null
+      : freeDelivery
+        ? '0.0000'
+        : subtractMoney(freeDeliveryFrom, subtotal);
+
   // A zone the shop no longer has is no zone: the checkout says "Pick a location"
   const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
   const deliveryCharge = zone ? (freeDelivery ? '0.0000' : sumMoney([zone.charge])) : null;
@@ -99,5 +111,7 @@ export function quoteCart(
     freeDelivery,
     total: sumMoney([subtractMoney(subtotal, discount), deliveryCharge ?? '0']),
     belowMinimum,
+    freeDeliveryFrom,
+    freeDeliveryLeft,
   };
 }

@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicPaidBody from '../components/pages/ClassicPaidBody.astro';
+import BentoPaidBody from './bento/PaidBody.astro';
+import type { PaidBodyProps } from './types';
+
+// Step 29c.7: /checkout/paid, back from the payment, in the shop's design. The page (src/pages/checkout/paid.astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = PaidBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicPaidBody;
+    case 'bento':
+      return BentoPaidBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

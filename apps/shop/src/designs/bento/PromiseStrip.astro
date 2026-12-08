@@ -1,0 +1,41 @@
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { ShopLocale } from '../../lib/locale';
+import type { PromiseCard } from './promises';
+
+// Step 29c.4: the promise strip above Bento's footer: up to four `soft` cards (radius 24), each an
+// icon in a white circle, a title and a line. What they say is worked out in promises.ts; with no
+// card (a tenant's settings could not be read and the page has no checkout settings) nothing is
+// drawn, not an empty strip.
+interface Props {
+  cards: PromiseCard[];
+  locale: ShopLocale;
+}
+
+const { cards, locale } = Astro.props;
+const { t } = locale;
+---
+
+{cards.length > 0 && (
+  <section aria-labelledby="bento-promises" class="mt-12 md:mt-16">
+    <h2 id="bento-promises" class="sr-only">
+      {t('shop.bento.promisesTitle')}
+    </h2>
+    <ul class="grid gap-3 min-[560px]:grid-cols-2 min-[1100px]:grid-cols-4 min-[1100px]:gap-[18px]">
+      {cards.map((card) => (
+        <li class="flex items-start gap-3.5 rounded-3xl bg-soft p-5">
+          <span class="grid size-12 shrink-0 place-items-center rounded-full bg-card text-brand">
+            <HugeiconsIcon icon={card.icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <span class="min-w-0">
+            <span class="block text-[16px] leading-5 font-bold text-ink">{card.title}</span>
+            {card.line !== '' && (
+              <span class="mt-1 block text-[14px] leading-5 text-body">{card.line}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

@@ -57,6 +57,22 @@
   --font-sans: 'Geist Variable', 'Noto Sans Bengali', 'Segoe UI', system-ui, sans-serif;
   /* The same stack as the app's (packages/ui/src/styles.css) */
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Step 29c: names only Bento's parts use (CLAUDE.md → Bento design). Their values are set in
+     src/designs/bento/bento.css, inside Bento's scope, so on a Classic page these utilities
+     (text-ink, bg-soft, bg-tint) point at nothing, and no Classic part uses them */
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-sale: var(--sale);
+  /* The tint of the category or the listing an element shows: a parent sets data-tint="honey" and
+     bento.css turns that into these two values, so one bg-tint utility serves all nine tints */
+  --color-tint: var(--tint);
+  --color-tint-icon: var(--tint-icon);
+  /* Step 29c.4: Bento's soft brand shadow (a lifted card, the sort menu). Its value is in bento.css:
+     it is made from the tenant's brand color, which only exists on the page */
+  --shadow-bento: var(--bento-shadow);
+  /* Bangla second names (Hind Siliguri) and a collection's handwritten subtitle (Caveat) */
+  --font-bangla: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-hand: 'Caveat', cursive;
 }
 
 /* The type scale. Fixed values, so outside `inline`. text-sf-display, text-sf-body and so on */
@@ -79,6 +95,8 @@
   --text-sf-tag--line-height: 11px;
   /* The page's content is 1280px wide at most (CLAUDE.md → Container) */
   --container-shop: 1280px;
+  /* Step 29c: Bento's content is 1320px wide (CLAUDE.md → Bento design → Shape) */
+  --container-bento: 1320px;
 
   /* Elevation (2026-12-04, storefront polish). Tinted with the default brand's dark teal, never
      pure black, so the shadows sit in the page's own color. card: every card at rest, barely
@@ -125,6 +143,18 @@
 /* The phone hero's photo darkens toward the bottom, where the white headline sits */
 @utility hero-scrim {
   background-image: linear-gradient(to bottom, rgb(0 0 0 / 0), rgb(0 0 0 / 0.8));
+}
+
+/* Step 29c: Bento's page width, the same idea as shop-container: 1320px of content, 16px gutters
+   on a phone and 32px from md */
+@utility bento-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(var(--container-bento) + 64px);
+  padding-inline: 16px;
+  @variant md {
+    padding-inline: 32px;
+  }
 }
 
 /* The page's width: 1280px of content, 16px gutters on a phone and 32px from md, so a 1440px

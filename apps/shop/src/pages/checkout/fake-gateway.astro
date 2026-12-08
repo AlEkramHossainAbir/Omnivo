@@ -46,8 +46,15 @@ const button =
       <h1 class="trim-text text-sf-title font-semibold">{t('shop.fakeGateway.title')}</h1>
     </div>
     {/* One form, three submit buttons: the pressed button's name and value go with the post, so
-        each says its own val_id and the page needs no script */}
-    <form method="post" action={SHOP_PAYMENT_RETURN_PATH} class="flex flex-col gap-8 p-5 md:p-9">
+        each says its own val_id and the page needs no script. Step 29c.7: data-astro-reload, so
+        on a Bento shop the post is a real one, like SSLCommerz's from its own site, not one sent
+        by the router (docs/step-29c-bento-pages.en.md § 1.4). A Classic page has no router */}
+    <form
+      method="post"
+      action={SHOP_PAYMENT_RETURN_PATH}
+      data-astro-reload
+      class="flex flex-col gap-8 p-5 md:p-9"
+    >
       <input type="hidden" name="tran_id" value={tranId} />
       <p class="flex items-start gap-2 rounded-lg bg-canvas px-4 py-3 text-sf-small text-body">
         <HugeiconsIcon

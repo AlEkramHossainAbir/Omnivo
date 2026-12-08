@@ -1,0 +1,41 @@
+---
+// Step 29c.7: the sheet every Bento flow page sits in (docs/step-29c-bento-pages.en.md § 2.5): a
+// white card with a 1px rule, radius 28, the soft brand shadow, 36px padding (20px on a phone), 24px
+// under the header (16px on a phone). The title is inside it, not in a header band like Classic's
+// checkout card. The checkout's island draws the same sheet itself (React cannot use this file).
+interface Props {
+  // The page's h1
+  title: string;
+  // A line under the title ("Placed on 23 Sep 2026", "Last updated 1 Nov 2026"), or nothing
+  note?: string | null | undefined;
+  // 560px for a form, 848px for an order or a text page
+  width?: 'form' | 'wide';
+  // An order number as the title: Outfit with tabular-nums (open point D12), never broken
+  number?: boolean;
+}
+
+const { title, note = null, width = 'wide', number = false } = Astro.props;
+---
+
+<div
+  class:list={[
+    'mx-auto mt-4 rounded-[28px] border border-rule bg-card p-5 shadow-bento md:mt-6 md:p-9',
+    width === 'wide' ? 'max-w-[848px]' : 'max-w-[560px]',
+  ]}
+>
+  <div class="flex flex-col gap-1.5">
+    <h1
+      class:list={[
+        'text-[24px] leading-tight font-extrabold tracking-[-0.8px] text-ink md:text-[28px]',
+        number ? 'whitespace-nowrap tabular-nums' : 'text-balance',
+      ]}
+    >
+      {title}
+    </h1>
+    {note !== null && <p class="text-sf-small text-muted">{note}</p>}
+  </div>
+  {/* 28px between the title and the page's own blocks; each body spaces its blocks itself */}
+  <div class="mt-7">
+    <slot />
+  </div>
+</div>

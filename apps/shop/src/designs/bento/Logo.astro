@@ -1,0 +1,48 @@
+---
+import type { PublicShop } from '@omnivo/contracts';
+
+// Step 29c: Bento's logo (docs/step-29c-bento-pages.en.md § 2.1, § 2.4). The tenant's own logo, else
+// the Omnivo mark, then the shop's name. Its own file, not Classic's Logo.astro with one more
+// `place`: Classic's sizes follow Figma, and a change here must never reach a Classic shop.
+interface Props {
+  shop: PublicShop;
+  // header: on the white header, the name in ink. footer: on the brand footer, the name in white
+  place: 'header' | 'footer';
+}
+
+const { shop, place } = Astro.props;
+const onBrand = place === 'footer';
+---
+
+{/* max-w-full + min-w-0 + truncate: a long shop name is cut with "…" instead of pushing the
+    header's search out of the bar */}
+<span class="inline-flex max-w-full min-w-0 items-center gap-2.5">
+  {shop.logo ? (
+    <img src={shop.logo.url} alt="" class="size-9 shrink-0 object-contain md:size-10" />
+  ) : (
+    /* The mark is drawn in em, so one font size sets its whole size (32px, 36px from md). On the
+       brand footer the filled square is the accent, as on Classic's brand header */
+    <span aria-hidden="true" class="relative block size-[1em] shrink-0 text-[32px] md:text-[36px]">
+      <span
+        class:list={[
+          'absolute top-0 left-0 size-[0.615em] rounded-[0.19em]',
+          onBrand ? 'bg-accent' : 'bg-brand',
+        ]}
+      />
+      <span
+        class:list={[
+          'absolute right-0 bottom-0 size-[0.615em] rounded-[0.19em] border-[0.077em]',
+          onBrand ? 'border-accent bg-brand' : 'border-brand bg-card',
+        ]}
+      />
+    </span>
+  )}
+  <span
+    class:list={[
+      'min-w-0 truncate text-[18px] font-extrabold tracking-[-0.4px] md:text-[22px]',
+      onBrand ? 'text-white' : 'text-ink',
+    ]}
+  >
+    {shop.name}
+  </span>
+</span>

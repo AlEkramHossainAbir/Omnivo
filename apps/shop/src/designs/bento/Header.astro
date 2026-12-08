@@ -1,0 +1,204 @@
+---
+import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_SEARCH_MAX_LENGTH, type PublicShop } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import Logo from './Logo.astro';
+
+// Step 29c: Bento's header (docs/step-29c-bento-pages.en.md § 2.1). One element for both sizes,
+// persisted (transition:persist on the element itself, so what stays is exactly this element and
+// its custom element's state), so it is the same element on every page: the search box keeps its words and
+// nothing in it redraws on a click.
+// Desktop: 76px, the logo, the search pill in the middle (at most 520px), the right side empty
+// until 29d (delivery area, language, saved items). Phone: 60px, the logo and a round search button
+// that opens a search row under the header.
+// No cart button (D10: the cart bar is the way to the cart) and no account button (Pending work).
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  // The search on screen (/search?q=honey), so the shopper can change a word instead of typing it
+  // all again. Only the first page's value is drawn: the header is persisted, so after a swap the
+  // box shows what the shopper typed, which is the same thing
+  search: string | null;
+}
+
+const { shop, locale, search } = Astro.props;
+const { t } = locale;
+---
+
+<bento-header
+  transition:persist="bento-header"
+  class="sticky top-0 z-30 block border-b border-rule bg-card"
+>
+  {/* Three columns from md, 1:2:1, so the pill sits in the middle of the bar whatever the logo's
+      width. The pill is at most 520px, centered in its column. Step 29c.4: not a 520px column:
+      a column with a fixed most is sized before the 1fr ones, so at 820px it left the logo 86px and
+      cut the shop's name to one letter. On a phone: the logo and the search button */}
+  <div class="bento-container grid h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:h-[76px] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] md:gap-x-8">
+    <a href="/" aria-label={t('shop.header.home', { shop: shop.name })} class="min-w-0">
+      <Logo shop={shop} place="header" />
+    </a>
+
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      class="hidden w-full max-w-[520px] justify-self-center md:block"
+    >
+      <label for="bento-search" class="sr-only">
+        {t('shop.header.searchLabel')}
+      </label>
+      {/* The box is a div, not a label around the button and the input: a label names its first
+          control, which would be the button */}
+      <div class="flex h-12 items-center rounded-full border border-field bg-soft transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]">
+        <button
+          type="submit"
+          aria-label={t('shop.header.search')}
+          class="grid h-full w-12 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:text-ink"
+        >
+          <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <input
+          id="bento-search"
+          type="search"
+          name="q"
+          required
+          maxlength={SHOP_SEARCH_MAX_LENGTH}
+          value={search}
+          placeholder={t('shop.bento.searchPlaceholder')}
+          class="h-full min-w-0 flex-1 bg-transparent pr-5 text-[15px] text-ink outline-none placeholder:text-muted"
+        />
+      </div>
+    </form>
+
+    <div class="flex items-center justify-end gap-2">
+      {/* 29d puts the delivery area, the language and the saved items here, from md */}
+      <button
+        type="button"
+        data-search-open
+        aria-expanded="false"
+        aria-controls="bento-search-row"
+        aria-label={t('shop.header.openSearch')}
+        class="grid size-11 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field md:hidden"
+      >
+        <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  {/* The phone's search row, under the bar. md:hidden too: a row left open on a phone turned
+      sideways past 768px would show a second search box under the pill */}
+  <div id="bento-search-row" data-search-row hidden class="border-t border-rule md:hidden">
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      class="bento-container flex items-center gap-2 py-3"
+    >
+      <label for="bento-search-phone" class="sr-only">
+        {t('shop.header.searchLabel')}
+      </label>
+      <div class="flex h-12 min-w-0 flex-1 items-center rounded-full border border-field bg-soft transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]">
+        <button
+          type="submit"
+          aria-label={t('shop.header.search')}
+          class="grid h-full w-12 shrink-0 place-items-center rounded-full text-muted"
+        >
+          <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <input
+          id="bento-search-phone"
+          type="search"
+          name="q"
+          required
+          maxlength={SHOP_SEARCH_MAX_LENGTH}
+          value={search}
+          placeholder={t('shop.bento.searchPlaceholder')}
+          class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[15px] text-ink outline-none placeholder:text-muted"
+        />
+      </div>
+      <button
+        type="button"
+        data-search-close
+        aria-label={t('shop.header.closeSearch')}
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-soft text-ink"
+      >
+        <HugeiconsIcon icon={Cancel01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </form>
+  </div>
+</bento-header>
+
+<script>
+  // A custom element, not a loop over the page at load (Classic's way): the router runs this module
+  // once per visit, and moves the persisted header from page to page. Each move disconnects and
+  // connects the element again, so the listeners are added in connectedCallback and all removed
+  // in disconnectedCallback (one AbortController), never added twice (spec § 1.4)
+  class BentoHeader extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const open = this.querySelector<HTMLButtonElement>('[data-search-open]');
+      const row = this.querySelector<HTMLElement>('[data-search-row]');
+      const close = this.querySelector<HTMLButtonElement>('[data-search-close]');
+      const input = row?.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!open || !row || !close || !input) return;
+
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+
+      // moveFocus is false after a page change: the router puts the focus on the new page then,
+      // and taking it back to the search button would hide that from a screen reader
+      const setOpen = (value: boolean, moveFocus: boolean): void => {
+        row.hidden = !value;
+        open.setAttribute('aria-expanded', String(value));
+        if (!moveFocus) return;
+        if (value) input.focus();
+        else open.focus();
+      };
+
+      open.addEventListener(
+        'click',
+        () => {
+          // `hidden` is boolean | 'until-found' in the DOM's types; this row only ever has true or
+          // false, and either way "not false" means shut, so the click opens it
+          setOpen(row.hidden !== false, true);
+        },
+        { signal },
+      );
+      close.addEventListener(
+        'click',
+        () => {
+          setOpen(false, true);
+        },
+        { signal },
+      );
+      this.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape' && !row.hidden) setOpen(false, true);
+        },
+        { signal },
+      );
+      // A search sent from the row swaps in the results; the header stays, so the row would stay
+      // open over them. Close it once the new page is in
+      document.addEventListener(
+        'astro:after-swap',
+        () => {
+          setOpen(false, false);
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  // The guard: a second copy of this module (a full load after an error) must not define the name
+  // twice, which throws
+  if (!customElements.get('bento-header')) customElements.define('bento-header', BentoHeader);
+</script>

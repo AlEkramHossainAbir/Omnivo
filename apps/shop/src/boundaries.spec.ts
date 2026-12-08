@@ -74,11 +74,14 @@ describe('shop imports', () => {
     // the routes, so it may import server/problem.ts. It runs only on the server.
     // Step 27d: the middleware runs the origin check (server/origin-check.ts), and the gateway's
     // return path is a route outside pages/api/ (it is SHOP_PAYMENT_RETURN_PATH, on /checkout)
+    // Step 29c.8: the middleware adds the browser's Cache-Control to a fast-navigation shop's
+    // browsing pages (server/browser-cache.ts)
     const pageMay = (path: string, name: string) =>
       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
       (path === './middleware.ts' && name.endsWith('/server/problem')) ||
       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
+      (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
     const offenders = Object.entries(files)
       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))
@@ -159,12 +162,29 @@ describe('shop imports', () => {
     expect(offenders).toEqual([]);
   });
 
+  // Step 29c.6: the checkout's body is drawn per design by a dispatcher (designs/CheckoutBody.astro),
+  // so that file names the islands and hydrates the one the shop's design uses. It may, because only
+  // the checkout pages draw it (the next rule), so React still reaches no other page
+  const checkoutDispatcher = './designs/CheckoutBody.astro';
+
   it('hydrates islands only on the checkout pages', () => {
     // client:load and the other client:* directives are what send an island's JavaScript to the
     // browser. A product card with one would load React on every page of the shop
     const offenders = Object.entries(files)
       .filter(([path]) => path.endsWith('.astro') && !path.startsWith('./pages/checkout'))
+      .filter(([path]) => path !== checkoutDispatcher)
       .filter(([, source]) => /\sclient:(load|idle|visible|media|only)\b/.test(source))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+
+  it('draws the checkout’s dispatcher only on the checkout pages', () => {
+    expect(files[checkoutDispatcher]).toBeDefined();
+    const offenders = Object.entries(files)
+      .filter(([path]) => !path.startsWith('./pages/checkout'))
+      .filter(([, source]) =>
+        importsOf(source).some((name) => name.endsWith('/CheckoutBody.astro')),
+      )
       .map(([path]) => path);
     expect(offenders).toEqual([]);
   });

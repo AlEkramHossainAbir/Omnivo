@@ -97,8 +97,8 @@ apps/shop/src/
       Layout.astro  Header.astro  Footer.astro  CartBar.astro  CartDrawer.astro
       Home.astro  BentoGrid.astro  CategoryRail.astro  ProductCard.astro
       ProductPage.astro  ListPage.astro  Sheet.astro  PromiseStrip.astro
-      checkout/BentoCheckoutForm.tsx
   islands/checkout/      Shared hooks and API calls; Classic markup
+    bento/BentoCheckoutForm.tsx   Bento's checkout markup (React stays in src/islands)
   pages/                 Shared routes (unchanged URLs)
 ```
 
@@ -12659,6 +12659,7 @@ whole file):
     features: [
       'variant_chips', 'alt_names', 'category_icons', 'extra_badges', 'tiles', 'spotlight',
       'collection_subtitles', 'online_channels', 'delivery_slots', 'language_switch', 'wishlist',
+      // 29c.8 adds 'fast_navigation' here
     ],
     settings: bentoSettingsSchema,
     limits: { tiles: 2 },
@@ -12668,10 +12669,10 @@ whole file):
 The look is specified in CLAUDE.md → "Bento design". The reference is Option C on the design canvas, and the
 version adapted to Omnivo's data is `https://claude.ai/artifact/2kwzxhmYAeLZcWnE6PXcpG`.
 
-**Parts built so far (2026-12-07):** 29c is built part by part in a copy of the repo on top of `0e66242`, and each
-part's code is shown below as it was checked (copied by a script, not typed again). The plan of the parts is in
-[step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) and this section's 9.1–9.5 notes; the parts not shown yet
-(29c.2–29c.8) are not built yet.
+**Parts built (2026-12-07 to 2026-12-08):** 29c was built part by part in a copy of the repo on top of `0e66242`,
+and each part's code is shown below as it was checked (copied by a script, not typed again). The plan of the parts is
+in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) and this section's 9.1–9.5 notes. All nine parts
+(29c.0–29c.8) are built.
 
 #### 29c.0: the Classic guard's pictures
 
@@ -12682,6 +12683,8 @@ part's code is shown below as it was checked (copied by a script, not typed agai
 Run the guard on your own machine before any 29c change, as in 16.4: `pnpm --filter @omnivo/shop test:guard`. If the
 pictures are missing (a new machine), take them first with `--update-snapshots` on the commit before 29c, never
 after a 29c change.
+
+<!-- PART 29c.1 -->
 
 #### 29c.1: stale answers in the shop's answer cache (every shop)
 
@@ -13123,6 +13126,15943 @@ pnpm --filter @omnivo/shop test:guard
 The e2e tests run on the mock source, which has no answer cache, so they only show that nothing else broke. The
 cache itself is tested by its unit tests.
 
+<!-- PART 29c.2 -->
+
+#### 29c.2: free-delivery amounts in the cart quote (contracts and API)
+
+Bento's cart bar (spec § 2.3) says "৳260 more for free delivery" under a bar that fills up as the cart grows. It is on
+every page, and every page except `/checkout` has no checkout settings loaded, so the bar can't know the shop's
+free-delivery amount. Working it out in the browser would also break the shop's rule that the browser never does
+money. So the quote, which the bar asks for anyway (for its "3 items · ৳1,240"), gets two more fields (decision D5):
+
+- `freeDeliveryFrom`: the shop's free-delivery amount, or `null` when the shop never delivers free.
+- `freeDeliveryLeft`: how much more the items need, `'0.0000'` once they reach it, or `null` with no amount.
+
+The bar's width is `(from − left) / from`. That is a share for a CSS width, not an amount anyone pays, so the browser
+may work it out. The words ("৳260 more") use `freeDeliveryLeft` as the server sent it.
+
+Nothing else changes: no migration, no new route, no ERP screen. Classic never reads the two fields, so its drawer and
+checkout are the same.
+
+##### The contract
+
+`packages/contracts/src/storefront.ts`:
+
+```diff
+@@ -458,6 +458,13 @@ export const shopCouponResultSchema = z.discriminatedUnion('status', [
+ //   checkout does not offer Confirm Order until a zone is picked
+ // - belowMinimum: the subtotal is under the shop's minimum order; Confirm Order is disabled and
+ //   says how much more is needed (the shop's settings have the minimum)
++// Step 29c adds what Bento's cart bar needs on every page, where the checkout settings are not
++// loaded ("৳260 more for free delivery" and its bar):
++// - freeDeliveryFrom: the shop's free-delivery amount, null when the shop never delivers free
++// - freeDeliveryLeft: how much more the items need for it, '0' once reached, null with no amount.
++//   Worked out from the subtotal like freeDelivery, so a coupon never moves it
++// Both default to null: a shop server newer than its API still reads the API's older answer (and
++// shows no bar), and Classic, which never reads them, sees no change.
+ export const shopCartQuoteSchema = z.object({
+   lines: z.array(shopCartQuoteLineSchema),
+   itemCount: z.number().int().min(0),
+@@ -468,6 +475,8 @@ export const shopCartQuoteSchema = z.object({
+   freeDelivery: z.boolean(),
+   total: shopMoneySchema,
+   belowMinimum: z.boolean(),
++  freeDeliveryFrom: shopMoneySchema.nullable().default(null),
++  freeDeliveryLeft: shopMoneySchema.nullable().default(null),
+ });
+ 
+ export type ShopProduct = z.infer<typeof shopProductSchema>;
+```
+
+- **`.nullable().default(null)`, the same as 29b's new fields.** The API and the shop are two images. During a deploy,
+  a shop server from the new commit can talk for a moment to an API from the old one. Its answer has no
+  `freeDeliveryLeft`. Without the default, `shopCartQuoteSchema.parse` would throw in the shop's API source, and every
+  cart drawer and checkout on that server would fail until the API was updated too. With it, the field is `null`, and
+  the bar just has no progress line.
+- **The output type is `string | null`, never `undefined`.** `.default()` fills the field in on parse, so code that
+  reads a parsed quote never has to check for a missing field. The other side of this is that an object literal typed
+  `ShopCartQuote` must now have both fields; that is why one test fixture below changes.
+- **`shopMoneySchema`, not `z.string()`.** The bar prints the amount through the shop's money formatter. A value like
+  `'৳260'` would print as nonsense, so the contract refuses it here, the same as every other amount in the quote.
+
+##### The rule, in the API and in the mock
+
+`apps/api/src/storefront/quote.ts`:
+
+```diff
+@@ -85,6 +85,18 @@ export function quoteCart(
+   const belowMinimum =
+     settings.minimumOrder !== null && compareMoney(subtotal, settings.minimumOrder) < 0;
+ 
++  // Step 29c: Bento's cart bar ("৳260 more for free delivery"). From the same subtotal as
++  // freeDelivery, so the two never disagree: left is '0.0000' exactly when freeDelivery is true.
++  // sumMoney writes the amount with four decimals, like every other amount in the answer
++  const freeDeliveryFrom =
++    settings.freeDeliveryFrom === null ? null : sumMoney([settings.freeDeliveryFrom]);
++  const freeDeliveryLeft =
++    freeDeliveryFrom === null
++      ? null
++      : freeDelivery
++        ? '0.0000'
++        : subtractMoney(freeDeliveryFrom, subtotal);
++
+   // A zone the shop no longer has is no zone: the checkout says "Pick a location"
+   const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
+   const deliveryCharge = zone ? (freeDelivery ? '0.0000' : sumMoney([zone.charge])) : null;
+@@ -99,5 +111,7 @@ export function quoteCart(
+     freeDelivery,
+     total: sumMoney([subtractMoney(subtotal, discount), deliveryCharge ?? '0']),
+     belowMinimum,
++    freeDeliveryFrom,
++    freeDeliveryLeft,
+   };
+ }
+```
+
+`apps/shop/src/data/mock/quote.ts` gets the same lines, so the mock shop (what the e2e tests and `pnpm dev` use)
+shows the bar the real shop shows:
+
+```diff
+@@ -88,6 +88,18 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
+   const belowMinimum =
+     settings.minimumOrder !== null && compareMoney(subtotal, settings.minimumOrder) < 0;
+ 
++  // Step 29c: the API's rule for Bento's cart bar (apps/api/src/storefront/quote.ts), so the mock
++  // shop shows the bar the real one shows. Never below zero: past the amount it is '0.0000'.
++  // sumMoney writes the mock's '1000' as '1000.0000', the way the API's database gives it
++  const freeDeliveryFrom =
++    settings.freeDeliveryFrom === null ? null : sumMoney([settings.freeDeliveryFrom]);
++  const freeDeliveryLeft =
++    freeDeliveryFrom === null
++      ? null
++      : freeDelivery
++        ? '0.0000'
++        : subtractMoney(freeDeliveryFrom, subtotal);
++
+   // A zone id the shop does not have (any more) is treated as no zone: the checkout then says
+   // "Pick a location", which is what the shopper must do. Confirm Order refuses it on its own
+   const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
+@@ -103,5 +115,7 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
+     freeDelivery,
+     total: sumMoney([subtractMoney(subtotal, discount), deliveryCharge ?? '0']),
+     belowMinimum,
++    freeDeliveryFrom,
++    freeDeliveryLeft,
+   };
+ }
+```
+
+- **From `subtotal`, the items before the coupon.** That is the rule `freeDelivery` already follows (step 26c's
+  decision 8: a coupon never takes free delivery away). If `freeDeliveryLeft` used the total after the coupon, a
+  ৳1,047 cart with ৳50 off would show "৳3 more for free delivery" while the checkout already says "Free". The test
+  "counts free delivery on the items before the coupon" fails if this is changed.
+- **`freeDelivery ? '0.0000' : …`, not just the subtraction.** Past the amount, `from − subtotal` is below zero
+  (`'-145.0000'`), and the bar would say "৳-145 more". Using `freeDelivery` for the check also means the two fields
+  can never disagree: `freeDeliveryLeft` is `'0.0000'` exactly when `freeDelivery` is true, including at the amount
+  itself (`>= 0` in `compareMoney`).
+- **`sumMoney([settings.freeDeliveryFrom])`.** It does no adding here. It writes the amount with four decimals.
+  The database gives `'1000.0000'`, but the mock's settings say `'1000'`. Every other amount in the quote has four
+  decimals, and a test that compares answers would otherwise differ between the mock and the API. `deliveryCharge`
+  above uses the same trick.
+- **The mock repeats the rule instead of importing it.** That is how the two quotes have always been (the mock was
+  written first, in 26c, so the shop could work before the API existed). The coupon rule is shared
+  (`judgeShopCoupon`) because it is long; these are three lines, and the tests in both places pin the same answers.
+
+##### The tests
+
+`packages/contracts/src/storefront.spec.ts`:
+
+```diff
+@@ -179,7 +179,8 @@ describe('cart quote request', () => {
+   });
+ });
+ 
+-// Step 26c: a quote with nothing in it, for the tests that change one field
++// Step 26c: a quote with nothing in it, for the tests that change one field. It has no
++// freeDeliveryFrom or freeDeliveryLeft (step 29c), so it is also an answer from an API before 29c
+ const EMPTY_QUOTE = {
+   lines: [],
+   itemCount: 0,
+@@ -228,10 +229,27 @@ describe('cart quote', () => {
+       freeDelivery: false,
+       total: '458.0000',
+       belowMinimum: false,
++      freeDeliveryFrom: '1000.0000',
++      freeDeliveryLeft: '542.0000',
+     };
+     expect(shopCartQuoteSchema.parse(quote)).toEqual(quote);
+   });
+ 
++  // Step 29c: a shop server can be newer than its API for a moment during a deploy. An answer
++  // without the free-delivery amounts must still parse (the cart bar then shows no bar), or one
++  // older answer would break every cart on that server
++  it('reads an answer without the free-delivery amounts as no free delivery', () => {
++    expect(shopCartQuoteSchema.parse(EMPTY_QUOTE)).toMatchObject({
++      freeDeliveryFrom: null,
++      freeDeliveryLeft: null,
++    });
++  });
++
++  it('refuses a free-delivery amount written for people', () => {
++    const result = shopCartQuoteSchema.safeParse({ ...EMPTY_QUOTE, freeDeliveryLeft: '৳260' });
++    expect(result.success).toBe(false);
++  });
++
+   it('never has a price on a line that is out of stock', () => {
+     const parsed = shopCartQuoteLineSchema.parse({
+       status: 'out_of_stock',
+```
+
+- "reads the three kinds of line" now sends both fields. It compares the parsed answer with `toEqual`, and the parse
+  adds `null` for a missing field, so the old object would no longer equal its own parse.
+- `EMPTY_QUOTE` keeps no free-delivery fields on purpose: it stands for an answer from an API before 29c. "reads an
+  answer without the free-delivery amounts as no free delivery" is the test for the deploy case above, and it fails
+  if `.default(null)` is removed.
+
+`apps/api/src/storefront/quote.spec.ts`:
+
+```diff
+@@ -133,6 +133,45 @@ describe('quoteCart (public API)', () => {
+     ).toMatchObject({ deliveryCharge: '0.0000', freeDelivery: true, total: '1145.0000' });
+   });
+ 
++  // Step 29c: Bento's cart bar. 3 × ৳120 = ৳360, so ৳640 more; 5 × ৳229 = ৳1,145 is past it
++  it('says how much more the items need for free delivery, and never below zero', () => {
++    expect(quote({ lines: [{ listingId: STEVIA, quantity: 3 }] })).toMatchObject({
++      freeDeliveryFrom: '1000.0000',
++      freeDeliveryLeft: '640.0000',
++      freeDelivery: false,
++    });
++    expect(quote({ lines: [{ listingId: NEEM, quantity: 5 }] })).toMatchObject({
++      freeDeliveryLeft: '0.0000',
++      freeDelivery: true,
++    });
++    // An empty cart needs the whole amount
++    expect(quote({ lines: [] }).freeDeliveryLeft).toBe('1000.0000');
++  });
++
++  it('counts free delivery on the items before the coupon', () => {
++    // 3 × ৳229 + 3 × ৳120 = ৳1,047; FLAT50 takes it to ৳997, but the bar looks at ৳1,047
++    const answer = quote(
++      {
++        lines: [
++          { listingId: NEEM, quantity: 3 },
++          { listingId: STEVIA, quantity: 3 },
++        ],
++        couponCode: 'FLAT50',
++      },
++      SETTINGS,
++      { coupon: FLAT50, today: TODAY },
++    );
++    expect(answer).toMatchObject({ discount: '50.0000', freeDeliveryLeft: '0.0000' });
++  });
++
++  it('has no free-delivery amounts when the shop never delivers free', () => {
++    const answer = quote(
++      { lines: [{ listingId: STEVIA, quantity: 3 }] },
++      { ...SETTINGS, freeDeliveryFrom: null },
++    );
++    expect(answer).toMatchObject({ freeDeliveryFrom: null, freeDeliveryLeft: null });
++  });
++
+   it('treats a zone the shop does not have as no zone', () => {
+     expect(
+       quote({ lines: [{ listingId: NEEM, quantity: 2 }], zoneId: 'chattogram' }),
+```
+
+Three tests: below, past and at zero items; a coupon that takes the cart under the amount; and a shop with no
+free-delivery amount, which must answer `null` (the bar then shows no progress line at all, not "৳0 more").
+
+`apps/api/src/storefront/public-storefront.int.spec.ts`:
+
+```diff
+@@ -690,6 +690,12 @@ describe('the checkout', () => {
+       total: '538.0000',
+       coupon: { status: 'refused', code: 'WELCOME10' },
+     });
++    // Step 29c: Bento's cart bar, ৳1,000 − ৳458. Read from the raw answer: the parse above would
++    // fill in null for a field the API left out, and this test would still pass
++    expect(res.json()).toMatchObject({
++      freeDeliveryFrom: '1000.0000',
++      freeDeliveryLeft: '542.0000',
++    });
+   });
+ 
+   it('answers the checkout settings and the text pages', async () => {
+```
+
+This one asks the real route. It reads `res.json()`, not the parsed quote. The test above it parses the answer with
+`shopCartQuoteSchema`, and that parse would fill in `null` if the API forgot the fields. Then a check on the parsed
+quote could only fail on the numbers, never on a field the API did not send.
+
+`apps/shop/src/data/mock/quote.spec.ts`:
+
+```diff
+@@ -78,6 +78,9 @@ describe('quoteCart', () => {
+       total: '0.0000',
+       // Under the shop's ৳300: the checkout says how much more is needed
+       belowMinimum: true,
++      // Step 29c: the whole ৳1,000 is still needed for free delivery
++      freeDeliveryFrom: '1000.0000',
++      freeDeliveryLeft: '1000.0000',
+     });
+   });
+ 
+@@ -145,6 +148,24 @@ describe('quoteCart: delivery', () => {
+     });
+   });
+ 
++  // Step 29c: Bento's cart bar, the same rule as the API's quote
++  it('says how much more the items need for free delivery, and never below zero', () => {
++    expect(quote({ lines })).toMatchObject({
++      freeDeliveryFrom: '1000.0000',
++      freeDeliveryLeft: '313.0000',
++    });
++    const past = quote({ lines: [{ listingId: STEVIA, quantity: 2 }] }, steviaAt('600'));
++    expect(past).toMatchObject({ freeDeliveryLeft: '0.0000', freeDelivery: true });
++  });
++
++  it('has no free-delivery amounts when the shop never delivers free', () => {
++    const answer = quote(
++      { lines },
++      { ...context, settings: { ...context.settings, freeDeliveryFrom: null } },
++    );
++    expect(answer).toMatchObject({ freeDeliveryFrom: null, freeDeliveryLeft: null });
++  });
++
+   it('says when the items are under the shop’s minimum order', () => {
+     expect(quote({ lines: [{ listingId: STEVIA, quantity: 2 }] }).belowMinimum).toBe(true);
+     // ৳300 exactly is enough
+```
+
+The empty cart's `toEqual` gets the two fields (the whole ৳1,000 is still needed), and two tests pin the mock to the
+API's answers.
+
+`apps/shop/src/islands/checkout/checkout.spec.ts` builds a quote by hand for the checkout's own tests, so it gets the
+two fields as `null`:
+
+```diff
+@@ -49,6 +49,8 @@ function quote(lines: ShopCartQuoteLine[], total = '500.0000'): ShopCartQuote {
+     freeDelivery: false,
+     total,
+     belowMinimum: false,
++    freeDeliveryFrom: null,
++    freeDeliveryLeft: null,
+   };
+ }
+ 
+```
+
+##### The API description
+
+`packages/contracts/openapi.json` is made from the contracts, and CI checks that it is up to date
+(`pnpm test:openapi`). Make it again:
+
+```sh
+pnpm --filter @omnivo/contracts build
+pnpm gen:openapi
+```
+
+The only change is the two fields in the quote's answer, listed as required. That is right for an answer: the API
+always sends them. The default only helps a reader of an older answer.
+
+##### 29c.2 checks
+
+```sh
+pnpm --filter @omnivo/contracts build
+pnpm --filter @omnivo/contracts typecheck
+pnpm --filter @omnivo/api typecheck
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint packages/contracts/src/storefront.ts packages/contracts/src/storefront.spec.ts apps/api/src/storefront apps/shop/src/data/mock apps/shop/src/islands/checkout
+pnpm --filter @omnivo/contracts test
+pnpm --filter @omnivo/shop test
+cd apps/api && npx vitest run src/storefront/quote.spec.ts src/storefront/public-storefront.int.spec.ts --maxWorkers=1
+pnpm test:openapi
+pnpm format
+```
+
+The integration test needs Docker (it starts its own Postgres). Build the contracts first: the API and the shop read
+them from `dist/`, so without the build they would not see the new fields and the type check would fail.
+
+<!-- PART 29c.3 -->
+
+#### 29c.3: Bento's frame (the router, the header, the footer, prefetch)
+
+> Built and checked on 2026-12-07 on top of 29c.2. Checked: the shop's type check (`astro check`, the e2e and script
+> projects); ESLint and Prettier; the shop's unit tests (309, 13 of them new); the shop's e2e tests (60 passed, 2
+> skipped; 7 of them new, in the `bento` project); the Classic guard (18 of 18). Broken on purpose, one at a time, and
+> each caught by a test: the layout without `<ClientRouter>` (3 tests fail), the header not persisted, the prefetch
+> script not started, and the phone's search row left open after a search.
+
+This part gives a Bento shop its own frame: the `<html>`, the header, the footer and fast navigation's layers A and B
+(spec § 1.4 and § 1.5). The pages' bodies are still Classic's inside it: 29c.4 to 29c.7 replace them one by one. So
+after this part a Bento mock shop already swaps pages without a load, with Bento's fonts and colors around Classic's
+cards.
+
+What a Classic shop gets from this part: nothing it can see. Its pages have no router and no prefetch script, and
+the Classic guard's pictures still match. Two small things do reach its pages, both expected by the spec (§ 1.9):
+Astro's prefetch module (about 1.2 KB gzip, which listens and never fetches there), and Bento's
+scoped CSS with its `@font-face` lines (the page's CSS grows from 11.3 to 12.5 KB gzip; no font file is downloaded,
+because no Classic text uses those fonts).
+
+Two things the spec lists for the frame wait for later parts:
+
+- **The category rail** (§ 2.2) changes with the page (its selected chip), so it is drawn by each page's body, from
+  29c.4.
+- **The cart bar and the cart drawer** (§ 2.3, § 3.3) come in 29c.6. Until then a Bento page has no way to the cart
+  except the checkout's address. That is fine in the copy of the repo; no shop runs on Bento before 29e.
+
+And one the spec puts in the footer: "We take" (the ways to pay) comes in 29d. The frame has no checkout settings,
+so it can't know whether the shop takes online payment, and 29d adds the bKash, Nagad and card marks to that column
+anyway.
+
+##### Fonts
+
+`apps/shop/package.json`:
+
+```diff
+@@ -19,6 +19,9 @@
+     "@astrojs/react": "^7.1.4",
+     "@fontsource-variable/geist": "^5.3.0",
+     "@fontsource-variable/geist-mono": "^5.3.0",
++    "@fontsource-variable/outfit": "^5.3.0",
++    "@fontsource/caveat": "^5.3.0",
++    "@fontsource/hind-siliguri": "^5.3.0",
+     "@fontsource/noto-sans-bengali": "^5.3.0",
+     "@hookform/resolvers": "^5.9.1",
+     "@hugeicons/core-free-icons": "^4.3.5",
+```
+
+Install them with `pnpm --filter @omnivo/shop add @fontsource-variable/outfit@^5.3.0 @fontsource/hind-siliguri@^5.3.0
+@fontsource/caveat@^5.3.0`. Use `^5.3.0`, not the newest: on 2026-12-07 the newest Outfit and Caveat (5.3.1) were
+younger than the workspace's minimum release age, and pnpm then writes an exception into `pnpm-workspace.yaml`. On the
+5.3.0 line nothing but `package.json` and the lockfile changes. Hind Siliguri is the same font the API already draws
+Bangla PDFs with.
+
+##### Tokens
+
+`apps/shop/src/styles/shop.css`, the shared stylesheet:
+
+```diff
+@@ -57,6 +57,19 @@
+   --font-sans: 'Geist Variable', 'Noto Sans Bengali', 'Segoe UI', system-ui, sans-serif;
+   /* The same stack as the app's (packages/ui/src/styles.css) */
+   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
++  /* Step 29c: names only Bento's parts use (CLAUDE.md → Bento design). Their values are set in
++     src/designs/bento/bento.css, inside Bento's scope, so on a Classic page these utilities
++     (text-ink, bg-soft, bg-tint) point at nothing, and no Classic part uses them */
++  --color-ink: var(--ink);
++  --color-soft: var(--soft);
++  --color-sale: var(--sale);
++  /* The tint of the category or the listing an element shows: a parent sets data-tint="honey" and
++     bento.css turns that into these two values, so one bg-tint utility serves all nine tints */
++  --color-tint: var(--tint);
++  --color-tint-icon: var(--tint-icon);
++  /* Bangla second names (Hind Siliguri) and a collection's handwritten subtitle (Caveat) */
++  --font-bangla: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
++  --font-hand: 'Caveat', cursive;
+ }
+ 
+ /* The type scale. Fixed values, so outside `inline`. text-sf-display, text-sf-body and so on */
+@@ -79,6 +92,8 @@
+   --text-sf-tag--line-height: 11px;
+   /* The page's content is 1280px wide at most (CLAUDE.md → Container) */
+   --container-shop: 1280px;
++  /* Step 29c: Bento's content is 1320px wide (CLAUDE.md → Bento design → Shape) */
++  --container-bento: 1320px;
+ 
+   /* Elevation (2026-12-04, storefront polish). Tinted with the default brand's dark teal, never
+      pure black, so the shadows sit in the page's own color. card: every card at rest, barely
+@@ -127,6 +142,18 @@
+   background-image: linear-gradient(to bottom, rgb(0 0 0 / 0), rgb(0 0 0 / 0.8));
+ }
+ 
++/* Step 29c: Bento's page width, the same idea as shop-container: 1320px of content, 16px gutters
++   on a phone and 32px from md */
++@utility bento-container {
++  margin-inline: auto;
++  width: 100%;
++  max-width: calc(var(--container-bento) + 64px);
++  padding-inline: 16px;
++  @variant md {
++    padding-inline: 32px;
++  }
++}
++
+ /* The page's width: 1280px of content, 16px gutters on a phone and 32px from md, so a 1440px
+    screen has the design's 80px on each side and nothing ever scrolls sideways */
+ @utility shop-container {
+```
+
+- **Only names, no values.** `--color-ink: var(--ink)` makes Tailwind write `text-ink`, `bg-ink` and the rest. The
+  value of `--ink` is set only inside Bento's scope (next file). On a Classic page the variable is empty, which is
+  harmless because no Classic part uses these classes.
+- **`--color-tint` and `--color-tint-icon`, two names for nine tints.** A card or a rail chip says which tint it is
+  with `data-tint="honey"`, and `bento.css` turns that into the two values. One `bg-tint` class then serves every
+  tint. The other way, nine pairs of classes picked in each component, would put the color choice in every file that
+  draws a category.
+- **`bento-container` next to `shop-container`.** The same rule (content width, 16px and 32px gutters), with Bento's
+  1320px. It must be a Tailwind `@utility` in this file, because only a file that Tailwind reads with its theme can
+  use `@variant md`.
+
+`apps/shop/src/designs/bento/bento.css` (new):
+
+```css
+/* Step 29c: Bento's tokens (CLAUDE.md → Bento design; docs/step-29c-bento-pages.en.md § 2).
+
+   This file is imported by Bento's Layout.astro, but Astro puts the CSS of every imported component
+   on every page, and src/layouts/ShopLayout.astro imports both designs' layouts. So this file also
+   loads on a Classic page. That is why every rule here sits inside :root[data-design='bento']: on
+   a Classic page (data-design="classic") none of them applies. Never add a rule outside the scope.
+
+   The rules are not in a cascade layer on purpose: they must beat Tailwind's theme and base layers
+   (shop.css's :root values and its body rule). They set only variables and the body's own color
+   and font, so they never fight a utility on an element. */
+
+/* Self-hosted like Classic's fonts. A @font-face downloads nothing until a page draws text in that
+   font, so a Classic page carries these few lines and never fetches a file */
+@import '@fontsource-variable/outfit';
+/* Bangla in Bento: the second names and every Bangla word. Outfit has no Bangla letters (and no ৳
+   sign), so the browser takes them from the next font in the stack */
+@import '@fontsource/hind-siliguri/500.css';
+@import '@fontsource/hind-siliguri/600.css';
+/* Only a collection's subtitle, at 24px or more */
+@import '@fontsource/caveat/700.css';
+
+:root[data-design='bento'] {
+  /* Classic's names, Bento's values: the shop's utilities (bg-canvas, border-rule, text-muted) read
+     these variables, so a shared part (the order timeline, the empty state) takes Bento's colors
+     without a change to its file */
+  --canvas: #fbfcfa;
+  --card: #ffffff;
+  --rule: #e6eee8;
+  --field: #e1eae3;
+  --body: #3e5246;
+  /* Option C's #6b7c71 is 4.4:1 on white; this one is 5.8:1 on card and 5.3:1 on soft */
+  --muted: #566a5e;
+  /* Bento's own names (shop.css maps them to text-ink, bg-soft, text-sale) */
+  --ink: #0f2419;
+  --soft: #f1f6f2;
+  /* The discount pill: 5.6:1 with white text */
+  --sale: #b4430c;
+  /* No --brand or --accent here: they always come from the tenant, on <html style>, which beats
+     any stylesheet. A shop that never set its colors sends the database's defaults (Classic's
+     #005859 and #b8ef69), so Bento's own pair (#0b3b24, #2bb24c) reaches a shop only when it is
+     saved as its colors (step 29e's Design card) */
+
+  /* Outfit for everything, Hind Siliguri for the Bangla letters. The body rule in shop.css reads
+     --font-sans, so changing the variable here is enough */
+  --font-sans:
+    'Outfit Variable', 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', system-ui, sans-serif;
+
+  /* The nine tints (spec § 2, open point D9). Each pair is a background and the icon drawn on it;
+     every icon is 4.7:1 or more on its background, and ink text 13:1 or more, so a badge can sit on
+     a tint too. Picked by name with data-tint (below), never written into a component */
+  --tint-green: #e3f4e6;
+  --tint-green-icon: #1e7a3a;
+  --tint-honey: #fbf0d2;
+  --tint-honey-icon: #8a5a00;
+  --tint-amber: #fde9d3;
+  --tint-amber-icon: #9a4a08;
+  --tint-clay: #f6e3dc;
+  --tint-clay-icon: #9a3f25;
+  --tint-olive: #ecefd9;
+  --tint-olive-icon: #5b6416;
+  --tint-date: #f0e4da;
+  --tint-date-icon: #6b3f22;
+  --tint-spice: #fbe4de;
+  --tint-spice-icon: #a3301b;
+  --tint-mint: #dff4ee;
+  --tint-mint-icon: #11735a;
+  --tint-walnut: #ede6df;
+  --tint-walnut-icon: #5a4232;
+  /* An element with no data-tint above it (a card whose product has no category) */
+  --tint: var(--soft);
+  --tint-icon: var(--brand);
+}
+
+/* Bento's text is ink, not Classic's brand. The background reads --canvas, which is Bento's above */
+:root[data-design='bento'] body {
+  color: var(--ink);
+}
+
+/* data-tint="honey" on a card or a rail chip: its bg-tint and text-tint-icon take the honey pair.
+   One rule per tint, because CSS cannot build a variable's name from an attribute */
+:root[data-design='bento'] [data-tint='green'] {
+  --tint: var(--tint-green);
+  --tint-icon: var(--tint-green-icon);
+}
+:root[data-design='bento'] [data-tint='honey'] {
+  --tint: var(--tint-honey);
+  --tint-icon: var(--tint-honey-icon);
+}
+:root[data-design='bento'] [data-tint='amber'] {
+  --tint: var(--tint-amber);
+  --tint-icon: var(--tint-amber-icon);
+}
+:root[data-design='bento'] [data-tint='clay'] {
+  --tint: var(--tint-clay);
+  --tint-icon: var(--tint-clay-icon);
+}
+:root[data-design='bento'] [data-tint='olive'] {
+  --tint: var(--tint-olive);
+  --tint-icon: var(--tint-olive-icon);
+}
+:root[data-design='bento'] [data-tint='date'] {
+  --tint: var(--tint-date);
+  --tint-icon: var(--tint-date-icon);
+}
+:root[data-design='bento'] [data-tint='spice'] {
+  --tint: var(--tint-spice);
+  --tint-icon: var(--tint-spice-icon);
+}
+:root[data-design='bento'] [data-tint='mint'] {
+  --tint: var(--tint-mint);
+  --tint-icon: var(--tint-mint-icon);
+}
+:root[data-design='bento'] [data-tint='walnut'] {
+  --tint: var(--tint-walnut);
+  --tint-icon: var(--tint-walnut-icon);
+}
+
+/* Fast navigation (spec § 1.2): a page change swaps at once. The browser's own cross-fade of the
+   whole page lasts 250ms, so it is turned off; a part with its own transition:name (the product
+   photo, D7) still moves. Astro's own CSS already turns every view transition off under
+   prefers-reduced-motion (astro/components/viewtransitions.css), so that needs no rule here */
+:root[data-design='bento']::view-transition-old(root),
+:root[data-design='bento']::view-transition-new(root) {
+  animation: none;
+}
+```
+
+- **Why everything is inside `:root[data-design='bento']`.** Astro puts the CSS of every component a page imports
+  into that page. `ShopLayout.astro` imports both designs' layouts, so this file is on Classic's pages too. The scope
+  makes it do nothing there. A rule outside the scope would change nirvorshop.
+- **Why the file has no `@layer`.** Tailwind's own rules are in layers (`theme`, `base`, `utilities`), and a rule in
+  no layer beats every layered rule. That is what makes `--canvas` here win over `shop.css`'s `:root` value, and
+  `color: var(--ink)` win over the base layer's `body { color: brand }`. It is also why the file sets only variables
+  and the body's color: a rule here on an element would beat the utilities on it, and a component could no longer
+  change it with a class.
+- **Classic's names, Bento's values** (`--canvas`, `--card`, `--rule`, `--muted`, `--body`, `--field`). A shared part
+  that Bento draws as it is (the order timeline, the tracking view) reads `bg-canvas` and `text-muted`, so it takes
+  Bento's colors without a change to its file.
+- **No `--brand` or `--accent`.** They always come from the tenant, written on `<html style>`, and an inline style
+  beats any stylesheet. So a default here would never show. A Bento shop whose colors were never saved sends the
+  database's defaults, which are Classic's (`#005859`, `#b8ef69`); Bento's own pair (`#0b3b24`, `#2bb24c`) reaches a
+  shop only when it is saved as its colors. That is a point for 29e's Design card.
+- **`--font-sans`, not a `font-family` rule.** The base layer's body rule reads `var(--font-sans)`. Changing the
+  variable changes the body's font, and every utility that reads it, with one line.
+- **The tint pairs** are the spec's table (§ 2, open point D9). Option C's own pairs could not be read from this
+  account, so the spec's were checked instead: every icon is at least 4.7:1 on its background, and `ink` text at
+  least 13:1. A tint with nothing above it falls back to `soft` and the brand color.
+- **The root's cross-fade is turned off.** With view transitions, the browser cross-fades the whole page for 250ms
+  on every swap. The spec wants the next page painted within 100ms (§ 1.2), so the root swaps at once. A part with
+  its own `transition:name` (the product photo, 29c.5) still moves. Astro's own stylesheet already turns every view
+  transition off under `prefers-reduced-motion`, so this file needs no rule for that.
+- **`@fontsource` imports here, not in `shop.css`.** A `@font-face` downloads nothing until some text uses its
+  family, so a Classic page carries these lines and never fetches a file. Caveat is only for a collection's subtitle
+  (29c.4); Hind Siliguri draws every Bangla letter, because Outfit has none, nor the `৳` sign.
+
+##### The words
+
+`packages/i18n/src/locales/shop/en.ts` and `bn.ts`:
+
+```diff
+@@ -378,6 +378,17 @@ export const shopEn = {
+     title: 'No shop has this address',
+     text: 'Check the address for a typo. A shop that is still being set up opens here once it is launched.',
+   },
++  // Step 29c: words only Bento's frame uses (docs/step-29c-bento-pages.en.md § 2). The header and
++  // footer reuse header.* and footer.* where the words are the same
++  bento: {
++    searchPlaceholder: 'Search for honey, ghee, dates…',
++    shop: 'Shop',
++    help: 'Help',
++    track: 'Track your order',
++    hotline: 'Hotline',
++    copyright: '© {{year}} {{shop}}',
++    madeWith: 'Made with Omnivo',
++  },
+   footer: {
+     pages: 'Shop pages',
+     social: '{{shop}} on social media',
+```
+
+```diff
+@@ -315,6 +315,15 @@ export const shopBn: ShopMessages = {
+     title: 'এই ঠিকানায় কোনো দোকান নেই',
+     text: 'ঠিকানায় কোনো ভুল আছে কি না দেখুন। যে দোকান এখনো তৈরি হচ্ছে, সেটা চালু হলে এখানেই খুলবে।',
+   },
++  bento: {
++    searchPlaceholder: 'মধু, ঘি, খেজুর খুঁজুন…',
++    shop: 'শপ',
++    help: 'সাহায্য',
++    track: 'অর্ডার ট্র্যাক করুন',
++    hotline: 'হটলাইন',
++    copyright: '© {{year}} {{shop}}',
++    madeWith: 'Omnivo দিয়ে তৈরি',
++  },
+   footer: {
+     pages: 'দোকানের পেজ',
+     social: 'সোশ্যাল মিডিয়ায় {{shop}}',
+```
+
+Only the words Classic does not have. The header's "Search the shop", "Open search" and "Close search" and the four
+page names are the same in both designs, so Bento's parts read `shop.header.*` and `shop.footer.*`. Build the
+package after this (`pnpm --filter @omnivo/i18n build`): the shop reads it from `dist/`, and `astro check` fails on
+`t('shop.bento.…')` until it is built.
+
+##### The layout
+
+`apps/shop/src/designs/bento/Layout.astro` (new):
+
+```
+---
+import '../../styles/shop.css';
+import './bento.css';
+
+import { ClientRouter } from 'astro:transitions';
+
+import type { LayoutProps } from '../types';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+
+// Step 29c: Bento's frame of every page (docs/step-29c-bento-pages.en.md § 1.4 and § 2). Picked by
+// src/layouts/ShopLayout.astro for a shop whose design is Bento; a page whose body Bento does not
+// draw yet gets Classic's body inside this frame.
+// Fast navigation, layer A: Astro's ClientRouter swaps the page on a click instead of loading a new
+// one. Only this layout has it, so a Classic shop keeps its normal page loads (spec § 1.9).
+type Props = LayoutProps;
+
+const { shop, locale, title, description = '', canonical, search = null, categories } = Astro.props;
+const { t } = locale;
+
+// The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
+// contract checks that), so nothing else can be written into this style attribute
+const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+---
+
+<!doctype html>
+<html lang={locale.language} style={theme} data-design="bento">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={shop.theme.brand} />
+    <title>{title}</title>
+    {description !== '' && <meta name="description" content={description} />}
+    {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    {/* fallback="swap": a browser without view transitions (an older Safari) still swaps the
+        page without a load, with no animation. The default ("animate") would fake one there */}
+    <ClientRouter fallback="swap" />
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="sr-only rounded-lg bg-card px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+    >
+      {t('shop.skipToContent')}
+    </a>
+    <Header shop={shop} locale={locale} search={search} />
+    <main id="main" class="bento-container">
+      <slot />
+    </main>
+    <Footer shop={shop} locale={locale} categories={categories} />
+
+    {/* Spec § 1.2: no spinner for a page change. The page on screen stays until the next one is
+        in; only when that takes over 400ms does this 2px accent line grow at the very top.
+        Persisted, so the script below keeps the same element across swaps */}
+    <div
+      data-nav-progress
+      transition:persist="bento-nav-progress"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-accent opacity-0 transition-[scale,opacity] duration-[2s] ease-shop data-[active]:scale-x-85 data-[active]:opacity-100"
+    ></div>
+
+    <script>
+      import { addToCart } from '../../lib/cart';
+      import { startIntentPrefetch } from './prefetch-intent';
+
+      // A module script runs once per visit (the router never loads it again), so everything here
+      // is a listener on `document` that serves every page (spec § 1.4)
+
+      startIntentPrefetch();
+
+      // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
+      // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a
+      // change that fails falls back to a full load, which ends it too
+      const SLOW_MS = 400;
+      let slowTimer = 0;
+      const progress = (): HTMLElement | null => document.querySelector('[data-nav-progress]');
+      document.addEventListener('astro:before-preparation', () => {
+        window.clearTimeout(slowTimer);
+        slowTimer = window.setTimeout(() => {
+          progress()?.setAttribute('data-active', '');
+        }, SLOW_MS);
+      });
+      document.addEventListener('astro:after-swap', () => {
+        window.clearTimeout(slowTimer);
+        progress()?.removeAttribute('data-active');
+      });
+
+      // One listener for every "Add to cart" on any page, as in Classic's frame: a home page has 20
+      // cards, and an island per card would load React for one click
+      const ADDED_FOR = 1400;
+      const timers = new WeakMap<HTMLButtonElement, number>();
+      document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest<HTMLButtonElement>('[data-add-to-cart]');
+        const listingId = button?.dataset.addToCart;
+        if (!button || !listingId) return;
+        addToCart(listingId);
+        button.setAttribute('data-added', '');
+        window.clearTimeout(timers.get(button));
+        timers.set(
+          button,
+          window.setTimeout(() => {
+            button.removeAttribute('data-added');
+          }, ADDED_FOR),
+        );
+      });
+    </script>
+  </body>
+</html>
+```
+
+- **`<ClientRouter fallback="swap" />`** is layer A. With it, Astro catches a click on a link to the same shop,
+  fetches the next page, and swaps its `<body>` into the current one instead of letting the browser load a new page.
+  `fallback="swap"`: a browser with no view transitions (an older Safari) still swaps, with no animation. The default
+  (`animate`) fakes an animation there.
+- **Only this layout has the router.** The `<script>` of a component reaches a page only when the component is drawn
+  on it, so a Classic page gets no router code. Its CSS is a different story (see `bento.css` above).
+- **The progress line.** `astro:before-preparation` fires when a swap starts, `astro:after-swap` when the new page is
+  in. A timer between them shows the line only when a swap takes over 400ms, so a fast swap (the usual case, with
+  prefetch) never flashes it. The line is persisted (`transition:persist`), so the script finds the same element
+  after a swap. It grows with a 2-second `scale` transition to 85%: under reduced motion the base layer removes the
+  transition, and the line just appears.
+- **The script runs once per visit.** With the router, the browser never loads this module again. That is why it
+  only adds listeners on `document` (spec § 1.4): one click listener for every Add button on any page, the progress
+  line's two listeners, and `startIntentPrefetch()`. A listener on an element would be lost when its page is swapped
+  out.
+- **The Add listener is Classic's.** Classic's bodies, still drawn inside this frame, have `data-add-to-cart`
+  buttons. Without this listener they would do nothing in a Bento shop until 29c.4.
+
+`apps/shop/src/layouts/ShopLayout.astro`, the dispatcher:
+
+```diff
+@@ -2,6 +2,7 @@
+ import type { ShopDesignId } from '@omnivo/contracts';
+ 
+ import ClassicLayout from '../components/layout/ClassicLayout.astro';
++import BentoLayout from '../designs/bento/Layout.astro';
+ import type { LayoutProps } from '../designs/types';
+ 
+ // Step 29a: the frame of every shop page, in the shop's design (docs/step-29-storefront-designs.en.md).
+@@ -16,11 +17,10 @@ function layoutFor(id: ShopDesignId) {
+   switch (id) {
+     case 'classic':
+       return ClassicLayout;
+-    // Step 29b (way A): Bento is in the registry before its own frame exists, so the ERP and
+-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
+-    // own, not one more label on Classic's: 29c then changes only this line
++    // Step 29c: Bento's own frame (the router, its header and footer). Its pages' bodies come
++    // part by part in 29c; until each comes, the body dispatchers draw Classic's inside this frame
+     case 'bento':
+-      return ClassicLayout;
++      return BentoLayout;
+     default: {
+       const missing: never = id;
+       return missing;
+```
+
+The `case 'bento':` 29b added for this moment now returns Bento's layout. Nothing else in the dispatcher changes.
+
+##### The header
+
+`apps/shop/src/designs/bento/Header.astro` (new):
+
+```
+---
+import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_SEARCH_MAX_LENGTH, type PublicShop } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import Logo from './Logo.astro';
+
+// Step 29c: Bento's header (docs/step-29c-bento-pages.en.md § 2.1). One element for both sizes,
+// persisted (transition:persist on the element itself, so what stays is exactly this element and
+// its custom element's state), so it is the same element on every page: the search box keeps its words and
+// nothing in it redraws on a click.
+// Desktop: 76px, the logo, the search pill in the middle (at most 520px), the right side empty
+// until 29d (delivery area, language, saved items). Phone: 60px, the logo and a round search button
+// that opens a search row under the header.
+// No cart button (D10: the cart bar is the way to the cart) and no account button (Pending work).
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  // The search on screen (/search?q=honey), so the shopper can change a word instead of typing it
+  // all again. Only the first page's value is drawn: the header is persisted, so after a swap the
+  // box shows what the shopper typed, which is the same thing
+  search: string | null;
+}
+
+const { shop, locale, search } = Astro.props;
+const { t } = locale;
+---
+
+<bento-header
+  transition:persist="bento-header"
+  class="sticky top-0 z-30 block border-b border-rule bg-card"
+>
+  {/* Three columns from md, the outer two equal, so the pill sits in the middle of the bar
+      whatever the logo's width. On a phone: the logo and the search button */}
+  <div class="bento-container grid h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:h-[76px] md:grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] md:gap-x-8">
+    <a href="/" aria-label={t('shop.header.home', { shop: shop.name })} class="min-w-0">
+      <Logo shop={shop} place="header" />
+    </a>
+
+    <form action="/search" method="get" role="search" class="hidden md:block">
+      <label for="bento-search" class="sr-only">
+        {t('shop.header.searchLabel')}
+      </label>
+      {/* The box is a div, not a label around the button and the input: a label names its first
+          control, which would be the button */}
+      <div class="flex h-12 items-center rounded-full border border-field bg-soft transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]">
+        <button
+          type="submit"
+          aria-label={t('shop.header.search')}
+          class="grid h-full w-12 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:text-ink"
+        >
+          <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <input
+          id="bento-search"
+          type="search"
+          name="q"
+          required
+          maxlength={SHOP_SEARCH_MAX_LENGTH}
+          value={search}
+          placeholder={t('shop.bento.searchPlaceholder')}
+          class="h-full min-w-0 flex-1 bg-transparent pr-5 text-[15px] text-ink outline-none placeholder:text-muted"
+        />
+      </div>
+    </form>
+
+    <div class="flex items-center justify-end gap-2">
+      {/* 29d puts the delivery area, the language and the saved items here, from md */}
+      <button
+        type="button"
+        data-search-open
+        aria-expanded="false"
+        aria-controls="bento-search-row"
+        aria-label={t('shop.header.openSearch')}
+        class="grid size-11 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field md:hidden"
+      >
+        <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  {/* The phone's search row, under the bar. md:hidden too: a row left open on a phone turned
+      sideways past 768px would show a second search box under the pill */}
+  <div id="bento-search-row" data-search-row hidden class="border-t border-rule md:hidden">
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      class="bento-container flex items-center gap-2 py-3"
+    >
+      <label for="bento-search-phone" class="sr-only">
+        {t('shop.header.searchLabel')}
+      </label>
+      <div class="flex h-12 min-w-0 flex-1 items-center rounded-full border border-field bg-soft transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]">
+        <button
+          type="submit"
+          aria-label={t('shop.header.search')}
+          class="grid h-full w-12 shrink-0 place-items-center rounded-full text-muted"
+        >
+          <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <input
+          id="bento-search-phone"
+          type="search"
+          name="q"
+          required
+          maxlength={SHOP_SEARCH_MAX_LENGTH}
+          value={search}
+          placeholder={t('shop.bento.searchPlaceholder')}
+          class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[15px] text-ink outline-none placeholder:text-muted"
+        />
+      </div>
+      <button
+        type="button"
+        data-search-close
+        aria-label={t('shop.header.closeSearch')}
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-soft text-ink"
+      >
+        <HugeiconsIcon icon={Cancel01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </form>
+  </div>
+</bento-header>
+
+<script>
+  // A custom element, not a loop over the page at load (Classic's way): the router runs this module
+  // once per visit, and moves the persisted header from page to page. Each move disconnects and
+  // connects the element again, so the listeners are added in connectedCallback and all removed
+  // in disconnectedCallback (one AbortController), never added twice (spec § 1.4)
+  class BentoHeader extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const open = this.querySelector<HTMLButtonElement>('[data-search-open]');
+      const row = this.querySelector<HTMLElement>('[data-search-row]');
+      const close = this.querySelector<HTMLButtonElement>('[data-search-close]');
+      const input = row?.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!open || !row || !close || !input) return;
+
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+
+      // moveFocus is false after a page change: the router puts the focus on the new page then,
+      // and taking it back to the search button would hide that from a screen reader
+      const setOpen = (value: boolean, moveFocus: boolean): void => {
+        row.hidden = !value;
+        open.setAttribute('aria-expanded', String(value));
+        if (!moveFocus) return;
+        if (value) input.focus();
+        else open.focus();
+      };
+
+      open.addEventListener(
+        'click',
+        () => {
+          // `hidden` is boolean | 'until-found' in the DOM's types; this row only ever has true or
+          // false, and either way "not false" means shut, so the click opens it
+          setOpen(row.hidden !== false, true);
+        },
+        { signal },
+      );
+      close.addEventListener(
+        'click',
+        () => {
+          setOpen(false, true);
+        },
+        { signal },
+      );
+      this.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape' && !row.hidden) setOpen(false, true);
+        },
+        { signal },
+      );
+      // A search sent from the row swaps in the results; the header stays, so the row would stay
+      // open over them. Close it once the new page is in
+      document.addEventListener(
+        'astro:after-swap',
+        () => {
+          setOpen(false, false);
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  // The guard: a second copy of this module (a full load after an error) must not define the name
+  // twice, which throws
+  if (!customElements.get('bento-header')) customElements.define('bento-header', BentoHeader);
+</script>
+```
+
+- **`transition:persist="bento-header"` on the element.** The router keeps this element from page to page instead of
+  drawing the new page's copy. So the search box keeps what the shopper typed, and nothing in the header flickers on
+  a click. The test "a click inside the shop swaps the page" checks that it is the same element after the click.
+- **A custom element (`<bento-header>`), not a loop over the page.** Classic's header script looks for its header once,
+  when the page loads. In Bento the module runs once per visit, and the router moves the persisted header out of the
+  old page and into the new one. Each move runs `disconnectedCallback` and then `connectedCallback`. So the listeners
+  are added in `connectedCallback` and all taken off in `disconnectedCallback`, through one `AbortController`. Without
+  that, every page change would add one more set of listeners, and after five clicks the search button would toggle
+  the row five times.
+- **The row closes after a swap.** A search from the phone's row swaps in the results, and the header (with its row)
+  stays. The `astro:after-swap` listener closes it. It does not move the focus: the router puts the focus on the new
+  page, and taking it back to the search button would hide the new page from a screen reader.
+- **Two forms, two inputs, two ids.** The desktop pill and the phone's row are separate forms, because the phone's
+  row sits in another place. Each has its own `id` and its own `<label for>`. The box is a `div` with the button and
+  the input in it, not a `label` around them: a `label` names its first control, which would be the button.
+- **`row.hidden !== false`.** The DOM's types say `hidden` can be `true`, `false` or `'until-found'`. This row only
+  ever has `true` or `false`, and anything but `false` means it is shut.
+- **`md:hidden` on the row as well as `hidden`.** A row left open on a phone that is turned sideways past 768px would
+  otherwise show a second search box under the pill.
+
+`apps/shop/src/designs/bento/Logo.astro` (new):
+
+```
+---
+import type { PublicShop } from '@omnivo/contracts';
+
+// Step 29c: Bento's logo (docs/step-29c-bento-pages.en.md § 2.1, § 2.4). The tenant's own logo, else
+// the Omnivo mark, then the shop's name. Its own file, not Classic's Logo.astro with one more
+// `place`: Classic's sizes follow Figma, and a change here must never reach a Classic shop.
+interface Props {
+  shop: PublicShop;
+  // header: on the white header, the name in ink. footer: on the brand footer, the name in white
+  place: 'header' | 'footer';
+}
+
+const { shop, place } = Astro.props;
+const onBrand = place === 'footer';
+---
+
+{/* max-w-full + min-w-0 + truncate: a long shop name is cut with "…" instead of pushing the
+    header's search out of the bar */}
+<span class="inline-flex max-w-full min-w-0 items-center gap-2.5">
+  {shop.logo ? (
+    <img src={shop.logo.url} alt="" class="size-9 shrink-0 object-contain md:size-10" />
+  ) : (
+    /* The mark is drawn in em, so one font size sets its whole size (32px, 36px from md). On the
+       brand footer the filled square is the accent, as on Classic's brand header */
+    <span aria-hidden="true" class="relative block size-[1em] shrink-0 text-[32px] md:text-[36px]">
+      <span
+        class:list={[
+          'absolute top-0 left-0 size-[0.615em] rounded-[0.19em]',
+          onBrand ? 'bg-accent' : 'bg-brand',
+        ]}
+      />
+      <span
+        class:list={[
+          'absolute right-0 bottom-0 size-[0.615em] rounded-[0.19em] border-[0.077em]',
+          onBrand ? 'border-accent bg-brand' : 'border-brand bg-card',
+        ]}
+      />
+    </span>
+  )}
+  <span
+    class:list={[
+      'min-w-0 truncate text-[18px] font-extrabold tracking-[-0.4px] md:text-[22px]',
+      onBrand ? 'text-white' : 'text-ink',
+    ]}
+  >
+    {shop.name}
+  </span>
+</span>
+```
+
+Its own file, not Classic's `Logo.astro` with one more `place`. Classic's sizes follow Figma, and a change made here
+for Bento must never reach a Classic shop.
+
+##### The footer
+
+`apps/shop/src/designs/bento/Footer.astro` (new):
+
+```
+---
+import type { PublicShop, ShopCategory, ShopTextPageSlug } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import Logo from './Logo.astro';
+
+// Step 29c: Bento's footer (docs/step-29c-bento-pages.en.md § 2.4). A brand block with round top
+// corners: the logo, the address and the hotline; the shop's top categories; the help pages. One
+// column on a phone, in that order; side by side from 860px.
+// Not persisted: it is drawn with each page, so a category the tenant added a minute ago shows after
+// the next click.
+// "We take" (the ways to pay) comes in 29d with the bKash, Nagad and card marks: the frame has no
+// checkout settings to say whether the shop takes online payment, and a column that names a way
+// the shop does not take would be wrong.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  categories: ShopCategory[];
+}
+
+const { shop, locale, categories } = Astro.props;
+const { t } = locale;
+const year = new Date().getFullYear();
+
+// The top level only, in the tenant's order (the list comes sorted); the rail shows the same ones
+const topCategories = categories.filter((category) => category.parentId === null);
+
+// Only the pages the tenant has written (shop.pages, in the footer's order), as in Classic's footer,
+// so a link never opens "page not found"; then the way back to an order, which every shop has
+const pageLabels = {
+  privacy: t('shop.footer.privacy'),
+  terms: t('shop.footer.terms'),
+  about: t('shop.footer.about'),
+  contact: t('shop.footer.contact'),
+} satisfies Record<ShopTextPageSlug, string>;
+const helpLinks = [
+  ...shop.pages.map((slug) => ({ href: `/pages/${slug}`, label: pageLabels[slug] })),
+  { href: '/track', label: t('shop.bento.track') },
+];
+
+// tel: takes digits and a leading + only; "+880 1786 120356" is for the eye (as ProductInfo.astro)
+const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+---
+
+<div class="bento-container mt-16">
+  {/* data-on-brand: the base layer's focus outline turns accent here, as on Classic's brand header,
+      because a brand outline would not show on the brand block */}
+  <footer data-on-brand class="rounded-t-[30px] bg-brand px-6 py-8 text-white md:p-14">
+    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div>
+        <a
+          href="/"
+          aria-label={t('shop.header.home', { shop: shop.name })}
+          class="inline-flex max-w-full"
+        >
+          <Logo shop={shop} place="footer" />
+        </a>
+        {/* The address keeps the line breaks the tenant typed */}
+        <p class="mt-4 max-w-sm text-[14px] leading-6 whitespace-pre-line text-white/85">
+          {shop.address}
+        </p>
+        <p class="mt-3 text-[14px] leading-6">
+          <span class="text-white/85">{t('shop.bento.hotline')}</span>{' '}
+          <a href={hotlineHref} class="font-semibold tabular-nums hover:underline">
+            {shop.hotline}
+          </a>
+        </p>
+      </div>
+
+      {topCategories.length > 0 && (
+        <nav aria-labelledby="bento-footer-shop">
+          <h2 id="bento-footer-shop" class="text-[15px] font-bold">
+            {t('shop.bento.shop')}
+          </h2>
+          <ul class="mt-3 grid gap-2 text-[14px] leading-6">
+            {topCategories.map((category) => (
+              <li>
+                <a
+                  href={`/c/${category.slug}`}
+                  class="text-white/85 hover:text-white hover:underline"
+                >
+                  {category.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <nav aria-labelledby="bento-footer-help">
+        <h2 id="bento-footer-help" class="text-[15px] font-bold">
+          {t('shop.bento.help')}
+        </h2>
+        <ul class="mt-3 grid gap-2 text-[14px] leading-6">
+          {helpLinks.map((link) => (
+            <li>
+              <a href={link.href} class="text-white/85 hover:text-white hover:underline">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+
+    {/* White at 75%, not the spec's 70%: on Classic's default teal (a Bento shop that kept the
+        database's colors) 70% is 4.9:1 and 75% is 5.4:1; on Bento's own brand both are over 7:1 */}
+    <div class="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-6 text-[13px] text-white/75">
+      <p>{t('shop.bento.copyright', { year, shop: shop.name })}</p>
+      <p>{t('shop.bento.madeWith')}</p>
+    </div>
+  </footer>
+</div>
+```
+
+- **Not persisted.** It is drawn with each page, so a category the tenant added a minute ago shows after the next
+  click.
+- **Only the pages the tenant has written,** then "Track your order", which every shop has. This is Classic's rule:
+  a footer link never opens "page not found".
+- **White at 85% and 75%, not the spec's 70%.** On Bento's own brand color even 70% is about 7:1. But a Bento shop
+  that kept the database's colors has Classic's teal, and there 70% is only 4.9:1. 75% (5.4:1) leaves room.
+- **`data-on-brand`.** The base layer's focus outline is the brand color, which would not show on the brand block.
+  Under `data-on-brand` it turns to the accent, as on Classic's header.
+
+##### Fetching the next page ahead
+
+`apps/shop/astro.config.ts`:
+
+```diff
+@@ -41,6 +41,12 @@ export default defineConfig({
+   // post from any site
+   security: { allowedDomains: [{}], checkOrigin: false },
+   build: { format: 'file' },
++  // Step 29c: fast navigation, layer B (docs/step-29c-bento-pages.en.md § 1.5). Astro's prefetch
++  // must be on for Bento's own script to call it (src/designs/bento/prefetch-intent.ts).
++  // prefetchAll: false, said out loud: with ClientRouter on a page, Astro would otherwise fetch
++  // every link the mouse crosses, and Bento's script decides when instead. A Classic page gets
++  // Astro's small prefetch module with this, and it fetches nothing: no Classic link asks for it
++  prefetch: { prefetchAll: false },
+   // Step 26f.5: where the data comes from (src/data/config.ts). "secret" is Astro's word for "read
+   // when the server runs, never written into the build": a public server value would be fixed when
+   // the image is built, and staging could not switch the same image to the API. Neither is a
+```
+
+Astro's `prefetch()` works only when this option is on. `prefetchAll: false` must be written out: a page with
+`<ClientRouter>` otherwise turns `prefetchAll` on, and Astro would fetch every link the mouse crosses. Bento's own
+script decides instead.
+
+`apps/shop/src/designs/bento/prefetch-target.ts` (new):
+
+```ts
+// Step 29c: which addresses Bento's intent prefetch may ask for (docs/step-29c-bento-pages.en.md
+// § 1.5). Its own file with no browser or Astro import, so the rules run in the unit tests;
+// prefetch-intent.ts does the listening.
+
+// Never fetched ahead: the API's routes (a quote, an order), the checkout and its steps, and the
+// order pages. They answer no-store, they belong to one shopper, and a request made only because a
+// finger passed over a link must never start anything
+const NEVER = ['/api', '/checkout', '/order'];
+
+// The address to prefetch for a link's href, or null when it must not be prefetched. `here` is the
+// page on screen: the href is read against it, as the browser reads a relative link
+export function prefetchTarget(href: string, here: URL): string | null {
+  let url: URL;
+  try {
+    url = new URL(href, here);
+  } catch {
+    return null;
+  }
+  // Another site (a social page, the courier's tracking page): the router does not handle it, and
+  // fetching it would only tell that site the shopper was looking
+  if (url.origin !== here.origin) return null;
+  // The page on screen. A link to #reviews on the same page is the same page too
+  if (url.pathname === here.pathname && url.search === here.search) return null;
+  if (NEVER.some((path) => url.pathname === path || url.pathname.startsWith(`${path}/`))) {
+    return null;
+  }
+  // Without the #part: /p/neem and /p/neem#photos are one page, fetched once
+  url.hash = '';
+  return url.href;
+}
+```
+
+The rules about addresses are in a file of their own with no browser or Astro import, so the unit tests can run them.
+The `NEVER` list compares whole parts of the path (`/checkout` and `/checkout/…`), so a product whose address only
+starts with the same letters is still fetched.
+
+`apps/shop/src/designs/bento/prefetch-intent.ts` (new):
+
+```ts
+import { prefetch } from 'astro:prefetch';
+
+import { prefetchTarget } from './prefetch-target';
+
+// Step 29c: layer B of fast navigation (docs/step-29c-bento-pages.en.md § 1.5). Fetches the next
+// page while the pointer or the finger is on its link, so the router's swap (layer A) has the page
+// already when the click comes. astro.config.ts turns Astro's prefetch on with prefetchAll: false,
+// so nothing is fetched ahead unless this script asks; only Bento's layout runs it.
+// Astro's prefetch() does the fetching: it skips an address it fetched before, and on Save-Data or
+// a 2G connection it fetches nothing unless told to (ignoreSlowConnection).
+
+// The mouse must rest on a link this long. A shopper's mouse reaches a link 200–300ms before the
+// click; a link the mouse only crosses on its way somewhere is left alone
+const HOVER_MS = 60;
+// On a touch screen, a card fetched ahead once it has been on the screen this long, at most this
+// many per page (about two screens of the phone's two-column grid)
+const VISIBLE_MS = 400;
+const VISIBLE_MAX = 6;
+// "Load more": the next page of the list is fetched when the button comes this close to the screen
+const NEAR = '600px 0px';
+
+// The address to fetch for whatever is under the pointer, or null. A link that must load the whole
+// page (data-astro-reload: the payment forms' links, the language switch), opens another tab or
+// downloads a file is never fetched ahead
+function targetOf(target: EventTarget | null): string | null {
+  const anchor = target instanceof Element ? target.closest('a[href]') : null;
+  if (!(anchor instanceof HTMLAnchorElement)) return null;
+  if (anchor.hasAttribute('data-astro-reload') || anchor.hasAttribute('download')) return null;
+  if (anchor.target !== '' && anchor.target !== '_self') return null;
+  return prefetchTarget(anchor.href, new URL(window.location.href));
+}
+
+// The watchers of one page's cards and "Load more". Made after the first load and after every swap,
+// and stopped before the next swap, so a card of the old page never starts a fetch from the new one
+function watchPage(): () => void {
+  const observers: IntersectionObserver[] = [];
+  const timers = new Map<Element, number>();
+
+  // Cards only on a screen with no hover (a phone): with a mouse, hover is enough and costs nothing
+  if (window.matchMedia('(hover: none)').matches) {
+    const fetched = new Set<string>();
+    const cards = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const card = entry.target;
+          if (!entry.isIntersecting) {
+            window.clearTimeout(timers.get(card));
+            timers.delete(card);
+            continue;
+          }
+          const url = targetOf(card);
+          if (url === null || timers.has(card)) continue;
+          timers.set(
+            card,
+            window.setTimeout(() => {
+              timers.delete(card);
+              cards.unobserve(card);
+              if (fetched.size >= VISIBLE_MAX || fetched.has(url)) return;
+              fetched.add(url);
+              // Without ignoreSlowConnection: on Save-Data or 2G, Astro fetches nothing here
+              prefetch(url);
+            }, VISIBLE_MS),
+          );
+        }
+      },
+      // Half the card on the screen counts as "on the screen"
+      { threshold: 0.5 },
+    );
+    // A Bento card marks its own link (29c.4). An attribute, so a link elsewhere never joins in
+    for (const card of document.querySelectorAll('a[data-prefetch-visible]')) cards.observe(card);
+    observers.push(cards);
+  }
+
+  // "Load more" names the next page's address itself (its partial, /c/<slug>/more?cursor=…), which
+  // is not the link's href (that one loads the whole next page when the script has not run)
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
+        near.unobserve(entry.target);
+        const url = prefetchTarget(
+          entry.target.dataset.prefetchNear ?? '',
+          new URL(window.location.href),
+        );
+        if (url !== null) prefetch(url);
+      }
+    },
+    { rootMargin: NEAR },
+  );
+  for (const button of document.querySelectorAll('[data-prefetch-near]')) near.observe(button);
+  observers.push(near);
+
+  return () => {
+    for (const observer of observers) observer.disconnect();
+    for (const timer of timers.values()) window.clearTimeout(timer);
+    timers.clear();
+  };
+}
+
+// Called once per visit by Bento's layout. A module script runs once, not once per page (spec
+// § 1.4), so the listeners here are on `document` and live for the whole visit; only the page's own
+// watchers are made again after each swap
+export function startIntentPrefetch(): void {
+  let hovered: Element | null = null;
+  let hoverTimer = 0;
+
+  const leave = (): void => {
+    window.clearTimeout(hoverTimer);
+    hovered = null;
+  };
+
+  // Pointer events, mouse only: a finger also sends a pointerover, and its own rule is below
+  document.addEventListener(
+    'pointerover',
+    (event) => {
+      if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
+      const anchor = event.target.closest('a[href]');
+      // Moving from a card's photo to its name stays on the same link: the timer keeps running
+      if (anchor === hovered) return;
+      leave();
+      const url = targetOf(anchor);
+      if (anchor === null || url === null) return;
+      hovered = anchor;
+      hoverTimer = window.setTimeout(() => {
+        prefetch(url);
+      }, HOVER_MS);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    'pointerout',
+    (event) => {
+      if (event.pointerType !== 'mouse' || hovered === null) return;
+      // Still inside the link (from the photo to the name): not a leave
+      if (event.relatedTarget instanceof Node && hovered.contains(event.relatedTarget)) return;
+      leave();
+    },
+    { passive: true },
+  );
+
+  // A finger on a link: the click follows in 80–150ms, so fetch now, even on a slow connection
+  // (the page is about to be asked for anyway)
+  document.addEventListener(
+    'touchstart',
+    (event) => {
+      const url = targetOf(event.target);
+      if (url !== null) prefetch(url, { ignoreSlowConnection: true });
+    },
+    { passive: true },
+  );
+
+  // The page's own watchers. astro:page-load comes after the first load and after every swap, but
+  // this module may run after the first one was sent, so the watchers are made now too; making them
+  // twice is harmless, because each time the old ones are stopped first
+  let stop = watchPage();
+  document.addEventListener('astro:page-load', () => {
+    stop();
+    stop = watchPage();
+  });
+  // Before the old page's elements go: their timers and observers stop with them
+  document.addEventListener('astro:before-swap', () => {
+    leave();
+    stop();
+    stop = () => undefined;
+  });
+}
+```
+
+- **Hover: 60ms, mouse only.** `pointerover` also fires for a finger, so the hover rule checks
+  `pointerType === 'mouse'`. Moving from a card's photo to its name fires `pointerover` again for the same link; the
+  `anchor === hovered` check keeps the timer running instead of starting over.
+- **Touch: at once, even on a slow connection.** The click comes 80–150ms after the finger lands, so the page is
+  about to be asked for anyway. `ignoreSlowConnection: true` tells Astro to fetch it even with Save-Data.
+- **Cards on the screen: touch screens only, at most 6 per page, never with Save-Data.** These are fetched with no
+  click coming, so Astro's own slow-connection rule stays on. They are links marked `data-prefetch-visible`, which
+  29c.4's cards will have. An attribute, so no other link joins in by accident.
+- **"Load more": its own address.** The button names the partial it will ask for (`data-prefetch-near`), which is
+  not its `href` (the `href` loads the whole next page when the script has not run). 29c.4 adds it.
+- **The watchers are made again after every swap and stopped before the next one.** A card of the old page must
+  never start a fetch from the new page. `astro:page-load` comes after the first load and after each swap. This
+  module may run after the first one was sent, so the watchers are also made at once; making them twice is harmless,
+  because the old ones are stopped first.
+- **A prefetch is a normal GET of the page** (`<link rel="prefetch">` in Chrome, `fetch()` in Safari). The shop server
+  answers it from its answer cache (29c.1) almost every time, so the API sees about the same traffic. That the
+  router's own request then comes from the browser's cache is checked in 29c.8 (spec § 7, "Instant after prefetch");
+  this part's test only checks that the page is asked for while the mouse rests on the link.
+
+##### The card's stepper in the cart
+
+`apps/shop/src/lib/cart.ts`:
+
+```diff
+@@ -153,6 +153,25 @@ export function setQuantity(listingId: string, quantity: number): void {
+   update((lines) => withQuantity(lines, listingId, quantity));
+ }
+ 
++// Step 29c: Bento's card stepper (CLAUDE.md → Bento design → Card). The card's Add becomes − 1 +;
++// the minus at 1 takes the line out, and the card shows Add again. Not withQuantity: the drawer's
++// stepper never goes below 1, because the drawer has its own delete button, and a card has none
++export function withStep(lines: CartLine[], listingId: string, step: 1 | -1): CartLine[] {
++  // The plus is the same as Add: the same limits (99 of one, 50 lines)
++  if (step === 1) return addLine(lines, listingId);
++  const existing = lines.find((line) => line.listingId === listingId);
++  // A line another tab removed a moment ago: nothing to take away
++  if (!existing) return lines;
++  if (existing.quantity <= 1) return lines.filter((line) => line.listingId !== listingId);
++  return lines.map((line) =>
++    line.listingId === listingId ? { ...line, quantity: line.quantity - 1 } : line,
++  );
++}
++
++export function stepInCart(listingId: string, step: 1 | -1): void {
++  update((lines) => withStep(lines, listingId, step));
++}
++
+ // The delete button, and the listings a quote says the shop no longer sells
+ export function removeFromCart(listingIds: ReadonlySet<string>): void {
+   update((lines) => withoutLines(lines, listingIds));
+```
+
+29c.4's card turns its Add into − 1 +. The minus at 1 takes the line out, and the card shows Add again. The existing
+`setQuantity` can't do that: the drawer's stepper stops at 1 because the drawer has its own delete button. So Bento
+gets `withStep` and `stepInCart`, and Classic's functions stay as they are. The plus is `addLine`, so the card keeps
+the same limits as Add (99 of one product, 50 lines).
+
+##### The tests
+
+`apps/shop/src/lib/cart.spec.ts`:
+
+```diff
+@@ -13,6 +13,7 @@ import {
+   withLine,
+   withoutLines,
+   withQuantity,
++  withStep,
+   type CartLine,
+ } from './cart';
+ 
+@@ -154,3 +155,41 @@ describe('withoutLines', () => {
+     expect(withoutLines(cart, new Set(['lst-gone']))).toBe(cart);
+   });
+ });
++
++describe('withStep', () => {
++  const cart = [
++    { listingId: 'lst-a', quantity: 2 },
++    { listingId: 'lst-b', quantity: 1 },
++  ];
++
++  it('adds one with the plus, as Add does', () => {
++    expect(withStep(cart, 'lst-a', 1)).toEqual([
++      { listingId: 'lst-a', quantity: 3 },
++      { listingId: 'lst-b', quantity: 1 },
++    ]);
++    // A card's first plus is its Add: a new line of one
++    expect(withStep(cart, 'lst-c', 1)).toEqual([...cart, { listingId: 'lst-c', quantity: 1 }]);
++  });
++
++  it('keeps the limits of Add', () => {
++    expect(withStep(fullCart, 'lst-new', 1)).toBe(fullCart);
++    const most = [{ listingId: 'lst-a', quantity: MAX_QUANTITY }];
++    expect(withStep(most, 'lst-a', 1)).toBe(most);
++  });
++
++  it('takes one away with the minus', () => {
++    expect(withStep(cart, 'lst-a', -1)).toEqual([
++      { listingId: 'lst-a', quantity: 1 },
++      { listingId: 'lst-b', quantity: 1 },
++    ]);
++  });
++
++  it('takes the line out at one, so the card shows Add again', () => {
++    expect(withStep(cart, 'lst-b', -1)).toEqual([{ listingId: 'lst-a', quantity: 2 }]);
++  });
++
++  it('returns the same cart for a line that is not there', () => {
++    // Removed in another tab a moment ago: the minus here changes nothing and stores nothing
++    expect(withStep(cart, 'lst-gone', -1)).toBe(cart);
++  });
++});
+```
+
+`apps/shop/src/designs/bento/prefetch-target.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { prefetchTarget } from './prefetch-target';
+
+const here = new URL('https://sunanmart.omnivosoft.com/c/honey?sort=price_asc');
+
+describe('prefetchTarget', () => {
+  it('gives the whole address of a page in the same shop', () => {
+    expect(prefetchTarget('/p/sundarban-honey-500g', here)).toBe(
+      'https://sunanmart.omnivosoft.com/p/sundarban-honey-500g',
+    );
+    // A relative link is read against the page on screen
+    expect(prefetchTarget('ghee', here)).toBe('https://sunanmart.omnivosoft.com/c/ghee');
+  });
+
+  it('drops the #part, so one page is fetched once', () => {
+    expect(prefetchTarget('/p/dates#photos', here)).toBe(
+      'https://sunanmart.omnivosoft.com/p/dates',
+    );
+  });
+
+  it('never fetches the page on screen', () => {
+    expect(prefetchTarget('/c/honey?sort=price_asc', here)).toBeNull();
+    expect(prefetchTarget('#main', here)).toBeNull();
+    // The same list in another order is another page
+    expect(prefetchTarget('/c/honey?sort=name', here)).toBe(
+      'https://sunanmart.omnivosoft.com/c/honey?sort=name',
+    );
+  });
+
+  it('never fetches another site', () => {
+    expect(prefetchTarget('https://facebook.com/sunanmart', here)).toBeNull();
+    // Another shop on the same base domain is another site for the router too
+    expect(prefetchTarget('https://nirvorshop.omnivosoft.com/', here)).toBeNull();
+  });
+
+  it('never fetches the API, the checkout or an order', () => {
+    for (const href of [
+      '/api/cart/quote',
+      '/checkout',
+      '/checkout/verify',
+      '/checkout/pay/return',
+      '/order/W-000123',
+    ]) {
+      expect(prefetchTarget(href, here)).toBeNull();
+    }
+    // Only whole parts of the path: an address that only starts with the same letters is fetched
+    expect(prefetchTarget('/apiary', here)).not.toBeNull();
+    expect(prefetchTarget('/orders-of-the-day', here)).not.toBeNull();
+  });
+
+  it('refuses an address it cannot read', () => {
+    expect(prefetchTarget('http://[::1', here)).toBeNull();
+  });
+});
+```
+
+`apps/shop/e2e/bento/frame.e2e.ts` (new), in the `bento` project:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.3: Bento's frame (docs/step-29c-bento-pages.en.md § 1 and § 2): the router, the
+// persisted header, intent prefetch, the progress line and the footer. The pages' bodies are still
+// Classic's inside this frame until 29c.4–29c.7, so these tests use only what every body has: a
+// product card's link and a search.
+
+const CLASSIC = 'http://127.0.0.1:4331';
+
+// A value on `window` that a full page load would wipe out. A swap keeps the same window
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+function firstCardLink(page: Page) {
+  return page.getByRole('main').getByRole('article').first().getByRole('link').first();
+}
+
+test('a click inside the shop swaps the page, and Back swaps it back', async ({ page }) => {
+  await page.goto('/');
+  await markWindow(page);
+  const header = await page.locator('bento-header').elementHandle();
+
+  const link = firstCardLink(page);
+  const href = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL(href ?? '');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The same window (no full load) and the same header element (persisted, never drawn again)
+  expect(await windowKept(page)).toBe(true);
+  expect(await page.evaluate((old) => old === document.querySelector('bento-header'), header)).toBe(
+    true,
+  );
+
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('the mouse resting on a link fetches its page ahead', async ({ page }) => {
+  await page.goto('/');
+  const link = firstCardLink(page);
+  const href = await link.getAttribute('href');
+  const fetched = page.waitForRequest((request) => new URL(request.url()).pathname === href);
+  await link.hover();
+  await fetched;
+});
+
+test('the header searches through the router and keeps the words', async ({ page }) => {
+  await page.goto('/');
+  await markWindow(page);
+  const box = page.getByRole('searchbox', { name: 'Search the shop' });
+  await box.fill('sprite');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/search?q=sprite');
+  await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+  expect(await windowKept(page)).toBe(true);
+  await expect(box).toHaveValue('sprite');
+});
+
+test('a slow page change shows the progress line, and it goes once the page is in', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const link = firstCardLink(page);
+  const href = (await link.getAttribute('href')) ?? '';
+  // The product page answers after 1.5 s, as on a slow network with no prefetch
+  await page.route(`**${href}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const line = page.locator('[data-nav-progress]');
+  await expect(line).not.toHaveAttribute('data-active');
+  await link.click();
+  await expect(line).toHaveAttribute('data-active', '');
+  await expect(page).toHaveURL(href);
+  await expect(line).not.toHaveAttribute('data-active');
+});
+
+test('the footer lists the top categories, the written pages and the tracking page', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const footer = page.getByRole('contentinfo');
+  const shop = footer.getByRole('navigation', { name: 'Shop' });
+  await expect(shop.getByRole('link')).toHaveText(['Food', 'Cosmetics', 'Beverages', 'Household']);
+  const help = footer.getByRole('navigation', { name: 'Help' });
+  await expect(help.getByRole('link', { name: 'Track your order' })).toHaveAttribute(
+    'href',
+    '/track',
+  );
+  await expect(help.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: '+880 1786 120356' })).toHaveAttribute(
+    'href',
+    'tel:+8801786120356',
+  );
+});
+
+test('a Classic shop has no router and loads every page', async ({ page }) => {
+  await page.goto(CLASSIC);
+  await expect(page.locator('meta[name="astro-view-transitions-enabled"]')).toHaveCount(0);
+  await expect(page.locator('bento-header')).toHaveCount(0);
+  await markWindow(page);
+  await firstCardLink(page).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await windowKept(page)).toBe(false);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the search button opens a row under the header, and a search closes it', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectNoSideScroll(page);
+    const open = page.getByRole('button', { name: 'Open search' });
+    const box = page.locator('#bento-search-phone');
+    await expect(box).toBeHidden();
+    await open.click();
+    await expect(open).toHaveAttribute('aria-expanded', 'true');
+    await expect(box).toBeFocused();
+    // Escape shuts it and gives the focus back to the button
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+    await expect(open).toBeFocused();
+
+    await open.click();
+    await box.fill('sprite');
+    await box.press('Enter');
+    await expect(page).toHaveURL('/search?q=sprite');
+    // The header stayed (persisted), and its row shut once the results were in
+    await expect(box).toBeHidden();
+    await expect(open).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+```
+
+- **"No full load" is checked with a value on `window`.** A swap keeps the same `window`; a full load makes a new
+  one. The Classic test does the same click and expects the value gone, so the check can tell the two apart.
+- **The progress line test slows one page down** with `page.route`, so the swap takes 1.5 seconds. Without the delay
+  the mock answers at once and the line never shows.
+- **The phone test sets its own size** (`test.use`), because the `bento` project is desktop only until 29c.8. It also
+  checks that the page does not scroll sideways at 390px.
+- **The bodies are Classic's** until 29c.4, so the tests use only what every body has: a product card's link and the
+  search. Later parts keep these tests and add their own.
+
+##### 29c.3 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src/designs/bento apps/shop/src/lib/cart.ts apps/shop/src/lib/cart.spec.ts apps/shop/astro.config.ts apps/shop/e2e/bento packages/i18n/src/locales/shop
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+ESLint does not read `.astro` files (`astro check` checks them), so the command names the `.ts` folders and files.
+The Classic guard needs the pictures of the commit before 29c (29c.0).
+
+<!-- PART 29c.4 -->
+
+#### 29c.4: Bento's home page
+
+> Built and checked on 2026-12-07 on top of 29c.3. Checked: the shop's type check; ESLint and Prettier; the shop's
+> unit tests (335, 26 of them new); the shop's e2e tests (70 passed, 2 skipped; 10 of them new, in the `bento`
+> project); the Classic guard (18 of 18). Broken on purpose, one at a time, and each caught by a test: Classic asking
+> for the checkout settings, and the cards not shown again after a page change. The e2e tests also found a real bug
+> while they were written: the minus at 1 left the focus on a hidden button (see `card-controls.ts`).
+
+This part draws Bento's own home page inside 29c.3's frame, top to bottom: the category rail, the bento grid (the
+hero, the spotlight and the tiles), the tenant's blocks (collections as rows of cards, picture banners), "Shop
+everything" with its filter chips, and the promise strip. Its card, with size chips, Add and the − 1 + stepper, is
+the one the list and product pages use from 29c.5.
+
+The data is the same answer Classic's home page draws. A Bento shop needs nothing new to open, and a shop that set
+none of 29b's fields still gets a full page: the rail takes tints by place, the spotlight falls back on the first
+collection's first card, and the promise strip says the shop's own facts.
+
+What a Classic shop gets from this part: nothing. Its home page makes the same calls (the test "asks nothing more for
+Classic" checks it), and the Classic guard's pictures still match.
+
+What waits for later parts:
+
+- **The heart on the card** (the wishlist) is 29d: it needs somewhere to keep the saved items.
+- **"Load more" under Shop everything is a link to `/c/all`.** The home page has no next page of its own (the
+  partial routes belong to the lists), so it opens the whole list, where 29c.5's Load More takes over.
+- **The list and product pages** still draw Classic's bodies until 29c.5. Their cards have Classic's "Add to cart"
+  button, which the frame's old listener still serves.
+
+##### What the page needs, by design
+
+`apps/shop/src/designs/needs.ts` (new):
+
+```ts
+import type { ShopDesign } from '@omnivo/contracts';
+
+// Step 29c.4: data a design's home page needs beyond what every design gets. The page
+// (src/pages/index.astro) asks this, never the design's id, and loads only what it says, so a
+// Classic shop makes exactly the calls it made before step 29 (CLAUDE.md → Storefront designs:
+// nirvorshop must see no slowdown).
+// A switch with a `never` line like the dispatchers: a design added to SHOP_DESIGN_IDS fails the
+// type check here until it says what it needs.
+export interface HomeNeeds {
+  // The checkout settings (zones, payment, free delivery)
+  checkout: boolean;
+}
+
+export function homeNeeds(design: ShopDesign): HomeNeeds {
+  switch (design.id) {
+    case 'classic':
+      return { checkout: false };
+    // Bento's promise strip says the shop's own facts when the tenant wrote no cards
+    // (designs/bento/promises.ts); with the tenant's cards it needs nothing more
+    case 'bento':
+      return { checkout: design.settings.promises.length === 0 };
+    default: {
+      const missing: never = design;
+      return missing;
+    }
+  }
+}
+```
+
+The promise strip's facts come from the checkout settings (the zones, the free delivery, the ways to pay). The home
+page never loaded them before. Loading them for every shop would add one API call to every Classic home page, which
+nirvorshop must never get. So the page asks this function, and only a Bento shop with no promise cards of its own
+loads them. The `never` line makes a new design say what it needs before the type check passes.
+
+`apps/shop/src/pages/index.astro`:
+
+```diff
+@@ -2,6 +2,7 @@
+ import { designHas } from '@omnivo/contracts';
+ 
+ import HomeBody from '../designs/HomeBody.astro';
++import { homeNeeds } from '../designs/needs';
+ import ShopLayout from '../layouts/ShopLayout.astro';
+ import { readListingQuery } from '../lib/listing-query';
+ import { shopLocale } from '../lib/locale';
+@@ -12,11 +13,15 @@ const { source } = Astro.locals;
+ // Step 26a: the home page. Step 29a: this file loads the data; the shop's design draws it
+ // (src/designs/HomeBody.astro; Classic's is components/pages/ClassicHomeBody.astro)
+ const shop = await source.shop();
+-const [locale, categories, home] = await Promise.all([
++// Step 29c.4: what the design's home page needs beyond the rest. Classic needs nothing more, so a
++// Classic shop's home page makes the same calls as before step 29
++const needs = homeNeeds(shop.design);
++const [locale, categories, home, checkout] = await Promise.all([
+   shopLocale(shop.language),
+   source.categories(),
+   // Step 29b.6: a design with size chips gets one card per product, as on its other pages
+   source.home({ group: designHas(shop.design.id, 'variant_chips') }),
++  needs.checkout ? source.checkoutSettings() : null,
+ ]);
+ const { t } = locale;
+ // Step 26d.3: the filter row works from the defaults here, so every chip leads to /c/all
+@@ -29,5 +34,12 @@ const query = readListingQuery(null, new URLSearchParams(), shop.design.id);
+   title={t('shop.home.title', { shop: shop.name })}
+   categories={categories}
+ >
+-  <HomeBody shop={shop} locale={locale} categories={categories} home={home} query={query} />
++  <HomeBody
++    shop={shop}
++    locale={locale}
++    categories={categories}
++    home={home}
++    query={query}
++    checkout={checkout}
++  />
+ </ShopLayout>
+```
+
+The call joins the `Promise.all` that was there, so a Bento page waits for the slowest of the calls, not for one more
+in a row. `null` when the design does not need it, so the body's type says "maybe missing".
+
+`apps/shop/src/designs/types.ts`:
+
+```diff
+@@ -1,6 +1,7 @@
+ import type {
+   PublicShop,
+   ShopCategory,
++  ShopCheckoutSettings,
+   ShopHome,
+   ShopListingPage,
+   ShopListingQuery,
+@@ -50,6 +51,9 @@ export interface HomeBodyProps {
+   home: ShopHome;
+   // The filter row works from the defaults on the home page, so every chip leads to /c/all
+   query: ShopListingQuery;
++  // Step 29c.4: loaded only when the design asks for them (designs/needs.ts): Bento's promise strip
++  // says the shop's facts with them. null on every Classic page
++  checkout: ShopCheckoutSettings | null;
+ }
+ 
+ // A category's list, /c/all and a search, inside the frame
+```
+
+`apps/shop/src/designs/HomeBody.astro`, the dispatcher:
+
+```diff
+@@ -2,6 +2,7 @@
+ import type { ShopDesignId } from '@omnivo/contracts';
+ 
+ import ClassicHomeBody from '../components/pages/ClassicHomeBody.astro';
++import BentoHomeBody from './bento/HomeBody.astro';
+ import type { HomeBodyProps } from './types';
+ 
+ // Step 29a: the home page inside the frame, in the shop's design. The page (src/pages/index.astro)
+@@ -13,11 +14,9 @@ function bodyFor(id: ShopDesignId) {
+   switch (id) {
+     case 'classic':
+       return ClassicHomeBody;
+-    // Step 29b (way A): Bento is in the registry before its own home page exists, so the ERP and
+-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
+-    // own, not one more label on Classic's: 29c then changes only this line
++    // Step 29c.4: Bento's own home page (designs/bento/HomeBody.astro)
+     case 'bento':
+-      return ClassicHomeBody;
++      return BentoHomeBody;
+     default: {
+       const missing: never = id;
+       return missing;
+```
+
+##### Icons and tints
+
+`apps/shop/src/designs/bento/category-icons.ts` (new):
+
+```ts
+import {
+  BabyBottleIcon,
+  Book02Icon,
+  Bread01Icon,
+  CleaningBucketIcon,
+  FishFoodIcon,
+  GiftIcon,
+  GridViewIcon,
+  Honey01Icon,
+  JarIcon,
+  Leaf01Icon,
+  MedicineBottle01Icon,
+  MilkBottleIcon,
+  NutIcon,
+  OilBarrelIcon,
+  OrangeIcon,
+  PepperIcon,
+  PerfumeIcon,
+  RiceBowl01Icon,
+  RunningShoesIcon,
+  ShoppingBag01Icon,
+  SmartPhone01Icon,
+  SoftDrinkIcon,
+  SteakIcon,
+  TeaIcon,
+  ToyTrainIcon,
+  TShirtIcon,
+} from '@hugeicons/core-free-icons';
+import type { IconSvgElement } from '@hugeicons/react';
+import {
+  SHOP_TINTS,
+  type ShopCategory,
+  type ShopCategoryIcon,
+  type ShopListing,
+  type ShopTint,
+} from '@omnivo/contracts';
+
+// Step 29c.4: what Bento draws for a category's icon key and tint (docs/step-29c-bento-pages.en.md
+// § 2 and § 2.2). The keys are the contract's (SHOP_CATEGORY_ICONS): the DB keeps a key, never an
+// icon's name, so a HugeIcons rename is a change to this file only. Server only: the rail and the
+// cards draw their icons in the page's HTML, and no browser script imports this file.
+
+// `satisfies Record<…>`: a key added to SHOP_CATEGORY_ICONS fails the type check here until Bento
+// gives it an icon, so a category can never show an empty circle
+export const CATEGORY_ICONS = {
+  honey: Honey01Icon,
+  oil: OilBarrelIcon,
+  rice: RiceBowl01Icon,
+  spice: PepperIcon,
+  tea: TeaIcon,
+  nut: NutIcon,
+  fruit: OrangeIcon,
+  milk: MilkBottleIcon,
+  bakery: Bread01Icon,
+  meat: SteakIcon,
+  fish: FishFoodIcon,
+  baby: BabyBottleIcon,
+  beauty: PerfumeIcon,
+  medicine: MedicineBottle01Icon,
+  cleaning: CleaningBucketIcon,
+  phone: SmartPhone01Icon,
+  clothes: TShirtIcon,
+  shoes: RunningShoesIcon,
+  books: Book02Icon,
+  toys: ToyTrainIcon,
+  gifts: GiftIcon,
+  leaf: Leaf01Icon,
+  jar: JarIcon,
+  bottle: SoftDrinkIcon,
+  sack: ShoppingBag01Icon,
+  all: GridViewIcon,
+} satisfies Record<ShopCategoryIcon, IconSvgElement>;
+
+// A category with no icon of its own: a shopping bag says "things to buy" for any shop, where a
+// food icon would be wrong for a phone shop
+const FALLBACK_ICON = ShoppingBag01Icon;
+
+// The tint a category shows. Its own when the tenant picked one; else one by its place among the top
+// categories (spec § 2: SHOP_TINTS[index % 9]), so a shop that set nothing still has a colorful rail,
+// and a category keeps its color on every page because the order of the list is the tenant's
+export function tintAt(category: ShopCategory, index: number): ShopTint {
+  return category.tint ?? SHOP_TINTS[index % SHOP_TINTS.length] ?? 'green';
+}
+
+export interface RailEntry {
+  category: ShopCategory;
+  tint: ShopTint;
+  icon: IconSvgElement;
+}
+
+// The top categories in the tenant's order (the list comes sorted), each with what the rail draws
+export function railEntries(categories: readonly ShopCategory[]): RailEntry[] {
+  return categories
+    .filter((category) => category.parentId === null)
+    .map((category, index) => ({
+      category,
+      tint: tintAt(category, index),
+      icon: category.icon === null ? FALLBACK_ICON : CATEGORY_ICONS[category.icon],
+    }));
+}
+
+// The top category a category is under (itself for a top one). Walks up by parentId; the `seen`
+// set stops a loop a broken answer could hold (a category that is its own grandparent), so a bad
+// row can never hang the page
+export function topCategoryOf(
+  categories: readonly ShopCategory[],
+  categoryId: string,
+): ShopCategory | null {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const seen = new Set<string>();
+  let current = byId.get(categoryId);
+  while (current !== undefined) {
+    if (current.parentId === null) return current;
+    if (seen.has(current.id)) return null;
+    seen.add(current.id);
+    current = byId.get(current.parentId);
+  }
+  // A parent that is not in the list (deleted a moment ago): no top category to take a tint from
+  return null;
+}
+
+// What a card's image box takes: its listing's top category's tint, the same color as that
+// category's chip on the rail. null for a listing whose category is gone (a card the API answered
+// before the category was deleted): bento.css then gives the box the plain `soft` color
+export function createListingTint(
+  categories: readonly ShopCategory[],
+): (listing: Pick<ShopListing, 'categoryId'>) => ShopTint | null {
+  const tints = new Map(railEntries(categories).map((entry) => [entry.category.id, entry.tint]));
+  return (listing) => {
+    const top = topCategoryOf(categories, listing.categoryId);
+    return top === null ? null : (tints.get(top.id) ?? null);
+  };
+}
+```
+
+- **`satisfies Record<ShopCategoryIcon, IconSvgElement>`.** The DB keeps a key (`honey`), never an icon's name. A key
+  added to the contract fails the type check here until it has an icon, so a chip never shows an empty circle.
+- **A tint by place when the tenant chose none** (`SHOP_TINTS[index % 9]`). The place is among the top categories in
+  the tenant's order, the same on every page, so a category keeps its color everywhere.
+- **`topCategoryOf` walks up with a `seen` set.** A broken answer (a category that is its own grandparent) would
+  otherwise loop for ever and hang the page. A parent that is missing (deleted a moment ago) gives `null`, and the
+  card's box takes the plain `soft` color.
+- **A card takes its top category's tint,** so a card of "Honey › Sundarban" has the same color as the Honey chip on
+  the rail. `createListingTint` builds the lookup once per page, not once per card.
+
+##### The bento grid
+
+`apps/shop/src/designs/bento/bento-grid.ts` (new):
+
+```ts
+import type { HeroBanner, ShopHome, ShopListing, ShopTile } from '@omnivo/contracts';
+
+// Step 29c.4: what Bento's grid at the top of the home page holds, and how its blocks share the room
+// (CLAUDE.md → Bento design → Layout). Pure, so every mix of hero, spotlight and tiles is checked in
+// bento-grid.spec.ts without drawing a page.
+//
+// The grid is 4 columns of 230px rows from 1100px (2 columns from 640px, 1 on a phone). The hero
+// takes two columns and both rows. The other half is the "side": a 2 × 2 block of its own with the
+// spotlight and the tiles. A missing part never leaves a hole:
+// - no hero: the side takes the whole width;
+// - no tiles: the spotlight takes the side;
+// - one tile: it takes both rows of its column;
+// - no spotlight: the tiles take the side, one row each.
+
+// How many of the side's 2 columns and 2 rows a block takes
+export interface Span {
+  cols: 1 | 2;
+  rows: 1 | 2;
+}
+
+export interface BentoSpotlight {
+  // null = Bento's own word ("Best seller")
+  eyebrow: string | null;
+  listing: ShopListing;
+}
+
+export interface BentoGridPlan {
+  hero: HeroBanner | null;
+  // The side is null when there is neither a spotlight nor a tile: the hero then takes the row
+  side: {
+    // Wide: no hero, so the side spans the hero's columns too
+    wide: boolean;
+    spotlight: { item: BentoSpotlight; span: Span } | null;
+    tiles: { item: ShopTile; span: Span }[];
+  } | null;
+}
+
+// The spotlight Bento shows. The tenant's pick when there is one; else the first listing of the
+// first collection (decision in 29b: a design draws its own fallback), so a shop that never picked
+// one still has a full grid. null only for a shop with no collection either
+export function spotlightOf(home: ShopHome): BentoSpotlight | null {
+  if (home.spotlight !== null) return home.spotlight;
+  for (const block of home.blocks) {
+    if (block.kind !== 'collection') continue;
+    const listing = block.collection.listings[0];
+    if (listing !== undefined) return { eyebrow: null, listing };
+  }
+  return null;
+}
+
+// `tileLimit` is the design's (SHOP_DESIGNS.bento.limits.tiles, 2): a shop may keep 4 tiles for a
+// later design, and Bento draws its first two, in the tenant's order
+export function planBentoGrid(home: ShopHome, tileLimit: number): BentoGridPlan | null {
+  const spotlight = spotlightOf(home);
+  const tiles = home.tiles.slice(0, tileLimit);
+  if (home.hero === null && spotlight === null && tiles.length === 0) return null;
+  if (spotlight === null && tiles.length === 0) return { hero: home.hero, side: null };
+
+  // The tiles' column: one row each when there are two, both rows when there is one. Without a
+  // spotlight they also take its column
+  const tileCols: Span['cols'] = spotlight === null ? 2 : 1;
+  const tileRows: Span['rows'] = tiles.length === 1 ? 2 : 1;
+  return {
+    hero: home.hero,
+    side: {
+      wide: home.hero === null,
+      spotlight:
+        spotlight === null
+          ? null
+          : { item: spotlight, span: { cols: tiles.length === 0 ? 2 : 1, rows: 2 } },
+      tiles: tiles.map((item) => ({ item, span: { cols: tileCols, rows: tileRows } })),
+    },
+  };
+}
+```
+
+The layout rules are pure functions, so unit tests cover every mix of hero, spotlight and tiles without a browser:
+
+- **The spotlight falls back** on the first collection's first card, with `eyebrow: null` so the card says Bento's own
+  word ("Best seller"). A shop that set no spotlight still gets a full grid.
+- **The tiles are cut to the design's limit** (`SHOP_DESIGNS.bento.limits.tiles`, 2), in the tenant's order. The API
+  keeps up to 4 for later designs.
+- **The side fills its 2 × 2 box whatever is there:** one tile takes both rows; no tile gives the spotlight both
+  columns; no spotlight gives the tiles both columns. So there is never a hole in the grid.
+- **No hero widens the side** to the whole row, and nothing at all draws no grid (`null`), not an empty box.
+
+`apps/shop/src/designs/bento/BentoGrid.astro` (new):
+
+```
+---
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { HeroBanner, ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import type { BentoGridPlan, Span } from './bento-grid';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.4: the bento grid at the top of Bento's home page (CLAUDE.md → Bento design → Layout).
+// What goes where is worked out in bento-grid.ts (planBentoGrid); this file only draws it.
+// 4 columns of 230px rows from 1100px, 2 columns from 640px, one column on a phone, where the rows
+// take their content's height and each block has its own least height. A row is 230px at least,
+// not exactly: a tenant's long headline grows the row instead of being cut off at the tile's edge.
+interface Props {
+  plan: BentoGridPlan;
+  locale: ShopLocale;
+  tintOf: (listing: ShopListing) => ShopTint | null;
+}
+
+const { plan, locale, tintOf } = Astro.props;
+const { t } = locale;
+const { hero, side } = plan;
+
+// The hero's headline with the highlighted part in its own color. The API checks that the part is
+// in the headline (29b); indexOf still guards an answer that broke the rule: no highlight then
+function headlineParts(banner: HeroBanner): { before: string; part: string; after: string } | null {
+  if (banner.headlineHighlight === null || banner.highlightColor === null) return null;
+  const at = banner.headline.indexOf(banner.headlineHighlight);
+  if (at < 0) return null;
+  return {
+    before: banner.headline.slice(0, at),
+    part: banner.headlineHighlight,
+    after: banner.headline.slice(at + banner.headlineHighlight.length),
+  };
+}
+
+// The side block's 2 × 2 cells as classes. Whole class names, never built from parts, so Tailwind
+// finds them in this file. From 640px only: on a phone everything is one column
+function spanClass(span: Span): string {
+  return [
+    span.cols === 2 ? 'min-[640px]:col-span-2' : '',
+    span.rows === 2 ? 'min-[640px]:row-span-2' : '',
+  ].join(' ');
+}
+
+const parts = hero === null ? null : headlineParts(hero);
+---
+
+<section aria-label={t('shop.bento.gridLabel')} class="mt-4 md:mt-6">
+  <div class="grid grid-cols-1 gap-3 min-[640px]:auto-rows-[minmax(230px,auto)] min-[640px]:grid-cols-2 min-[640px]:gap-[18px] min-[1100px]:grid-cols-4">
+    {hero && (
+      // The hero as a 2 × 2 tile in its panel color. The whole tile is the link; the "button" is
+      // a look only (a span), so the tile is one link for the keyboard. The headline is white on
+      // the panel, which the ERP keeps at 3:1 or more: large text only, so the line under it is
+      // bold and 19px (large text from 18.7px bold)
+      <a
+        href={hero.href}
+        style={`background-color: ${hero.colors.panel}`}
+        class:list={[
+          'group/hero relative isolate flex min-h-[360px] flex-col overflow-hidden rounded-[30px] p-6 transition-[translate] duration-300 ease-shop hover:-translate-y-[5px] md:p-9 min-[640px]:col-span-2 min-[640px]:row-span-2',
+          side === null && 'min-[1100px]:col-span-4',
+        ]}
+      >
+        {hero.eyebrow !== null && (
+          <p class="self-start rounded-full bg-accent px-3 py-1.5 text-[12px] font-bold tracking-wide text-brand uppercase">
+            {hero.eyebrow}
+          </p>
+        )}
+        {/* 56px, 64px from 1280px (Option C's size, on the widest tile). With a picture the words
+            keep to the left 62% from 640px, so the picture's plate never
+            covers them (on a phone the picture is not drawn: the headline needs the width) */}
+        <h2
+          class:list={[
+            'mt-4 max-w-[14ch] text-[44px] leading-[1.02] font-black tracking-[-1.5px] text-balance text-white md:text-[56px] md:tracking-[-2px] min-[1280px]:text-[64px]',
+            hero.tileImage && 'min-[640px]:max-w-[62%]',
+          ]}
+        >
+          {parts === null ? (
+            hero.headline
+          ) : (
+            <>
+              {parts.before}
+              <span style={`color: ${hero.highlightColor ?? ''}`}>{parts.part}</span>
+              {parts.after}
+            </>
+          )}
+        </h2>
+        {hero.line !== null && (
+          <p
+            class:list={[
+              'mt-3 max-w-[30ch] text-[19px] leading-6 font-bold text-white',
+              hero.tileImage && 'min-[640px]:max-w-[62%]',
+            ]}
+          >
+            {hero.line}
+          </p>
+        )}
+        <span
+          style={`background-color: ${hero.colors.button}; color: ${hero.colors.buttonText}`}
+          class="mt-auto inline-flex h-12 items-center gap-2 self-start rounded-full px-6 text-[15px] font-semibold"
+        >
+          {hero.buttonLabel}
+          <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        {/* The square picture on a white plate, low on the right. A plate, not the photo straight
+            on the panel: product photos come on white, and white (or multiply) on a dark panel
+            would show a box or darken the product. Decorative: the headline says what it is about */}
+        {hero.tileImage && (
+          <span class="pointer-events-none absolute right-6 bottom-6 hidden aspect-square w-[30%] max-w-[240px] rounded-[24px] bg-white p-4 transition-[rotate] duration-500 ease-shop group-hover/hero:-rotate-3 min-[640px]:block md:right-9 md:bottom-9">
+            <img
+              src={hero.tileImage.url}
+              alt=""
+              class="size-full object-contain transition-[scale] duration-500 ease-shop group-hover/hero:scale-110"
+            />
+          </span>
+        )}
+      </a>
+    )}
+
+    {side && (
+      <div
+        class:list={[
+          'grid grid-cols-1 gap-3 min-[640px]:col-span-2 min-[640px]:row-span-2 min-[640px]:grid-cols-2 min-[640px]:grid-rows-2 min-[640px]:gap-[18px]',
+          side.wide && 'min-[1100px]:col-span-4',
+        ]}
+      >
+        {side.spotlight && (
+          <div class:list={['min-[640px]:min-h-0', spanClass(side.spotlight.span)]}>
+            <ProductCard
+              listing={side.spotlight.item.listing}
+              locale={locale}
+              tint={tintOf(side.spotlight.item.listing)}
+              spotlight={{ eyebrow: side.spotlight.item.eyebrow ?? t('shop.bento.spotlight') }}
+            />
+          </div>
+        )}
+        {side.tiles.map(({ item, span }) => (
+          // A tile: words on its own color (the ERP keeps them 4.5:1), an optional picture, and
+          // the whole tile is the link. The picture multiplies into the tile's light color, so a
+          // product photo's white background disappears, as on the cards
+          <a
+            href={item.href}
+            style={`background-color: ${item.colors.background}; color: ${item.colors.text}`}
+            class:list={[
+              'group/tile relative isolate flex min-h-[180px] flex-col overflow-hidden rounded-[30px] p-6 transition-[translate] duration-300 ease-shop hover:-translate-y-[5px]',
+              spanClass(span),
+            ]}
+          >
+            {item.eyebrow !== null && (
+              <p class="text-[13px] font-bold tracking-wide uppercase">{item.eyebrow}</p>
+            )}
+            <h2 class="mt-1.5 max-w-[16ch] text-[26px] leading-[1.1] font-extrabold tracking-[-0.6px] text-balance">
+              {item.headline}
+            </h2>
+            <span class="mt-auto grid size-10 place-items-center rounded-full border border-current">
+              <HugeiconsIcon
+                icon={ArrowRight01Icon}
+                size={18}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </span>
+            {item.image && (
+              <img
+                src={item.image.url}
+                alt=""
+                loading="lazy"
+                class="pointer-events-none absolute right-[-6%] bottom-[-10%] -z-10 h-[78%] max-h-[200px] object-contain mix-blend-multiply transition-[rotate] duration-500 ease-shop group-hover/tile:-rotate-6"
+              />
+            )}
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</section>
+```
+
+- **Rows are `minmax(230px, auto)`, not a fixed 230px.** A long headline at 64px (a Bangla one is taller) would
+  otherwise push the button out of the tile, where `overflow: hidden` cuts it off. The rows grow instead.
+- **The headline is 44px on a phone, 56px from `md` and 64px from 1280px.** At 1100–1279px the tile is too narrow for
+  64px.
+- **The highlight is a `<span>` in the highlight color** (`headline_highlight`, 29b). It is found in the headline by
+  `headlineParts()`. When the headline does not hold the highlight (the tenant changed one and not the other), the
+  headline is drawn plain: the highlight is never added to the words.
+- **The line under the headline is 19px bold.** White text on the tenant's panel color is checked at 3:1 (large text,
+  CLAUDE.md), and the 3:1 rule only counts for text at 18.66px bold or more.
+- **The hero's picture sits on a white plate at the bottom right, hidden on a phone.** Shop photos have white
+  backgrounds. On the panel color they showed as a white box over the words; on a plate they look meant. The words
+  stop at 62% of the tile when there is a picture, so they never run under it. On a phone the tile is too small for
+  both.
+- **The whole tile is one link.** The button inside is a `<span>` with the button's look: a real button inside a link
+  is not allowed, and two links to the same place would make a keyboard shopper press Tab twice.
+- **A tile's picture is `mix-blend-multiply`**, so its white background takes the tile's color.
+
+##### The card
+
+`apps/shop/src/designs/bento/ProductCard.astro` (new):
+
+```
+---
+import {
+  Add01Icon,
+  Calendar03Icon,
+  Leaf01Icon,
+  MinusSignIcon,
+  StarIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopBadge, ShopDiscount, ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.4: Bento's product card (CLAUDE.md → Bento design → Card). The photo on its top
+// category's tint, the discount pill and the badges on that box, the name and the second name, the
+// size chips, the price, then Add, which turns into a stepper once the size is in the basket.
+// The card carries no script of its own: one listener in Bento's Layout.astro (card-controls.ts)
+// serves every card of every page, and picks the card's state up from the cart after each swap.
+// What the script needs is in data attributes:
+// - data-listing on the card: the listing the buttons act on (the chosen size);
+// - on each chip: that size's address, prices and stock, already formatted here, so the browser
+//   never formats money and never needs the contracts.
+// `spotlight`: the same card, large, for the bento grid's spotlight block (BentoGrid.astro): it
+// fills its block's height and shows the eyebrow above the photo.
+interface Props {
+  listing: ShopListing;
+  locale: ShopLocale;
+  // The top category's tint (category-icons.ts), null when the category is gone
+  tint: ShopTint | null;
+  spotlight?: { eyebrow: string } | undefined;
+}
+
+const { listing, locale, tint, spotlight } = Astro.props;
+const { t } = locale;
+const image = listing.images[0];
+
+// A product with sizes: one chip per size, in its variants' order. One size (or a list the API did
+// not group) has no chips: a lone chip offers no choice
+const options = listing.options.length > 1 ? listing.options : [];
+// The chip pressed at first: the card's own listing. The API keeps it among the options (29b.4),
+// so `find` finds it; the fallback only satisfies the type
+const chosen = options.find((option) => option.listingId === listing.id) ?? listing;
+
+function offText(discount: ShopDiscount | null): string {
+  if (discount === null) return '';
+  const amount =
+    discount.kind === 'amount' ? locale.money(discount.value) : `${String(discount.value)}%`;
+  return t('shop.bento.card.off', { amount });
+}
+
+// Two badges at most: the box is small, and a third would cover the photo. The ERP lets a tenant
+// tick more; the first two in the contract's order show
+const BADGE_ICONS = {
+  most_picked: StarIcon,
+  new: null,
+  buy_one_get_one: null,
+  organic: Leaf01Icon,
+  seasonal: Calendar03Icon,
+} satisfies Record<ShopBadge, unknown>;
+const badges = listing.badges.slice(0, 2);
+const off = offText(listing.discount);
+const name = listing.name;
+---
+
+<article
+  data-bento-card
+  data-listing={listing.id}
+  data-sold-out={listing.inStock ? undefined : ''}
+  data-tint={tint ?? undefined}
+  class:list={[
+    'group/card relative flex h-full flex-col rounded-[26px] border border-rule bg-card p-3 transition-[translate,box-shadow,border-color] duration-200 ease-shop hover:-translate-y-1.5 hover:border-transparent hover:shadow-bento focus-within:shadow-bento',
+    spotlight && 'md:p-4',
+  ]}
+>
+  {spotlight && (
+    <p class="mb-3 self-start rounded-full bg-accent px-3 py-1 text-[13px] font-bold text-brand">
+      {spotlight.eyebrow}
+    </p>
+  )}
+
+  {/* A square box on a card; in the spotlight it takes what its block leaves (min-h-0 lets it
+      shrink inside the flex column instead of pushing the button out of the block) */}
+  <div
+    class:list={[
+      'relative overflow-hidden rounded-[18px] bg-tint',
+      spotlight ? 'aspect-square md:aspect-auto md:min-h-0 md:flex-1' : 'aspect-square',
+    ]}
+  >
+    {image && (
+      <img
+        src={image.url}
+        alt=""
+        loading="lazy"
+        class="size-full object-contain p-4 mix-blend-multiply transition-[scale,rotate] duration-500 ease-shop group-hover/card:scale-[1.16] group-hover/card:-rotate-3 group-data-sold-out/card:opacity-50 group-data-sold-out/card:grayscale"
+      />
+    )}
+    {/* What a sale takes off: the chips change it (data-card-off), so it is drawn even when the
+        first size has none, hidden until a size with one is picked */}
+    <p
+      data-card-off
+      hidden={off === ''}
+      class="absolute top-2.5 left-2.5 rounded-full bg-sale px-2.5 py-1 text-[12px] leading-4 font-bold text-white"
+    >
+      {off}
+    </p>
+    {badges.length > 0 && (
+      <ul class="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5">
+        {badges.map((badge) => {
+          const icon = BADGE_ICONS[badge];
+          return (
+            <li class="flex items-center gap-1 rounded-full bg-card px-2 py-1 text-[12px] leading-4 font-semibold text-ink">
+              {icon && <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} aria-hidden="true" />}
+              {t(`shop.card.badge.${badge}`)}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+
+  {/* flex-1 and the price's mt-auto, as on Classic's card: the prices and the buttons of a row
+      line up whether a name takes one line or two */}
+  <div class:list={['mt-3 flex flex-col', !spotlight && 'flex-1']}>
+    <h3
+      class:list={[
+        'line-clamp-2 font-bold text-wrap text-ink',
+        spotlight ? 'text-[22px] leading-7' : 'text-[18px] leading-6',
+      ]}
+    >
+      {/* The whole card is this link (its ::after), so the keyboard meets one link per card.
+          data-prefetch-visible: on a touch screen the page behind it is fetched once the card has
+          been on screen a moment (prefetch-intent.ts) */}
+      <a
+        href={`/p/${chosen.slug}`}
+        data-card-link
+        data-prefetch-visible
+        class="underline-offset-3 decoration-1 group-hover/card:underline after:absolute after:inset-0 after:rounded-[26px] after:content-['']"
+      >
+        {name}
+      </a>
+    </h3>
+    {listing.altName !== null && (
+      <p lang="bn" class="mt-0.5 line-clamp-1 font-bangla text-[14px] font-medium text-muted">
+        {listing.altName}
+      </p>
+    )}
+
+    {options.length > 0 && (
+      // Buttons, not links: a chip changes the card, the card's link then opens that size. z-10
+      // puts them above the card's stretched link. aria-pressed says which one is chosen
+      <div
+        role="group"
+        aria-label={t('shop.bento.card.sizes', { name })}
+        class="relative z-10 mt-2.5 flex flex-wrap gap-1.5"
+      >
+        {options.map((option) => (
+          <button
+            type="button"
+            data-card-option={option.listingId}
+            data-href={`/p/${option.slug}`}
+            data-price={locale.money(option.price)}
+            data-was={option.compareAtPrice === null ? '' : locale.money(option.compareAtPrice)}
+            data-was-label={
+              option.compareAtPrice === null
+                ? ''
+                : t('shop.product.wasPrice', { price: locale.money(option.compareAtPrice) })
+            }
+            data-off={offText(option.discount)}
+            data-in-stock={String(option.inStock)}
+            aria-pressed={option.listingId === listing.id ? 'true' : 'false'}
+            class="h-8 rounded-full border border-field bg-card px-3 text-[13px] font-semibold text-ink transition-[border-color,background-color] duration-150 hover:border-brand aria-pressed:border-brand aria-pressed:bg-soft aria-pressed:shadow-[inset_0_0_0_1px_var(--brand)]"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    )}
+    {options.length === 0 && listing.packSize !== '' && (
+      <p class="mt-1 text-[13px] font-medium text-muted">{listing.packSize}</p>
+    )}
+
+    <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 tabular-nums">
+      <span
+        data-card-price
+        class:list={['font-extrabold text-ink', spotlight ? 'text-[26px]' : 'text-[22px]']}
+      >
+        {locale.money(listing.price)}
+      </span>
+      <span
+        data-card-was-box
+        hidden={listing.compareAtPrice === null}
+        class="text-[15px] text-muted"
+      >
+        <span data-card-was-label class="sr-only">
+          {listing.compareAtPrice !== null &&
+            t('shop.product.wasPrice', { price: locale.money(listing.compareAtPrice) })}
+        </span>
+        <s data-card-was aria-hidden="true">
+          {listing.compareAtPrice !== null && locale.money(listing.compareAtPrice)}
+        </s>
+      </span>
+    </p>
+  </div>
+
+  {/* Above the stretched link. Three states, one shown at a time by card-controls.ts: Add (the size
+      is not in the basket), the stepper (it is), Out of stock. Without a script Add stays and does
+      nothing, as on Classic */}
+  <div class="relative z-10 pt-3">
+    <button
+      type="button"
+      data-card-add
+      hidden={!listing.inStock}
+      aria-label={t('shop.bento.card.addLabel', { name })}
+      class="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+    >
+      <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      {t('shop.bento.card.add')}
+    </button>
+    <div
+      data-card-stepper
+      role="group"
+      aria-label={t('shop.bento.card.inBasket', { name })}
+      hidden
+      class="flex h-12 items-center justify-between rounded-2xl bg-accent p-1 text-brand"
+    >
+      <button
+        type="button"
+        data-card-step="-1"
+        aria-label={t('shop.bento.card.less', { name })}
+        class="grid size-10 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+      >
+        <HugeiconsIcon icon={MinusSignIcon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      {/* polite: a screen reader says the new count after each press */}
+      <span data-card-qty aria-live="polite" class="text-[16px] font-bold tabular-nums">
+        1
+      </span>
+      <button
+        type="button"
+        data-card-step="1"
+        aria-label={t('shop.bento.card.more', { name })}
+        class="grid size-10 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+      >
+        <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+    <button
+      type="button"
+      data-card-sold-out
+      disabled
+      hidden={listing.inStock}
+      class="flex h-12 w-full items-center justify-center rounded-2xl bg-soft text-[15px] font-semibold text-muted"
+    >
+      {t('shop.bento.card.outOfStock')}
+    </button>
+  </div>
+</article>
+```
+
+- **One link per card,** the name's, stretched over the card with `::after`. The chips and the buttons sit above it
+  (`relative z-10`), so they work and the rest of the card opens the product. `data-prefetch-visible` lets 29c.3's
+  script fetch it ahead on a touch screen.
+- **Size chips only with more than one size.** Each chip carries everything the card shows for that size, already
+  formatted by the server (address, price, old price and its spoken label, discount pill, stock). A click changes the
+  card with no request and no money formatting in the browser.
+- **`aria-pressed`, not radio buttons.** Choosing a size changes what the card shows and buys; it is not a form field.
+  The group's name says whose sizes they are ("Sizes of Sprite"), because twenty cards each have a "500ml".
+- **Add, the stepper and "Out of stock" are all in the HTML,** two of them `hidden`. The server can't know the cart
+  (it is on the device), so the card is drawn with Add, and the script shows the stepper when the cart has the size.
+  Drawing all three means nothing is built in the browser.
+- **The count has `aria-live="polite"`,** so a screen reader says the new count after each press. The buttons' names
+  name the product ("One more Sprite"): "Plus" twenty times on a page tells nobody anything.
+- **At most two badges.** A third covers the photo on a phone card.
+- **The second name has `lang="bn"`** so a screen reader reads it in Bangla, and the Bangla font.
+
+`apps/shop/src/designs/bento/card-controls.ts` (new):
+
+```ts
+import { formatNumber } from '@omnivo/i18n/format';
+
+import { $cart, stepInCart, type CartLine } from '../../lib/cart';
+
+// Step 29c.4: what makes Bento's cards work (designs/bento/ProductCard.astro): the size chips, Add
+// and the stepper. Started once per visit by Layout.astro. A module script runs once (the router
+// never loads it again, spec § 1.4), so everything here is one listener on `document` that serves
+// the cards of every page, and a sync that runs after every swap and every cart change. A card
+// holds no state the cart does not: what it shows is worked out from $cart each time, so a change
+// in another tab, in the cart drawer or on another card of the same size shows on every card.
+
+// The page's language, for the count's digits (৩ in a Bangla shop). Read each time: the router
+// swaps <html>'s attributes too, and a shop's language can change between two pages (29d)
+function language(): 'en' | 'bn' {
+  return document.documentElement.lang === 'bn' ? 'bn' : 'en';
+}
+
+interface CardParts {
+  add: HTMLButtonElement;
+  stepper: HTMLElement;
+  quantity: HTMLElement;
+  soldOut: HTMLButtonElement;
+}
+
+// The card's buttons, or null for markup that is not a whole card (never thrown: one broken card
+// must not stop the others)
+function partsOf(card: HTMLElement): CardParts | null {
+  const add = card.querySelector<HTMLButtonElement>('[data-card-add]');
+  const stepper = card.querySelector<HTMLElement>('[data-card-stepper]');
+  const quantity = card.querySelector<HTMLElement>('[data-card-qty]');
+  const soldOut = card.querySelector<HTMLButtonElement>('[data-card-sold-out]');
+  return add && stepper && quantity && soldOut ? { add, stepper, quantity, soldOut } : null;
+}
+
+// Shows the one of Add, the stepper and Out of stock that fits the chosen size and the cart
+function syncCard(card: HTMLElement, lines: readonly CartLine[]): void {
+  const parts = partsOf(card);
+  if (!parts) return;
+  const soldOut = card.hasAttribute('data-sold-out');
+  const count = lines.find((line) => line.listingId === card.dataset.listing)?.quantity ?? 0;
+  parts.soldOut.hidden = !soldOut;
+  parts.add.hidden = soldOut || count > 0;
+  parts.stepper.hidden = soldOut || count === 0;
+  if (count === 0) return;
+
+  const text = formatNumber(count, language());
+  if (parts.quantity.textContent === text) return;
+  parts.quantity.textContent = text;
+  // The count's pop (bento.css → bento-pop). A class taken off and put back in the same frame does
+  // not start the animation again, so it goes back on in the next frame
+  const { quantity } = parts;
+  quantity.classList.remove('bento-pop');
+  requestAnimationFrame(() => {
+    quantity.classList.add('bento-pop');
+  });
+}
+
+function syncCards(lines: readonly CartLine[]): void {
+  for (const card of document.querySelectorAll<HTMLElement>('[data-bento-card]')) {
+    syncCard(card, lines);
+  }
+}
+
+// A chip: the card now shows and buys that size. Everything it needs was written on the chip by
+// the server (its address, its prices already formatted, its stock), so nothing is fetched
+function choose(card: HTMLElement, chip: HTMLButtonElement): void {
+  const { cardOption, href, price, was, wasLabel, off, inStock } = chip.dataset;
+  if (cardOption === undefined) return;
+  card.dataset.listing = cardOption;
+  card.toggleAttribute('data-sold-out', inStock !== 'true');
+  for (const other of card.querySelectorAll<HTMLButtonElement>('[data-card-option]')) {
+    other.setAttribute('aria-pressed', String(other === chip));
+  }
+
+  const link = card.querySelector<HTMLAnchorElement>('[data-card-link]');
+  if (link && href !== undefined) link.href = href;
+  const priceText = card.querySelector('[data-card-price]');
+  if (priceText && price !== undefined) priceText.textContent = price;
+  const wasBox = card.querySelector<HTMLElement>('[data-card-was-box]');
+  const wasText = card.querySelector('[data-card-was]');
+  const wasSpoken = card.querySelector('[data-card-was-label]');
+  if (wasBox && wasText && wasSpoken) {
+    wasBox.hidden = was === undefined || was === '';
+    wasText.textContent = was ?? '';
+    wasSpoken.textContent = wasLabel ?? '';
+  }
+  const offPill = card.querySelector<HTMLElement>('[data-card-off]');
+  if (offPill) {
+    offPill.hidden = off === undefined || off === '';
+    offPill.textContent = off ?? '';
+  }
+  syncCard(card, $cart.get());
+}
+
+export function startCardControls(): void {
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const card = event.target.closest<HTMLElement>('[data-bento-card]');
+    const listingId = card?.dataset.listing;
+    if (!card || listingId === undefined) return;
+
+    const chip = event.target.closest<HTMLButtonElement>('[data-card-option]');
+    if (chip) {
+      choose(card, chip);
+      return;
+    }
+
+    const step = event.target.closest<HTMLButtonElement>('[data-card-add], [data-card-step]');
+    if (!step || card.hasAttribute('data-sold-out')) return;
+    stepInCart(listingId, step.dataset.cardStep === '-1' ? -1 : 1);
+
+    // The button pressed may have just been hidden (Add turns into the stepper, the minus at one
+    // turns back into Add). The focus then goes to what took its place, never to <body>, so a
+    // keyboard shopper can press again where they were. `closest('[hidden]')`, not `step.hidden`:
+    // the minus is never hidden itself, the stepper around it is
+    const parts = partsOf(card);
+    if (!parts || step.closest('[hidden]') === null) return;
+    const next = parts.add.hidden
+      ? parts.stepper.querySelector<HTMLButtonElement>('[data-card-step="1"]')
+      : parts.add;
+    next?.focus();
+  });
+
+  // subscribe, not listen: it runs at once too, with the stored cart (its first subscriber loads
+  // it), so the first page's cards show their steppers without waiting for a change. Every later
+  // change (this tab or another) runs it again
+  $cart.subscribe((lines) => {
+    syncCards(lines);
+  });
+  // After a swap the cards are new elements, drawn by the server with Add showing
+  document.addEventListener('astro:page-load', () => {
+    syncCards($cart.get());
+  });
+}
+```
+
+- **One click listener on `document`** for every card of every page. The module runs once per visit (spec § 1.4), so
+  a listener per card would miss every card a swap brings in.
+- **The card holds no state of its own.** What it shows is worked out from `$cart` each time: a change in another
+  tab, in the cart drawer (29c.6) or on another card of the same size shows on every card. The test checks the
+  spotlight and the same size's card in its row.
+- **`$cart.subscribe`, not `listen`.** It also runs at once with the stored cart, so the first page's cards show their
+  steppers without waiting for a change.
+- **`astro:page-load` syncs again.** After a swap the cards are new elements, drawn by the server with Add showing.
+  Without this, Back to the home page shows Add on a card that is in the cart (one of the break-on-purpose checks).
+- **The focus moves when the pressed button hides.** Add turns into the stepper, and the minus at 1 turns the stepper
+  back into Add. The focus would then be on a hidden button, and the next Tab would start from the top of the page.
+  The check is `closest('[hidden]')`, not `step.hidden`: the minus is never hidden itself, the stepper around it is.
+  (The first version checked `step.hidden`, and the e2e test found it.)
+- **The count's pop restarts in the next frame.** A class taken off and put back in the same frame does not run the
+  animation again.
+
+`apps/shop/src/designs/bento/Layout.astro`:
+
+```diff
+@@ -61,12 +61,15 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+ 
+     <script>
+       import { addToCart } from '../../lib/cart';
++      import { startCardControls } from './card-controls';
+       import { startIntentPrefetch } from './prefetch-intent';
+ 
+       // A module script runs once per visit (the router never loads it again), so everything here
+       // is a listener on `document` that serves every page (spec § 1.4)
+ 
+       startIntentPrefetch();
++      // Step 29c.4: Bento's cards (size chips, Add, the stepper) on every page
++      startCardControls();
+ 
+       // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
+       // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a
+@@ -86,7 +89,9 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+       });
+ 
+       // One listener for every "Add to cart" on any page, as in Classic's frame: a home page has 20
+-      // cards, and an island per card would load React for one click
++      // cards, and an island per card would load React for one click. Step 29c.4: Bento's own cards
++      // use card-controls.ts; this one serves the Classic parts still drawn in this frame (the list
++      // and product pages until 29c.5)
+       const ADDED_FOR = 1400;
+       const timers = new WeakMap<HTMLButtonElement, number>();
+       document.addEventListener('click', (event) => {
+```
+
+##### The rail, the rows and the rest
+
+`apps/shop/src/designs/bento/CategoryRail.astro` (new):
+
+```
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopCategory } from '@omnivo/contracts';
+
+import { ALL_SLUG } from '../../lib/listing-query';
+import type { ShopLocale } from '../../lib/locale';
+import { CATEGORY_ICONS, railEntries } from './category-icons';
+
+// Step 29c.4: Bento's category rail (docs/step-29c-bento-pages.en.md § 2.2), under the header on
+// the home, list, product and 404 pages. One row of chips that scrolls sideways: "All" first, then
+// the top categories in the tenant's order, each with its icon on its tint and its second name.
+// A chip is a link; sub-categories are on the list page (29c.5), never in a menu on the rail.
+// Drawn by each page's body, not persisted: the chosen chip is the page's own.
+interface Props {
+  categories: ShopCategory[];
+  locale: ShopLocale;
+  // The chip of the list on screen: a top category's slug, ALL_SLUG on /c/all, null on a page
+  // that is no list (the home page)
+  current: string | null;
+}
+
+const { categories, locale, current } = Astro.props;
+const { t } = locale;
+const entries = railEntries(categories);
+
+const chip =
+  'group/chip flex h-11 shrink-0 snap-start items-center gap-2 rounded-full border py-1.5 pr-4 pl-1.5 transition-[border-color,background-color] duration-150 ease-shop md:h-12 md:gap-2.5';
+const chipOff = 'border-field bg-card text-ink hover:border-brand';
+const chipOn = 'border-brand bg-brand text-white';
+// The circle keeps its tint when the chip is chosen: the icon still reads on it
+const circle =
+  'grid size-8 shrink-0 place-items-center rounded-full bg-tint text-tint-icon transition-[rotate,scale] duration-200 ease-shop group-hover/chip:scale-110 group-hover/chip:rotate-[8deg] md:size-9';
+---
+
+<nav aria-label={t('shop.bento.rail')} class="mt-4 md:mt-6">
+  {/* The custom element only adds the fades at the edges while there is more to scroll (below);
+      the row works and scrolls without it */}
+  <bento-rail class="rail-fade block">
+    <ul data-rail-track class="flex snap-x gap-2.5 overflow-x-auto [scrollbar-width:none]">
+      <li class="flex" data-tint="green">
+        <a
+          href={`/c/${ALL_SLUG}`}
+          aria-current={current === ALL_SLUG ? 'page' : undefined}
+          class:list={[chip, current === ALL_SLUG ? chipOn : chipOff]}
+        >
+          <span class={circle}>
+            <HugeiconsIcon
+              icon={CATEGORY_ICONS.all}
+              size={20}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </span>
+          <span class="text-[15px] font-semibold whitespace-nowrap">{t('shop.bento.railAll')}</span>
+        </a>
+      </li>
+      {entries.map(({ category, tint, icon }) => {
+        const on = current === category.slug;
+        return (
+          <li class="flex" data-tint={tint}>
+            <a
+              href={`/c/${category.slug}`}
+              aria-current={on ? 'page' : undefined}
+              class:list={[chip, on ? chipOn : chipOff]}
+            >
+              <span class={circle}>
+                <HugeiconsIcon icon={icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+              </span>
+              <span class="text-[15px] font-semibold whitespace-nowrap">{category.name}</span>
+              {/* Hidden on a phone, so three chips still fit the screen (spec § 2.2) */}
+              {category.altName !== null && (
+                <span
+                  lang="bn"
+                  class:list={[
+                    'hidden font-bangla text-[14px] font-medium whitespace-nowrap md:inline',
+                    on ? 'text-white/85' : 'text-muted',
+                  ]}
+                >
+                  {category.altName}
+                </span>
+              )}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </bento-rail>
+</nav>
+
+<script>
+  // The fades: data-more-start / data-more-end while the row can scroll that way (bento.css draws
+  // them with a mask). A custom element, so a rail swapped in by the router sets itself up, and the
+  // listeners of a rail swapped out go with it (spec § 1.4)
+  class BentoRail extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const track = this.querySelector<HTMLElement>('[data-rail-track]');
+      if (!track) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      const update = (): void => {
+        // 1px of slack: a zoomed page can stop a fraction short of the end
+        this.toggleAttribute('data-more-start', track.scrollLeft > 1);
+        this.toggleAttribute(
+          'data-more-end',
+          track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
+        );
+      };
+      track.addEventListener('scroll', update, { passive: true, signal });
+      window.addEventListener('resize', update, { signal });
+      update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  if (!customElements.get('bento-rail')) customElements.define('bento-rail', BentoRail);
+</script>
+```
+
+- **Drawn by each page's body, not by the frame,** because its selected chip changes with the page. The home page
+  passes `current={null}`: it is no category's page, so no chip is marked.
+- **`<bento-rail>` fades the edges only where there is more to scroll** (`data-more-start`, `data-more-end`). A fade
+  on an edge with nothing past it would cut the first chip's icon for no reason. A custom element, so its scroll
+  listener goes away with the page.
+- **The second name is hidden below `md`,** where the chips must stay short enough to show three on a screen.
+
+`apps/shop/src/designs/bento/CollectionRow.astro` (new):
+
+```
+---
+import { ArrowLeft01Icon, ArrowRight01Icon, FireIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopCollection, ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.4: a collection on Bento's home page (CLAUDE.md → Bento design → Layout): the title with
+// its flame, the handwritten subtitle, the arrows, then a row of cards that scrolls sideways, four
+// in view from 1100px (three from 860px, two from 560px, one and a bit on a phone, so the next card
+// shows that there is more).
+interface Props {
+  collection: ShopCollection;
+  locale: ShopLocale;
+  tintOf: (listing: ShopListing) => ShopTint | null;
+}
+
+const { collection, locale, tintOf } = Astro.props;
+const { t } = locale;
+const headingId = `row-${collection.id}`;
+
+const arrow =
+  'grid size-11 place-items-center rounded-full border border-field bg-card text-ink transition-[background-color,border-color,opacity] duration-150 ease-shop enabled:hover:border-brand enabled:hover:bg-brand enabled:hover:text-white disabled:opacity-40';
+---
+
+<section aria-labelledby={headingId} class="mt-12 md:mt-16">
+  <bento-row class="block">
+    <div class="flex items-end justify-between gap-4">
+      <div class="min-w-0">
+        <h2
+          id={headingId}
+          class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]"
+        >
+          {collection.title}
+          {collection.icon === 'fire' && (
+            <HugeiconsIcon
+              icon={FireIcon}
+              strokeWidth={1.5}
+              className="ml-1.5 inline-block size-7 align-[-3px] text-sale md:size-9 md:align-[-5px]"
+              aria-hidden="true"
+            />
+          )}
+        </h2>
+        {/* Caveat only at 24px or more (CLAUDE.md → Bento design → Type): a hand font smaller than
+            that is hard to read. brand, not muted: the hand's thin strokes need the darker color */}
+        {collection.subtitle !== null && (
+          <p class="mt-1 font-hand text-[24px] leading-7 text-brand md:text-[26px]">
+            {collection.subtitle}
+          </p>
+        )}
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <button
+          type="button"
+          data-row-previous
+          disabled
+          aria-label={t('shop.home.previous')}
+          class={arrow}
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <button type="button" data-row-next aria-label={t('shop.home.next')} class={arrow}>
+          <HugeiconsIcon icon={ArrowRight01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+
+    <ul data-row-track class="bento-row-track mt-5 md:mt-6">
+      {collection.listings.map((listing) => (
+        <li class="snap-start">
+          <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+        </li>
+      ))}
+    </ul>
+  </bento-row>
+</section>
+
+<script>
+  // The arrows move the row by what is in view and are disabled at either end. A custom element
+  // (not Classic's loop over the page at load), so a row the router swaps in sets itself up, and
+  // its listeners go when it is swapped out (spec § 1.4)
+  class BentoRow extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const track = this.querySelector<HTMLElement>('[data-row-track]');
+      const previous = this.querySelector<HTMLButtonElement>('[data-row-previous]');
+      const next = this.querySelector<HTMLButtonElement>('[data-row-next]');
+      if (!track || !previous || !next) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+
+      const update = (): void => {
+        previous.disabled = track.scrollLeft <= 1;
+        next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+      };
+      const move = (direction: 1 | -1): void => {
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollBy({
+          left: direction * track.clientWidth,
+          behavior: smooth ? 'smooth' : 'auto',
+        });
+      };
+      previous.addEventListener(
+        'click',
+        () => {
+          move(-1);
+        },
+        { signal },
+      );
+      next.addEventListener(
+        'click',
+        () => {
+          move(1);
+        },
+        { signal },
+      );
+      track.addEventListener('scroll', update, { passive: true, signal });
+      window.addEventListener('resize', update, { signal });
+      update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  if (!customElements.get('bento-row')) customElements.define('bento-row', BentoRow);
+</script>
+```
+
+- **The subtitle is Caveat at 24px**, the only place the handwriting font is used (CLAUDE.md → Bento design → Type).
+- **The arrows move the row by what is on the screen** and turn off at each end. A row that fits has both off. The
+  listeners are on the custom element and go with it (an `AbortController`).
+
+`apps/shop/src/designs/bento/PictureBanner.astro` (new):
+
+```
+---
+import type { ImageBanner } from '@omnivo/contracts';
+
+// Step 29c.4: a picture banner among Bento's home blocks: the same data as Classic's (its words are
+// in the picture), in Bento's shape: a tile's 30px corners and its lift. 280px on a computer, the
+// phone picture at 140px below md, as on Classic, so a tenant's pictures fit both designs.
+interface Props {
+  banner: ImageBanner;
+}
+
+const { banner } = Astro.props;
+---
+
+<a
+  href={banner.href}
+  class="group/banner mt-12 block overflow-hidden rounded-[30px] transition-[translate] duration-300 ease-shop hover:-translate-y-[5px] md:mt-16"
+>
+  <picture>
+    <source media="(min-width: 768px)" srcset={banner.desktopImage.url} />
+    <img
+      src={banner.phoneImage.url}
+      alt={banner.desktopImage.alt}
+      loading="lazy"
+      class="h-35 w-full object-cover transition-[scale] duration-500 ease-shop group-hover/banner:scale-[1.03] md:h-70"
+    />
+  </picture>
+</a>
+```
+
+`apps/shop/src/designs/bento/FilterRow.astro` (new):
+
+```
+---
+import {
+  Calendar03Icon,
+  DiscountIcon,
+  FilterHorizontalIcon,
+  Leaf01Icon,
+  PackageDeliveredIcon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import { SHOP_SORTS, type ShopListingQuery } from '@omnivo/contracts';
+
+import { listingHref } from '../../lib/listing-query';
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.4: Bento's filter chips (docs/step-29c-bento-pages.en.md § 3.1 → Filter row): All,
+// Offer, Organic, Seasonal, In stock, and Sort on the right. Every chip is a link that changes one
+// choice of `query`, so a link keeps the choices and the router swaps the list in. The home page's
+// "Shop everything" passes the defaults, so there every chip leads to /c/all; the list page (29c.5)
+// passes its own query. Organic and Seasonal are the badge filter (`?badge=`), which only a design
+// with `extra_badges` reads (29b), and Bento has it.
+// Sort is a native popover under its chip, as on Classic (the browser opens and shuts it, with
+// Escape and a click outside); `chip-menu` places it with anchor positioning.
+interface Props {
+  query: ShopListingQuery;
+  locale: ShopLocale;
+}
+
+const { query, locale } = Astro.props;
+const { t } = locale;
+
+interface Chip {
+  label: string;
+  icon: IconSvgElement | null;
+  on: boolean;
+  href: string;
+}
+
+// All: every filter of this row off (the price range is a list-page thing and stays)
+const allOn = !query.offer && !query.inStock && query.badge === null;
+const chips: Chip[] = [
+  {
+    label: t('shop.home.all'),
+    icon: null,
+    on: allOn,
+    href: listingHref(query, { offer: false, inStock: false, badge: null }),
+  },
+  {
+    label: t('shop.home.offer'),
+    icon: DiscountIcon,
+    on: query.offer,
+    href: listingHref(query, { offer: !query.offer }),
+  },
+  // One badge at a time (the query has one): picking Seasonal while Organic is on moves to it
+  {
+    label: t('shop.home.organic'),
+    icon: Leaf01Icon,
+    on: query.badge === 'organic',
+    href: listingHref(query, { badge: query.badge === 'organic' ? null : 'organic' }),
+  },
+  {
+    label: t('shop.home.seasonal'),
+    icon: Calendar03Icon,
+    on: query.badge === 'seasonal',
+    href: listingHref(query, { badge: query.badge === 'seasonal' ? null : 'seasonal' }),
+  },
+  {
+    label: t('shop.bento.inStock'),
+    icon: PackageDeliveredIcon,
+    on: query.inStock,
+    href: listingHref(query, { inStock: !query.inStock }),
+  },
+];
+
+const chip =
+  'flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 ease-shop active:scale-[0.97]';
+const chipOff = 'border-field bg-card text-ink hover:border-brand';
+const chipOn = 'border-brand bg-brand text-white';
+---
+
+<nav aria-label={t('shop.listing.filter.title')} class="flex items-center gap-2">
+  {/* The chips scroll sideways inside their own box on a phone; Sort stays at the right, outside
+      it, so it is always in reach */}
+  <ul class="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+    {chips.map(({ label, icon, on, href }) => (
+      <li class="flex">
+        <a
+          href={href}
+          aria-current={on ? 'true' : undefined}
+          aria-label={on && icon !== null ? t('shop.listing.on', { filter: label }) : undefined}
+          class:list={[chip, on ? chipOn : chipOff]}
+        >
+          {on ? (
+            <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            icon && <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+          )}
+          {label}
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  <button
+    type="button"
+    popovertarget="bento-sort-menu"
+    style="anchor-name: --bento-sort"
+    class:list={[chip, chipOff]}
+  >
+    <HugeiconsIcon icon={FilterHorizontalIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+    {t('shop.bento.sort')}
+  </button>
+  <div
+    id="bento-sort-menu"
+    popover
+    style="position-anchor: --bento-sort"
+    class="chip-menu w-max min-w-56 rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento"
+  >
+    <ul aria-label={t('shop.listing.sort.title')}>
+      {SHOP_SORTS.map((sort) => (
+        <li>
+          <a
+            href={listingHref(query, { sort })}
+            aria-current={query.sort === sort ? 'true' : undefined}
+            class:list={[
+              'flex min-h-10 items-center justify-between gap-3 rounded-xl px-3 text-[15px] transition-colors duration-150 hover:bg-soft',
+              query.sort === sort && 'font-semibold',
+            ]}
+          >
+            {t(`shop.listing.sort.${sort}`)}
+            {query.sort === sort && (
+              <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</nav>
+```
+
+- **Every chip is a link** made by the shared `listingHref()`, so the choice is in the address and works without a
+  script. On the home page each opens `/c/all` with that filter; 29c.5 draws the same row on the lists.
+- **Sort is a native popover** anchored to its button, as on Classic. Its menu lists `SHOP_SORTS`, the same as the API
+  takes.
+
+`apps/shop/src/designs/bento/promises.ts` (new):
+
+```ts
+import {
+  ArrowTurnBackwardIcon,
+  CheckmarkBadge01Icon,
+  CustomerSupportIcon,
+  DeliveryTruck01Icon,
+  Location01Icon,
+  Money03Icon,
+  PackageDeliveredIcon,
+  ShippingTruck01Icon,
+} from '@hugeicons/core-free-icons';
+import type { IconSvgElement } from '@hugeicons/react';
+import type {
+  BentoSettings,
+  PublicShop,
+  ShopCheckoutSettings,
+  ShopPromiseIcon,
+} from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.4: the four promise cards above Bento's footer (CLAUDE.md → Bento design → Layout). The
+// tenant's own cards when the ERP has some (Shop appearance → Bento's promise cards, 29b); else the
+// shop's own facts, worked out from its checkout settings, so a new shop never shows four empty
+// cards and never promises something it does not do (free delivery it does not give, a payment it
+// does not take). Pure: promises.spec.ts checks every mix.
+
+export interface PromiseCard {
+  icon: IconSvgElement;
+  title: string;
+  line: string;
+}
+
+// The tenant's keys (SHOP_PROMISE_ICONS) to icons. `satisfies`: a new key fails the type check
+// here until it has an icon
+const PROMISE_ICONS = {
+  origin: Location01Icon,
+  delivery: DeliveryTruck01Icon,
+  payment: Money03Icon,
+  returns: ArrowTurnBackwardIcon,
+  quality: CheckmarkBadge01Icon,
+  support: CustomerSupportIcon,
+} satisfies Record<ShopPromiseIcon, IconSvgElement>;
+
+// The most cards the strip draws (SHOP_PROMISES_MAX is the ERP's limit, the same 4)
+const CARDS = 4;
+
+export function promiseCards(
+  settings: BentoSettings,
+  // null when the page did not load them: the tenant's cards need none (designs/needs.ts)
+  checkout: ShopCheckoutSettings | null,
+  shop: Pick<PublicShop, 'hotline'>,
+  locale: Pick<ShopLocale, 't' | 'money'>,
+): PromiseCard[] {
+  if (settings.promises.length > 0) {
+    return settings.promises.map((promise) => ({
+      icon: PROMISE_ICONS[promise.icon],
+      title: promise.title,
+      line: promise.line,
+    }));
+  }
+  if (checkout === null) return [];
+  const { t, money } = locale;
+
+  // Each fact only when it is true for this shop, in the order a shopper asks: where, how much,
+  // how to pay, and what then
+  const facts: (PromiseCard | null)[] = [
+    {
+      icon: ShippingTruck01Icon,
+      title: t('shop.bento.promise.delivery'),
+      // "Inside Dhaka ৳80 · Outside Dhaka ৳120": the zones are at most 6 short names
+      line: checkout.zones.map((zone) => `${zone.name} ${money(zone.charge)}`).join(' · '),
+    },
+    checkout.freeDeliveryFrom === null
+      ? null
+      : {
+          icon: PackageDeliveredIcon,
+          title: t('shop.bento.promise.freeDelivery'),
+          line: t('shop.bento.promise.freeDeliveryLine', {
+            amount: money(checkout.freeDeliveryFrom),
+          }),
+        },
+    {
+      icon: Money03Icon,
+      ...paymentWords(checkout.paymentMethods, t),
+    },
+    {
+      icon: CheckmarkBadge01Icon,
+      title: t('shop.bento.promise.track'),
+      line: t('shop.bento.promise.trackLine'),
+    },
+    {
+      icon: CustomerSupportIcon,
+      title: t('shop.bento.promise.hotline'),
+      line: shop.hotline,
+    },
+  ];
+  return facts.filter((card) => card !== null).slice(0, CARDS);
+}
+
+// What the payment card says. A shop takes Cash on Delivery, paying online, or both (at least one:
+// the contract's .min(1))
+function paymentWords(
+  methods: ShopCheckoutSettings['paymentMethods'],
+  t: ShopLocale['t'],
+): Pick<PromiseCard, 'title' | 'line'> {
+  const cod = methods.includes('cod');
+  const online = methods.includes('online');
+  if (cod && online) {
+    return { title: t('shop.bento.promise.cod'), line: t('shop.bento.promise.codAndOnline') };
+  }
+  if (cod) return { title: t('shop.bento.promise.cod'), line: t('shop.bento.promise.codLine') };
+  return { title: t('shop.bento.promise.online'), line: t('shop.bento.promise.onlineLine') };
+}
+```
+
+- **The tenant's cards win.** With none, the shop's own facts: the delivery zones and charges, free delivery (only
+  when the shop gives it: a promise the checkout then does not keep is worse than none), the ways to pay as the shop
+  takes them, tracking, and the hotline. The first four are drawn.
+- **No checkout settings, no card.** That is a Bento shop whose tenant wrote cards (then they are used) or an answer
+  that failed; an empty strip is not drawn.
+
+`apps/shop/src/designs/bento/PromiseStrip.astro` (new):
+
+```
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { ShopLocale } from '../../lib/locale';
+import type { PromiseCard } from './promises';
+
+// Step 29c.4: the promise strip above Bento's footer: up to four `soft` cards (radius 24), each an
+// icon in a white circle, a title and a line. What they say is worked out in promises.ts; with no
+// card (a tenant's settings could not be read and the page has no checkout settings) nothing is
+// drawn, not an empty strip.
+interface Props {
+  cards: PromiseCard[];
+  locale: ShopLocale;
+}
+
+const { cards, locale } = Astro.props;
+const { t } = locale;
+---
+
+{cards.length > 0 && (
+  <section aria-labelledby="bento-promises" class="mt-12 md:mt-16">
+    <h2 id="bento-promises" class="sr-only">
+      {t('shop.bento.promisesTitle')}
+    </h2>
+    <ul class="grid gap-3 min-[560px]:grid-cols-2 min-[1100px]:grid-cols-4 min-[1100px]:gap-[18px]">
+      {cards.map((card) => (
+        <li class="flex items-start gap-3.5 rounded-3xl bg-soft p-5">
+          <span class="grid size-12 shrink-0 place-items-center rounded-full bg-card text-brand">
+            <HugeiconsIcon icon={card.icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <span class="min-w-0">
+            <span class="block text-[16px] leading-5 font-bold text-ink">{card.title}</span>
+            {card.line !== '' && (
+              <span class="mt-1 block text-[14px] leading-5 text-body">{card.line}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+```
+
+The heading is `sr-only`: the cards speak for themselves on screen, but a screen reader's list of headings needs a
+name for the block.
+
+`apps/shop/src/designs/bento/HomeBody.astro` (new):
+
+```
+---
+import { bentoSettingsSchema, SHOP_DESIGNS } from '@omnivo/contracts';
+
+import type { HomeBodyProps } from '../types';
+import { planBentoGrid } from './bento-grid';
+import BentoGrid from './BentoGrid.astro';
+import CategoryRail from './CategoryRail.astro';
+import { createListingTint } from './category-icons';
+import CollectionRow from './CollectionRow.astro';
+import FilterRow from './FilterRow.astro';
+import PictureBanner from './PictureBanner.astro';
+import ProductCard from './ProductCard.astro';
+import { promiseCards } from './promises';
+import PromiseStrip from './PromiseStrip.astro';
+
+// Step 29c.4: Bento's home page inside its frame (CLAUDE.md → Bento design → Layout), top to
+// bottom: the category rail, the bento grid (hero, spotlight, tiles), the tenant's blocks
+// (collections as rows, picture banners) in their order, "Shop everything" with its filter chips
+// and cards, and the promise strip. The data is the same answer Classic's home page draws
+// (src/pages/index.astro loads it), so no shop needs anything new to open on Bento.
+type Props = HomeBodyProps;
+
+const { shop, locale, categories, home, query, checkout } = Astro.props;
+const { t } = locale;
+
+// Bento's own options. This body is drawn only for a Bento shop, so the other branch never runs; it
+// is there because `design` is a union, and narrowing it is how `settings` gets Bento's type
+const settings = shop.design.id === 'bento' ? shop.design.settings : bentoSettingsSchema.parse({});
+const plan = planBentoGrid(home, SHOP_DESIGNS.bento.limits.tiles);
+const tintOf = createListingTint(categories);
+const promises = promiseCards(settings, checkout, shop, locale);
+---
+
+<h1 class="sr-only">{shop.name}</h1>
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+{plan && <BentoGrid plan={plan} locale={locale} tintOf={tintOf} />}
+
+{home.blocks.map((block) =>
+  block.kind === 'image' ? (
+    <PictureBanner banner={block} />
+  ) : (
+    <CollectionRow collection={block.collection} locale={locale} tintOf={tintOf} />
+  ),
+)}
+
+{home.featured.length > 0 && (
+  <section aria-labelledby="bento-everything" class="mt-12 md:mt-16">
+    <h2
+      id="bento-everything"
+      class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-ink md:text-[38px] md:tracking-[-1.2px]"
+    >
+      {t('shop.bento.everything')}
+    </h2>
+    <div class="mt-4 md:mt-5">
+      <FilterRow query={query} locale={locale} />
+    </div>
+    {/* 4 columns from 1100px, 3 from 860px, 2 below (two on a phone too, open point D4) */}
+    <ul class="mt-5 grid grid-cols-2 gap-3 md:mt-6 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4">
+      {home.featured.map((listing) => (
+        <li>
+          <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+        </li>
+      ))}
+    </ul>
+    {/* The home answer has the grid's first page and no cursor, so "Load more" goes on in the whole
+        list, as on Classic. The list page's own Load more adds cards in place (29c.5) */}
+    {home.hasMoreFeatured && (
+      <div class="mt-8 flex justify-center">
+        <a
+          href="/c/all"
+          class="flex h-[52px] items-center rounded-full border border-field bg-card px-8 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-brand"
+        >
+          {t('shop.bento.loadMore')}
+        </a>
+      </div>
+    )}
+  </section>
+)}
+
+<PromiseStrip cards={promises} locale={locale} />
+```
+
+The `h1` is the shop's name, `sr-only`: the grid has the big words, but a page needs one `h1`. The settings line
+narrows the `design` union; the other branch never runs, because this body is drawn only for a Bento shop.
+
+##### Styles
+
+`apps/shop/src/designs/bento/bento.css`:
+
+```diff
+@@ -69,6 +69,12 @@
+   /* An element with no data-tint above it (a card whose product has no category) */
+   --tint: var(--soft);
+   --tint-icon: var(--brand);
++
++  /* Step 29c.4: the lift of a card under the pointer (shadow-bento), tinted with the shop's own
++     brand like Option C's, never black */
++  --bento-shadow:
++    0 2px 6px color-mix(in srgb, var(--brand) 6%, transparent),
++    0 22px 44px -18px color-mix(in srgb, var(--brand) 32%, transparent);
+ }
+ 
+ /* Bento's text is ink, not Classic's brand. The background reads --canvas, which is Bento's above */
+@@ -123,3 +129,84 @@
+ :root[data-design='bento']::view-transition-new(root) {
+   animation: none;
+ }
++
++/* Step 29c.4: the stepper's count pops when it changes (card-controls.ts adds the class), with a
++   short overshoot (Option C's motion). The base layer's reduced-motion rule turns it off. A
++   keyframes name cannot be scoped; nothing on a Classic page uses this one */
++@keyframes bento-pop {
++  0% {
++    scale: 1;
++  }
++  45% {
++    scale: 1.3;
++  }
++  75% {
++    scale: 0.94;
++  }
++  100% {
++    scale: 1;
++  }
++}
++
++:root[data-design='bento'] .bento-pop {
++  display: inline-block;
++  animation: bento-pop 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
++}
++
++/* The category rail's fades (CategoryRail.astro): 24px at an edge while the row can scroll that
++   way, so a shopper sees there is more. A mask, not a white overlay: it fades the chips into
++   whatever is behind them. The custom element sets the two attributes */
++:root[data-design='bento'] .rail-fade {
++  --fade-start: 0px;
++  --fade-end: 0px;
++  mask-image: linear-gradient(
++    to right,
++    transparent,
++    #000 var(--fade-start),
++    #000 calc(100% - var(--fade-end)),
++    transparent
++  );
++}
++:root[data-design='bento'] .rail-fade[data-more-start] {
++  --fade-start: 24px;
++}
++:root[data-design='bento'] .rail-fade[data-more-end] {
++  --fade-end: 24px;
++}
++
++/* A collection row (CollectionRow.astro): one row of cards that scrolls sideways with snap. The
++   padding and the negative margin give a lifted card room inside the scroll box (overflow-x clips
++   the other axis too), as Classic's row-track does. A card and a bit on a phone, so the next card
++   shows; 2, 3 and 4 in view from 560, 860 and 1100px */
++:root[data-design='bento'] .bento-row-track {
++  display: grid;
++  grid-auto-flow: column;
++  grid-auto-columns: 78%;
++  gap: 12px;
++  overflow-x: auto;
++  padding: 8px 8px 24px;
++  margin: -8px -8px -24px;
++  scroll-padding-inline: 8px;
++  scroll-snap-type: x mandatory;
++  overscroll-behavior-x: contain;
++  scrollbar-width: none;
++}
++:root[data-design='bento'] .bento-row-track::-webkit-scrollbar {
++  display: none;
++}
++@media (min-width: 560px) {
++  :root[data-design='bento'] .bento-row-track {
++    grid-auto-columns: calc((100% - 12px) / 2);
++  }
++}
++@media (min-width: 860px) {
++  :root[data-design='bento'] .bento-row-track {
++    grid-auto-columns: calc((100% - 2 * 18px) / 3);
++    gap: 18px;
++  }
++}
++@media (min-width: 1100px) {
++  :root[data-design='bento'] .bento-row-track {
++    grid-auto-columns: calc((100% - 3 * 18px) / 4);
++  }
++}
+```
+
+- **`--bento-shadow` is mixed from the brand color**, so a tenant with a red brand gets a red-tinted lift, as Option C
+  does with its green.
+- **The pop's curve is written out,** not `var(--ease-shop)`: that variable is only emitted when a utility uses it.
+- **The row track is a grid that flows in columns** with a card width per screen size (78% on a phone, so the next
+  card peeks in and says "swipe"). The padding and the negative margin give the lifted cards room for their shadow
+  inside the scrolling box.
+- Everything is under `:root[data-design='bento']`. Reduced motion is turned off by the base layer's rule, as for
+  every animation.
+
+`apps/shop/src/styles/shop.css`:
+
+```diff
+@@ -67,6 +67,9 @@
+      bento.css turns that into these two values, so one bg-tint utility serves all nine tints */
+   --color-tint: var(--tint);
+   --color-tint-icon: var(--tint-icon);
++  /* Step 29c.4: Bento's soft brand shadow (a lifted card, the sort menu). Its value is in bento.css:
++     it is made from the tenant's brand color, which only exists on the page */
++  --shadow-bento: var(--bento-shadow);
+   /* Bangla second names (Hind Siliguri) and a collection's handwritten subtitle (Caveat) */
+   --font-bangla: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+   --font-hand: 'Caveat', cursive;
+```
+
+`shadow-bento` as a Tailwind utility, so the cards can say `hover:shadow-bento`.
+
+##### The header at 820px
+
+`apps/shop/src/designs/bento/Header.astro` (changed from 29c.3):
+
+```diff
+@@ -31,14 +31,21 @@ const { t } = locale;
+   transition:persist="bento-header"
+   class="sticky top-0 z-30 block border-b border-rule bg-card"
+ >
+-  {/* Three columns from md, the outer two equal, so the pill sits in the middle of the bar
+-      whatever the logo's width. On a phone: the logo and the search button */}
+-  <div class="bento-container grid h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:h-[76px] md:grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] md:gap-x-8">
++  {/* Three columns from md, 1:2:1, so the pill sits in the middle of the bar whatever the logo's
++      width. The pill is at most 520px, centered in its column. Step 29c.4: not a 520px column:
++      a column with a fixed most is sized before the 1fr ones, so at 820px it left the logo 86px and
++      cut the shop's name to one letter. On a phone: the logo and the search button */}
++  <div class="bento-container grid h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:h-[76px] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] md:gap-x-8">
+     <a href="/" aria-label={t('shop.header.home', { shop: shop.name })} class="min-w-0">
+       <Logo shop={shop} place="header" />
+     </a>
+ 
+-    <form action="/search" method="get" role="search" class="hidden md:block">
++    <form
++      action="/search"
++      method="get"
++      role="search"
++      class="hidden w-full max-w-[520px] justify-self-center md:block"
++    >
+       <label for="bento-search" class="sr-only">
+         {t('shop.header.searchLabel')}
+       </label>
+```
+
+29c.3's desktop grid had a fixed-width search column. At 820px the grid gave it its width first, and the logo's
+column shrank until the shop's name was "O…". Three columns of 1 : 2 : 1 with the search at most 520px keep the name.
+
+##### Words
+
+`packages/i18n/src/locales/shop/en.ts` and `bn.ts`:
+
+```diff
+@@ -388,6 +388,43 @@ export const shopEn = {
+     hotline: 'Hotline',
+     copyright: '© {{year}} {{shop}}',
+     madeWith: 'Made with Omnivo',
++    // Step 29c.4: the home page (docs/step-29c-bento-pages.en.md, CLAUDE.md → Bento design)
++    rail: 'Categories',
++    railAll: 'All',
++    gridLabel: 'Offers and picks',
++    // The spotlight's word when the tenant typed none
++    spotlight: 'Best seller',
++    everything: 'Shop everything',
++    inStock: 'In stock',
++    sort: 'Sort',
++    loadMore: 'Load more',
++    promisesTitle: 'Why shop with us',
++    card: {
++      add: 'Add',
++      addLabel: 'Add {{name}} to the basket',
++      // The stepper's group and its two buttons; the count is said on its own after each press
++      inBasket: '{{name}} in the basket',
++      less: 'One less {{name}}',
++      more: 'One more {{name}}',
++      outOfStock: 'Out of stock',
++      sizes: 'Sizes of {{name}}',
++      // The discount pill on the photo: "10% off", "৳10 off"
++      off: '{{amount}} off',
++    },
++    // The promise strip's cards when the tenant wrote none: the shop's own facts
++    promise: {
++      delivery: 'Home delivery',
++      freeDelivery: 'Free delivery',
++      freeDeliveryLine: 'On orders from {{amount}}',
++      cod: 'Cash on Delivery',
++      codLine: 'Pay the rider when your order comes',
++      codAndOnline: 'Or pay online when you order',
++      online: 'Pay online',
++      onlineLine: 'Card or mobile banking, when you order',
++      track: 'Track your order',
++      trackLine: 'With the order number and your mobile number',
++      hotline: 'Hotline',
++    },
+   },
+   footer: {
+     pages: 'Shop pages',
+```
+
+```diff
+@@ -323,6 +323,39 @@ export const shopBn: ShopMessages = {
+     hotline: 'হটলাইন',
+     copyright: '© {{year}} {{shop}}',
+     madeWith: 'Omnivo দিয়ে তৈরি',
++    // Step 29c.4: হোম পেজ
++    rail: 'ক্যাটাগরি',
++    railAll: 'সব',
++    gridLabel: 'অফার আর বাছাই',
++    spotlight: 'সবচেয়ে বেশি বিক্রি',
++    everything: 'সব পণ্য',
++    inStock: 'স্টকে আছে',
++    sort: 'সাজান',
++    loadMore: 'আরও দেখুন',
++    promisesTitle: 'কেন আমাদের থেকে কিনবেন',
++    card: {
++      add: 'যোগ করুন',
++      addLabel: '{{name}} ঝুড়িতে যোগ করুন',
++      inBasket: 'ঝুড়িতে {{name}}',
++      less: '{{name}} একটা কম',
++      more: '{{name}} আরও একটা',
++      outOfStock: 'স্টকে নেই',
++      sizes: '{{name}}-এর সাইজ',
++      off: '{{amount}} ছাড়',
++    },
++    promise: {
++      delivery: 'হোম ডেলিভারি',
++      freeDelivery: 'ফ্রি ডেলিভারি',
++      freeDeliveryLine: '{{amount}} বা তার বেশি অর্ডারে',
++      cod: 'ক্যাশ অন ডেলিভারি',
++      codLine: 'অর্ডার হাতে পেয়ে রাইডারকে টাকা দিন',
++      codAndOnline: 'অথবা অর্ডারের সময় অনলাইনে পেমেন্ট করুন',
++      online: 'অনলাইন পেমেন্ট',
++      onlineLine: 'অর্ডারের সময় কার্ড বা মোবাইল ব্যাংকিং',
++      track: 'অর্ডার ট্র্যাক করুন',
++      trackLine: 'অর্ডার নম্বর আর মোবাইল নম্বর দিয়ে',
++      hotline: 'হটলাইন',
++    },
+   },
+   footer: {
+     pages: 'দোকানের পেজ',
+```
+
+##### The mock's Bento shop
+
+`apps/shop/src/data/mock/bento.ts` (new):
+
+```ts
+import type {
+  ShopCategory,
+  ShopCategoryIcon,
+  ShopHome,
+  ShopListing,
+  ShopListingPage,
+  ShopProductPage,
+  ShopTile,
+  ShopTint,
+} from '@omnivo/contracts';
+
+// Step 29c.4: what the mock adds for a Bento shop (SHOP_MOCK_DESIGN=bento): the shared data of 29b
+// that only Bento draws (icons, tints, second names, tiles, the hero's highlight and square
+// picture, collection subtitles), so the bento Playwright project sees a full home page. Added on
+// top of the mock's own answers in withMockDesign (mock-source.ts), never written into them: the
+// Classic project's answers stay exactly what they were.
+
+// Second names, icons and tints of the mock's categories. Beverages has no tint of its own, so it
+// takes one by its place among the top categories (category-icons.ts), as a real shop that set none
+const CATEGORY_EXTRAS: Record<
+  string,
+  { altName: string; icon: ShopCategoryIcon; tint: ShopTint | null }
+> = {
+  'cat-food': { altName: 'খাবার', icon: 'rice', tint: 'honey' },
+  'cat-cosmetics': { altName: 'প্রসাধনী', icon: 'beauty', tint: 'clay' },
+  'cat-beverages': { altName: 'পানীয়', icon: 'bottle', tint: null },
+  'cat-household': { altName: 'ঘরের জিনিস', icon: 'cleaning', tint: 'mint' },
+  'cat-tea': { altName: 'চা', icon: 'tea', tint: 'green' },
+};
+
+export function bentoCategories(categories: readonly ShopCategory[]): ShopCategory[] {
+  return categories.map((category) => {
+    const extras = CATEGORY_EXTRAS[category.id];
+    return extras === undefined ? category : { ...category, ...extras };
+  });
+}
+
+// A few cards with a second name, so a card with one and a card without are both on the page
+const LISTING_ALT_NAMES: Record<string, string> = {
+  'sprite-cold-drink-500ml': 'স্প্রাইট',
+  'sprite-cold-drink-250ml': 'স্প্রাইট',
+  'davidoff-espresso-coffee': 'ডেভিডফ এসপ্রেসো কফি',
+  'aci-pure-turmeric-200gm': 'হলুদের গুঁড়া',
+  'himalaya-vitamin-c-face-wash-100ml': 'ভিটামিন সি ফেস ওয়াশ',
+};
+
+function withAltName<T extends ShopListing>(listing: T): T {
+  const altName = LISTING_ALT_NAMES[listing.slug];
+  return altName === undefined ? listing : { ...listing, altName };
+}
+
+const TILES: ShopTile[] = [
+  {
+    id: 'tile-tea',
+    kind: 'tile',
+    href: '/c/tea',
+    eyebrow: 'This week',
+    headline: 'Fresh tea from Sylhet',
+    colors: { background: '#e3f4e6', text: '#0b3b24' },
+    image: { url: '/mock/products/seylon-family-blend-tea-400gm.png', alt: 'A box of tea' },
+  },
+  {
+    id: 'tile-juice',
+    kind: 'tile',
+    href: '/c/beverages',
+    eyebrow: null,
+    headline: 'Juice for the whole family',
+    colors: { background: '#fbf0d2', text: '#5a3b00' },
+    image: null,
+  },
+];
+
+const SUBTITLES: Record<string, string> = {
+  'col-himalaya': 'Gentle on every skin',
+  'col-trending': 'Most loved this week',
+};
+
+export function bentoHome(home: ShopHome): ShopHome {
+  return {
+    ...home,
+    hero:
+      home.hero === null
+        ? null
+        : {
+            ...home.hero,
+            // A part of the headline in its own color, on the mock's dark panel (#54260a): 9:1
+            headlineHighlight: '10% Cash-back',
+            highlightColor: '#ffd166',
+            tileImage: {
+              url: '/mock/products/himalaya-purifying-neem-face-wash-150ml.png',
+              alt: 'Himalaya neem face wash',
+            },
+          },
+    featured: home.featured.map(withAltName),
+    blocks: home.blocks.map((block) =>
+      block.kind === 'collection'
+        ? {
+            ...block,
+            collection: {
+              ...block.collection,
+              subtitle: SUBTITLES[block.collection.id] ?? null,
+              listings: block.collection.listings.map(withAltName),
+            },
+          }
+        : block,
+    ),
+    tiles: TILES,
+    // No spotlight picked: Bento draws its fallback, the first collection's first card
+    // (bento-grid.ts), which the e2e tests check
+    spotlight: null,
+  };
+}
+
+export function bentoListings(page: ShopListingPage | null): ShopListingPage | null {
+  return page === null ? null : { ...page, items: page.items.map(withAltName) };
+}
+
+export function bentoProductPage(page: ShopProductPage | null): ShopProductPage | null {
+  return page === null
+    ? null
+    : { product: withAltName(page.product), related: page.related.map(withAltName) };
+}
+```
+
+`apps/shop/src/data/mock/mock-source.ts`:
+
+```diff
+@@ -7,6 +7,7 @@ import {
+ } from '@omnivo/contracts';
+ 
+ import type { ShopSource } from '../types';
++import { bentoCategories, bentoHome, bentoListings, bentoProductPage } from './bento';
+ import { listListings, type BrowseContext } from './browse';
+ import { mockCheckoutSettings, mockCoupons } from './checkout';
+ import { mockDemoOrders } from './demo-orders';
+@@ -147,9 +148,19 @@ export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders
+ export function withMockDesign(source: ShopSource, design: string | undefined): ShopSource {
+   if (design === undefined || design === '') return source;
+   const id = shopDesignIdOf(design);
+-  return {
++  const designed: ShopSource = {
+     ...source,
+     // Step 29b: the design's default settings, as the API sends a shop with no settings row
+     shop: async () => ({ ...(await source.shop()), design: shopDesignOf(id, {}) }),
+   };
++  if (id !== 'bento') return designed;
++  // Step 29c.4: a Bento shop gets the shared data only Bento draws (bento.ts), so its pages show
++  // every part. The settings stay the defaults: no promise cards, so the strip says the shop's facts
++  return {
++    ...designed,
++    categories: async () => bentoCategories(await source.categories()),
++    home: async (params) => bentoHome(await source.home(params)),
++    listings: async (query) => bentoListings(await source.listings(query)),
++    product: async (slug) => bentoProductPage(await source.product(slug)),
++  };
+ }
+```
+
+The Classic mock stays as it was: the Bento data is added only under `SHOP_MOCK_DESIGN=bento`. It has what the tests
+need: icons, tints and second names on the categories (one category with no tint, to show the fallback), the hero's
+highlight and picture, two tiles (one with no picture), collection subtitles, and no spotlight and no promise cards,
+so both fallbacks are drawn.
+
+##### The tests
+
+`apps/shop/src/designs/needs.spec.ts`, `bento/category-icons.spec.ts`, `bento/bento-grid.spec.ts` and
+`bento/promises.spec.ts` (new):
+
+```ts
+import { shopDesignSchema } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { homeNeeds } from './needs';
+
+describe('homeNeeds', () => {
+  it('asks nothing more for Classic, so nirvorshop makes the calls it always made', () => {
+    expect(homeNeeds(shopDesignSchema.parse({ id: 'classic' }))).toEqual({ checkout: false });
+  });
+
+  it('asks for the checkout settings only when Bento says the shop’s own facts', () => {
+    expect(homeNeeds(shopDesignSchema.parse({ id: 'bento' }))).toEqual({ checkout: true });
+    const written = shopDesignSchema.parse({
+      id: 'bento',
+      settings: { promises: [{ icon: 'support', title: 'We answer', line: '' }] },
+    });
+    expect(homeNeeds(written)).toEqual({ checkout: false });
+  });
+});
+```
+
+```ts
+import { Honey01Icon, ShoppingBag01Icon } from '@hugeicons/core-free-icons';
+import type { ShopCategory } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import {
+  CATEGORY_ICONS,
+  createListingTint,
+  railEntries,
+  tintAt,
+  topCategoryOf,
+} from './category-icons';
+
+function category(
+  id: string,
+  parentId: string | null,
+  extra: Partial<ShopCategory> = {},
+): ShopCategory {
+  return { id, slug: id, name: id, parentId, altName: null, icon: null, tint: null, ...extra };
+}
+
+// Ten top categories and two under the first, so the tints go round once
+const tops = Array.from({ length: 10 }, (_, index) => category(`top-${String(index)}`, null));
+const categories = [...tops, category('child', 'top-0'), category('grandchild', 'child')];
+
+describe('tintAt', () => {
+  it('takes the tenant’s tint when there is one, else one by the place', () => {
+    expect(tintAt(category('a', null, { tint: 'date' }), 0)).toBe('date');
+    expect(tintAt(category('a', null), 0)).toBe('green');
+    expect(tintAt(category('a', null), 1)).toBe('honey');
+    // Nine tints: the tenth category starts again
+    expect(tintAt(category('a', null), 9)).toBe('green');
+  });
+});
+
+describe('railEntries', () => {
+  it('lists only the top categories, in the shop’s order', () => {
+    expect(railEntries(categories).map((entry) => entry.category.id)).toEqual(
+      tops.map((top) => top.id),
+    );
+  });
+
+  it('draws the key’s icon, and a bag for a category with none', () => {
+    const [honey, plain] = railEntries([
+      category('honey', null, { icon: 'honey' }),
+      category('plain', null),
+    ]);
+    expect(honey?.icon).toBe(Honey01Icon);
+    expect(plain?.icon).toBe(ShoppingBag01Icon);
+  });
+
+  it('has an icon for every key', () => {
+    for (const icon of Object.values(CATEGORY_ICONS)) expect(icon).toBeDefined();
+  });
+});
+
+describe('topCategoryOf', () => {
+  it('walks up to the top', () => {
+    expect(topCategoryOf(categories, 'grandchild')?.id).toBe('top-0');
+    expect(topCategoryOf(categories, 'top-3')?.id).toBe('top-3');
+  });
+
+  it('is null for a category that is gone, or a parent that is gone', () => {
+    expect(topCategoryOf(categories, 'nowhere')).toBeNull();
+    expect(topCategoryOf([category('orphan', 'gone')], 'orphan')).toBeNull();
+  });
+
+  it('stops on a loop instead of hanging the page', () => {
+    const loop = [category('a', 'b'), category('b', 'a')];
+    expect(topCategoryOf(loop, 'a')).toBeNull();
+  });
+});
+
+describe('createListingTint', () => {
+  it('gives a card its top category’s tint, the same as the rail’s chip', () => {
+    const tintOf = createListingTint(categories);
+    expect(tintOf({ categoryId: 'grandchild' })).toBe('green');
+    expect(tintOf({ categoryId: 'top-2' })).toBe('amber');
+    expect(tintOf({ categoryId: 'gone' })).toBeNull();
+  });
+});
+```
+
+```ts
+import type { ShopHome, ShopTile } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { mockHome } from '../../data/mock/home';
+import { planBentoGrid, spotlightOf } from './bento-grid';
+
+const LIMIT = 2;
+
+function tile(id: string): ShopTile {
+  return {
+    id,
+    kind: 'tile',
+    href: '/c/all',
+    eyebrow: null,
+    headline: id,
+    colors: { background: '#e3f4e6', text: '#0b3b24' },
+    image: null,
+  };
+}
+
+const firstListing = mockHome.featured[0];
+if (firstListing === undefined) throw new Error('The mock home page has no card');
+const picked = { eyebrow: 'Fresh this week', listing: firstListing };
+
+// The mock's home page with the parts a test names
+function home(parts: Partial<ShopHome>): ShopHome {
+  return { ...mockHome, tiles: [], spotlight: null, ...parts };
+}
+
+// A home page with no collection, so there is no spotlight to fall back on
+const noCollections = mockHome.blocks.filter((block) => block.kind !== 'collection');
+
+describe('spotlightOf', () => {
+  it('takes the tenant’s pick', () => {
+    expect(spotlightOf(home({ spotlight: picked }))).toEqual(picked);
+  });
+
+  it('falls back on the first collection’s first card, with Bento’s own word', () => {
+    const first = mockHome.blocks.find((block) => block.kind === 'collection');
+    expect(spotlightOf(home({}))).toEqual({
+      eyebrow: null,
+      listing: first?.kind === 'collection' ? first.collection.listings[0] : undefined,
+    });
+  });
+
+  it('is null with no pick and no collection', () => {
+    expect(spotlightOf(home({ blocks: noCollections }))).toBeNull();
+  });
+});
+
+describe('planBentoGrid', () => {
+  it('lays out the full grid: the hero, the spotlight down one column, a tile a row', () => {
+    const plan = planBentoGrid(home({ tiles: [tile('a'), tile('b')] }), LIMIT);
+    expect(plan?.hero).toBe(mockHome.hero);
+    expect(plan?.side?.wide).toBe(false);
+    expect(plan?.side?.spotlight?.span).toEqual({ cols: 1, rows: 2 });
+    expect(plan?.side?.tiles.map(({ span }) => span)).toEqual([
+      { cols: 1, rows: 1 },
+      { cols: 1, rows: 1 },
+    ]);
+  });
+
+  it('draws only the design’s number of tiles, in the tenant’s order', () => {
+    const plan = planBentoGrid(home({ tiles: [tile('a'), tile('b'), tile('c')] }), LIMIT);
+    expect(plan?.side?.tiles.map(({ item }) => item.id)).toEqual(['a', 'b']);
+  });
+
+  it('gives one tile both rows', () => {
+    const plan = planBentoGrid(home({ tiles: [tile('a')] }), LIMIT);
+    expect(plan?.side?.tiles[0]?.span).toEqual({ cols: 1, rows: 2 });
+  });
+
+  it('gives the spotlight the whole side when there is no tile', () => {
+    const plan = planBentoGrid(home({}), LIMIT);
+    expect(plan?.side?.spotlight?.span).toEqual({ cols: 2, rows: 2 });
+    expect(plan?.side?.tiles).toEqual([]);
+  });
+
+  it('gives the tiles the whole side when there is no spotlight', () => {
+    const plan = planBentoGrid(
+      home({ blocks: noCollections, tiles: [tile('a'), tile('b')] }),
+      LIMIT,
+    );
+    expect(plan?.side?.spotlight).toBeNull();
+    expect(plan?.side?.tiles.map(({ span }) => span)).toEqual([
+      { cols: 2, rows: 1 },
+      { cols: 2, rows: 1 },
+    ]);
+  });
+
+  it('widens the side when there is no hero', () => {
+    expect(planBentoGrid(home({ hero: null }), LIMIT)?.side?.wide).toBe(true);
+  });
+
+  it('lets the hero take the row when there is nothing beside it', () => {
+    expect(planBentoGrid(home({ blocks: noCollections }), LIMIT)).toEqual({
+      hero: mockHome.hero,
+      side: null,
+    });
+  });
+
+  it('is null when there is nothing to draw', () => {
+    expect(planBentoGrid(home({ hero: null, blocks: noCollections }), LIMIT)).toBeNull();
+  });
+});
+```
+
+```ts
+import { CustomerSupportIcon, Location01Icon } from '@hugeicons/core-free-icons';
+import { bentoSettingsSchema, type ShopCheckoutSettings } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { mockCheckoutSettings } from '../../data/mock/checkout';
+import { shopLocale } from '../../lib/locale';
+import { promiseCards } from './promises';
+
+const locale = await shopLocale('en');
+const shop = { hotline: '+880 1786 120356' };
+const none = bentoSettingsSchema.parse({});
+
+function titles(checkout: ShopCheckoutSettings): string[] {
+  return promiseCards(none, checkout, shop, locale).map((card) => card.title);
+}
+
+describe('promiseCards', () => {
+  it('draws the tenant’s cards as written, with their icons', () => {
+    const settings = bentoSettingsSchema.parse({
+      promises: [
+        { icon: 'origin', title: 'From Sundarban', line: 'Honey from the forest' },
+        { icon: 'support', title: 'We answer', line: '' },
+      ],
+    });
+    // The tenant's cards need no checkout settings (designs/needs.ts loads none)
+    expect(promiseCards(settings, null, shop, locale)).toEqual([
+      { icon: Location01Icon, title: 'From Sundarban', line: 'Honey from the forest' },
+      { icon: CustomerSupportIcon, title: 'We answer', line: '' },
+    ]);
+  });
+
+  it('says the shop’s facts when the tenant wrote none', () => {
+    const cards = promiseCards(none, mockCheckoutSettings, shop, locale);
+    expect(cards.map(({ title, line }) => ({ title, line }))).toEqual([
+      { title: 'Home delivery', line: 'Inside Dhaka ৳80 · Outside Dhaka ৳120' },
+      { title: 'Free delivery', line: 'On orders from ৳1,000' },
+      { title: 'Cash on Delivery', line: 'Or pay online when you order' },
+      { title: 'Track your order', line: 'With the order number and your mobile number' },
+    ]);
+  });
+
+  it('never promises free delivery the shop does not give; the hotline takes its place', () => {
+    expect(titles({ ...mockCheckoutSettings, freeDeliveryFrom: null })).toEqual([
+      'Home delivery',
+      'Cash on Delivery',
+      'Track your order',
+      'Hotline',
+    ]);
+  });
+
+  it('names only the ways to pay the shop takes', () => {
+    const line = (methods: ShopCheckoutSettings['paymentMethods']) =>
+      promiseCards(none, { ...mockCheckoutSettings, paymentMethods: methods }, shop, locale)[2];
+    expect(line(['cod'])).toMatchObject({
+      title: 'Cash on Delivery',
+      line: 'Pay the rider when your order comes',
+    });
+    expect(line(['online'])).toMatchObject({ title: 'Pay online' });
+  });
+
+  it('draws nothing without the tenant’s cards or the checkout settings', () => {
+    expect(promiseCards(none, null, shop, locale)).toEqual([]);
+  });
+});
+```
+
+`promises.spec.ts` builds the English locale once at the top (`await shopLocale('en')`), as the checkout's spec does,
+so the money is formatted as the page formats it.
+
+`apps/shop/e2e/bento/home.e2e.ts` (new), in the `bento` project:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.4: Bento's home page (docs/step-29c-bento-pages.en.md § 2, CLAUDE.md → Bento design):
+// the category rail, the bento grid, the cards' size chips, Add and the stepper, the collection
+// rows, "Shop everything" and the promise strip. The mock's Bento shop (data/mock/bento.ts) has
+// the hero's highlight, two tiles, no spotlight of its own (so the fallback shows) and no promise
+// cards (so the shop's facts show).
+
+const CLASSIC = 'http://127.0.0.1:4331';
+const VITAMIN_C = 'Himalaya Brightening Vitamin-C Orange Face Wash';
+
+// What the cart holds, as the shop keeps it on the device (lib/cart.ts)
+async function cartLines(page: Page): Promise<{ listingId: string; quantity: number }[]> {
+  return page.evaluate(() => {
+    const stored = localStorage.getItem('omnivo.shop.cart');
+    return stored === null ? [] : (JSON.parse(stored) as { listingId: string; quantity: number }[]);
+  });
+}
+
+// The spotlight: the grid's card, the first collection's first card when the tenant picked none
+function spotlight(page: Page) {
+  return page.getByRole('region', { name: 'Offers and picks' }).getByRole('article');
+}
+
+test('the rail lists All and the top categories, each a link to its list', async ({ page }) => {
+  await page.goto('/');
+  const rail = page.getByRole('navigation', { name: 'Categories' });
+  await expect(rail.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/c/all');
+  // The second name follows the first (data/mock/bento.ts), in Bangla
+  const food = rail.getByRole('link', { name: /Food/ });
+  await expect(food).toContainText('খাবার');
+  await expect(food).toHaveAttribute('href', '/c/food');
+  // The home page is no category's page, so no chip is marked
+  await expect(rail.locator('[aria-current="page"]')).toHaveCount(0);
+});
+
+test('the grid draws the hero, the spotlight and two tiles', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.getByRole('region', { name: 'Offers and picks' });
+  await expect(grid.getByRole('heading', { level: 2 }).first()).toContainText('10% Cash-back');
+  // No spotlight of the tenant's own: the first collection's first card, with Bento's own word
+  await expect(spotlight(page)).toHaveCount(1);
+  await expect(spotlight(page)).toContainText('Best seller');
+  await expect(spotlight(page)).toContainText(VITAMIN_C);
+  await expect(grid.locator('a[href="/c/tea"]')).toBeVisible();
+  await expect(grid.locator('a[href="/c/beverages"]')).toBeVisible();
+});
+
+test('a size chip changes the price, the link and what Add puts in the cart', async ({ page }) => {
+  await page.goto('/');
+  const card = spotlight(page);
+  const sizes = card.getByRole('group', { name: `Sizes of ${VITAMIN_C}` });
+  await expect(sizes.getByRole('button', { name: '100ml', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await sizes.getByRole('button', { name: '50ml', exact: true }).click();
+  await expect(sizes.getByRole('button', { name: '50ml', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(sizes.getByRole('button', { name: '100ml', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(card.locator('[data-card-price]')).toHaveText('৳85');
+  // The 100ml's "৳10 off" pill goes: the 50ml has no sale
+  await expect(card.locator('[data-card-off]')).toBeHidden();
+  await expect(card.getByRole('link', { name: VITAMIN_C })).toHaveAttribute(
+    'href',
+    '/p/himalaya-vitamin-c-face-wash-50ml',
+  );
+
+  await card.getByRole('button', { name: `Add ${VITAMIN_C} to the basket` }).click();
+  expect(await cartLines(page)).toEqual([
+    { listingId: 'lst-himalaya-vitamin-c-face-wash-50ml', quantity: 1 },
+  ]);
+});
+
+test('Add turns into the stepper, and the stepper back into Add at zero', async ({ page }) => {
+  await page.goto('/');
+  const card = spotlight(page);
+  await card.getByRole('button', { name: `Add ${VITAMIN_C} to the basket` }).click();
+
+  const stepper = card.getByRole('group', { name: `${VITAMIN_C} in the basket` });
+  const more = stepper.getByRole('button', { name: `One more ${VITAMIN_C}` });
+  await expect(stepper).toContainText('1');
+  // The focus goes where the hidden Add was, never to the page
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(stepper).toContainText('2');
+  // The same size's card in the collection row shows the same count
+  const rowCard = page
+    .getByRole('region', { name: 'Refresh with Himalaya' })
+    .getByRole('article')
+    .first();
+  await expect(rowCard.getByRole('group', { name: `${VITAMIN_C} in the basket` })).toContainText(
+    '2',
+  );
+
+  const less = stepper.getByRole('button', { name: `One less ${VITAMIN_C}` });
+  await less.click();
+  await less.click();
+  const add = card.getByRole('button', { name: `Add ${VITAMIN_C} to the basket` });
+  await expect(add).toBeVisible();
+  await expect(add).toBeFocused();
+  expect(await cartLines(page)).toEqual([]);
+});
+
+test('the cards show the cart again after a page change and Back', async ({ page }) => {
+  await page.goto('/');
+  await spotlight(page)
+    .getByRole('button', { name: `Add ${VITAMIN_C} to the basket` })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Categories' })
+    .getByRole('link', { name: 'All' })
+    .click();
+  await expect(page).toHaveURL('/c/all');
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  // The server drew Add; the sync after the swap shows the stepper
+  await expect(
+    spotlight(page).getByRole('group', { name: `${VITAMIN_C} in the basket` }),
+  ).toContainText('1');
+});
+
+test('an out-of-stock card can’t be added', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('article').filter({ hasText: 'Dano Daily Pushti Milk' }).first();
+  await expect(card.getByRole('button', { name: 'Out of stock' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: /^Add / })).toBeHidden();
+});
+
+test('a collection row moves with its arrows', async ({ page }) => {
+  await page.goto('/');
+  // Five cards: one more than the desktop row shows, so Next is on (a row that fits has both off)
+  const row = page.getByRole('region', { name: 'Refresh with Himalaya' });
+  const track = row.locator('[data-row-track]');
+  expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+  await expect(row.getByRole('button', { name: 'Previous products' })).toBeDisabled();
+  await row.getByRole('button', { name: 'Next products' }).click();
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
+test('Shop everything has the filter chips as links, and the promise strip says the shop’s facts', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const everything = page.getByRole('region', { name: 'Shop everything' });
+  await expect(everything.getByRole('link', { name: 'Organic' })).toHaveAttribute(
+    'href',
+    '/c/all?badge=organic',
+  );
+  await expect(everything.getByRole('link', { name: 'Load more' })).toHaveAttribute(
+    'href',
+    '/c/all',
+  );
+
+  const promises = page.getByRole('region', { name: 'Why shop with us' });
+  await expect(promises.getByRole('listitem')).toHaveCount(4);
+  await expect(promises).toContainText('Inside Dhaka ৳80 · Outside Dhaka ৳120');
+  await expect(promises).toContainText('On orders from ৳1,000');
+});
+
+test('the home page fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Offers and picks' })).toBeVisible();
+  await expectNoSideScroll(page);
+});
+
+test('a Classic shop’s home page has none of it', async ({ page }) => {
+  await page.goto(CLASSIC);
+  await expect(page.locator('[data-bento-card]')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Offers and picks' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Why shop with us' })).toHaveCount(0);
+});
+```
+
+- **The cart is read from `localStorage`,** so "Add puts the chosen size in the cart" is checked without the cart
+  drawer, which comes in 29c.6.
+- **The chips are found with `exact: true`.** "50ml" also matches "150ml" otherwise.
+- **The arrows test uses the five-card row.** The four-card row fits at 1440px, so both its arrows are off.
+- **The last test opens the Classic server** and checks that none of this reaches a Classic home page.
+
+`apps/shop/e2e/bento/frame.e2e.ts` gets only its comment changed: the home body is Bento's now.
+
+##### 29c.4 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src/designs apps/shop/src/data/mock apps/shop/e2e/bento packages/i18n/src/locales/shop
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+#### 29c.5: Bento's list and product pages
+
+> Built and checked on 2026-12-07 on top of 29c.4. Checked: the shop's type check; ESLint and Prettier; the shop's
+> unit tests (346, 11 of them new); the shop's e2e tests (87 passed, 2 skipped; 17 of them new, in the `bento`
+> project); the Classic guard (18 of 18). Broken on purpose, one at a time, and each caught by a test: Back without
+> putting the kept cards back, "Load more" without `data-astro-reload`, and the filter chips without their
+> `#bento-filters` place.
+
+This part gives the list pages (`/c/<slug>`, `/search`) and the product page (`/p/<slug>`) Bento's own bodies,
+inside 29c.3's frame and with 29c.4's card. Until now both still drew Classic's bodies.
+
+On a list page: the category rail with the list's top category chosen, the title (with the second name), a trail for
+a sub-category, the "kinds" of a top category, the filter chips, the grid of Bento cards, "Load more" that adds the
+next cards in place, and three empty states. On the product page: the rail, the gallery, the sizes as chips, the
+price and the sale's time left, Add to basket (the card's stepper), Order now, the facts, the hotline, "About this
+product" and "You may also like".
+
+Three things make the pages feel instant (spec § 1.7 and § 1.8):
+
+- **"Load more" is fetched before the click.** 29c.3's `prefetch-intent.ts` fetches the next cards once the button
+  is near the screen, so the click adds them at once.
+- **Back finds the cards "Load more" added,** at the same place. They are kept in `sessionStorage` and put into the
+  new page before the router swaps it in.
+- **The photo moves from the card into the gallery,** and the card's small photo (already in the browser's cache)
+  shows under the large one until the large one is drawn.
+
+What a Classic shop gets from this part: nothing. The dispatchers send Classic to the same bodies as before, the
+partial routes draw Classic's grid for it, and the Classic guard's pictures still match.
+
+Differences from the spec, all small:
+
+- **The phone gallery is at most 280px tall,** not 320px. With 320px, the "Sale ends in" pill pushed Add to basket
+  below the first screen of a 390 × 844 phone.
+- **The card's phone sizes (spec § 5) are added to 29c.4's card here,** because the list is the first page with two
+  cards a row on a phone. On a phone the discount pill sits at the photo's foot, so it never covers a badge.
+- **A filter chip's link ends in `#bento-filters`.** That is how the router keeps the row in view after the swap,
+  and it shows in the address.
+- **A top category shows its kinds; a sub-category shows a trail.** A leaf has no kinds of its own to show.
+- **The sale's time left uses Classic's words** ("01 : 12 : 10 : 32"), so the two designs never count a sale two
+  ways.
+
+##### The props the bodies need
+
+`apps/shop/src/designs/types.ts`:
+
+```diff
+@@ -64,6 +64,19 @@ export interface ListBodyProps {
+   query: ShopListingQuery;
+   page: ShopListingPage;
+   categories: ShopCategory[];
++  // Step 29c.5: the list's category, null on /c/all and /search. Bento's list draws its second
++  // name, its trail and its sub-categories with it (Classic's finds what it needs in `query`)
++  category: ShopCategory | null;
++}
++
++// Step 29c.5: one page of cards and its "Load more", drawn by the list page and by the partial that
++// "Load more" fetches (designs/ListGrid.astro). The categories give Bento's cards their tints
++export interface ListGridProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  query: ShopListingQuery;
++  page: ShopListingPage;
++  categories: ShopCategory[];
+ }
+ 
+ // One product's page inside the frame
+@@ -75,6 +88,9 @@ export interface ProductBodyProps {
+   // The product's own category, for "Load More" under the related row. Missing when the category
+   // was taken away between the two reads
+   category: ShopCategory | undefined;
++  // Step 29c.5: every category. Bento's page draws the rail with the product's top category chosen,
++  // and gives the photo and the related cards their tints
++  categories: ShopCategory[];
+   // The end of a sale still running, else null: worked out once in the page, so every part agrees
+   // on "now"
+   saleUntil: Date | null;
+```
+
+- **`ListBodyProps.category`.** The page has already found the category (it needs it for the title and the 404), so
+  the body gets it instead of looking it up again. `null` on `/search` and on `/c/all`'s "every category" case,
+  which the body tells apart by the address's slug.
+- **`ListGridProps`** is what the partial routes need to draw one page of cards, for either design. Bento's card
+  needs the categories (for its tint), Classic's grid ignores them.
+- **`ProductBodyProps.categories`.** The rail and the tint need the category tree. The page loads it anyway for its
+  header, so this costs no extra request.
+
+The pages pass the new props, one line each:
+
+```diff
+@@ -45,6 +45,7 @@ const title =
+     query={query}
+     page={page}
+     categories={categories}
++    category={category}
+     locale={locale}
+   />
+ </ShopLayout>
+```
+
+```diff
+@@ -35,6 +35,7 @@ const title = t('shop.listing.searchTitle', { q: query.q ?? '' });
+     query={query}
+     page={page}
+     categories={categories}
++    category={null}
+     locale={locale}
+   />
+ </ShopLayout>
+```
+
+```diff
+@@ -60,6 +60,7 @@ const canonical =
+     product={product}
+     related={related}
+     category={category}
++    categories={categories}
+     saleUntil={saleUntil}
+   />
+ </ShopLayout>
+```
+
+The dispatchers send `bento` to the new bodies:
+
+```diff
+@@ -2,6 +2,7 @@
+ import type { ShopDesignId } from '@omnivo/contracts';
+ 
+ import ListingView from '../components/ListingView.astro';
++import BentoListBody from './bento/ListBody.astro';
+ import type { ListBodyProps } from './types';
+ 
+ // Step 29a: a category's list, /c/all and a search, inside the frame, in the shop's design. The
+@@ -13,11 +14,9 @@ function bodyFor(id: ShopDesignId) {
+   switch (id) {
+     case 'classic':
+       return ListingView;
+-    // Step 29b (way A): Bento is in the registry before its own list exists, so the ERP and
+-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
+-    // own, not one more label on Classic's: 29c then changes only this line
++    // Step 29c.5: Bento's own list (designs/bento/ListBody.astro)
+     case 'bento':
+-      return ListingView;
++      return BentoListBody;
+     default: {
+       const missing: never = id;
+       return missing;
+```
+
+```diff
+@@ -2,6 +2,7 @@
+ import type { ShopDesignId } from '@omnivo/contracts';
+ 
+ import ClassicProductBody from '../components/pages/ClassicProductBody.astro';
++import BentoProductBody from './bento/ProductBody.astro';
+ import type { ProductBodyProps } from './types';
+ 
+ // Step 29a: one product's page inside the frame, in the shop's design. The page
+@@ -12,11 +13,9 @@ function bodyFor(id: ShopDesignId) {
+   switch (id) {
+     case 'classic':
+       return ClassicProductBody;
+-    // Step 29b (way A): Bento is in the registry before its own product page exists, so the ERP and
+-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
+-    // own, not one more label on Classic's: 29c then changes only this line
++    // Step 29c.5: Bento's own product page (designs/bento/ProductBody.astro)
+     case 'bento':
+-      return ClassicProductBody;
++      return BentoProductBody;
+     default: {
+       const missing: never = id;
+       return missing;
+```
+
+##### One grid for the page and its partial
+
+`apps/shop/src/designs/ListGrid.astro` (new), the dispatcher:
+
+```
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ListingGrid from '../components/ListingGrid.astro';
+import BentoListGrid from './bento/ListGrid.astro';
+import type { ListGridProps } from './types';
+
+// Step 29c.5: the cards "Load more" fetches (pages/c/[slug]/more.astro, pages/search/more.astro), in
+// the shop's design. The partial must draw the cards its list page drew: a Bento list given
+// Classic's cards would add cards that look and act differently under the first twenty. Classic's
+// is ListingGrid, unchanged
+type Props = ListGridProps;
+
+function gridFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ListingGrid;
+    case 'bento':
+      return BentoListGrid;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Grid = gridFor(Astro.props.shop.design.id);
+---
+
+<Grid {...Astro.props} />
+```
+
+`apps/shop/src/designs/bento/ListGrid.astro` (new):
+
+```
+---
+import { listingHref, listingMoreHref } from '../../lib/listing-query';
+import type { ListGridProps } from '../types';
+import { createListingTint } from './category-icons';
+import LoadMore from './LoadMore.astro';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.5: one page of Bento's cards and the "Load more" after it. The list page draws it, and
+// so does the partial that "Load more" fetches (pages/c/[slug]/more.astro, pages/search/more.astro,
+// through designs/ListGrid.astro): list-controls.ts moves the partial's <li>s into the page's grid
+// and takes the partial's links. One file for both, so the cards it adds are the very markup the
+// page drew, as on Classic (ListingGrid.astro).
+type Props = ListGridProps;
+
+const { query, page, locale, categories } = Astro.props;
+const tintOf = createListingTint(categories);
+const cursor = page.nextCursor;
+---
+
+{/* 4 columns from 1100px, 3 from 860px, 2 below, two on a phone too (open point D4) */}
+<ul
+  data-listing-grid
+  class="grid grid-cols-2 gap-3 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4"
+>
+  {page.items.map((listing) => (
+    <li>
+      <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+    </li>
+  ))}
+</ul>
+{cursor !== null && (
+  <LoadMore
+    href={listingHref(query, { cursor })}
+    more={listingMoreHref(query, cursor)}
+    locale={locale}
+  />
+)}
+```
+
+`apps/shop/src/pages/c/[slug]/more.astro` and `apps/shop/src/pages/search/more.astro`:
+
+```diff
+@@ -1,5 +1,5 @@
+ ---
+-import ListingGrid from '../../../components/ListingGrid.astro';
++import ListGrid from '../../../designs/ListGrid.astro';
+ import { loadListing } from '../../../lib/listing-page';
+ import { shopLocale } from '../../../lib/locale';
+ 
+@@ -25,4 +25,12 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
+ const locale = await shopLocale(load.shop.language);
+ ---
+ 
+-<ListingGrid query={load.query} page={load.page} locale={locale} />
++{/* Step 29c.5: in the shop's design (designs/ListGrid.astro), so the cards added are the ones
++    the page drew */}
++<ListGrid
++  shop={load.shop}
++  query={load.query}
++  page={load.page}
++  categories={load.categories}
++  locale={locale}
++/>
+```
+
+```diff
+@@ -1,5 +1,5 @@
+ ---
+-import ListingGrid from '../../components/ListingGrid.astro';
++import ListGrid from '../../designs/ListGrid.astro';
+ import { loadListing } from '../../lib/listing-page';
+ import { shopLocale } from '../../lib/locale';
+ 
+@@ -18,4 +18,12 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
+ const locale = await shopLocale(load.shop.language);
+ ---
+ 
+-<ListingGrid query={load.query} page={load.page} locale={locale} />
++{/* Step 29c.5: in the shop's design (designs/ListGrid.astro), so the cards added are the ones
++    the page drew */}
++<ListGrid
++  shop={load.shop}
++  query={load.query}
++  page={load.page}
++  categories={load.categories}
++  locale={locale}
++/>
+```
+
+- **The page and its partial draw the same component.** "Load more" adds the partial's `<li>`s to the page's
+  `<ul>`. If the two were drawn by different code, a later change to one would give a list with two kinds of cards.
+- **The partial goes through the dispatcher too.** Before this part it always drew Classic's grid, so a Bento
+  shop's "Load more" would have added Classic cards.
+- **2, 3 and 4 columns** (2 on a phone, 3 from 860px, 4 from 1100px), the same steps as the home page's
+  "Shop everything".
+
+##### Load more
+
+`apps/shop/src/designs/bento/LoadMore.astro` (new):
+
+```
+---
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.5: Bento's "Load more" under a list (docs/step-29c-bento-pages.en.md § 3.1, item 5). A
+// link to the next page, so it works with no script. With the script (list-controls.ts) the click
+// adds the next cards in place from the partial (`more`), as Classic's does. Three things are
+// Bento's own:
+// - data-prefetch-near: prefetch-intent.ts (29c.3) fetches the partial once the button is 600px from
+//   the screen, so in the normal case the click adds the cards at once, with no "Loading" (D11);
+// - its own attribute (data-bento-more), not Classic's data-load-more, so Classic's script and this
+//   one can never both act on one click;
+// - data-astro-reload: the router leaves the click alone (it would otherwise swap in the next page,
+//   20 cards alone, before list-controls.ts sees the click), and prefetch-intent.ts never fetches the
+//   whole next page on hover. When the script can't add the cards, it loads that page itself.
+interface Props {
+  // The next page, for a shopper without the script and when the partial fails
+  href: string;
+  // The same cards from the partial (/c/<slug>/more?cursor=…)
+  more: string;
+  locale: ShopLocale;
+}
+
+const { href, more, locale } = Astro.props;
+const { t } = locale;
+// The words with a count go to the script with the count left as {{count}}, as in Classic's
+const loaded = (count: number) =>
+  t('shop.listing.loaded', { count, replace: { count: '{{count}}' } });
+---
+
+<div data-load-more-box class="mt-8 flex justify-center">
+  {/* Both labels are in the markup and data-loading shows one, so the script changes an attribute
+      and the words stay here */}
+  <a
+    href={href}
+    data-astro-reload
+    data-bento-more={more}
+    data-prefetch-near={more}
+    data-number-locale={numberLocale(locale.language)}
+    data-loaded-one={loaded(1)}
+    data-loaded-other={loaded(2)}
+    class="group/more flex h-[52px] items-center rounded-full border border-field bg-card px-8 text-[15px] font-semibold text-ink transition-[border-color,scale] duration-150 ease-shop not-aria-busy:hover:border-brand not-aria-busy:active:scale-[0.97]"
+  >
+    <span class="group-data-loading/more:hidden">{t('shop.bento.loadMore')}</span>
+    <span class="hidden group-data-loading/more:inline">{t('shop.listing.loading')}</span>
+  </a>
+</div>
+```
+
+- **It is a real link to the next page.** Without the script, or when the partial fails, the shopper still gets
+  the next cards.
+- **`data-astro-reload`.** Without it the router takes the click first and swaps in the next page: 20 cards alone,
+  in place of the 40. The router leaves a link with this attribute alone, and so does the hover prefetch, which
+  would otherwise fetch the whole next page for nothing. The test "Load more is fetched ahead and adds the cards in
+  place" fails without it (checked).
+- **`data-prefetch-near`** names the partial, not the page: that is what the click will need.
+- **Its own attribute (`data-bento-more`),** not Classic's `data-load-more`, so Classic's script and Bento's can
+  never both act on one click.
+- **Both labels are in the markup** and `data-loading` picks one, so the script changes an attribute and every word
+  stays in `t()`.
+
+`apps/shop/src/designs/bento/list-memory.ts` (new):
+
+```ts
+// Step 29c.5: what a Bento list remembers of its "Load more" cards, so Back from a product finds the
+// list as the shopper left it (docs/step-29c-bento-pages.en.md § 1.8, open point D8). The router
+// fetches the list's page again on Back, and that page has only its first 20 cards; the browser
+// would then put the shopper's scroll place past the page's end. So after each "Load more" the list
+// keeps the added cards' HTML and the next page's links here, and list-controls.ts puts them back
+// into the page before the router restores the scroll place.
+// Pure functions over a storage (sessionStorage in the browser, a Map in the tests), with no browser
+// or Astro import. sessionStorage, not localStorage: it is this tab's, and it ends with the tab.
+
+// "Load more"'s two links: the page after these cards (for a shopper without the script) and its
+// partial (what the script fetches)
+export interface NextPage {
+  href: string;
+  more: string;
+}
+
+export interface KeptList {
+  // Each added card's <li>, as the partial drew it, oldest first
+  cards: string[];
+  // null after the last page: the list then has no "Load more"
+  next: NextPage | null;
+}
+
+interface Entry extends KeptList {
+  // The list's address, path and search (/c/honey?sort=price_asc): one list, one entry
+  address: string;
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export const LIST_MEMORY_KEY = 'omnivo.shop.bento.lists';
+// The last five lists the shopper used "Load more" on. A shopper going Back further than that gets
+// the list's first page, as without this file
+export const KEEP_LISTS = 5;
+// 200 cards of about 2 KB of HTML each, five times: 2 MB, well inside the 5 MB a tab may keep. A list
+// grown past that is forgotten, never cut: a cut list would need the cursor after its 200th card,
+// which nobody has
+export const KEEP_CARDS = 200;
+
+function isNextPage(value: unknown): value is NextPage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'href' in value &&
+    typeof value.href === 'string' &&
+    'more' in value &&
+    typeof value.more === 'string'
+  );
+}
+
+// The storage holds text anyone (an extension, an older version of this file) may have written, so
+// every entry is checked before it is used, and anything else is left out
+function isEntry(value: unknown): value is Entry {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'address' in value &&
+    typeof value.address === 'string' &&
+    'cards' in value &&
+    Array.isArray(value.cards) &&
+    value.cards.every((card: unknown) => typeof card === 'string') &&
+    'next' in value &&
+    (value.next === null || isNextPage(value.next))
+  );
+}
+
+function read(store: Store): Entry[] {
+  try {
+    const text = store.getItem(LIST_MEMORY_KEY);
+    if (text === null) return [];
+    const parsed: unknown = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed.filter(isEntry) : [];
+  } catch {
+    // Text that is not JSON, or a storage the browser refuses (private mode on an old Safari)
+    return [];
+  }
+}
+
+function write(store: Store, entries: Entry[]): void {
+  try {
+    if (entries.length === 0) store.removeItem(LIST_MEMORY_KEY);
+    else store.setItem(LIST_MEMORY_KEY, JSON.stringify(entries));
+  } catch {
+    // A full or refused storage: nothing is kept, and Back shows the first page, as before 29c.
+    // Never thrown: "Load more" has already added the cards, and the shopper must not lose them
+  }
+}
+
+// After a "Load more": the cards it added and the page after them, added to what the list kept
+export function keepMore(
+  store: Store,
+  address: string,
+  cards: readonly string[],
+  next: NextPage | null,
+): void {
+  const entries = read(store);
+  const old = entries.find((entry) => entry.address === address);
+  const others = entries.filter((entry) => entry.address !== address);
+  const all = [...(old?.cards ?? []), ...cards];
+  if (all.length > KEEP_CARDS) {
+    write(store, others);
+    return;
+  }
+  // The list just used goes last, so the oldest one is the first to go
+  write(store, [...others, { address, cards: all, next }].slice(-KEEP_LISTS));
+}
+
+export function keptList(store: Store, address: string): KeptList | null {
+  const entry = read(store).find((candidate) => candidate.address === address);
+  return entry === undefined ? null : { cards: entry.cards, next: entry.next };
+}
+
+// A visit to the list that is not Back starts from its first page (spec § 1.8), so what it kept
+// from an earlier visit goes: the next Back must find what this visit added, not the last one's
+export function forgetList(store: Store, address: string): void {
+  const entries = read(store);
+  const others = entries.filter((entry) => entry.address !== address);
+  if (others.length !== entries.length) write(store, others);
+}
+```
+
+The rules for what Back may put back, as pure functions over a `Storage`, so unit tests cover them without a
+browser:
+
+- **The last 5 lists, 200 cards each** (spec § 1.8). `sessionStorage` has a few MB per tab; a shopper who opens 30
+  lists must not fill it. The oldest list goes first.
+- **A list that grows past 200 cards is forgotten,** not cut. Back then shows the first page, which is right; half a
+  list with a "Load more" that points past the cut would not be.
+- **The cards are kept as HTML,** the partial's own markup. Keeping only the ids would need the server again on
+  Back, which is exactly the wait this avoids.
+- **It never throws.** A full storage, or a value another version of the shop wrote, gives "nothing kept", and the
+  list shows its first page as it would without the memory.
+
+`apps/shop/src/designs/bento/list-controls.ts` (new):
+
+```ts
+import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
+
+import { $cart } from '../../lib/cart';
+import { syncCards } from './card-controls';
+import { forgetList, keepMore, keptList, type NextPage } from './list-memory';
+
+// Step 29c.5: what Bento's list page does in the browser (docs/step-29c-bento-pages.en.md § 3.1,
+// § 1.8). Started once per visit by Layout.astro: a module script runs once (spec § 1.4), so
+// everything here is a listener on `document` that serves the list of every page.
+// - "Load more" (LoadMore.astro) adds the next cards in place from the partial, as Classic's does;
+//   prefetch-intent.ts has usually fetched that partial already, so the cards come at once.
+// - Back to a list puts back the cards "Load more" added (list-memory.ts).
+// - A filter chip keeps the focus on the chip the shopper pressed (FilterRow.astro).
+
+// The list's address in the memory: path and search, never the #part (a chip's link ends in
+// #bento-filters, the same list)
+function addressOf(url: URL | Location): string {
+  return `${url.pathname}${url.search}`;
+}
+
+// The tab's storage, or null where the browser refuses it (a sandboxed frame): the list then works
+// as Classic's, and Back shows the first page
+function storage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+// How long the live region stays empty before the words go in: a screen reader says a status when
+// its text changes, so two loads of "20 more products" need a change in between
+const ANNOUNCE_DELAY = 100;
+
+function announce(link: HTMLAnchorElement, count: number): void {
+  const status = document.querySelector<HTMLElement>('[data-listing-status]');
+  if (!status) return;
+  const { loadedOne = '', loadedOther = '', numberLocale = 'en-IN' } = link.dataset;
+  const one = new Intl.PluralRules(numberLocale).select(count) === 'one';
+  const text = (one ? loadedOne : loadedOther).replace(
+    '{{count}}',
+    new Intl.NumberFormat(numberLocale).format(count),
+  );
+  status.textContent = '';
+  window.setTimeout(() => {
+    status.textContent = text;
+  }, ANNOUNCE_DELAY);
+}
+
+function setLoading(link: HTMLAnchorElement, loading: boolean): void {
+  link.toggleAttribute('data-loading', loading);
+  // A link cannot be disabled: aria-busy says it is working, and the click handler ignores it
+  if (loading) link.setAttribute('aria-busy', 'true');
+  else link.removeAttribute('aria-busy');
+}
+
+// Points "Load more" at the page after the cards just added, or takes it away after the last page.
+// Used on the page on screen and on the page the router is about to swap in (Back)
+function pointAt(link: HTMLAnchorElement, next: NextPage | null): void {
+  if (next === null) {
+    link.closest('[data-load-more-box]')?.remove();
+    return;
+  }
+  link.setAttribute('href', next.href);
+  link.dataset.bentoMore = next.more;
+  link.dataset.prefetchNear = next.more;
+}
+
+async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void> {
+  const grid = document.querySelector<HTMLUListElement>('[data-listing-grid]');
+  if (!grid) {
+    window.location.assign(link.href);
+    return;
+  }
+
+  setLoading(link, true);
+  let html: string;
+  try {
+    const response = await fetch(partial, { headers: { accept: 'text/html' } });
+    if (!response.ok) throw new Error(`load more: ${String(response.status)}`);
+    html = await response.text();
+  } catch {
+    // The page knows what to do: the next cards, or the first page of a list that changed. A full
+    // load, not the router: the router would keep this page's scroll place on a page that is new
+    window.location.assign(link.href);
+    return;
+  }
+
+  // A <template> parses the HTML without running it or loading its pictures: the cards' photos
+  // start loading (lazily, like the others) when they join the page
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const cards = template.content.querySelector('[data-listing-grid]');
+  if (!cards) {
+    window.location.assign(link.href);
+    return;
+  }
+  const items = [...cards.children];
+  grid.append(...items);
+  // The new cards were drawn with Add showing; a size already in the basket shows its stepper
+  syncCards($cart.get());
+
+  // The partial's own "Load more": the page after these cards. getAttribute, not .href: a link in
+  // a template belongs to a document with no address, so .href would not be this site's
+  const nextLink = template.content.querySelector<HTMLAnchorElement>('a[data-bento-more]');
+  const nextHref = nextLink?.getAttribute('href');
+  const nextMore = nextLink?.dataset.bentoMore;
+  const next = nextHref && nextMore ? { href: nextHref, more: nextMore } : null;
+
+  const store = storage();
+  if (store) {
+    keepMore(
+      store,
+      addressOf(window.location),
+      items.map((item) => item.outerHTML),
+      next,
+    );
+  }
+
+  pointAt(link, next);
+  if (next === null) {
+    // The last page. The focus was on the button that went away, so it moves to the first new
+    // card's link, where the shopper reads on
+    items[0]?.querySelector<HTMLAnchorElement>('[data-card-link]')?.focus();
+  } else {
+    setLoading(link, false);
+    // prefetch-intent.ts fetched the old address and stopped watching the button. The button is
+    // still near the screen, so the event makes it watch again and fetch the page after these
+    document.dispatchEvent(new Event('bento:list-grew'));
+  }
+  announce(link, items.length);
+}
+
+// Back to a list (spec § 1.8): the router has fetched the list's first page and is about to swap it
+// in. The kept cards go into that new page now, before the swap: the router puts the scroll place
+// back right after the swap and before astro:after-swap, so cards added later would come too late
+// and the shopper would land at the first page's end
+function restore(event: TransitionBeforeSwapEvent): void {
+  const store = storage();
+  if (!store) return;
+  const address = addressOf(event.to);
+  if (event.navigationType !== 'traverse') {
+    // A visit that is not Back starts from the first page; what an earlier visit kept goes
+    forgetList(store, address);
+    return;
+  }
+  const kept = keptList(store, address);
+  const grid = event.newDocument.querySelector('[data-listing-grid]');
+  if (kept === null || grid === null) return;
+  const template = event.newDocument.createElement('template');
+  template.innerHTML = kept.cards.join('');
+  grid.append(template.content);
+  const link = event.newDocument.querySelector<HTMLAnchorElement>('a[data-bento-more]');
+  if (link) pointAt(link, kept.next);
+}
+
+export function startListControls(): void {
+  // A full load of a list (the first page of a visit, a reload) shows the first page, so what an
+  // earlier visit kept for it is stale
+  const store = storage();
+  if (store) forgetList(store, addressOf(window.location));
+
+  // The filter chip pressed last, until the page it opens has loaded
+  let pressedChip: string | null = null;
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+
+    // A filter chip or a sort: remember which, so its twin on the new page gets the focus
+    const chip = event.target.closest<HTMLElement>('[data-filter-chip]');
+    if (chip?.tagName === 'A') pressedChip = chip.dataset.filterChip ?? null;
+
+    const link = event.target.closest<HTMLAnchorElement>('a[data-bento-more]');
+    const partial = link?.dataset.bentoMore;
+    if (!link || partial === undefined || partial === '') return;
+    // Ctrl, ⌘ or Shift opens the next page in a new tab or window: the browser's job
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    // A second click while the cards are on their way would add them twice
+    if (link.hasAttribute('data-loading')) return;
+    void loadMore(link, partial);
+  });
+
+  document.addEventListener('astro:before-swap', restore);
+
+  // The router moves the focus to the new page's top. After a filter chip the shopper is still on
+  // the same list, at the same row (the link's #bento-filters), so the focus goes back to that chip.
+  // preventScroll: the router has already put the row where it belongs
+  document.addEventListener('astro:page-load', () => {
+    const key = pressedChip;
+    pressedChip = null;
+    if (key === null) return;
+    document
+      .querySelector<HTMLElement>(`[data-filter-chip="${CSS.escape(key)}"]`)
+      ?.focus({ preventScroll: true });
+  });
+}
+```
+
+- **Listeners on `document`, started once by the layout.** A module script runs once per visit (spec § 1.4), so a
+  listener on the button itself would be lost at the first swap.
+- **The cards are parsed in a `<template>`.** It does not run scripts or load pictures; the photos load lazily once
+  the cards join the page.
+- **`syncCards()` after the append.** The partial draws every card with Add showing; a size already in the basket
+  must show its stepper, as on the cards above it.
+- **`getAttribute('href')`, not `.href`,** on the partial's link. A link inside a template belongs to a document
+  with no address, so `.href` would not be this site's.
+- **On the last page the focus moves to the first new card.** The button that had the focus is gone; without this
+  the focus would fall back to the page's top.
+- **`bento:list-grew`.** `prefetch-intent.ts` stops watching a button once it has fetched it. The button is still
+  near the screen with a new address, so the event makes it watch again and fetch the page after.
+- **The live region is emptied, then filled 100 ms later.** A screen reader speaks a status only when its text
+  changes, so two loads of "20 more products" need the change in between.
+- **Back puts the cards in at `astro:before-swap`, into `event.newDocument`.** The router puts the scroll place back
+  after the swap and before `astro:after-swap`. Cards added after the swap come too late: the page is too short and
+  the shopper lands at the end of the first page. The Back test fails without this (checked).
+- **Only for `traverse` (Back and Forward).** A new visit to a list (a link, the rail) starts from its first page,
+  and what an earlier visit kept is forgotten. A full load forgets it too, at start.
+- **The focus goes back to the chip pressed.** The router moves the focus to the new page's top; after a filter
+  chip the shopper is still on the same list, at the same row, so the focus goes back to that chip's twin on the
+  new page. `preventScroll`, because the router has already put the row in place.
+- **Any modifier key** (Ctrl, ⌘, Shift, Alt) leaves the click to the browser, which opens the next page in a new
+  tab.
+
+`apps/shop/src/designs/bento/prefetch-intent.ts`:
+
+```diff
+@@ -157,6 +157,13 @@ export function startIntentPrefetch(): void {
+     stop();
+     stop = watchPage();
+   });
++  // Step 29c.5: "Load more" added cards in place (list-controls.ts) and now points at the next page.
++  // The page did not change, so astro:page-load does not come: the watchers are made again here,
++  // for the button's new address and the new cards. Astro's prefetch() skips what it fetched before
++  document.addEventListener('bento:list-grew', () => {
++    stop();
++    stop = watchPage();
++  });
+   // Before the old page's elements go: their timers and observers stop with them
+   document.addEventListener('astro:before-swap', () => {
+     leave();
+```
+
+`apps/shop/src/designs/bento/Layout.astro`:
+
+```diff
+@@ -60,8 +60,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+     ></div>
+ 
+     <script>
+-      import { addToCart } from '../../lib/cart';
+       import { startCardControls } from './card-controls';
++      import { startListControls } from './list-controls';
+       import { startIntentPrefetch } from './prefetch-intent';
+ 
+       // A module script runs once per visit (the router never loads it again), so everything here
+@@ -70,6 +70,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+       startIntentPrefetch();
+       // Step 29c.4: Bento's cards (size chips, Add, the stepper) on every page
+       startCardControls();
++      // Step 29c.5: the list page's "Load more", Back to a list, and the filter chips' focus
++      startListControls();
+ 
+       // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
+       // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a
+@@ -88,27 +90,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+         progress()?.removeAttribute('data-active');
+       });
+ 
+-      // One listener for every "Add to cart" on any page, as in Classic's frame: a home page has 20
+-      // cards, and an island per card would load React for one click. Step 29c.4: Bento's own cards
+-      // use card-controls.ts; this one serves the Classic parts still drawn in this frame (the list
+-      // and product pages until 29c.5)
+-      const ADDED_FOR = 1400;
+-      const timers = new WeakMap<HTMLButtonElement, number>();
+-      document.addEventListener('click', (event) => {
+-        if (!(event.target instanceof Element)) return;
+-        const button = event.target.closest<HTMLButtonElement>('[data-add-to-cart]');
+-        const listingId = button?.dataset.addToCart;
+-        if (!button || !listingId) return;
+-        addToCart(listingId);
+-        button.setAttribute('data-added', '');
+-        window.clearTimeout(timers.get(button));
+-        timers.set(
+-          button,
+-          window.setTimeout(() => {
+-            button.removeAttribute('data-added');
+-          }, ADDED_FOR),
+-        );
+-      });
++      // Step 29c.5: no "Add to cart" listener of Classic's kind any more. Every page that has one
++      // (home, list, product) is drawn by Bento's own bodies, whose buttons card-controls.ts serves
+     </script>
+   </body>
+ </html>
+```
+
+The layout starts the list's script once. It also drops the frame's old Classic "Add to cart" listener, which 29c.4
+kept only for the Classic bodies the list and product pages still drew. No Bento page has that button now.
+
+##### The list page
+
+`apps/shop/src/designs/bento/FilterRow.astro`:
+
+```diff
+@@ -21,15 +21,27 @@ import type { ShopLocale } from '../../lib/locale';
+ // with `extra_badges` reads (29b), and Bento has it.
+ // Sort is a native popover under its chip, as on Classic (the browser opens and shuts it, with
+ // Escape and a click outside); `chip-menu` places it with anchor positioning.
++// Step 29c.5, on the list page (`keepPlace`): a chip changes only a filter of the list on screen, so
++// the shopper stays where they were (spec § 3.1, § 1.4). Every link then ends in #bento-filters:
++// after the swap the router scrolls to this row instead of the page's top, and list-controls.ts puts
++// the focus back on the chip with the same data-filter-chip. On the home page the chips open
++// /c/all from its top, as before.
+ interface Props {
+   query: ShopListingQuery;
+   locale: ShopLocale;
++  keepPlace?: boolean;
+ }
+ 
+-const { query, locale } = Astro.props;
++const { query, locale, keepPlace = false } = Astro.props;
+ const { t } = locale;
+ 
++// The row's id, the end of its links' addresses on a list
++const FILTERS_ID = 'bento-filters';
++const at = (href: string): string => (keepPlace ? `${href}#${FILTERS_ID}` : href);
++
+ interface Chip {
++  // Which chip it is, the same on every page, for list-controls.ts's focus
++  key: string;
+   label: string;
+   icon: IconSvgElement | null;
+   on: boolean;
+@@ -40,35 +52,40 @@ interface Chip {
+ const allOn = !query.offer && !query.inStock && query.badge === null;
+ const chips: Chip[] = [
+   {
++    key: 'all',
+     label: t('shop.home.all'),
+     icon: null,
+     on: allOn,
+-    href: listingHref(query, { offer: false, inStock: false, badge: null }),
++    href: at(listingHref(query, { offer: false, inStock: false, badge: null })),
+   },
+   {
++    key: 'offer',
+     label: t('shop.home.offer'),
+     icon: DiscountIcon,
+     on: query.offer,
+-    href: listingHref(query, { offer: !query.offer }),
++    href: at(listingHref(query, { offer: !query.offer })),
+   },
+   // One badge at a time (the query has one): picking Seasonal while Organic is on moves to it
+   {
++    key: 'organic',
+     label: t('shop.home.organic'),
+     icon: Leaf01Icon,
+     on: query.badge === 'organic',
+-    href: listingHref(query, { badge: query.badge === 'organic' ? null : 'organic' }),
++    href: at(listingHref(query, { badge: query.badge === 'organic' ? null : 'organic' })),
+   },
+   {
++    key: 'seasonal',
+     label: t('shop.home.seasonal'),
+     icon: Calendar03Icon,
+     on: query.badge === 'seasonal',
+-    href: listingHref(query, { badge: query.badge === 'seasonal' ? null : 'seasonal' }),
++    href: at(listingHref(query, { badge: query.badge === 'seasonal' ? null : 'seasonal' })),
+   },
+   {
++    key: 'stock',
+     label: t('shop.bento.inStock'),
+     icon: PackageDeliveredIcon,
+     on: query.inStock,
+-    href: listingHref(query, { inStock: !query.inStock }),
++    href: at(listingHref(query, { inStock: !query.inStock })),
+   },
+ ];
+ 
+@@ -78,14 +95,20 @@ const chipOff = 'border-field bg-card text-ink hover:border-brand';
+ const chipOn = 'border-brand bg-brand text-white';
+ ---
+ 
+-<nav aria-label={t('shop.listing.filter.title')} class="flex items-center gap-2">
++{/* scroll-mt: the header is sticky (60px, 76px from md), so the row stops below it */}
++<nav
++  id={keepPlace ? FILTERS_ID : undefined}
++  aria-label={t('shop.listing.filter.title')}
++  class="flex scroll-mt-[76px] items-center gap-2 md:scroll-mt-[92px]"
++>
+   {/* The chips scroll sideways inside their own box on a phone; Sort stays at the right, outside
+       it, so it is always in reach */}
+   <ul class="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+-    {chips.map(({ label, icon, on, href }) => (
++    {chips.map(({ key, label, icon, on, href }) => (
+       <li class="flex">
+         <a
+           href={href}
++          data-filter-chip={key}
+           aria-current={on ? 'true' : undefined}
+           aria-label={on && icon !== null ? t('shop.listing.on', { filter: label }) : undefined}
+           class:list={[chip, on ? chipOn : chipOff]}
+@@ -104,6 +127,7 @@ const chipOn = 'border-brand bg-brand text-white';
+   <button
+     type="button"
+     popovertarget="bento-sort-menu"
++    data-filter-chip="sort"
+     style="anchor-name: --bento-sort"
+     class:list={[chip, chipOff]}
+   >
+@@ -120,7 +144,8 @@ const chipOn = 'border-brand bg-brand text-white';
+       {SHOP_SORTS.map((sort) => (
+         <li>
+           <a
+-            href={listingHref(query, { sort })}
++            href={at(listingHref(query, { sort }))}
++            data-filter-chip="sort"
+             aria-current={query.sort === sort ? 'true' : undefined}
+             class:list={[
+               'flex min-h-10 items-center justify-between gap-3 rounded-xl px-3 text-[15px] transition-colors duration-150 hover:bg-soft',
+```
+
+- **`keepPlace`** is on for the list pages and off on the home page. With it, every chip's link ends in
+  `#bento-filters` and the row has that `id`, so after the swap the router scrolls the row to the top instead of
+  the page's top. The home page's chips open `/c/all`, another page, where the top is right. The filter test fails
+  with `keepPlace={false}` (checked).
+- **`scroll-mt-[76px] md:scroll-mt-[92px]`** keeps the row under the sticky header, not behind it.
+- **`data-filter-chip`** names each chip (`offer`, `sort`, …), so `list-controls.ts` can find the pressed chip's twin
+  on the new page. The Sort button and its menu's links share `sort`, so after a sort the focus goes back to the
+  button.
+
+`apps/shop/src/designs/bento/EmptyState.astro` (new):
+
+```
+---
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+
+// Step 29c.5: Bento's empty state (docs/step-29c-bento-pages.en.md § 2.6): a `soft` block with a
+// round icon, a title, one line that says what to do, and an optional button. The list page's three
+// reasons use it now; the cart drawer and page not found use it from 29c.6 and 29c.7.
+interface Props {
+  icon: IconSvgElement;
+  title: string;
+  text: string;
+  action?: { href: string; label: string } | undefined;
+}
+
+const { icon, title, text, action } = Astro.props;
+---
+
+<div class="flex flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:p-12">
+  <span class="grid size-[72px] place-items-center rounded-full bg-card text-brand">
+    <HugeiconsIcon icon={icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+  </span>
+  {/* A heading, so a screen reader's list of headings says why the page has no cards */}
+  <h2 class="mt-5 text-[22px] leading-7 font-extrabold text-balance text-ink">{title}</h2>
+  <p class="mt-2 max-w-[420px] text-[15px] leading-6 text-body">{text}</p>
+  {action && (
+    <a
+      href={action.href}
+      class="mt-6 flex h-12 items-center rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+    >
+      {action.label}
+    </a>
+  )}
+</div>
+```
+
+The spec's § 2.6 box, one component for every empty list. The page says why the list is empty and gives the way out
+as a real link.
+
+`apps/shop/src/designs/bento/ListBody.astro` (new):
+
+```
+---
+import { FilterRemoveIcon, Search01Icon, ShoppingBasket01Icon } from '@hugeicons/core-free-icons';
+
+import { categoryPath } from '../../lib/category-tree';
+import { ALL_SLUG, hasPanelFilters, listingHref } from '../../lib/listing-query';
+import type { ListBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import { topCategoryOf } from './category-icons';
+import EmptyState from './EmptyState.astro';
+import FilterRow from './FilterRow.astro';
+import ListGrid from './ListGrid.astro';
+
+// Step 29c.5: Bento's list page (docs/step-29c-bento-pages.en.md § 3.1), for a category (/c/<slug>),
+// every product (/c/all) and a search. Top to bottom: the rail, the title (with the category's
+// second name, and a trail for a sub-category), the sub-categories, the filter chips, then the grid
+// and "Load more", or an empty state that says why there is nothing. The page loads the same list
+// it loads for Classic (lib/listing-page.ts), grouped by product because Bento has `variant_chips`.
+type Props = ListBodyProps;
+
+const { shop, locale, title, query, page, categories, category } = Astro.props;
+const { t } = locale;
+
+// The rail's chosen chip: the list's top category (a sub-category marks its top one, the only one
+// on the rail), All on /c/all, none on a search across every category
+const railCurrent =
+  category !== null
+    ? (topCategoryOf(categories, category.id)?.slug ?? null)
+    : query.q === null
+      ? ALL_SLUG
+      : null;
+
+// The way up from a sub-category: All, then each category above it. Only for a sub-category: a top
+// one's way up is the rail, and a trail of one link would say nothing new
+const trail =
+  category !== null && category.parentId !== null
+    ? categoryPath(categories, category.slug)
+        .slice(0, -1)
+        .flatMap((id) => categories.filter((candidate) => candidate.id === id))
+    : [];
+
+// The kinds inside this category, in the tenant's order. A link changes the category and keeps the
+// shopper's other choices (the sort, a filter), as the rail does not: the rail starts a list afresh
+const children =
+  category === null ? [] : categories.filter((candidate) => candidate.parentId === category.id);
+
+const subChip =
+  'flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap transition-[background-color,color] duration-150 ease-shop';
+
+// Why the list is empty decides the words and the way out (the same three reasons as Classic's).
+// Filters first: with one on, clearing it is the likeliest fix, even on a search
+function emptyState() {
+  if (query.offer || query.inStock || query.badge !== null || hasPanelFilters(query)) {
+    return {
+      icon: FilterRemoveIcon,
+      title: t('shop.bento.list.noMatchTitle'),
+      text: t('shop.bento.list.noMatchText'),
+      action: {
+        href: listingHref(query, {
+          offer: false,
+          inStock: false,
+          badge: null,
+          minPrice: null,
+          maxPrice: null,
+        }),
+        label: t('shop.bento.list.clearFilters'),
+      },
+    };
+  }
+  if (query.q !== null) {
+    return {
+      icon: Search01Icon,
+      title: t('shop.bento.list.noResultsTitle', { q: query.q }),
+      text: t('shop.bento.list.noResultsText'),
+      action: { href: `/c/${ALL_SLUG}`, label: t('shop.listing.seeAll') },
+    };
+  }
+  // A category with nothing in it yet. On /c/all there is nowhere else to send the shopper
+  return {
+    icon: ShoppingBasket01Icon,
+    title: t('shop.bento.list.emptyTitle'),
+    text: t('shop.bento.list.emptyText'),
+    action:
+      query.category === null
+        ? undefined
+        : { href: `/c/${ALL_SLUG}`, label: t('shop.listing.seeAll') },
+  };
+}
+---
+
+<CategoryRail categories={categories} locale={locale} current={railCurrent} />
+
+<div class="mt-6">
+  <h1 class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {title}
+    {/* The second name only on the category's own list: a search inside it is titled by its words */}
+    {category !== null && query.q === null && category.altName !== null && (
+      <span
+        lang="bn"
+        class="ml-1 font-bangla text-[18px] font-medium tracking-normal text-muted md:text-[22px]"
+      >
+        {category.altName}
+      </span>
+    )}
+  </h1>
+
+  {category !== null && trail.length > 0 && (
+    <nav aria-label={t('shop.bento.list.trail')} class="mt-2">
+      <ol class="flex flex-wrap items-center gap-x-1.5 text-[14px] text-muted">
+        <li>
+          <a href={`/c/${ALL_SLUG}`} class="hover:text-ink hover:underline">
+            {t('shop.bento.railAll')}
+          </a>
+        </li>
+        {trail.map((above) => (
+          <li class="flex items-center gap-x-1.5">
+            <span aria-hidden="true">/</span>
+            <a href={`/c/${above.slug}`} class="hover:text-ink hover:underline">
+              {above.name}
+            </a>
+          </li>
+        ))}
+        <li class="flex items-center gap-x-1.5">
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" class="text-ink">
+            {category.name}
+          </span>
+        </li>
+      </ol>
+    </nav>
+  )}
+</div>
+
+{category !== null && children.length > 0 && (
+  <nav aria-label={t('shop.bento.list.kinds', { category: category.name })} class="mt-4">
+    {/* Scrolls sideways inside its own box on a phone; the page never does */}
+    <ul class="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+      <li class="flex">
+        <a
+          href={listingHref(query)}
+          aria-current="page"
+          class:list={[subChip, 'bg-brand text-white']}
+        >
+          {t('shop.listing.allOf', { category: category.name })}
+        </a>
+      </li>
+      {children.map((child) => (
+        <li class="flex">
+          <a
+            href={listingHref(query, { category: child.slug })}
+            class:list={[subChip, 'bg-soft text-ink hover:bg-field']}
+          >
+            {child.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}
+
+<div class="mt-5">
+  <FilterRow query={query} locale={locale} keepPlace={true} />
+</div>
+
+<div class="mt-6">
+  {page.items.length === 0 ? (
+    <EmptyState {...emptyState()} />
+  ) : (
+    <ListGrid shop={shop} query={query} page={page} categories={categories} locale={locale} />
+  )}
+</div>
+{/* "Load more"'s script says here how many cards it added. Outside the button's box, which goes
+    with the last page, and with it anything said inside it */}
+<p data-listing-status role="status" class="sr-only"></p>
+```
+
+- **The rail's chip is the list's top category.** A list of "Skin care" marks "Cosmetics", the chip the shopper can
+  see on the rail. `/c/all` marks "All"; a search marks nothing, because it looks in every category.
+- **The title is the page's own** (`title`), the one Classic shows, plus the second name for a category. Search
+  keeps "Results for …" alone.
+- **A trail for a sub-category, kinds for a top category.** The trail is the way back up ("All › Cosmetics › Skin
+  care"). The kinds are the way down: "All of Cosmetics" plus each child, as links that keep the filters
+  (`listingHref`). A top category's way up is the rail, so it has no trail; a leaf has no kinds.
+- **Three empty states, by reason:** filters that match nothing (the link clears only the filters, so the search or
+  category stays), a search that found nothing (a link to every product), and a category with nothing in the shop
+  yet. The mock has no empty category, so only the first two are tested.
+- **The status line** (`data-listing-status`, `role="status"`) is where `list-controls.ts` says how many cards
+  came.
+
+##### The product page
+
+`apps/shop/src/designs/bento/photo.ts` (new):
+
+```ts
+// Step 29c.5: two small rules about a product photo on Bento's pages (docs/step-29c-bento-pages.en.md
+// § 1.7, layer D). Their own file with no browser or Astro import, so the unit tests run them and
+// both the server (the gallery) and the browser (card-controls.ts) use the same ones.
+
+// The API writes every photo at three sizes under one folder (apps/api/src/storefront/media.ts:
+// storefront/<id>/small.webp, large.webp, wide.webp). A card shows small.webp; the product page
+// gets large.webp. The gallery puts the small one under the large one, so after a swap the photo
+// the shopper just saw on the card shows at once (it is in the browser's cache) and the sharp one
+// covers it when it arrives. null when the address is not the API's large size (the mock's
+// pictures, a photo from before the image job): the gallery then has nothing to put under it.
+const LARGE = '/large.webp';
+const SMALL = '/small.webp';
+
+export function smallPhotoOf(url: string): string | null {
+  return url.endsWith(LARGE) ? `${url.slice(0, -LARGE.length)}${SMALL}` : null;
+}
+
+// The name the View Transitions API pairs the card's photo box and the gallery's photo box by
+// (spec D7): the photo then slides and grows from the card into place. One name per listing, so
+// the gallery and the card that leads to it agree. A view-transition-name must be a CSS identifier,
+// and an id is the API's (a UUID) or the mock's (`lst-neem`): anything else is dropped, so a strange
+// id can never break the style attribute it is written into.
+export function photoTransitionName(listingId: string): string {
+  return `photo-${listingId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
+```
+
+- **`smallPhotoOf`** works out the small photo from the large one's address. The API writes both under one folder
+  (`storefront/<id>/small.webp`, `large.webp`), so no new field is needed in the contract. An address of another
+  shape (the mock's pictures) gives `null`, and the gallery shows the large one alone.
+- **`photoTransitionName`** keeps only letters, digits, `-` and `_`. A view-transition name is a CSS name: anything
+  else in an id would make it invalid and the browser would skip the move.
+
+`apps/shop/src/designs/bento/marks.ts` (new), taken out of `ProductCard.astro`:
+
+```ts
+import { Calendar03Icon, Leaf01Icon, StarIcon } from '@hugeicons/core-free-icons';
+import type { IconSvgElement } from '@hugeicons/react';
+import type { ShopBadge, ShopDiscount } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.5: what Bento writes on a photo: the discount pill's words and each badge's icon. Moved
+// out of ProductCard.astro (29c.4) because the product page's gallery shows the same marks, and
+// the card and the page must never say a sale two ways.
+
+// A badge's icon beside its word, or none. `satisfies` with the contract's list: a badge added to
+// SHOP_BADGES fails the type check here until it has its entry
+export const BADGE_ICONS = {
+  most_picked: StarIcon,
+  new: null,
+  buy_one_get_one: null,
+  organic: Leaf01Icon,
+  seasonal: Calendar03Icon,
+} satisfies Record<ShopBadge, IconSvgElement | null>;
+
+// "10% off", "৳50 off", or '' when nothing is taken off. The server writes it (and the card's
+// chips carry each size's), so the browser never formats money
+export function offText(discount: ShopDiscount | null, locale: ShopLocale): string {
+  if (discount === null) return '';
+  const amount =
+    discount.kind === 'amount' ? locale.money(discount.value) : `${String(discount.value)}%`;
+  return locale.t('shop.bento.card.off', { amount });
+}
+```
+
+The card and the gallery draw the same discount pill and badges. One copy of the icons and of the "৳10 off" words
+means the two can never disagree.
+
+`apps/shop/src/designs/bento/ProductCard.astro`:
+
+```diff
+@@ -1,15 +1,10 @@
+ ---
+-import {
+-  Add01Icon,
+-  Calendar03Icon,
+-  Leaf01Icon,
+-  MinusSignIcon,
+-  StarIcon,
+-} from '@hugeicons/core-free-icons';
++import { Add01Icon, MinusSignIcon } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+-import type { ShopBadge, ShopDiscount, ShopListing, ShopTint } from '@omnivo/contracts';
++import type { ShopListing, ShopTint } from '@omnivo/contracts';
+ 
+ import type { ShopLocale } from '../../lib/locale';
++import { BADGE_ICONS, offText } from './marks';
+ 
+ // Step 29c.4: Bento's product card (CLAUDE.md → Bento design → Card). The photo on its top
+ // category's tint, the discount pill and the badges on that box, the name and the second name, the
+@@ -41,24 +36,11 @@ const options = listing.options.length > 1 ? listing.options : [];
+ // so `find` finds it; the fallback only satisfies the type
+ const chosen = options.find((option) => option.listingId === listing.id) ?? listing;
+ 
+-function offText(discount: ShopDiscount | null): string {
+-  if (discount === null) return '';
+-  const amount =
+-    discount.kind === 'amount' ? locale.money(discount.value) : `${String(discount.value)}%`;
+-  return t('shop.bento.card.off', { amount });
+-}
+-
+ // Two badges at most: the box is small, and a third would cover the photo. The ERP lets a tenant
+-// tick more; the first two in the contract's order show
+-const BADGE_ICONS = {
+-  most_picked: StarIcon,
+-  new: null,
+-  buy_one_get_one: null,
+-  organic: Leaf01Icon,
+-  seasonal: Calendar03Icon,
+-} satisfies Record<ShopBadge, unknown>;
++// tick more; the first two in the contract's order show. Step 29c.5: the pill's words and the
++// badges' icons come from marks.ts, shared with the product page's gallery
+ const badges = listing.badges.slice(0, 2);
+-const off = offText(listing.discount);
++const off = offText(listing.discount, locale);
+ const name = listing.name;
+ ---
+ 
+@@ -80,7 +62,10 @@ const name = listing.name;
+ 
+   {/* A square box on a card; in the spotlight it takes what its block leaves (min-h-0 lets it
+       shrink inside the flex column instead of pushing the button out of the block) */}
++  {/* data-card-photo: the box card-controls.ts names when the card's link is clicked, so the
++      photo moves into the product page's gallery (step 29c.5, photo.ts) */}
+   <div
++    data-card-photo
+     class:list={[
+       'relative overflow-hidden rounded-[18px] bg-tint',
+       spotlight ? 'aspect-square md:aspect-auto md:min-h-0 md:flex-1' : 'aspect-square',
+@@ -95,11 +80,12 @@ const name = listing.name;
+       />
+     )}
+     {/* What a sale takes off: the chips change it (data-card-off), so it is drawn even when the
+-        first size has none, hidden until a size with one is picked */}
++        first size has none, hidden until a size with one is picked. Step 29c.5: at the photo's
++        foot on a phone, where a card is half the screen and the pill would run under a badge */}
+     <p
+       data-card-off
+       hidden={off === ''}
+-      class="absolute top-2.5 left-2.5 rounded-full bg-sale px-2.5 py-1 text-[12px] leading-4 font-bold text-white"
++      class="absolute bottom-2.5 left-2.5 rounded-full md:top-2.5 md:bottom-auto bg-sale px-2.5 py-1 text-[12px] leading-4 font-bold text-white"
+     >
+       {off}
+     </p>
+@@ -124,7 +110,8 @@ const name = listing.name;
+     <h3
+       class:list={[
+         'line-clamp-2 font-bold text-wrap text-ink',
+-        spotlight ? 'text-[22px] leading-7' : 'text-[18px] leading-6',
++        // Step 29c.5: the phone's sizes from the spec's § 5 (two cards a row on a list)
++        spotlight ? 'text-[22px] leading-7' : 'text-[15px] leading-5 md:text-[18px] md:leading-6',
+       ]}
+     >
+       {/* The whole card is this link (its ::after), so the keyboard meets one link per card.
+@@ -140,7 +127,11 @@ const name = listing.name;
+       </a>
+     </h3>
+     {listing.altName !== null && (
+-      <p lang="bn" class="mt-0.5 line-clamp-1 font-bangla text-[14px] font-medium text-muted">
++      // Hidden on a phone, where a card is half the screen (spec § 5)
++      <p
++        lang="bn"
++        class="mt-0.5 line-clamp-1 hidden font-bangla text-[14px] font-medium text-muted md:block"
++      >
+         {listing.altName}
+       </p>
+     )}
+@@ -151,7 +142,7 @@ const name = listing.name;
+       <div
+         role="group"
+         aria-label={t('shop.bento.card.sizes', { name })}
+-        class="relative z-10 mt-2.5 flex flex-wrap gap-1.5"
++        class="relative z-10 mt-2.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:overflow-visible"
+       >
+         {options.map((option) => (
+           <button
+@@ -165,7 +156,7 @@ const name = listing.name;
+                 ? ''
+                 : t('shop.product.wasPrice', { price: locale.money(option.compareAtPrice) })
+             }
+-            data-off={offText(option.discount)}
++            data-off={offText(option.discount, locale)}
+             data-in-stock={String(option.inStock)}
+             aria-pressed={option.listingId === listing.id ? 'true' : 'false'}
+             class="h-8 rounded-full border border-field bg-card px-3 text-[13px] font-semibold text-ink transition-[border-color,background-color] duration-150 hover:border-brand aria-pressed:border-brand aria-pressed:bg-soft aria-pressed:shadow-[inset_0_0_0_1px_var(--brand)]"
+@@ -182,7 +173,10 @@ const name = listing.name;
+     <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 tabular-nums">
+       <span
+         data-card-price
+-        class:list={['font-extrabold text-ink', spotlight ? 'text-[26px]' : 'text-[22px]']}
++        class:list={[
++          'font-extrabold text-ink',
++          spotlight ? 'text-[26px]' : 'text-[18px] md:text-[22px]',
++        ]}
+       >
+         {locale.money(listing.price)}
+       </span>
+@@ -211,7 +205,7 @@ const name = listing.name;
+       data-card-add
+       hidden={!listing.inStock}
+       aria-label={t('shop.bento.card.addLabel', { name })}
+-      class="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
++      class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97] md:h-12"
+     >
+       <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+       {t('shop.bento.card.add')}
+@@ -221,13 +215,13 @@ const name = listing.name;
+       role="group"
+       aria-label={t('shop.bento.card.inBasket', { name })}
+       hidden
+-      class="flex h-12 items-center justify-between rounded-2xl bg-accent p-1 text-brand"
++      class="flex h-11 items-center justify-between rounded-2xl bg-accent p-1 text-brand md:h-12"
+     >
+       <button
+         type="button"
+         data-card-step="-1"
+         aria-label={t('shop.bento.card.less', { name })}
+-        class="grid size-10 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
++        class="grid size-9 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40 md:size-10"
+       >
+         <HugeiconsIcon icon={MinusSignIcon} size={18} strokeWidth={1.5} aria-hidden="true" />
+       </button>
+@@ -239,7 +233,7 @@ const name = listing.name;
+         type="button"
+         data-card-step="1"
+         aria-label={t('shop.bento.card.more', { name })}
+-        class="grid size-10 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
++        class="grid size-9 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40 md:size-10"
+       >
+         <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+       </button>
+@@ -249,7 +243,7 @@ const name = listing.name;
+       data-card-sold-out
+       disabled
+       hidden={listing.inStock}
+-      class="flex h-12 w-full items-center justify-center rounded-2xl bg-soft text-[15px] font-semibold text-muted"
++      class="flex h-11 w-full items-center justify-center rounded-2xl bg-soft text-[15px] font-semibold text-muted md:h-12"
+     >
+       {t('shop.bento.card.outOfStock')}
+     </button>
+```
+
+- **`data-card-photo`** marks the image box, the part that gets the transition name at the click.
+- **The phone sizes of spec § 5:** a 15px name, no second name, the size chips in one row that scrolls inside the
+  card, an 18px price, and 44px buttons. Two cards a row on a 390px phone leave each card about 170px.
+- **The discount pill at the photo's foot on a phone.** At 170px the pill and a badge both at the top would touch.
+
+`apps/shop/src/designs/bento/card-controls.ts`:
+
+```diff
+@@ -1,6 +1,8 @@
+ import { formatNumber } from '@omnivo/i18n/format';
++import { navigate } from 'astro:transitions/client';
+ 
+-import { $cart, stepInCart, type CartLine } from '../../lib/cart';
++import { $cart, ensureInCart, stepInCart, type CartLine } from '../../lib/cart';
++import { photoTransitionName } from './photo';
+ 
+ // Step 29c.4: what makes Bento's cards work (designs/bento/ProductCard.astro): the size chips, Add
+ // and the stepper. Started once per visit by Layout.astro. A module script runs once (the router
+@@ -8,6 +10,8 @@ import { $cart, stepInCart, type CartLine } from '../../lib/cart';
+ // the cards of every page, and a sync that runs after every swap and every cart change. A card
+ // holds no state the cart does not: what it shows is worked out from $cart each time, so a change
+ // in another tab, in the cart drawer or on another card of the same size shows on every card.
++// Step 29c.5: the product page's Add and stepper are a "card" here too (ProductInfo.astro marks its
++// buttons with the same data attributes), so they need no script of their own.
+ 
+ // The page's language, for the count's digits (৩ in a Bangla shop). Read each time: the router
+ // swaps <html>'s attributes too, and a shop's language can change between two pages (29d)
+@@ -55,7 +59,8 @@ function syncCard(card: HTMLElement, lines: readonly CartLine[]): void {
+   });
+ }
+ 
+-function syncCards(lines: readonly CartLine[]): void {
++// Step 29c.5: exported for list-controls.ts, which adds "Load more"'s cards after the cart was read
++export function syncCards(lines: readonly CartLine[]): void {
+   for (const card of document.querySelectorAll<HTMLElement>('[data-bento-card]')) {
+     syncCard(card, lines);
+   }
+@@ -92,13 +97,41 @@ function choose(card: HTMLElement, chip: HTMLButtonElement): void {
+   syncCard(card, $cart.get());
+ }
+ 
++// Step 29c.5 (spec § 1.7, D7): the card's photo moves into the product page's gallery. The View
++// Transitions API pairs two elements by their view-transition-name, and a name must be on one
++// element only, or the browser skips the whole animation. A product can be on a page twice (a
++// collection row and "Shop everything"), so no card has a name until its link is clicked; then only
++// that card gets its listing's name, the one the gallery always has (ProductBody.astro). The click
++// comes before the router takes its picture of the old page, so the name is there in time
++function namePhoto(card: HTMLElement): void {
++  const box = card.querySelector<HTMLElement>('[data-card-photo]');
++  const listingId = card.dataset.listing;
++  if (box && listingId !== undefined) box.style.viewTransitionName = photoTransitionName(listingId);
++}
++
+ export function startCardControls(): void {
+   document.addEventListener('click', (event) => {
+     if (!(event.target instanceof Element)) return;
++
++    // Step 29c.5: the product page's "Order now": the size goes into the cart once (never a second
++    // piece, as Classic's Place Order), then the checkout opens through the router, not a full load
++    const orderNow = event.target.closest<HTMLButtonElement>('[data-order-now]');
++    const orderId = orderNow?.dataset.orderNow;
++    if (orderId !== undefined && orderId !== '') {
++      ensureInCart(orderId);
++      void navigate('/checkout');
++      return;
++    }
++
+     const card = event.target.closest<HTMLElement>('[data-bento-card]');
+     const listingId = card?.dataset.listing;
+     if (!card || listingId === undefined) return;
+ 
++    if (event.target.closest('[data-card-link]')) {
++      namePhoto(card);
++      return;
++    }
++
+     const chip = event.target.closest<HTMLButtonElement>('[data-card-option]');
+     if (chip) {
+       choose(card, chip);
+```
+
+- **The name is given at the click, to that one card.** A view-transition name must be unique on the page; if every
+  card had its name, two cards of one listing (a collection row and the grid) would share it, and the browser drops
+  the whole animation. So no card has one until it is clicked.
+- **Order now calls `ensureInCart()`, then `navigate('/checkout')`.** `ensureInCart` adds the size once and never a
+  second time (Back and Order now again must not make two). `navigate` is the router's, so the checkout opens
+  without a full load.
+- **`syncCards` is exported** for `list-controls.ts`.
+- The product page's button box has the card's `data-card-*` attributes, so this same script runs its Add and
+  stepper: the product page has no cart code of its own.
+
+`apps/shop/src/designs/bento/Gallery.astro` (new):
+
+```
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopProduct, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import { BADGE_ICONS, offText } from './marks';
+import { photoTransitionName, smallPhotoOf } from './photo';
+
+// Step 29c.5: the product page's gallery (docs/step-29c-bento-pages.en.md § 3.2, left column). The
+// photo on the top category's tint, the discount pill and the badges on it, and up to four
+// thumbnails under it. Layer D of fast navigation (§ 1.7):
+// - the small photo the card showed (small.webp, in the browser's cache) is the photo's
+//   background, under the large one, so the box is never empty after a swap;
+// - the box has the listing's view-transition-name, the one card-controls.ts gives the card that
+//   was clicked, so the photo moves from the card into this box.
+interface Props {
+  product: ShopProduct;
+  locale: ShopLocale;
+  tint: ShopTint | null;
+}
+
+const { product, locale, tint } = Astro.props;
+const { t } = locale;
+const { images } = product;
+const first = images[0];
+
+// Each photo's two sizes. Without the API's small one (the mock's pictures), the large one stands
+// in: the thumbnail then loads it, which costs one request more and breaks nothing
+const photos = images.map((image) => ({
+  ...image,
+  small: smallPhotoOf(image.url) ?? image.url,
+}));
+const firstSmall = photos[0]?.small;
+const off = offText(product.discount, locale);
+
+// The small photo under the large one: the <img>'s own background, cut to its content box and
+// fitted like the photo (object-contain), so the two lie exactly on top of each other and the large
+// one, once drawn, hides it. On the <img>, not a box under it: mix-blend-multiply then blends the
+// two with the tint as one picture, never one photo over the other (which would darken the photo).
+// A URL from the API (imageUrlSchema allows no quote or bracket), quoted anyway
+const under =
+  firstSmall === undefined || firstSmall === first?.url
+    ? undefined
+    : `background-image: url("${firstSmall}")`;
+---
+
+{/* data-tint once here: the big box and every thumbnail take the same pair from it (bento.css) */}
+<bento-gallery data-tint={tint ?? undefined} class="block min-w-0">
+  {/* 1:1 up to 640px, on the column's left edge; on a phone at most 280px tall, so the price and
+      Add are in the first screen of a 390 × 844 phone with a sale's pill (the spec's 320px left Add
+      under the fold). The name in style, not transition:name: card-controls.ts writes the same
+      name on a card at run time, which Astro's scoped attribute could not match */}
+  <div
+    data-photo-box
+    style={`view-transition-name: ${photoTransitionName(product.id)}`}
+    class="relative aspect-square max-h-[280px] w-full max-w-[640px] overflow-hidden rounded-[30px] bg-tint min-[860px]:max-h-none"
+  >
+    {first && (
+      // The page's main picture: loaded first, never lazily
+      <img
+        data-main
+        src={first.url}
+        alt={first.alt}
+        fetchpriority="high"
+        style={under}
+        class="size-full bg-contain bg-center bg-no-repeat bg-origin-content bg-clip-content object-contain p-6 mix-blend-multiply md:p-10"
+      />
+    )}
+    {off !== '' && (
+      <p class="absolute top-5 left-5 rounded-full bg-sale px-3 py-1.5 text-[13px] leading-4 font-extrabold text-white">
+        {off}
+      </p>
+    )}
+    {product.badges.length > 0 && (
+      <ul class="absolute top-5 right-5 flex flex-col items-end gap-1.5">
+        {product.badges.map((badge) => {
+          const icon = BADGE_ICONS[badge];
+          return (
+            <li class="flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] leading-4 font-bold text-ink">
+              {icon && <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} aria-hidden="true" />}
+              {t(`shop.card.badge.${badge}`)}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+
+  {
+    // One photo needs no row of one thumbnail: a button that changes nothing
+    photos.length > 1 && (
+      <ul
+        aria-label={t('shop.product.gallery', { name: product.name })}
+        class="mt-3 flex max-w-[640px] gap-2.5 md:mt-3.5 md:gap-3"
+      >
+        {photos.map((photo, index) => (
+          <li>
+            {/* The button's label names it; the photo's own words are said once, on the big one */}
+            <button
+              type="button"
+              data-thumb
+              data-large={photo.url}
+              data-small={photo.small}
+              data-alt={photo.alt}
+              aria-label={t('shop.product.showPhoto', { index: index + 1, count: photos.length })}
+              aria-pressed={index === 0 ? 'true' : 'false'}
+              class="block size-14 overflow-hidden rounded-[18px] bg-tint ring-brand ring-offset-2 ring-offset-canvas transition-shadow duration-150 ease-shop hover:ring-1 aria-pressed:ring-2 md:size-[88px]"
+            >
+              <img
+                src={photo.small}
+                alt=""
+                loading="lazy"
+                class="size-full object-contain p-2 mix-blend-multiply"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</bento-gallery>
+
+<script>
+  // A thumbnail shows its photo in the big box at once: its small photo is the one in the thumbnail
+  // (already loaded), and the large one replaces it once it has arrived. A custom element, so a
+  // gallery swapped in by the router sets itself up and its listener goes with it (spec § 1.4)
+  class BentoGallery extends HTMLElement {
+    #listeners: AbortController | null = null;
+    // The photo asked for last: a large photo that arrives after another thumbnail was pressed is
+    // not shown
+    #wanted = '';
+
+    connectedCallback(): void {
+      const main = this.querySelector<HTMLImageElement>('[data-main]');
+      if (!main) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      this.addEventListener(
+        'click',
+        (event) => {
+          if (!(event.target instanceof Element)) return;
+          const thumb = event.target.closest<HTMLButtonElement>('[data-thumb]');
+          if (thumb) this.#show(main, thumb);
+        },
+        { signal },
+      );
+      // Leaving the page: the photo keeps its name only when a card's link was clicked (a related
+      // product), where the old photo fades while the new one grows in its place. Anywhere else
+      // (Back to the list, the rail, the cart) the new page has no box of that name, and the photo
+      // would linger as a fading ghost over it for 250ms
+      document.addEventListener(
+        'astro:before-preparation',
+        (event) => {
+          const box = this.querySelector<HTMLElement>('[data-photo-box]');
+          const source = event.sourceElement;
+          if (box && !(source instanceof Element && source.closest('[data-card-link]'))) {
+            box.style.viewTransitionName = 'none';
+          }
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+
+    #show(main: HTMLImageElement, thumb: HTMLButtonElement): void {
+      const { large = '', small = '', alt = '' } = thumb.dataset;
+      if (large === '') return;
+      for (const other of this.querySelectorAll('[data-thumb]')) {
+        other.setAttribute('aria-pressed', String(other === thumb));
+      }
+      main.alt = alt;
+      // The first photo's small one is under the big one (Gallery.astro); another photo's would
+      // show through around it
+      main.style.backgroundImage = '';
+      this.#wanted = large;
+      main.src = small === '' ? large : small;
+      if (small === '' || small === large) return;
+      const sharp = new Image();
+      sharp.addEventListener('load', () => {
+        if (this.#wanted === large) main.src = large;
+      });
+      sharp.src = large;
+    }
+  }
+
+  if (!customElements.get('bento-gallery')) customElements.define('bento-gallery', BentoGallery);
+</script>
+```
+
+- **The small photo is the `<img>`'s own background,** fitted like the photo (`bg-contain`, cut to the content
+  box). The two lie exactly on top of each other, and the large one hides the small one once it is drawn. On a box
+  under the `<img>` instead, `mix-blend-multiply` would blend the large photo with the small one and darken it.
+- **The name is in `style`, not `transition:name`.** Astro's `transition:name` adds a scoped attribute, which the
+  name `card-controls.ts` writes on a card at run time could never match.
+- **The name is dropped when the page is left by anything but a card.** Leaving the product page for another
+  product (a size chip, a related card) would otherwise move this photo to a place it does not belong.
+  `astro:before-preparation` tells where the click came from (`sourceElement`).
+- **A thumbnail shows the small photo at once, then the large one** once it has loaded (`new Image()`). `#wanted`
+  remembers the last thumbnail pressed, so a slow photo from an earlier press never replaces a newer one.
+- **A custom element with an `AbortController`.** Its listeners go in `disconnectedCallback` when the page is
+  swapped out (spec § 1.4). `define` only once, because the router runs the page's script again on each visit.
+- **Left-aligned, at most 280px tall on a phone** (see the differences above).
+
+`apps/shop/src/designs/bento/SaleTimer.astro` (new):
+
+```
+---
+import { Clock01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { formatDateTime, numberLocale } from '@omnivo/i18n';
+
+import { countdownText } from '../../lib/countdown';
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.5: the product page's "Sale ends in …" pill (docs/step-29c-bento-pages.en.md § 3.2, item
+// 3). The time left in Classic's countdown words (lib/countdown.ts: days : hours : minutes :
+// seconds), so the two designs never count a sale two ways. The server writes the first value and
+// the script below makes it tick.
+// Bento's own element, not Classic's <sale-countdown>: that one's script defines its element
+// without asking whether it exists, and under the router it must clean its timer up when the page
+// is swapped out (spec § 1.4), which this one does.
+interface Props {
+  // When the sale ends. The page passes only a sale that has not ended yet
+  until: Date;
+  timeZone: string;
+  locale: ShopLocale;
+}
+
+const { until, timeZone, locale } = Astro.props;
+const { t } = locale;
+const number = numberLocale(locale.language);
+---
+
+<bento-sale-timer
+  data-until={until.toISOString()}
+  data-locale={number}
+  class="mt-3 inline-flex items-center gap-2 rounded-full bg-sale/8 px-3 py-1.5 text-[14px] font-bold text-sale"
+>
+  <HugeiconsIcon icon={Clock01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+  {/* Hidden from a screen reader, which would read the clock again every second; the line after
+      it says the end once */}
+  <span aria-hidden="true">
+    {t('shop.bento.product.saleEndsIn')}{' '}
+    <span data-clock class="tabular-nums">
+      {countdownText(until.getTime() - Date.now(), number)}
+    </span>
+  </span>
+  <span class="sr-only">
+    {t('shop.product.saleEnds', { date: formatDateTime(until, locale.language, timeZone) })}
+  </span>
+</bento-sale-timer>
+
+<script>
+  import { countdownText } from '../../lib/countdown';
+
+  class BentoSaleTimer extends HTMLElement {
+    #timer: number | undefined;
+
+    connectedCallback(): void {
+      const clock = this.querySelector<HTMLElement>('[data-clock]');
+      const until = Date.parse(this.dataset.until ?? '');
+      const locale = this.dataset.locale ?? 'en-IN';
+      if (!clock || Number.isNaN(until)) return;
+
+      const tick = (): void => {
+        const left = until - Date.now();
+        clock.textContent = countdownText(left, locale);
+        if (left > 0) return;
+        // The sale is over: the pill goes. The price on the page stays the sale's until the next
+        // page; the cart and the checkout ask the server, so nobody pays it by mistake
+        window.clearInterval(this.#timer);
+        this.hidden = true;
+      };
+      tick();
+      // Every second. Not paused under reduced motion: changing text is not motion
+      this.#timer = window.setInterval(tick, 1000);
+    }
+
+    // A swap takes the page away: its timer goes with it, or every product page visited would
+    // leave one ticking
+    disconnectedCallback(): void {
+      window.clearInterval(this.#timer);
+    }
+  }
+
+  if (!customElements.get('bento-sale-timer')) {
+    customElements.define('bento-sale-timer', BentoSaleTimer);
+  }
+</script>
+```
+
+- **Bento's own element, not Classic's `<sale-countdown>`.** That one defines its element without asking whether it
+  exists, and keeps its timer when the page is swapped out. Under the router, every product page visited would leave
+  one ticking. This one clears it in `disconnectedCallback`.
+- **The clock is hidden from screen readers.** A reader would say it again every second. The `sr-only` line says
+  the end once.
+- **The server writes the first value,** so the pill is right before the script runs.
+
+`apps/shop/src/designs/bento/ProductInfo.astro` (new):
+
+```
+---
+import {
+  Add01Icon,
+  Alert02Icon,
+  BarCode01Icon,
+  Call02Icon,
+  CheckmarkBadge01Icon,
+  MinusSignIcon,
+  ShoppingBag01Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { PublicShop, ShopProduct } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import SaleTimer from './SaleTimer.astro';
+
+// Step 29c.5: the product page's right column (docs/step-29c-bento-pages.en.md § 3.2, items 1–6):
+// the name, the sizes, the price, Add to basket and Order now, the facts, the hotline card.
+// The buttons work with no script of their own: their box is marked as a card
+// (data-bento-card, data-listing, data-card-add, data-card-stepper, …), so card-controls.ts, which
+// serves every card, shows Add or the stepper from the cart and steps the count. "Order now" is
+// data-order-now, which card-controls.ts handles too.
+interface Props {
+  shop: PublicShop;
+  product: ShopProduct;
+  locale: ShopLocale;
+  saleUntil: Date | null;
+}
+
+const { shop, product, locale, saleUntil } = Astro.props;
+const { t } = locale;
+const name = product.name;
+
+// Sizes only when there is a choice: one size, or a product the API did not group, has no chips
+const options = product.options.length > 1 ? product.options : [];
+const phoneHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+
+const sizeChip =
+  'flex h-11 items-center rounded-full border bg-card px-4 text-[15px] font-semibold transition-[border-color,background-color] duration-150 ease-shop';
+---
+
+<div class="min-w-0">
+  <h1 class="text-[26px] leading-[1.15] font-extrabold tracking-[-0.8px] text-wrap text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {name}
+  </h1>
+  {product.altName !== null && (
+    <p lang="bn" class="mt-1 font-bangla text-[18px] font-medium text-muted md:text-[20px]">
+      {product.altName}
+    </p>
+  )}
+
+  {options.length > 0 && (
+    // Links, not buttons: each size has its own page (29b). replace: Back leaves the product
+    // instead of walking back through every size looked at (D6). The page names options[0] as its
+    // canonical, so a search engine keeps one page per product
+    <nav aria-label={t('shop.product.size')} class="mt-3 md:mt-4">
+      <ul class="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const here = option.listingId === product.id;
+          return (
+            <li class="flex">
+              <a
+                href={`/p/${option.slug}`}
+                data-astro-history="replace"
+                aria-current={here ? 'page' : undefined}
+                class:list={[
+                  sizeChip,
+                  here
+                    ? 'border-2 border-brand bg-soft px-[15px] text-ink'
+                    : 'border-field hover:border-brand',
+                  !option.inStock && !here && 'text-muted line-through',
+                  option.inStock && !here && 'text-ink',
+                ]}
+              >
+                {option.label}
+                {/* The strike says "out of stock" to the eye only */}
+                {!option.inStock && <span class="sr-only">, {t('shop.product.outOfStock')}</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  )}
+  {options.length === 0 && product.packSize !== '' && (
+    <p class="mt-3 text-[15px] font-semibold text-muted">{product.packSize}</p>
+  )}
+
+  <div class="mt-4 md:mt-6">
+    <p class="flex flex-wrap items-baseline gap-x-3 tabular-nums">
+      <span class="text-[28px] leading-none font-extrabold tracking-[-0.8px] text-ink md:text-[34px]">
+        {locale.money(product.price)}
+      </span>
+      {product.compareAtPrice !== null && (
+        <span class="text-[18px] font-semibold text-muted">
+          <span class="sr-only">
+            {t('shop.product.wasPrice', { price: locale.money(product.compareAtPrice) })}
+          </span>
+          <s aria-hidden="true">{locale.money(product.compareAtPrice)}</s>
+        </span>
+      )}
+    </p>
+    <p class="mt-1.5 text-[14px] text-muted">
+      {t('shop.product.perUnit', { unit: product.unitName })}
+    </p>
+    {saleUntil !== null && <SaleTimer until={saleUntil} timeZone={shop.timeZone} locale={locale} />}
+  </div>
+
+  {/* The buttons as a card for card-controls.ts (see the top of this file). Add and the stepper
+      share the first half; Order now the second. Out of stock: one disabled button instead */}
+  <div
+    data-bento-card
+    data-listing={product.id}
+    data-sold-out={product.inStock ? undefined : ''}
+    class="mt-4 flex flex-col gap-3 sm:flex-row md:mt-6"
+  >
+    <div class="sm:w-[200px]" hidden={!product.inStock}>
+      <button
+        type="button"
+        data-card-add
+        hidden={!product.inStock}
+        class="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-bold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+      >
+        <HugeiconsIcon icon={Add01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.bento.product.addToBasket')}
+      </button>
+      <div
+        data-card-stepper
+        role="group"
+        aria-label={t('shop.bento.card.inBasket', { name })}
+        hidden
+        class="flex h-14 items-center justify-between rounded-2xl bg-accent p-1.5 text-brand"
+      >
+        <button
+          type="button"
+          data-card-step="-1"
+          aria-label={t('shop.bento.card.less', { name })}
+          class="grid size-11 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+        >
+          <HugeiconsIcon icon={MinusSignIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <span data-card-qty aria-live="polite" class="text-[18px] font-extrabold tabular-nums">
+          1
+        </span>
+        <button
+          type="button"
+          data-card-step="1"
+          aria-label={t('shop.bento.card.more', { name })}
+          class="grid size-11 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40"
+        >
+          <HugeiconsIcon icon={Add01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+    {product.inStock && (
+      <button
+        type="button"
+        data-order-now={product.id}
+        class="flex h-14 items-center justify-center gap-2 rounded-2xl bg-soft text-[16px] font-bold text-ink transition-[background-color,scale] duration-150 ease-shop hover:bg-field active:scale-[0.97] sm:w-[200px]"
+      >
+        <HugeiconsIcon icon={ShoppingBag01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.bento.product.orderNow')}
+      </button>
+    )}
+    <button
+      type="button"
+      data-card-sold-out
+      disabled
+      hidden={product.inStock}
+      class="flex h-14 items-center justify-center rounded-2xl bg-soft text-[16px] font-bold text-muted sm:w-[200px]"
+    >
+      {t('shop.bento.card.outOfStock')}
+    </button>
+  </div>
+
+  <ul class="mt-7 border-y border-rule text-[14px] font-semibold text-ink">
+    <li class="flex items-center gap-2.5 py-3">
+      {product.inStock ? (
+        <HugeiconsIcon
+          icon={CheckmarkBadge01Icon}
+          size={18}
+          strokeWidth={1.5}
+          className="text-brand"
+          aria-hidden="true"
+        />
+      ) : (
+        <HugeiconsIcon
+          icon={Alert02Icon}
+          size={18}
+          strokeWidth={1.5}
+          className="text-sale"
+          aria-hidden="true"
+        />
+      )}
+      {product.inStock ? t('shop.bento.inStock') : t('shop.product.outOfStock')}
+    </li>
+    {product.sku !== null && (
+      <li class="flex items-center gap-2.5 border-t border-rule py-3">
+        <HugeiconsIcon icon={BarCode01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.product.sku', { sku: product.sku })}
+      </li>
+    )}
+  </ul>
+
+  {shop.hotline !== '' && (
+    <div class="mt-5 flex items-center gap-3.5 rounded-3xl bg-soft px-5 py-4">
+      <span class="grid size-11 shrink-0 place-items-center rounded-full bg-card text-brand">
+        <HugeiconsIcon icon={Call02Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </span>
+      <div>
+        <p class="text-[13px] text-muted">{t('shop.bento.product.orderByPhone')}</p>
+        <a
+          href={phoneHref}
+          aria-label={t('shop.product.callHotline', { phone: shop.hotline })}
+          class="text-[18px] font-extrabold text-ink tabular-nums hover:underline"
+        >
+          {shop.hotline}
+        </a>
+      </div>
+    </div>
+  )}
+</div>
+```
+
+- **The sizes are links with `data-astro-history="replace"`.** A size is another page (its own address, its own
+  price), opened without a load. `replace` keeps the history to one entry per product, so Back leaves the product
+  instead of walking through the sizes.
+- **A size that is out of stock is still a link,** struck through, with ", Out of stock" for screen readers: the
+  shopper may want to see it.
+- **The button box is a "card"** (`data-bento-card`, `data-card-add`, `data-card-stepper`…), so
+  `card-controls.ts` runs it. Out of stock, the box shows one disabled button and no Order now.
+- **Order now** is a `data-order-now` button, never Classic's Place Order, whose script stays on the page for
+  Classic and is never triggered here.
+- **The hotline is a `tel:` link** in its own card, for shoppers who would rather call.
+
+`apps/shop/src/designs/bento/ProductBody.astro` (new):
+
+```
+---
+import type { ProductBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import { createListingTint, topCategoryOf } from './category-icons';
+import CollectionRow from './CollectionRow.astro';
+import Gallery from './Gallery.astro';
+import ProductInfo from './ProductInfo.astro';
+
+// Step 29c.5: Bento's product page inside its frame (docs/step-29c-bento-pages.en.md § 3.2): the
+// rail with the product's top category chosen, the gallery beside the info, then "About this
+// product" and "You may also like". The page (src/pages/p/[slug].astro) loads the product, its
+// related listings and the categories, names the first size as the canonical page (29b), and keeps
+// Classic's Place Order script, which Bento's buttons never trigger (they are data-order-now).
+type Props = ProductBodyProps;
+
+const { shop, locale, product, related, categories, saleUntil } = Astro.props;
+const { t } = locale;
+
+const tintOf = createListingTint(categories);
+const top = topCategoryOf(categories, product.categoryId);
+---
+
+<CategoryRail categories={categories} locale={locale} current={top?.slug ?? null} />
+
+{/* Two columns from 860px, 56% and 44% with a 40px gap (spec § 3.2); one column on a phone */}
+<div class="mt-4 grid items-start gap-4 min-[860px]:mt-6 min-[860px]:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] min-[860px]:gap-10">
+  <Gallery product={product} locale={locale} tint={tintOf(product)} />
+  <ProductInfo shop={shop} product={product} locale={locale} saleUntil={saleUntil} />
+</div>
+
+{product.descriptionHtml !== '' && (
+  <section aria-labelledby="bento-about" class="mt-12 md:mt-14">
+    <h2
+      id="bento-about"
+      class="text-[24px] leading-[1.15] font-extrabold tracking-[-0.6px] text-ink md:text-[30px] md:tracking-[-0.9px]"
+    >
+      {t('shop.bento.product.about')}
+    </h2>
+    {/* set:html: the ERP's own cleaned HTML (<section>s with an <h2> each), never the shopper's */}
+    <div
+      class="bento-prose mt-4 max-w-[880px] rounded-[26px] border border-rule bg-card"
+      set:html={product.descriptionHtml}
+    />
+  </section>
+)}
+
+{related.length > 0 && (
+  <CollectionRow
+    collection={{
+      id: 'related',
+      title: t('shop.bento.product.related'),
+      subtitle: null,
+      icon: null,
+      listings: related,
+    }}
+    locale={locale}
+    tintOf={tintOf}
+  />
+)}
+```
+
+- **Two columns of 56% and 44% from 860px,** `minmax(0, …)` so a long word in the name can never widen the page.
+- **"About this product" is the ERP's own HTML** (`set:html`), cleaned by the API when saved, never anything a
+  shopper typed.
+- **"You may also like" is 29c.4's collection row,** given a collection made on the spot, so it has the arrows and
+  the cards of the home page.
+
+`apps/shop/src/designs/bento/bento.css`:
+
+```diff
+@@ -210,3 +210,60 @@
+     grid-auto-columns: calc((100% - 3 * 18px) / 4);
+   }
+ }
++
++/* Step 29c.5: the product page's "About this product" (ProductBody.astro, spec § 3.2): the
++   description's <section>s, each a block with 28px padding (20px on a phone) and a 1px rule between
++   them, inside the card. One class for the ERP's cleaned HTML, as Classic's shop-prose; never
++   markup of its own per section */
++:root[data-design='bento'] .bento-prose {
++  & > section {
++    padding: 20px;
++  }
++  & > section + section {
++    border-top: 1px solid var(--color-rule);
++  }
++  & h2 {
++    font-size: 20px;
++    line-height: 1.3;
++    font-weight: 800;
++    color: var(--color-ink);
++  }
++  & p,
++  & ul,
++  & ol {
++    font-size: 15px;
++    line-height: 1.65;
++    color: var(--color-body);
++  }
++  & section > * + * {
++    margin-top: 12px;
++  }
++  /* Preflight takes list markers away; a description's lists keep theirs, in the shop's brand */
++  & ul {
++    list-style: disc;
++  }
++  & ol {
++    list-style: decimal;
++  }
++  & li {
++    margin-inline-start: 20px;
++  }
++  & li::marker {
++    color: var(--color-brand);
++  }
++  & strong {
++    font-weight: 700;
++    color: var(--color-ink);
++  }
++  & a {
++    color: var(--color-brand);
++    font-weight: 600;
++    text-decoration: underline;
++    text-underline-offset: 3px;
++  }
++}
++@media (min-width: 768px) {
++  :root[data-design='bento'] .bento-prose > section {
++    padding: 28px;
++  }
++}
+```
+
+`.bento-prose` is the description's look in Bento's tokens: each section in its own block with a rule between them,
+20px headings at 800, 15px text, and list markers in `brand`. It sits under the design's scope like the rest of
+the file, so a Classic page never gets it.
+
+##### The words
+
+`packages/i18n/src/locales/shop/en.ts` and `bn.ts`:
+
+```diff
+@@ -425,6 +425,29 @@ export const shopEn = {
+       trackLine: 'With the order number and your mobile number',
+       hotline: 'Hotline',
+     },
++    // Step 29c.5: the list page (docs/step-29c-bento-pages.en.md § 3.1)
++    list: {
++      // The names of two navigation landmarks: the way up from a sub-category, and its kinds
++      trail: 'Where you are',
++      kinds: 'Kinds of {{category}}',
++      noMatchTitle: 'Nothing matches these filters',
++      noMatchText: 'Clear the filters to see everything here.',
++      clearFilters: 'Clear the filters',
++      noResultsTitle: 'Nothing found for “{{q}}”',
++      noResultsText: 'Check the spelling, or try a shorter word, like “honey”.',
++      emptyTitle: 'Nothing here yet',
++      emptyText: 'New products come soon. Until then, look in another category.',
++    },
++    // Step 29c.5: the product page (§ 3.2)
++    product: {
++      // Before the ticking time left, "01 : 12 : 10 : 32"
++      saleEndsIn: 'Sale ends in',
++      addToBasket: 'Add to basket',
++      orderNow: 'Order now',
++      orderByPhone: 'Order by phone',
++      about: 'About this product',
++      related: 'You may also like',
++    },
+   },
+   footer: {
+     pages: 'Shop pages',
+```
+
+```diff
+@@ -356,6 +356,27 @@ export const shopBn: ShopMessages = {
+       trackLine: 'অর্ডার নম্বর আর মোবাইল নম্বর দিয়ে',
+       hotline: 'হটলাইন',
+     },
++    // Step 29c.5: লিস্ট পেজ
++    list: {
++      trail: 'আপনি এখানে আছেন',
++      kinds: '{{category}}-এর ধরন',
++      noMatchTitle: 'এই ফিল্টারে কিছু মেলেনি',
++      noMatchText: 'এখানের সব দেখতে ফিল্টারগুলো সরিয়ে দিন।',
++      clearFilters: 'ফিল্টার সরান',
++      noResultsTitle: '“{{q}}” দিয়ে কিছু পাওয়া যায়নি',
++      noResultsText: 'বানান দেখুন, অথবা ছোট একটা শব্দ লিখুন, যেমন “মধু”।',
++      emptyTitle: 'এখানে এখনো কিছু নেই',
++      emptyText: 'নতুন পণ্য শিগগিরই আসছে। ততক্ষণ অন্য ক্যাটাগরিতে দেখুন।',
++    },
++    // Step 29c.5: পণ্যের পেজ
++    product: {
++      saleEndsIn: 'সেল শেষ হতে বাকি',
++      addToBasket: 'ঝুড়িতে যোগ করুন',
++      orderNow: 'এখনই অর্ডার করুন',
++      orderByPhone: 'ফোনে অর্ডার করুন',
++      about: 'এই পণ্য সম্পর্কে',
++      related: 'আপনার পছন্দ হতে পারে',
++    },
+   },
+   footer: {
+     pages: 'দোকানের পেজ',
+```
+
+##### The tests
+
+`apps/shop/src/designs/bento/photo.spec.ts` and `list-memory.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { photoTransitionName, smallPhotoOf } from './photo';
+
+describe('smallPhotoOf', () => {
+  it('names the small size next to the API’s large one', () => {
+    expect(smallPhotoOf('https://files.example.com/storefront/3f2a/large.webp')).toBe(
+      'https://files.example.com/storefront/3f2a/small.webp',
+    );
+  });
+
+  it('gives nothing for a picture that is not the API’s large size', () => {
+    expect(smallPhotoOf('/mock/products/neem.png')).toBeNull();
+    expect(smallPhotoOf('https://files.example.com/storefront/3f2a/wide.webp')).toBeNull();
+    // Only the end counts: a folder called large.webp is not the file
+    expect(smallPhotoOf('https://files.example.com/large.webp/x.png')).toBeNull();
+  });
+});
+
+describe('photoTransitionName', () => {
+  it('pairs a card and its gallery by the listing', () => {
+    expect(photoTransitionName('0b6c2a7e-1d1f-4e7a-9a43-6f3c3f1b2c4d')).toBe(
+      'photo-0b6c2a7e-1d1f-4e7a-9a43-6f3c3f1b2c4d',
+    );
+    expect(photoTransitionName('lst-neem')).toBe('photo-lst-neem');
+  });
+
+  it('drops what a CSS identifier cannot hold', () => {
+    expect(photoTransitionName('a b;c:"d"')).toBe('photo-abcd');
+  });
+});
+```
+
+```ts
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  forgetList,
+  KEEP_CARDS,
+  KEEP_LISTS,
+  keepMore,
+  keptList,
+  LIST_MEMORY_KEY,
+} from './list-memory';
+
+// sessionStorage's three methods over a Map, so the tests need no browser
+class MemoryStore {
+  readonly items = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.items.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+}
+
+const NEXT = { href: '/c/all?cursor=b', more: '/c/all/more?cursor=b' };
+
+let store: MemoryStore;
+beforeEach(() => {
+  store = new MemoryStore();
+});
+
+describe('keepMore and keptList', () => {
+  it('keeps the cards of each "Load more" in order, with the latest next page', () => {
+    keepMore(store, '/c/all', ['<li>1</li>', '<li>2</li>'], {
+      href: '/c/all?cursor=a',
+      more: '/c/all/more?cursor=a',
+    });
+    keepMore(store, '/c/all', ['<li>3</li>'], NEXT);
+    expect(keptList(store, '/c/all')).toEqual({
+      cards: ['<li>1</li>', '<li>2</li>', '<li>3</li>'],
+      next: NEXT,
+    });
+  });
+
+  it('keeps each address apart; the search is part of the address', () => {
+    keepMore(store, '/c/all', ['<li>a</li>'], NEXT);
+    keepMore(store, '/c/all?sort=price_asc', ['<li>b</li>'], null);
+    expect(keptList(store, '/c/all')?.cards).toEqual(['<li>a</li>']);
+    expect(keptList(store, '/c/all?sort=price_asc')).toEqual({ cards: ['<li>b</li>'], next: null });
+    expect(keptList(store, '/c/honey')).toBeNull();
+  });
+
+  it('keeps only the last five lists used', () => {
+    for (let index = 0; index <= KEEP_LISTS; index += 1) {
+      keepMore(store, `/c/list-${String(index)}`, ['<li></li>'], null);
+    }
+    expect(keptList(store, '/c/list-0')).toBeNull();
+    expect(keptList(store, `/c/list-${String(KEEP_LISTS)}`)).not.toBeNull();
+    // Using an old list again makes it the newest, so it stays when the next one comes
+    keepMore(store, '/c/list-1', ['<li></li>'], null);
+    keepMore(store, '/c/list-new', ['<li></li>'], null);
+    expect(keptList(store, '/c/list-1')).not.toBeNull();
+    expect(keptList(store, '/c/list-2')).toBeNull();
+  });
+
+  it('forgets a list grown past the limit rather than cutting it', () => {
+    const page = Array.from({ length: 20 }, () => '<li></li>');
+    for (let loaded = 0; loaded < KEEP_CARDS; loaded += page.length) {
+      keepMore(store, '/c/all', page, NEXT);
+    }
+    expect(keptList(store, '/c/all')?.cards).toHaveLength(KEEP_CARDS);
+    keepMore(store, '/c/all', page, NEXT);
+    expect(keptList(store, '/c/all')).toBeNull();
+  });
+
+  it('reads nothing from text it did not write', () => {
+    store.setItem(LIST_MEMORY_KEY, 'not json');
+    expect(keptList(store, '/c/all')).toBeNull();
+    store.setItem(
+      LIST_MEMORY_KEY,
+      JSON.stringify([
+        { address: '/c/all', cards: [1, 2], next: null },
+        { address: '/c/honey', cards: ['<li></li>'], next: { href: '/c/honey' } },
+        { address: '/c/tea', cards: ['<li>tea</li>'], next: null },
+      ]),
+    );
+    expect(keptList(store, '/c/all')).toBeNull();
+    expect(keptList(store, '/c/honey')).toBeNull();
+    expect(keptList(store, '/c/tea')).toEqual({ cards: ['<li>tea</li>'], next: null });
+  });
+
+  it('never throws when the storage refuses', () => {
+    const refusing = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    expect(() => {
+      keepMore(refusing, '/c/all', ['<li></li>'], null);
+      forgetList(refusing, '/c/all');
+    }).not.toThrow();
+    expect(keptList(refusing, '/c/all')).toBeNull();
+  });
+});
+
+describe('forgetList', () => {
+  it('drops one list and leaves the others; the last one empties the storage', () => {
+    keepMore(store, '/c/all', ['<li></li>'], null);
+    keepMore(store, '/c/tea', ['<li></li>'], null);
+    forgetList(store, '/c/all');
+    expect(keptList(store, '/c/all')).toBeNull();
+    expect(keptList(store, '/c/tea')).not.toBeNull();
+    forgetList(store, '/c/tea');
+    expect(store.items.has(LIST_MEMORY_KEY)).toBe(false);
+  });
+});
+```
+
+`apps/shop/e2e/bento/list.e2e.ts` and `product.e2e.ts` (new), in the `bento` project:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.5: Bento's list page (docs/step-29c-bento-pages.en.md § 3.1 and § 1.8): the rail, the
+// title and its trail, the sub-categories, the filter chips that keep the place and the focus,
+// "Load more" in place (fetched ahead), Back that finds the cards "Load more" added, and the empty
+// states. The mock's Bento shop groups by product: /c/all has 27 cards, 20 then 7.
+
+const ALL_CARDS = 27;
+const PAGE_SIZE = 20;
+
+// A value on `window` that a full page load would wipe out. A swap keeps the same window
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+function cards(page: Page) {
+  return page.getByRole('main').getByRole('article');
+}
+
+function loadMore(page: Page) {
+  return page.getByRole('main').getByRole('link', { name: 'Load more' });
+}
+
+test('a sub-category marks its top category on the rail and has a trail', async ({ page }) => {
+  await page.goto('/c/skin-care');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Skin care');
+  const rail = page.getByRole('navigation', { name: 'Categories' });
+  await expect(rail.getByRole('link', { name: /Cosmetics/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const trail = page.getByRole('navigation', { name: 'Where you are' });
+  await expect(trail.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/c/all');
+  await expect(trail.getByRole('link', { name: 'Cosmetics' })).toHaveAttribute(
+    'href',
+    '/c/cosmetics',
+  );
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Skin care');
+  // A leaf has no kinds of its own
+  await expect(page.getByRole('navigation', { name: /^Kinds of/ })).toHaveCount(0);
+});
+
+test('a top category shows its second name and its kinds, and a kind opens without a load', async ({
+  page,
+}) => {
+  await page.goto('/c/cosmetics');
+  // The second name after the name, in Bangla (data/mock/bento.ts)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('প্রসাধনী');
+  // A top category's way up is the rail: no trail
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveCount(0);
+  const kinds = page.getByRole('navigation', { name: 'Kinds of Cosmetics' });
+  await expect(kinds.getByRole('link', { name: 'All of Cosmetics' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await markWindow(page);
+  await kinds.getByRole('link', { name: 'Hair care' }).click();
+  await expect(page).toHaveURL('/c/hair-care');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hair care');
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('a filter chip swaps the list, keeps the row in view and the focus on the chip', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  await markWindow(page);
+  const filters = page.getByRole('navigation', { name: 'Filter the products' });
+  await filters.getByRole('link', { name: 'Offer' }).click();
+
+  await expect(page).toHaveURL('/c/all?offer=1#bento-filters');
+  expect(await windowKept(page)).toBe(true);
+  // The chip that is on says so, and has the focus again after the swap
+  const offer = filters.getByRole('link', { name: 'Offer, on' });
+  await expect(offer).toBeFocused();
+  // The row is at the top of the screen, under the sticky header, not scrolled away
+  const box = await filters.boundingBox();
+  expect(box?.y).toBeGreaterThanOrEqual(76);
+  expect(box?.y).toBeLessThan(200);
+  // Every card on the list has a sale
+  for (const card of await cards(page).all()) await expect(card).toContainText('off');
+
+  // Sort is a menu; the focus goes back to its button
+  await filters.getByRole('button', { name: 'Sort', exact: true }).click();
+  await page.getByRole('link', { name: 'Price: low to high' }).click();
+  await expect(page).toHaveURL('/c/all?sort=price_asc&offer=1#bento-filters');
+  await expect(filters.getByRole('button', { name: 'Sort', exact: true })).toBeFocused();
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('"Load more" is fetched ahead and adds the cards in place', async ({ page }) => {
+  await page.goto('/c/all');
+  await expect(cards(page)).toHaveCount(PAGE_SIZE);
+  await markWindow(page);
+
+  // Coming near the screen fetches the next cards before any click (spec § 1.5, D11)
+  const ahead = page.waitForRequest((request) => request.url().includes('/c/all/more?cursor='));
+  await loadMore(page).scrollIntoViewIfNeeded();
+  await ahead;
+
+  await loadMore(page).click();
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  expect(await windowKept(page)).toBe(true);
+  await expect(page).toHaveURL('/c/all');
+  // The last page: the button goes, the focus moves to the first new card, the count is said
+  await expect(loadMore(page)).toHaveCount(0);
+  await expect(cards(page).nth(PAGE_SIZE).locator('[data-card-link]')).toBeFocused();
+  await expect(page.locator('[data-listing-status]')).toHaveText(
+    `${String(ALL_CARDS - PAGE_SIZE)} more products`,
+  );
+});
+
+test('Back from a product finds the cards "Load more" added, at the same place', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  await loadMore(page).click();
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  await markWindow(page);
+
+  const card = cards(page).nth(ALL_CARDS - 2);
+  await card.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await card.locator('[data-card-link]').click();
+  await expect(page).toHaveURL(/\/p\//);
+
+  await page.goBack();
+  await expect(page).toHaveURL('/c/all');
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  expect(await windowKept(page)).toBe(true);
+  // The router put the scroll place back, which it can only do on a page that is long enough
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(4);
+
+  // A new visit to the list (not Back) starts from its first page
+  await page
+    .getByRole('navigation', { name: 'Categories' })
+    .getByRole('link', { name: 'All' })
+    .click();
+  await expect(cards(page)).toHaveCount(PAGE_SIZE);
+});
+
+test('the empty states say why and offer the way out', async ({ page }) => {
+  await page.goto('/c/all?min=999999');
+  await expect(page.getByRole('heading', { name: 'Nothing matches these filters' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Clear the filters' })).toHaveAttribute(
+    'href',
+    '/c/all',
+  );
+
+  await page.goto('/search?q=zzqx');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results for “zzqx”');
+  await expect(page.getByRole('heading', { name: 'Nothing found for “zzqx”' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See all products' })).toHaveAttribute(
+    'href',
+    '/c/all',
+  );
+  // A search across every category marks no chip on the rail
+  await expect(
+    page.getByRole('navigation', { name: 'Categories' }).locator('[aria-current="page"]'),
+  ).toHaveCount(0);
+});
+
+test('a Classic shop’s list has none of it', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4331/c/all');
+  await expect(page.getByRole('navigation', { name: 'Categories' })).toHaveCount(0);
+  await expect(page.locator('a[data-bento-more]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Load More' })).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the list has two cards a row and never scrolls sideways', async ({ page }) => {
+    await page.goto('/c/all');
+    const first = await cards(page).nth(0).boundingBox();
+    const second = await cards(page).nth(1).boundingBox();
+    expect(first?.y).toBe(second?.y);
+    await expectNoSideScroll(page);
+    await page.goto('/c/cosmetics');
+    await expectNoSideScroll(page);
+  });
+});
+```
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.5: Bento's product page (docs/step-29c-bento-pages.en.md § 3.2 and § 1.7): the rail,
+// the gallery, the size chips (links that replace the history entry), the price and the sale's
+// time left, Add to basket and its stepper, Order now, the facts, the hotline, "About this product"
+// and "You may also like". Neem face wash has four photos, four sizes, a sale and a description in
+// the mock; Sprite has four sizes, the largest out of stock.
+
+const NEEM = '/p/himalaya-purifying-neem-face-wash-150ml';
+const NEEM_NAME = 'Himalaya Purifying Neem Face Wash';
+
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+// What the cart holds, as the shop keeps it on the device (lib/cart.ts)
+async function cartLines(page: Page): Promise<{ listingId: string; quantity: number }[]> {
+  return page.evaluate(() => {
+    const stored = localStorage.getItem('omnivo.shop.cart');
+    return stored === null ? [] : (JSON.parse(stored) as { listingId: string; quantity: number }[]);
+  });
+}
+
+test('the page has the rail, the gallery, the sale, the description and related products', async ({
+  page,
+}) => {
+  await page.goto(NEEM);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(NEEM_NAME);
+  // A product in Skin care marks Cosmetics, its top category
+  await expect(
+    page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: /Cosmetics/ }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('Sale ends in')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'About this product' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You may also like' })).toBeVisible();
+  await expect(page.getByText('Order by phone')).toBeVisible();
+
+  // The gallery's box carries the listing's transition name, the one a clicked card gets
+  const box = page.locator('bento-gallery [data-photo-box]');
+  await expect(box).toHaveAttribute('style', /view-transition-name: photo-/);
+});
+
+test('a thumbnail shows its photo at once', async ({ page }) => {
+  await page.goto(NEEM);
+  const photos = page.getByRole('list', { name: `Photos of ${NEEM_NAME}` });
+  await expect(photos.getByRole('button')).toHaveCount(4);
+  const main = page.locator('bento-gallery [data-main]');
+  const first = await main.getAttribute('src');
+
+  const second = photos.getByRole('button', { name: 'Show photo 2 of 4' });
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(photos.getByRole('button', { name: 'Show photo 1 of 4' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(main).not.toHaveAttribute('src', first ?? '');
+});
+
+test('a size chip opens that size without a load, and Back leaves the product', async ({
+  page,
+}) => {
+  await page.goto('/c/beverages');
+  await page.goto('/p/sprite-cold-drink-250ml');
+  await markWindow(page);
+  const sizes = page.getByRole('navigation', { name: 'Size' });
+  await expect(sizes.getByRole('link', { name: '250ml' })).toHaveAttribute('aria-current', 'page');
+  // The size that is out of stock is still a link, and says so
+  await expect(sizes.getByRole('link', { name: /^2\.25ltr\W+Out of stock$/ })).toBeVisible();
+
+  await sizes.getByRole('link', { name: '500ml' }).click();
+  await expect(page).toHaveURL('/p/sprite-cold-drink-500ml');
+  await expect(sizes.getByRole('link', { name: '500ml' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('main')).toContainText('৳50');
+  expect(await windowKept(page)).toBe(true);
+
+  // replace: the 250ml page is not in the history any more
+  await page.goBack();
+  await expect(page).toHaveURL('/c/beverages');
+});
+
+test('Add to basket turns into the stepper, and back at zero', async ({ page }) => {
+  await page.goto('/p/sprite-cold-drink-500ml');
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  const stepper = page.getByRole('group', { name: 'Cold drinks (Sprite) in the basket' });
+  await expect(stepper).toContainText('1');
+  expect(await cartLines(page)).toEqual([
+    { listingId: 'lst-sprite-cold-drink-500ml', quantity: 1 },
+  ]);
+
+  await stepper.getByRole('button', { name: /^One more/ }).click();
+  await expect(stepper).toContainText('2');
+  await stepper.getByRole('button', { name: /^One less/ }).click();
+  await stepper.getByRole('button', { name: /^One less/ }).click();
+  await expect(page.getByRole('button', { name: 'Add to basket' })).toBeFocused();
+  expect(await cartLines(page)).toEqual([]);
+});
+
+test('Order now puts the size in the cart once and opens the checkout without a load', async ({
+  page,
+}) => {
+  await page.goto('/p/sprite-cold-drink-500ml');
+  await markWindow(page);
+  await page.getByRole('button', { name: 'Order now' }).click();
+  await expect(page).toHaveURL('/checkout');
+  expect(await windowKept(page)).toBe(true);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Order now' }).click();
+  await expect(page).toHaveURL('/checkout');
+  expect(await cartLines(page)).toEqual([
+    { listingId: 'lst-sprite-cold-drink-500ml', quantity: 1 },
+  ]);
+});
+
+test('an out-of-stock size has one disabled button', async ({ page }) => {
+  await page.goto('/p/sprite-cold-drink-2-25ltr');
+  await expect(page.getByRole('button', { name: 'Out of stock' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add to basket' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Order now' })).toHaveCount(0);
+});
+
+test('a card opens its product without a load, and the card’s photo is named for the move', async ({
+  page,
+}) => {
+  await page.goto('/c/cosmetics');
+  await markWindow(page);
+  const card = page.getByRole('main').getByRole('article').first();
+  const link = card.locator('[data-card-link]');
+  const href = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL(href ?? '');
+  await expect(page.locator('bento-gallery')).toBeVisible();
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('a Classic shop’s product page has none of it', async ({ page }) => {
+  await page.goto(`http://127.0.0.1:4331${NEEM}`);
+  await expect(page.locator('bento-gallery')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Place Order' })).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the price and Add are in the first screen, and nothing scrolls sideways', async ({
+    page,
+  }) => {
+    await page.goto(NEEM);
+    // Whole, not only its top edge: the neem face wash has a sale, whose pill is the tallest case
+    await expect(page.getByRole('main')).toContainText('Sale ends in');
+    await expect(page.getByRole('button', { name: 'Add to basket' })).toBeInViewport({ ratio: 1 });
+    await expectNoSideScroll(page);
+  });
+});
+```
+
+- **"No load" is checked with a mark on `window`.** A swap keeps the same window; a full load wipes the mark. So
+  each test that says "without a load" sets the mark before the click and checks it after.
+- **The Back test scrolls to the second last card first.** The router can only put the scroll place back on a page
+  that is long enough, so the test proves the cards were there before the scroll was restored.
+- **The phone test asks for the whole Add button in the first screen** (`ratio: 1`), on the neem face wash, whose
+  sale pill makes the tallest case.
+- **The last test of each file opens the Classic server** and checks that none of this reaches a Classic page.
+
+`apps/shop/e2e/bento/shared-data.e2e.ts`:
+
+```diff
+@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
+ // Step 29b.6: what the shop does with 29b's shared data before Bento draws its own pages (29c).
+ // These run on the `bento` project (SHOP_MOCK_DESIGN=bento, port 4332), where every page still
+ // draws Classic's parts. Each test also opens the Classic server (port 4331, started by the same
+-// config) with the same address, to show that a Classic shop answers as it did before step 29
++// config) with the same address, to show that a Classic shop answers as it did before step 29.
++// Step 29c.5: the list and product pages are Bento's own now; the data under them is the same
+ 
+ const CLASSIC = 'http://127.0.0.1:4331';
+ 
+@@ -37,9 +38,10 @@ test('the badge in the address filters the list and stays in its links', async (
+   for (const card of await cards.all()) await expect(card).toContainText('Most Picked');
+   // A choice made on the page keeps the badge (listingHref)
+   const filters = page.getByRole('navigation', { name: 'Filter the products' });
+-  await filters.getByRole('button', { name: 'Sort By' }).click();
++  await filters.getByRole('button', { name: 'Sort', exact: true }).click();
+   await page.getByRole('link', { name: 'Price: low to high' }).click();
+-  await expect(page).toHaveURL('/c/all?sort=price_asc&badge=most_picked');
++  // Step 29c.5: Bento's chips end in #bento-filters, so the list stays at its filter row
++  await expect(page).toHaveURL('/c/all?sort=price_asc&badge=most_picked#bento-filters');
+ 
+   // Classic has no badge chip, so the address's badge changes nothing: the whole first page,
+   // with cards that are not Most Picked
+```
+
+29b's badge test clicked Classic's sort chip on `/c/all`. That page is Bento's now: the test clicks Bento's "Sort"
+and expects the address with `#bento-filters`.
+
+##### 29c.5 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src/designs apps/shop/src/pages apps/shop/e2e/bento packages/i18n/src/locales/shop
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+#### 29c.6: Bento's cart bar, cart drawer and checkout sheet
+
+This part gives a Bento shop its way to the cart and through the checkout (spec § 2.3, § 3.3 and § 3.4):
+
+- **The cart bar.** A fixed bar at the bottom of the screen once the cart has a line: the basket button with its
+  count, "2 items · ৳458", the way to free delivery, and Checkout. It is the only way to the cart: Bento's header has
+  no cart button (D10).
+- **The cart drawer.** It opens from the bar's basket button: the lines with a stepper, the subtotal, the free
+  delivery bar and Checkout.
+- **The checkout sheet.** `/checkout` drawn as one white sheet, with the same rules as Classic's form. Only the
+  markup is new.
+
+What a Classic shop gets from this part: nothing it can see. Classic's checkout form now takes its logic from a hook
+(`use-checkout.ts`), moved out of the component line for line. The page draws it through a new dispatcher. The
+Classic e2e tests and the guard's checkout pictures still match.
+
+Differences from the spec, all small:
+
+- **The drawer's and the checkout's lines have no second name and no tint.** The quote's lines carry neither the
+  listing's `altName` nor its category, and adding them to the quote is a contract change for one look. The photo
+  sits on `soft`. The cards and the product page keep both.
+- **The phone box shows `+880` inside it,** and the shopper types the rest ("1786120356"). `withCountryCode()` turns
+  that into `+8801786120356` before the form's check. A number typed in full ("01786…", "+880…") is left as typed, and
+  the shared check reads it as before.
+- **No "Added" toast.** The card's Add turns into its stepper (29c.4) and the bar's count changes at once, so the
+  shopper sees the line go in. A toast at the bottom would sit on top of the bar.
+- **The order confirmed dialog is still Classic's** until 29c.7, which draws the flow pages in Bento's sheet.
+- **Placing an order still loads `/checkout/verify` in full** (`window.location.assign`), as Classic does. That page
+  is a flow page of 29c.7, and the order cookie it reads is set by the same answer.
+- **The checkout's island sits in `src/islands/checkout/bento/`,** not in `designs/bento/checkout/` as the file tree
+  in § 4 first said. The shop's import rule keeps React, Zod and react-hook-form inside `src/islands`
+  (`src/boundaries.spec.ts`). § 4 and § 9.2 now say so.
+
+##### One quote for the bar and the drawer
+
+`apps/shop/src/designs/bento/basket.ts` (new):
+
+```ts
+import type { ShopCartQuote } from '@omnivo/contracts';
+
+import type { CartLine } from '../../lib/cart';
+
+// Step 29c.6: the pure rules of Bento's cart bar and cart drawer (docs/step-29c-bento-pages.en.md
+// § 2.3 and § 3.3). No DOM and no request here, so the unit tests run them as they are.
+
+// The cart as a string, to tell whether the quote on screen answers the cart as it is now. The
+// cart keeps its lines in the order they were added, so the same cart is always the same string
+export function cartKey(lines: readonly CartLine[]): string {
+  return JSON.stringify(lines);
+}
+
+// The pages the bar stays off (spec § 2.3): the checkout has its own totals and button, and the
+// order pages are about an order already placed, not the cart. `/checkout/` and not `/checkout`
+// alone: a page like `/checkout-help` (none today) is not the checkout
+const NO_BAR = [/^\/checkout(\/|$)/, /^\/order\//, /^\/t\//, /^\/track\/?$/];
+
+export function basketBarShows(pathname: string): boolean {
+  return !NO_BAR.some((rule) => rule.test(pathname));
+}
+
+// The free-delivery bar under the bar's amount and at the top of the drawer. The money comes from
+// the server: `left` is the quote's own amount, never worked out here. Only the bar's width is a
+// sum in the browser, and it is a share of the bar, not money: a rounding there moves a line by a
+// pixel and charges nobody
+export interface FreeDeliveryProgress {
+  // The order reached the shop's threshold
+  free: boolean;
+  // What is still missing, as the quote sent it ('0.0000' once it is free)
+  left: string;
+  // How much of the bar is filled, 0 to 100, whole
+  percent: number;
+}
+
+export function freeDeliveryProgress(quote: ShopCartQuote): FreeDeliveryProgress | null {
+  const from = quote.freeDeliveryFrom;
+  const left = quote.freeDeliveryLeft;
+  // The shop has no free delivery (or an API from before step 29c.2, whose answer the contract's
+  // default turns into null): no bar at all, rather than one that never fills
+  if (from === null || left === null) return null;
+  const whole = Number(from);
+  const missing = Number(left);
+  const free = quote.freeDelivery || missing <= 0;
+  if (free || !(whole > 0)) return { free: true, left, percent: 100 };
+  const percent = Math.round(((whole - missing) / whole) * 100);
+  // Never a full bar before it is free (99.6% would round to 100), and never below an empty one
+  return { free: false, left, percent: Math.min(99, Math.max(0, percent)) };
+}
+```
+
+The bar's rules, as pure functions, so unit tests cover them without a browser:
+
+- **`basketBarShows()`** names the pages with no bar: the checkout and its flow pages, an order's page, a tracking
+  link and `/track`. On those pages the shopper is already at the end of the way to the cart, and the checkout prices
+  the cart itself, with the zone and the coupon. Every other page has the bar, including a page not found: the
+  shopper can still reach the cart from there.
+- **`freeDeliveryProgress()`** works out only the bar's width. The amounts come from the server's quote
+  (`freeDeliveryFrom`, `freeDeliveryLeft`, from 29c.2), so the browser never does sums with money. `null` when the
+  shop has no free delivery: then there is no bar at all, rather than a bar that never fills.
+- **The width stops at 99% until the order is free.** Rounded, ৳5 left of ৳1,000 would draw a full bar beside "৳5
+  more for free delivery". The bar is full only when the line says "Free delivery".
+- **`cartKey()`** is the cart as a string, so "is this answer for this cart?" is one comparison.
+
+`apps/shop/src/designs/bento/basket-quote.ts` (new):
+
+```ts
+import type { ShopCartQuote } from '@omnivo/contracts';
+import { atom, onMount } from 'nanostores';
+
+import { $cart, removeFromCart, type CartLine } from '../../lib/cart';
+import { fetchQuote } from '../../lib/quote';
+import { cartKey } from './basket';
+
+// Step 29c.6: the prices of the cart, for Bento's cart bar and cart drawer together
+// (docs/step-29c-bento-pages.en.md § 2.3 and § 3.3). Classic's drawer asks for its own quote while
+// it is open; Bento's bar shows the amount on every page, so the two would ask twice for the same
+// cart. One store asks once, and both draw its answer.
+// It asks only while someone listens: the bar listens while it shows, the drawer while it is open.
+// A module runs once per visit (the router never loads it again), so the answer stays across page
+// changes, and a click to another page asks for nothing.
+
+export type BasketQuote =
+  // An empty cart, or nobody has asked yet
+  | { status: 'none' }
+  // The first answer is on its way; nothing can be drawn
+  | { status: 'loading' }
+  // No answer could be drawn. Old prices could be wrong now, so they are gone
+  | { status: 'failed' }
+  // `fresh`: the quote answers the cart as it is now. While a newer cart is being priced it is
+  // false, and the amounts are drawn faded (60%). `removed` counts the listings this answer said the
+  // shop no longer sells, which have left the cart (the drawer says so to a screen reader)
+  | { status: 'ready'; quote: ShopCartQuote; fresh: boolean; removed: number };
+
+export const $basketQuote = atom<BasketQuote>({ status: 'none' });
+
+// The same pause as Classic's drawer: five quick clicks on "one more" make one request, not five
+const QUOTE_DELAY = 250;
+
+// The cart the quote on screen answers. '' means "none": the next change asks at once
+let quotedKey = '';
+let timer: ReturnType<typeof setTimeout> | undefined;
+let controller: AbortController | undefined;
+
+function stopAsking(): void {
+  clearTimeout(timer);
+  // An answer for a cart that no longer exists, or for nobody, is never drawn
+  controller?.abort();
+  controller = undefined;
+}
+
+function ask(delay: number): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    void load();
+  }, delay);
+}
+
+async function load(): Promise<void> {
+  const lines = $cart.get();
+  if (lines.length === 0) return;
+  // One request at a time: the older one's answer is for a cart that no longer exists
+  controller?.abort();
+  const mine = new AbortController();
+  controller = mine;
+
+  let quote: ShopCartQuote;
+  try {
+    quote = await fetchQuote(lines, mine.signal);
+  } catch (error) {
+    if (mine.signal.aborted) return;
+    console.error(error);
+    quotedKey = '';
+    $basketQuote.set({ status: 'failed' });
+    return;
+  }
+  if (mine !== controller) return;
+
+  // Listings the shop no longer sells leave the stored cart. The rest of the answer is still right
+  // without them (they add nothing to the subtotal), so it counts as the answer for the cart that is
+  // left, and removing them asks for nothing again (Classic's drawer does the same)
+  const gone = new Set(
+    quote.lines.filter((line) => line.status === 'unavailable').map((line) => line.listingId),
+  );
+  quotedKey = cartKey(lines.filter((line) => !gone.has(line.listingId)));
+  $basketQuote.set({
+    status: 'ready',
+    quote,
+    fresh: cartKey($cart.get()) === quotedKey,
+    removed: gone.size,
+  });
+  if (gone.size > 0) removeFromCart(gone);
+}
+
+// The cart changed: a click on a card, the stepper in the drawer, another tab. The count on screen
+// follows $cart at once; this only says whether the amounts are today's answer, and asks again
+function cartChanged(lines: readonly CartLine[]): void {
+  if (lines.length === 0) {
+    stopAsking();
+    quotedKey = '';
+    $basketQuote.set({ status: 'none' });
+    return;
+  }
+  const key = cartKey(lines);
+  const current = $basketQuote.get();
+  if (current.status === 'ready') {
+    const fresh = key === quotedKey;
+    if (current.fresh !== fresh) $basketQuote.set({ ...current, fresh });
+  } else if (current.status === 'none') {
+    $basketQuote.set({ status: 'loading' });
+  }
+  // A failure stays on screen until "Try again" or a newer cart is being priced
+  if (key === quotedKey) return;
+  ask(quotedKey === '' ? 0 : QUOTE_DELAY);
+}
+
+// The first listener starts the asking; a second after the last one leaves (nanostores waits that
+// long before it calls the cleanup), it stops. So the bar moving from one page to the next, which
+// takes it out of the page and puts it back, never asks again
+onMount($basketQuote, () => {
+  // subscribe, not listen: it runs at once with the cart as it is, so the first answer is asked
+  // for without waiting for a change
+  const stop = $cart.subscribe(cartChanged);
+  return () => {
+    stop();
+    stopAsking();
+    // Nobody saw the prices for a while: the next listener asks again, and never trusts this one
+    quotedKey = '';
+    $basketQuote.set({ status: 'none' });
+  };
+});
+
+// Opening the drawer, and "Try again": the shop may have changed a price since the last answer, so
+// the cart is priced again at once. The old answer stays on screen, faded, until the new one comes
+export function askAgain(): void {
+  if ($cart.get().length === 0) return;
+  quotedKey = '';
+  const current = $basketQuote.get();
+  if (current.status === 'ready') $basketQuote.set({ ...current, fresh: false });
+  else $basketQuote.set({ status: 'loading' });
+  ask(0);
+}
+```
+
+- **One store, two readers.** Classic's drawer asks for its own quote while it is open. Bento's bar shows the
+  amount on every page, so a drawer that asked too would price the same cart twice. The bar and the drawer both
+  subscribe to `$basketQuote`.
+- **It asks only while someone listens** (`onMount`). Nanostores calls the cleanup a second after the last listener
+  leaves. The router takes the persisted bar out of the old page and puts it into the new one within that second, so
+  a click to another page never asks again.
+- **The module runs once per visit,** so the last answer stays across pages. Back to a list shows the amount at once.
+- **Four states, as a union.** `loading` is only the first answer. After that a newer cart keeps the old answer on
+  screen with `fresh: false`, which the bar and the drawer draw at 60%, so the amount never flashes away and back.
+- **A failure drops the old prices.** They may be wrong now. The drawer says so, with "Try again"; the bar shows only
+  the count.
+- **250ms after the last change,** as in Classic's drawer: five quick presses of "one more" make one request. The
+  first ask, with nothing on screen, goes at once.
+- **One request at a time.** A newer ask aborts the older one, and `mine !== controller` drops an answer that came
+  back after a newer ask started. Without this a slow first answer could land after the second one and show the old
+  amount.
+- **Listings the shop no longer sells leave the cart,** as in Classic's drawer. The answer still counts for the cart
+  that is left, because those lines add nothing to the subtotal, so removing them does not ask again. `removed` lets
+  the drawer tell a screen reader once.
+- **`askAgain()`** is for opening the drawer and for "Try again". A price may have changed since the bar's answer, and
+  the drawer is where the shopper decides, so it prices the cart again at once, showing the old answer faded.
+
+##### The cart bar
+
+`apps/shop/src/designs/bento/CartBar.astro` (new):
+
+```
+---
+import { ArrowRight01Icon, ShoppingBasket01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.6: Bento's cart bar (docs/step-29c-bento-pages.en.md § 2.3, D10). The only way to the
+// cart: the header has no cart button. Fixed at the bottom of the screen once the cart has a line,
+// on every page a shopper browses; off on the checkout and the order pages (basket.ts →
+// basketBarShows).
+// Persisted (transition:persist), so it is the same element on every page: the count does not
+// flash on a click, and the amount already on screen stays until a newer answer.
+// The server draws it hidden: the cart is in the browser, so only the script knows whether to show
+// it. Words with a count or an amount in them go to the script as templates, like Classic's drawer.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { locale } = Astro.props;
+const { t } = locale;
+const count = { count: 1, replace: { count: '{{count}}' } };
+const many = { count: 2, replace: { count: '{{count}}' } };
+---
+
+<bento-cart-bar
+  transition:persist="bento-cart-bar"
+  hidden
+  data-language={locale.language}
+  data-number-locale={numberLocale(locale.language)}
+  data-label-open-one={t('shop.bento.basket.open', count)}
+  data-label-open-other={t('shop.bento.basket.open', many)}
+  data-label-items-one={t('shop.bento.basket.items', count)}
+  data-label-items-other={t('shop.bento.basket.items', many)}
+  data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
+  class="fixed inset-x-3 bottom-3 z-40 mx-auto block max-w-[720px] md:inset-x-4 md:bottom-4"
+>
+  <div class="flex items-center gap-3 rounded-[26px] bg-brand p-2.5 text-white shadow-bento">
+    {/* aria-haspopup: the button opens the basket's dialog (CartDrawer.astro listens for
+        [data-open-basket] on the document) */}
+    <button
+      type="button"
+      data-open-basket
+      aria-haspopup="dialog"
+      class="relative grid size-12 shrink-0 place-items-center rounded-full bg-accent text-brand transition-[scale] duration-150 ease-shop active:scale-[0.95]"
+    >
+      <HugeiconsIcon icon={ShoppingBasket01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+      {/* The count is in the button's name already, so the badge is hidden from a screen reader */}
+      <span
+        data-bar-count
+        aria-hidden="true"
+        class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-[12px] leading-none font-bold text-brand tabular-nums"
+      ></span>
+    </button>
+
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[15px] leading-5 font-bold tabular-nums">
+        <span data-bar-items></span>
+        {/* The amount waits for the first answer; until a newer one, the old one shows faded */}
+        <span
+          data-bar-amount-box
+          hidden
+          class="transition-opacity duration-150 data-[stale]:opacity-60"
+        >
+          {/* A written space: Astro drops the one at the start of a line */}
+          {' · '}
+          <span data-bar-amount></span>
+        </span>
+      </p>
+      {/* No bar when the shop has no free delivery */}
+      <div data-bar-progress hidden class="mt-1.5">
+        <div class="h-1 overflow-hidden rounded-full bg-white/20">
+          <div
+            data-bar-fill
+            class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-shop"
+          ></div>
+        </div>
+        <p class="mt-1 flex items-center gap-1 truncate text-[12px] leading-4 font-medium text-white/80">
+          <span data-bar-free hidden class="flex items-center gap-1">
+            <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} aria-hidden="true" />
+            {t('shop.bento.basket.freeDelivery')}
+          </span>
+          <span data-bar-more></span>
+        </p>
+      </div>
+    </div>
+
+    {/* Through the router like any link: the checkout's island starts after the swap */}
+    <a
+      href="/checkout"
+      class="flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-accent px-4 text-[15px] font-bold text-brand transition-[scale] duration-150 ease-shop active:scale-[0.97]"
+    >
+      {t('shop.bento.basket.checkout')}
+      <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={2} aria-hidden="true" />
+    </a>
+  </div>
+</bento-cart-bar>
+
+<script>
+  import type { Language } from '@omnivo/i18n';
+  import { formatNumber } from '@omnivo/i18n/format';
+
+  import { $cart, $cartCount } from '../../lib/cart';
+  import { shopMoney } from '../../lib/money';
+  import { basketBarShows, freeDeliveryProgress } from './basket';
+  import { $basketQuote, type BasketQuote } from './basket-quote';
+
+  function part<T extends Element>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once, not to skip
+    if (!element) throw new Error(`cart bar: ${selector} is missing`);
+    return element;
+  }
+
+  // A custom element, like the header (spec § 1.4): the router moves the persisted bar from page to
+  // page, which disconnects it and connects it again. Everything it listens to is added in
+  // connectedCallback and taken away in disconnectedCallback, so nothing is ever listened to twice
+  class BentoCartBar extends HTMLElement {
+    #stops: (() => void)[] = [];
+    #stopQuote: (() => void) | null = null;
+    #listeners: AbortController | null = null;
+    #rose = false;
+    #language: Language = 'en';
+    #plural = new Intl.PluralRules('en-IN');
+
+    connectedCallback(): void {
+      this.#language = this.dataset.language === 'bn' ? 'bn' : 'en';
+      this.#plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
+      this.#listeners = new AbortController();
+      // After a swap the path is the new page's: the bar may have to go (the checkout) or come back
+      document.addEventListener(
+        'astro:page-load',
+        () => {
+          this.#update();
+        },
+        { signal: this.#listeners.signal },
+      );
+      // subscribe: called at once with the stored cart too (its first subscriber loads it)
+      this.#stops.push(
+        $cartCount.subscribe((items) => {
+          this.#drawCount(items);
+        }),
+        $cart.listen(() => {
+          this.#update();
+        }),
+      );
+      this.#update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+      for (const stop of this.#stops) stop();
+      this.#stops = [];
+      // Nanostores waits a second before it stops asking for prices, so the move to the next page
+      // (which connects the bar again at once) never asks twice
+      this.#stopQuote?.();
+      this.#stopQuote = null;
+    }
+
+    // Shown or not, and listening to the prices only while shown: on the checkout, the page's own
+    // island prices the cart with the zone and the coupon, and the bar must not ask too
+    #update(): void {
+      const shows = $cart.get().length > 0 && basketBarShows(window.location.pathname);
+      this.hidden = !shows;
+      if (shows && this.#stopQuote === null) {
+        this.#stopQuote = $basketQuote.subscribe((state) => {
+          this.#drawQuote(state);
+        });
+      } else if (!shows && this.#stopQuote !== null) {
+        this.#stopQuote();
+        this.#stopQuote = null;
+      }
+      // The first time it shows in this visit it rises into place (bento.css → bento-rise). Not on
+      // every page: it is the same bar, and it never left
+      if (shows && !this.#rose) {
+        this.#rose = true;
+        this.classList.add('bento-rise');
+      }
+    }
+
+    #words(key: 'Open' | 'Items', count: number): string {
+      const one = this.#plural.select(count) === 'one';
+      const template =
+        (one ? this.dataset[`label${key}One`] : this.dataset[`label${key}Other`]) ?? '';
+      return template.replace('{{count}}', formatNumber(count, this.#language));
+    }
+
+    // The count follows the cart at once; the prices follow the answer
+    #drawCount(items: number): void {
+      part(this, '[data-bar-count]').textContent = formatNumber(items, this.#language);
+      part(this, '[data-bar-items]').textContent = this.#words('Items', items);
+      part(this, '[data-open-basket]').setAttribute('aria-label', this.#words('Open', items));
+    }
+
+    #drawQuote(state: BasketQuote): void {
+      const amountBox = part<HTMLElement>(this, '[data-bar-amount-box]');
+      const progressBox = part<HTMLElement>(this, '[data-bar-progress]');
+      // Loading for the first time, failed, or an empty cart: only the count shows. A failure is
+      // said in the drawer, where "Try again" is; the bar has no room for it
+      if (state.status !== 'ready') {
+        amountBox.hidden = true;
+        progressBox.hidden = true;
+        return;
+      }
+      const { quote, fresh } = state;
+      amountBox.hidden = false;
+      amountBox.toggleAttribute('data-stale', !fresh);
+      part(this, '[data-bar-amount]').textContent = shopMoney(quote.subtotal, this.#language);
+
+      const progress = freeDeliveryProgress(quote);
+      progressBox.hidden = progress === null;
+      if (progress === null) return;
+      part<HTMLElement>(this, '[data-bar-fill]').style.width = `${String(progress.percent)}%`;
+      part<HTMLElement>(this, '[data-bar-free]').hidden = !progress.free;
+      part(this, '[data-bar-more]').textContent = progress.free
+        ? ''
+        : (this.dataset.labelMore ?? '').replace(
+            '{{amount}}',
+            shopMoney(progress.left, this.#language),
+          );
+    }
+  }
+
+  customElements.define('bento-cart-bar', BentoCartBar);
+</script>
+```
+
+- **`transition:persist`.** It is the same element on every page, so the count never flashes on a click and the
+  amount on screen stays until a newer answer. The test marks the element and finds the mark after a click.
+- **Drawn `hidden` by the server.** The cart lives in the browser (`localStorage`), so only the script knows whether
+  to show the bar. Drawing it shown would flash it on every first load of an empty cart.
+- **A custom element.** The router takes the persisted bar out of the old page and puts it into the new one, which
+  calls `disconnectedCallback` and `connectedCallback`. Everything it listens to is added in the second and removed
+  in the first (an `AbortController` for the document listeners, the stores' stop functions), so nothing is ever
+  heard twice (spec § 1.4).
+- **`astro:page-load` runs `#update()`.** After a swap the address is the new page's: the bar may have to go (the
+  checkout) or come back (Back from the checkout).
+- **It listens to the prices only while it shows.** On the checkout the page's island prices the cart with the zone
+  and the coupon; a bar that kept listening there would send a second quote for every change.
+- **The count follows `$cartCount` at once; the amount follows the answer.** A press of "one more" changes "1 item"
+  to "2 items" before the server has answered.
+- **Words with a number are templates in `data-*`** (`{{count}}`, `{{amount}}`), one and other, picked with
+  `Intl.PluralRules` in the shop's language. Every word still comes from `t()` on the server, and no i18next reaches
+  the browser.
+- **`{' · '}`** is written as an expression. Astro drops a space at the start of a line in the markup, which gave
+  "1 item· ৳229". The first test reads the whole line, so it catches this.
+- **The badge is `aria-hidden`.** The button's name already says "Basket, 2 items".
+- **`bento-rise` only once per visit.** The bar is the same element on every page and never left, so rising again on
+  each click would only distract.
+- **`z-40`, above the page and below the dialogs.** A native `<dialog>` opened with `showModal()` sits in the top
+  layer, so the drawer still covers the bar.
+
+##### The cart drawer
+
+`apps/shop/src/designs/bento/CartDrawer.astro` (new):
+
+```
+---
+import {
+  Add01Icon,
+  Alert02Icon,
+  ArrowRight01Icon,
+  Cancel01Icon,
+  Delete02Icon,
+  Loading03Icon,
+  MinusSignIcon,
+  ShoppingBasket01Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.6: Bento's cart drawer (docs/step-29c-bento-pages.en.md § 3.3). Opened by the cart bar's
+// basket button. A native <dialog> with showModal(), like Classic's (decision 21 of 26b): the focus
+// trap, Escape, the inert page and the backdrop come with it. From the right, 440px (the whole
+// width on a phone), with no slide (Classic's rule).
+// Persisted, so a product name clicked inside it swaps the next page in behind it; the drawer then
+// closes. The prices come from the store the bar uses too (basket-quote.ts), so opening it after
+// the bar has shown asks for nothing new before the fresh answer.
+// The server draws the frame, the four states and one line as a <template>; the script clones the
+// line for each item and fills in the text, so all markup and classes stay in this file.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { locale } = Astro.props;
+const { t } = locale;
+
+const name = { name: '{{name}}' };
+const count = { count: 1, replace: { count: '{{count}}' } };
+const many = { count: 2, replace: { count: '{{count}}' } };
+// The stepper's buttons: 36px, the accent fill, round ends (spec § 3.3)
+const stepButton =
+  'grid size-9 place-items-center rounded-2xl text-brand transition-colors duration-150 not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:opacity-40';
+---
+
+<bento-cart-drawer
+  transition:persist="bento-cart-drawer"
+  class="group/basket block"
+  data-language={locale.language}
+  data-number-locale={numberLocale(locale.language)}
+  data-label-items-one={t('shop.bento.basket.items', count)}
+  data-label-items-other={t('shop.bento.basket.items', many)}
+  data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
+  data-label-less={t('shop.bento.card.less', name)}
+  data-label-more-one={t('shop.bento.card.more', name)}
+  data-label-remove={t('shop.cart.remove', name)}
+  data-label-removed-one={t('shop.bento.basket.removed', count)}
+  data-label-removed-other={t('shop.bento.basket.removed', many)}
+>
+  {/* The native dialog is centered and padded; these classes pin it to the right edge, full
+      height. `max-w-none max-h-none`: the browser's own style keeps a modal 2em off every edge */}
+  <dialog
+    data-basket-drawer
+    aria-labelledby="bento-basket-title"
+    class="m-0 ml-auto h-dvh max-h-none w-full max-w-none border-0 bg-card p-0 text-ink backdrop:bg-overlay md:w-[440px]"
+  >
+    <div class="flex h-full flex-col">
+      <div class="flex items-start justify-between gap-4 border-b border-rule p-5 md:p-6">
+        <div>
+          <h2 id="bento-basket-title" class="text-[24px] leading-7 font-extrabold">
+            {t('shop.bento.basket.title')}
+          </h2>
+          <p data-basket-items class="mt-1 text-[14px] text-muted tabular-nums"></p>
+        </div>
+        <button
+          type="button"
+          data-close
+          aria-label={t('shop.bento.basket.close')}
+          class="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-soft"
+        >
+          <HugeiconsIcon icon={Cancel01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Only the first time: later answers keep the lines on screen and fade the amounts */}
+      <div data-state="loading" class="grid flex-1 place-items-center p-6">
+        <p role="status" class="flex items-center gap-2.5 font-medium text-muted">
+          <HugeiconsIcon
+            icon={Loading03Icon}
+            size={24}
+            strokeWidth={1.5}
+            className="animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          {t('shop.cart.loading')}
+        </p>
+      </div>
+
+      {/* role="alert": the shopper is waiting for prices, so a failure is said at once */}
+      <div data-state="failed" hidden class="p-5 md:p-6">
+        <div
+          role="alert"
+          class="flex flex-col items-center gap-4 rounded-[26px] bg-soft p-8 text-center"
+        >
+          <span class="grid size-[72px] place-items-center rounded-full bg-card text-sale">
+            <HugeiconsIcon icon={Alert02Icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <p class="max-w-80 text-[15px] leading-6 text-body">{t('shop.bento.basket.failed')}</p>
+          <button
+            type="button"
+            data-retry
+            class="h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+          >
+            {t('shop.cart.retry')}
+          </button>
+        </div>
+      </div>
+
+      {/* The empty state (spec § 2.6), with a button that closes the drawer, not a link */}
+      <div data-state="empty" hidden class="p-5 md:p-6">
+        <div class="flex flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:p-12">
+          <span class="grid size-[72px] place-items-center rounded-full bg-card text-brand">
+            <HugeiconsIcon
+              icon={ShoppingBasket01Icon}
+              size={30}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </span>
+          <h3 class="mt-5 text-[22px] leading-7 font-extrabold">
+            {t('shop.bento.basket.emptyTitle')}
+          </h3>
+          <p class="mt-2 max-w-[420px] text-[15px] leading-6 text-body">
+            {t('shop.bento.basket.emptyText')}
+          </p>
+          <button
+            type="button"
+            data-close
+            data-continue
+            class="mt-6 h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+          >
+            {t('shop.cart.continueShopping')}
+          </button>
+        </div>
+      </div>
+
+      <div data-state="ready" hidden class="flex min-h-0 flex-1 flex-col">
+        {/* The free-delivery bar, as the cart bar's, only when the shop has free delivery */}
+        <div data-progress hidden class="px-5 pt-4 md:px-6">
+          <div class="rounded-2xl bg-soft px-4 py-3">
+            <p class="flex items-center gap-1.5 text-[14px] font-semibold">
+              <span data-progress-free hidden class="flex items-center gap-1.5 text-brand">
+                <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+                {t('shop.bento.basket.freeDelivery')}
+              </span>
+              <span data-progress-more></span>
+            </p>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-field">
+              <div
+                data-progress-fill
+                class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-shop"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        {/* The lines scroll; the subtotal and Checkout stay at the bottom */}
+        <ul
+          data-lines
+          class="min-h-0 flex-1 divide-y divide-rule overflow-y-auto px-5 md:px-6"
+        ></ul>
+
+        <div class="border-t border-rule px-5 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] md:px-6 md:pb-6">
+          <p class="flex items-center justify-between gap-4">
+            <span class="text-[15px] font-semibold text-body">
+              {t('shop.bento.basket.subtotal')}
+            </span>
+            {/* Faded while a newer cart is being priced: the amount is not today's answer yet */}
+            <span
+              data-subtotal
+              class="text-[22px] font-extrabold tabular-nums transition-opacity duration-150 group-data-pricing/basket:opacity-60"
+            ></span>
+          </p>
+          <p class="mt-1 text-[13px] text-muted">{t('shop.bento.basket.deliveryLater')}</p>
+          {/* A link, not a button: the checkout is a page. aria-disabled (and no href) when nothing
+              in the cart can be sold now */}
+          <a
+            href="/checkout"
+            data-checkout
+            class="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-brand transition-[scale,opacity] duration-150 ease-shop active:scale-[0.98] aria-disabled:pointer-events-none aria-disabled:opacity-40"
+          >
+            {t('shop.bento.basket.checkout')}
+            <HugeiconsIcon icon={ArrowRight01Icon} size={18} strokeWidth={2} aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {/* "2 items are no longer sold…": nothing on screen says it, so a screen reader hears it */}
+      <p data-announce role="status" class="sr-only"></p>
+    </div>
+
+    <template data-line-template>
+      <li data-line class="group/line flex gap-3.5 py-4">
+        {/* The listing's tint is not in the quote, so every line sits on `soft` (bg-tint's value
+            with no data-tint above it). A block, not a grid: see Classic's drawer on tall photos */}
+        <span class="block size-20 shrink-0 overflow-hidden rounded-[18px] bg-tint">
+          {/* alt="": the name next to it says what it is */}
+          <img
+            data-image
+            alt=""
+            class="size-full object-contain p-1.5 mix-blend-multiply group-data-[out]/line:opacity-60 group-data-[out]/line:grayscale"
+          />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <a data-name class="line-clamp-2 text-[16px] leading-5 font-bold hover:underline"></a>
+          <p data-pack class="mt-0.5 text-[13px] text-muted"></p>
+          <p
+            data-out-of-stock
+            hidden
+            class="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sale"
+          >
+            <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            {t('shop.bento.basket.outOfStock')}
+          </p>
+          <div class="mt-2.5 flex items-center justify-between gap-3">
+            {/* The stepper; at a count of 1 the minus is a delete button. aria-disabled, not
+                disabled: a disabled button loses the focus */}
+            <div data-stepper class="flex items-center rounded-2xl bg-accent">
+              <button type="button" data-decrease class={stepButton}>
+                <span data-icon-minus>
+                  <HugeiconsIcon
+                    icon={MinusSignIcon}
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span data-icon-delete hidden>
+                  <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+                </span>
+              </button>
+              <span
+                data-quantity
+                class="min-w-8 text-center text-[15px] font-bold text-brand tabular-nums"
+              ></span>
+              <button type="button" data-increase class={stepButton}>
+                <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            {/* An out-of-stock line keeps only this */}
+            <button
+              type="button"
+              data-remove
+              hidden
+              class="grid size-9 place-items-center rounded-2xl bg-soft text-sale transition-colors duration-150 hover:bg-sale hover:text-white"
+            >
+              <HugeiconsIcon icon={Delete02Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <span
+              data-line-total
+              class="ml-auto shrink-0 text-[16px] font-extrabold tabular-nums transition-opacity duration-150 group-data-pricing/basket:opacity-60"
+            ></span>
+          </div>
+        </div>
+      </li>
+    </template>
+  </dialog>
+</bento-cart-drawer>
+
+<script>
+  import type { ShopCartQuoteLine } from '@omnivo/contracts';
+  import type { Language } from '@omnivo/i18n';
+  import { formatNumber } from '@omnivo/i18n/format';
+
+  import { $cart, MAX_QUANTITY, removeFromCart, stepInCart, type CartLine } from '../../lib/cart';
+  import { shopMoney } from '../../lib/money';
+  import { freeDeliveryProgress } from './basket';
+  import { $basketQuote, askAgain, type BasketQuote } from './basket-quote';
+
+  type State = 'loading' | 'failed' | 'empty' | 'ready';
+  // The lines the drawer draws: an unavailable one has only its id, and leaves the cart
+  type ShownLine = Exclude<ShopCartQuoteLine, { status: 'unavailable' }>;
+
+  function part<T extends Element>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once, not to skip
+    if (!element) throw new Error(`basket drawer: ${selector} is missing`);
+    return element;
+  }
+
+  class BentoCartDrawer extends HTMLElement {
+    #listeners: AbortController | null = null;
+    #stops: (() => void)[] = [];
+    #language: Language = 'en';
+    #plural = new Intl.PluralRules('en-IN');
+    // The answer last said aloud. The store makes a new state object when only `fresh` changes,
+    // so the quote itself tells one answer from another
+    #said: unknown = null;
+
+    get #dialog(): HTMLDialogElement {
+      return part(this, 'dialog');
+    }
+
+    get #list(): HTMLUListElement {
+      return part(this, '[data-lines]');
+    }
+
+    connectedCallback(): void {
+      this.#language = this.dataset.language === 'bn' ? 'bn' : 'en';
+      this.#plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
+      // The router moves the persisted drawer from page to page, which runs this again: one
+      // AbortController takes every listener away in disconnectedCallback (spec § 1.4)
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      const dialog = this.#dialog;
+
+      // The cart bar's basket button (any [data-open-basket]) opens it: one listener on the
+      // document, so the button needs no script of its own
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-open-basket]')) {
+            this.open();
+          }
+        },
+        { signal },
+      );
+      // A link inside it (a product's name) swaps the next page in behind it: then it closes, as
+      // Classic's drawer would after a full page load
+      document.addEventListener(
+        'astro:after-swap',
+        () => {
+          if (this.#dialog.open) this.#dialog.close();
+        },
+        { signal },
+      );
+      this.addEventListener(
+        'click',
+        (event) => {
+          if (!(event.target instanceof Element)) return;
+          // A click on the dim backdrop lands on the <dialog> itself
+          if (event.target === dialog || event.target.closest('[data-close]')) {
+            dialog.close();
+            return;
+          }
+          // Checkout is a page: the router opens it, and the drawer gets out of its way
+          if (event.target.closest('[data-checkout]:not([aria-disabled])')) {
+            dialog.close();
+            return;
+          }
+          if (event.target.closest('[data-retry]')) {
+            askAgain();
+            return;
+          }
+          this.#onLineClick(event.target);
+        },
+        { signal },
+      );
+      // Escape, the close button, the backdrop, Checkout: every way out ends here. The browser
+      // puts the focus back on the basket button by itself
+      dialog.addEventListener(
+        'close',
+        () => {
+          this.#stop();
+        },
+        { signal },
+      );
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+      this.#stop();
+    }
+
+    open(): void {
+      const dialog = this.#dialog;
+      if (dialog.open) return;
+      dialog.showModal();
+      // While open only. Both called back at once: the drawer draws what it has, then asks again,
+      // because the shop may have changed a price since the bar's answer
+      this.#stops.push(
+        $cart.subscribe((lines) => {
+          this.#draw(lines, $basketQuote.get());
+        }),
+        $basketQuote.subscribe((state) => {
+          this.#draw($cart.get(), state);
+        }),
+      );
+      askAgain();
+    }
+
+    #stop(): void {
+      for (const stop of this.#stops) stop();
+      this.#stops = [];
+    }
+
+    #show(state: State): void {
+      for (const element of this.querySelectorAll<HTMLElement>('[data-state]')) {
+        element.hidden = element.dataset.state !== state;
+      }
+    }
+
+    #count(count: number): string {
+      const one = this.#plural.select(count) === 'one';
+      const template =
+        (one ? this.dataset.labelItemsOne : this.dataset.labelItemsOther) ?? '{{count}}';
+      return template.replace('{{count}}', formatNumber(count, this.#language));
+    }
+
+    #draw(cart: readonly CartLine[], state: BasketQuote): void {
+      const items = cart.reduce((sum, line) => sum + line.quantity, 0);
+      const itemsText = part(this, '[data-basket-items]');
+      itemsText.textContent = items > 0 ? this.#count(items) : '';
+      if (cart.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      if (state.status === 'failed') {
+        this.#show('failed');
+        return;
+      }
+      if (state.status !== 'ready') {
+        this.#show('loading');
+        return;
+      }
+      this.#say(state);
+      this.#render(cart, state);
+    }
+
+    #say(state: Extract<BasketQuote, { status: 'ready' }>): void {
+      if (state.removed === 0 || this.#said === state.quote) return;
+      this.#said = state.quote;
+      const one = this.#plural.select(state.removed) === 'one';
+      const template =
+        (one ? this.dataset.labelRemovedOne : this.dataset.labelRemovedOther) ?? '{{count}}';
+      part(this, '[data-announce]').textContent = template.replace(
+        '{{count}}',
+        formatNumber(state.removed, this.#language),
+      );
+    }
+
+    // Draws the quote's lines that are still in the cart, with the cart's counts. Lines are kept
+    // by listing and only moved when the order changed: replacing them would drop the focus from
+    // the stepper button the shopper is pressing (Classic's drawer does the same)
+    #render(cart: readonly CartLine[], state: Extract<BasketQuote, { status: 'ready' }>): void {
+      const { quote } = state;
+      const quantities = new Map(cart.map((line) => [line.listingId, line.quantity]));
+      const shown = quote.lines.filter(
+        (line): line is ShownLine =>
+          line.status !== 'unavailable' && quantities.has(line.listingId),
+      );
+      // Everything in the cart came from another tab after this answer: wait for the next one
+      if (shown.length === 0) {
+        this.#show('loading');
+        return;
+      }
+
+      const list = this.#list;
+      const existing = new Map(
+        [...list.querySelectorAll<HTMLLIElement>('[data-line]')].map((li) => [li.dataset.line, li]),
+      );
+      shown.forEach((line, index) => {
+        const li = existing.get(line.listingId) ?? this.#newLine();
+        existing.delete(line.listingId);
+        this.#fill(li, line, quantities.get(line.listingId) ?? line.quantity);
+        if (list.children[index] !== li) list.insertBefore(li, list.children[index] ?? null);
+      });
+      for (const li of existing.values()) li.remove();
+
+      part(this, '[data-subtotal]').textContent = shopMoney(quote.subtotal, this.#language);
+      this.toggleAttribute('data-pricing', !state.fresh);
+
+      const progress = freeDeliveryProgress(quote);
+      part<HTMLElement>(this, '[data-progress]').hidden = progress === null;
+      if (progress !== null) {
+        part<HTMLElement>(this, '[data-progress-fill]').style.width =
+          `${String(progress.percent)}%`;
+        part<HTMLElement>(this, '[data-progress-free]').hidden = !progress.free;
+        part(this, '[data-progress-more]').textContent = progress.free
+          ? ''
+          : (this.dataset.labelMore ?? '').replace(
+              '{{amount}}',
+              shopMoney(progress.left, this.#language),
+            );
+      }
+
+      const checkout = part<HTMLAnchorElement>(this, '[data-checkout]');
+      // Every line out of stock: nothing to order
+      if (quote.itemCount > 0) {
+        checkout.href = '/checkout';
+        checkout.removeAttribute('aria-disabled');
+      } else {
+        checkout.removeAttribute('href');
+        checkout.setAttribute('aria-disabled', 'true');
+      }
+      this.#show('ready');
+    }
+
+    #newLine(): HTMLLIElement {
+      const template = part<HTMLTemplateElement>(this, '[data-line-template]');
+      // importNode, not cloneNode: same copy, but typed as the fragment it is
+      return part<HTMLLIElement>(document.importNode(template.content, true), 'li');
+    }
+
+    #fill(li: HTMLLIElement, line: ShownLine, quantity: number): void {
+      const label = (template: string | undefined): string =>
+        (template ?? '').replace('{{name}}', line.name);
+      const inStock = line.status === 'available';
+      li.dataset.line = line.listingId;
+      li.toggleAttribute('data-out', !inStock);
+
+      const image = part<HTMLImageElement>(li, '[data-image]');
+      if (image.getAttribute('src') !== line.image.url) image.src = line.image.url;
+      const name = part<HTMLAnchorElement>(li, '[data-name]');
+      // The slug comes from the server; encoded, it can only ever be a path under /p/
+      name.href = `/p/${encodeURIComponent(line.slug)}`;
+      name.textContent = line.name;
+      part(li, '[data-pack]').textContent = line.packSize;
+      part<HTMLElement>(li, '[data-out-of-stock]').hidden = inStock;
+
+      const total = part<HTMLElement>(li, '[data-line-total]');
+      total.hidden = !inStock;
+      total.textContent = inStock ? shopMoney(line.lineTotal, this.#language) : '';
+
+      // An out-of-stock line can only be removed: its count changes nothing
+      part<HTMLElement>(li, '[data-stepper]').hidden = !inStock;
+      const remove = part<HTMLButtonElement>(li, '[data-remove]');
+      remove.hidden = inStock;
+      remove.setAttribute('aria-label', label(this.dataset.labelRemove));
+
+      const decrease = part<HTMLButtonElement>(li, '[data-decrease]');
+      const atOne = quantity <= 1;
+      part<HTMLElement>(li, '[data-icon-minus]').hidden = atOne;
+      part<HTMLElement>(li, '[data-icon-delete]').hidden = !atOne;
+      decrease.setAttribute(
+        'aria-label',
+        label(atOne ? this.dataset.labelRemove : this.dataset.labelLess),
+      );
+      const increase = part<HTMLButtonElement>(li, '[data-increase]');
+      increase.setAttribute('aria-label', label(this.dataset.labelMoreOne));
+      increase.setAttribute('aria-disabled', String(quantity >= MAX_QUANTITY));
+      part(li, '[data-quantity]').textContent = formatNumber(quantity, this.#language);
+    }
+
+    #onLineClick(target: Element): void {
+      const button = target.closest('button');
+      const li = button?.closest<HTMLLIElement>('[data-line]');
+      const id = li?.dataset.line;
+      if (!button || !li || id === undefined || button.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
+      const current = $cart.get().find((line) => line.listingId === id)?.quantity;
+      if (current === undefined) return;
+
+      if (button.hasAttribute('data-increase')) {
+        stepInCart(id, 1);
+      } else if (button.hasAttribute('data-remove')) {
+        this.#removeLine(li, id);
+      } else if (button.hasAttribute('data-decrease')) {
+        // At 1 the minus is the delete button: the line goes, and the focus moves on
+        if (current <= 1) this.#removeLine(li, id);
+        else stepInCart(id, -1);
+      }
+    }
+
+    // The focus goes to the next line's first button (or the one before), so a shopper clearing
+    // the basket from the keyboard keeps pressing Enter; with nothing left, to "Continue shopping"
+    #removeLine(li: HTMLLIElement, id: string): void {
+      const neighbour = li.nextElementSibling ?? li.previousElementSibling;
+      const next = neighbour instanceof HTMLElement ? neighbour.dataset.line : undefined;
+      removeFromCart(new Set([id]));
+      // The cart's subscriber has drawn the new list by now: set() calls it straight away
+      const line = next
+        ? this.#list.querySelector<HTMLElement>(`[data-line="${CSS.escape(next)}"]`)
+        : null;
+      const target = line
+        ? line.querySelector<HTMLElement>('button:not([hidden]):not([hidden] *)')
+        : this.querySelector<HTMLElement>('[data-continue]');
+      target?.focus();
+    }
+  }
+
+  customElements.define('bento-cart-drawer', BentoCartDrawer);
+</script>
+```
+
+- **A native `<dialog>` with `showModal()`,** as Classic's drawer: the focus stays inside, Escape closes it, and the
+  focus goes back to the button that opened it. The Escape test checks the last part.
+- **Opened by any `[data-open-basket]`,** through one listener on `document`. Only the bar has one today; a later
+  button that opens the basket needs only the attribute.
+- **It closes at `astro:after-swap`.** A link in the drawer (a line's name, Checkout) swaps the page in behind it.
+  Without this the drawer would stay open over the new page. The test "a product link in the drawer…" fails without
+  it (checked).
+- **Persisted as well.** The router would otherwise draw a new, closed drawer on every page, and an open drawer
+  would vanish without giving the focus back.
+- **It subscribes to `$cart` and `$basketQuote` only while open.** A closed drawer asks for nothing and draws
+  nothing.
+- **Lines are reused by listing id.** A press of "one more" changes the line's number and total in place, so the
+  focus stays on the button the shopper pressed. Drawing all the lines again would drop the focus to `<body>`.
+- **At 1, the minus is the delete button** (the icon changes, and so does the name: "Remove …"), as the cards'
+  stepper does (`stepInCart`, 29c.3).
+- **After a removal the focus moves** to the next line's first button, or to "Continue shopping" when the cart is
+  empty. The removed button is gone, and without this the focus would fall back to the page.
+- **An out-of-stock line keeps only a remove button** and says "Out of stock: not in the subtotal", in `sale`. Its
+  photo is grey (`group-data-[out]/line:grayscale`).
+- **"Delivery is added at checkout."** The drawer knows no zone, so it never shows a delivery charge or a total it
+  cannot know.
+- **The removed listings are said once per answer** (`#said` remembers the quote it spoke for). The store keeps the
+  answer, and the drawer may draw it many times.
+- **The failed state has "Try again"** (`role="alert"`), which calls `askAgain()`. The test answers the quote with
+  503 first, then lets it through.
+
+##### The checkout: one hook, two looks
+
+`apps/shop/src/islands/checkout/use-checkout.ts` (new):
+
+```ts
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  contractErrorMap,
+  type Problem,
+  type ShopCartQuote,
+  type ShopPaymentMethod,
+} from '@omnivo/contracts';
+import type { Language } from '@omnivo/i18n';
+import { formatNumber } from '@omnivo/i18n/format';
+import { useMemo, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+
+import { removeFromCart, type CartLine } from '../../lib/cart';
+import { shopMoney } from '../../lib/money';
+import { announceOrderConfirmed } from '../../lib/order-events';
+import { placeOrder } from './api';
+import {
+  changedPrices,
+  checkoutFormSchema,
+  errorText,
+  fill,
+  orderRequest,
+  parseCouponCode,
+  refusalErrors,
+  type CheckoutFormInput,
+  type CheckoutFormValues,
+} from './checkout';
+import type { ShownLine } from './CheckoutLines';
+import { useCart, useCheckoutQuote } from './hooks';
+import type { CheckoutChoice, CheckoutWords } from './words';
+
+// Step 29c.6: everything the checkout does, apart from how it looks. Until 29c this lived inside
+// Classic's CheckoutForm.tsx; Bento's form (islands/checkout/bento/BentoCheckoutForm.tsx) needs the
+// very same rules (the form's checks, the quote, the coupon, the refusals, the way to the phone code
+// or the payment page), so they moved here, unchanged, and each design's form draws what this hook
+// returns. A rule fixed here is fixed for every design (CLAUDE.md → Storefront designs: "a design
+// changes markup only").
+
+interface CheckoutOptions {
+  words: CheckoutWords;
+  payments: CheckoutChoice<ShopPaymentMethod>[];
+  language: Language;
+  numberLocale: string;
+}
+
+// What stays on screen once the order is confirmed: the dialog opens over the checkout as it was
+// (Figma confirmation_status), while the cart is already empty
+interface Placed {
+  quote: ShopCartQuote;
+  lines: CartLine[];
+}
+
+export function useCheckout({ words, payments, language, numberLocale }: CheckoutOptions) {
+  const money = (value: string): string => shopMoney(value, language);
+  const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
+  const count = (value: number): string => numbers.format(value);
+
+  const form = useForm<CheckoutFormInput, unknown, CheckoutFormValues>({
+    // contractErrorMap: Zod's own issues come out as our codes (`required`), so every message
+    // is a code the words have a sentence for
+    resolver: zodResolver(checkoutFormSchema, { error: contractErrorMap }),
+    defaultValues: {
+      name: '',
+      phone: '',
+      address: '',
+      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge
+      zoneId: '',
+      // The first method the shop takes; the cards are the same price, so a default costs nothing
+      paymentMethod: payments[0]?.id ?? 'cod',
+      termsAccepted: false,
+    },
+  });
+  const {
+    handleSubmit,
+    setError,
+    control,
+    formState: { errors, isSubmitting },
+  } = form;
+  const zoneId = useWatch({ control, name: 'zoneId' });
+  const termsAccepted = useWatch({ control, name: 'termsAccepted' });
+  // Step 27d: the hint under the payment cards, and the button's words on the way to the gateway
+  const paymentMethod = useWatch({ control, name: 'paymentMethod' });
+
+  const cart = useCart();
+  // The promo box's text, and the code sent with every quote since Apply (decision 2)
+  const [couponText, setCouponText] = useState('');
+  const [couponCode, setCouponCode] = useState<string | undefined>(undefined);
+  const [couponFormatError, setCouponFormatError] = useState(false);
+  const [placed, setPlaced] = useState<Placed | null>(null);
+  // The quote the shopper saw when Confirm Order was refused with shop_order_changed
+  const [refusedQuote, setRefusedQuote] = useState<ShopCartQuote | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Going to /checkout/verify (step 27d: or to the payment page): the button keeps saying what is
+  // happening until the page goes, so a second press cannot place a second order
+  const [leaving, setLeaving] = useState<'verify' | 'pay' | null>(null);
+
+  // No more quotes once the order is placed: the cart is empty then, and the screen stays as it was
+  const { state, pricing, retry, refresh } = useCheckoutQuote(
+    placed ? null : cart,
+    zoneId,
+    couponCode,
+  );
+
+  const quote = placed?.quote ?? (state.status === 'ready' ? state.quote : null);
+  const lines = placed?.lines ?? cart;
+  // A cart emptied here, in the drawer or in another tab. Not before the browser has read the
+  // stored cart (null), and not after the order: its cart is emptied on purpose
+  const empty = placed === null && lines !== null && lines.length === 0;
+
+  const quantities = new Map((lines ?? []).map((line) => [line.listingId, line.quantity]));
+  // The quote's lines still in the cart, in the quote's order (the cart's order)
+  const shown =
+    quote?.lines.filter(
+      (line): line is ShownLine => line.status !== 'unavailable' && quantities.has(line.listingId),
+    ) ?? [];
+  const outOfStock = shown.some((line) => line.status === 'out_of_stock');
+  const changed =
+    refusedQuote !== null && quote !== null && !pricing
+      ? changedPrices(refusedQuote, quote)
+      : new Map<string, string>();
+
+  // What the last quote did with the code in the box: only an answer for this very code counts
+  const couponResult =
+    quote !== null && quote.coupon.status !== 'none' && quote.coupon.code === couponCode
+      ? quote.coupon
+      : null;
+  const applying = couponCode !== undefined && couponResult === null && state.status !== 'failed';
+  const busy = isSubmitting || leaving !== null;
+  // Confirm Order waits for an answer for this exact cart, zone and code. Every reason it is
+  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum
+  const canOrder =
+    placed === null &&
+    quote !== null &&
+    !pricing &&
+    quote.itemCount > 0 &&
+    !outOfStock &&
+    !quote.belowMinimum &&
+    termsAccepted &&
+    !busy;
+
+  function applyCoupon(): void {
+    const parsed = parseCouponCode(couponText);
+    // null: an empty box, which does nothing and says nothing
+    setCouponFormatError(parsed?.ok === false);
+    if (!parsed?.ok) return;
+    // The box shows the code as the shop writes it ("WELCOME10")
+    setCouponText(parsed.code);
+    setCouponCode(parsed.code);
+  }
+
+  function removeCoupon(): void {
+    setCouponText('');
+    setCouponCode(undefined);
+    setCouponFormatError(false);
+  }
+
+  function changeCouponText(text: string): void {
+    setCouponText(text);
+    setCouponFormatError(false);
+  }
+
+  function showRefusal(problem: Problem, seen: ShopCartQuote): void {
+    const { fields, general } = refusalErrors(problem);
+    fields.forEach(({ field, code }, index) => {
+      // The first field with an error gets the focus, like a refusal from the form's own check
+      setError(field, { type: 'server', message: code }, { shouldFocus: index === 0 });
+    });
+    if (problem.code === 'shop_order_changed') {
+      // Price the cart again; the lines whose price moved then say what it was (decision 10)
+      setRefusedQuote(seen);
+      refresh();
+    } else if (problem.code === 'shop_order_below_minimum' || problem.code === 'shop_cart_empty') {
+      refresh();
+    }
+    const minimum = problem.params?.minimum;
+    // Step 27a: shop_order_limit's wait, in the shop's digits ("১২ মিনিট" in Bangla)
+    const minutes = problem.params?.minutes;
+    setSubmitError(
+      general === null
+        ? null
+        : errorText(words, general, {
+            minimum: minimum === undefined ? '' : money(String(minimum)),
+            minutes: typeof minutes === 'number' ? formatNumber(minutes, language) : '',
+          }),
+    );
+  }
+
+  const submit = handleSubmit(async (values) => {
+    if (lines === null || quote === null || !canOrder) return;
+    const request = orderRequest(values, lines, couponCode, quote);
+    if (request === null) return;
+    setSubmitError(null);
+    setRefusedQuote(null);
+
+    const result = await placeOrder(request);
+    if (result.kind === 'failed') {
+      setSubmitError(words.orderFailed);
+      return;
+    }
+    if (result.kind === 'refused') {
+      showRefusal(result.problem, quote);
+      return;
+    }
+    const { answer } = result;
+    if (answer.next === 'verify') {
+      // Cash on Delivery: the order waits for its code. The cart stays until the code is right,
+      // so a shopper who gives up on the code still has it
+      setLeaving('verify');
+      window.location.assign('/checkout/verify');
+      return;
+    }
+    if (answer.next === 'pay') {
+      // Step 27d: Pay online. The browser goes to the gateway's page, or, when none opened, to
+      // /checkout/paid, which says so and offers "Try again". The cart stays until the payment
+      // arrives, for the same reason as above. The address came from the API through the shop's
+      // own route and was checked there (shopPaymentUrlSchema: http or https only)
+      setLeaving('pay');
+      window.location.assign(answer.paymentUrl ?? '/checkout/paid');
+      return;
+    }
+    // Confirmed at once (only the mock did this, before step 27d): the screen stays as it is, the
+    // ordered lines leave the cart, and the "Order Confirmed" dialog (26c.5) hears the event
+    setPlaced({ quote, lines });
+    removeFromCart(new Set(lines.map((line) => line.listingId)));
+    announceOrderConfirmed({ orderNo: answer.orderNo, phone: answer.phone });
+  });
+
+  const errorOf = (code: string | undefined): string | undefined =>
+    code === undefined ? undefined : errorText(words, code);
+
+  // "2 items are no longer sold…": nothing on screen says it, so a screen reader hears it
+  const removedText =
+    state.status === 'ready' && state.removed > 0
+      ? fill(
+          new Intl.PluralRules(numberLocale).select(state.removed) === 'one'
+            ? words.removedOne
+            : words.removedOther,
+          { count: count(state.removed) },
+        )
+      : '';
+
+  return {
+    form,
+    errors,
+    errorOf,
+    money,
+    count,
+    cart,
+    lines,
+    empty,
+    quote,
+    state,
+    pricing,
+    retry,
+    shown,
+    quantities,
+    changed,
+    frozen: placed !== null,
+    termsAccepted,
+    paymentMethod,
+    coupon: {
+      text: couponText,
+      change: changeCouponText,
+      apply: applyCoupon,
+      remove: removeCoupon,
+      applying,
+      result: couponResult,
+      formatError: couponFormatError ? errorText(words, 'shop_coupon_format') : null,
+    },
+    submit,
+    submitError,
+    leaving,
+    busy,
+    canOrder,
+    removedText,
+  };
+}
+```
+
+Everything Classic's `CheckoutForm.tsx` did apart from drawing: the form and its checks, the quote with the zone and
+the coupon, the refusals, and the way to the phone code or the payment page. It moved here line for line, and the
+hook returns what a form draws. A rule fixed here is fixed for both designs, which is what "a design changes markup
+only" means for the checkout.
+
+- **The `coupon` group** keeps the promo box's five values together (text, change, apply, remove, the answer), so
+  each design's promo box takes one prop.
+- **`frozen`** is `placed !== null`: after a confirmed order the screen stays as it was while the cart is already
+  empty.
+- **`removedText`** is the sentence for a screen reader when the quote dropped lines. It was inline in the JSX
+  before, and both forms need it.
+
+`apps/shop/src/islands/checkout/CheckoutForm.tsx`:
+
+```diff
+@@ -1,4 +1,3 @@
+-import { zodResolver } from '@hookform/resolvers/zod';
+ import {
+   CheckmarkSquare02Icon,
+   Loading03Icon,
+@@ -7,43 +6,22 @@ import {
+   Alert02Icon,
+ } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+-import {
+-  contractErrorMap,
+-  type Problem,
+-  type ShopCartQuote,
+-  type ShopPaymentMethod,
+-} from '@omnivo/contracts';
++import type { ShopCartQuote, ShopPaymentMethod } from '@omnivo/contracts';
+ import type { Language } from '@omnivo/i18n';
+-import { formatNumber } from '@omnivo/i18n/format';
+-import { useMemo, useState } from 'react';
+-import { useForm, useWatch } from 'react-hook-form';
+ 
+-import { removeFromCart, type CartLine } from '../../lib/cart';
+-import { shopMoney } from '../../lib/money';
+-import { announceOrderConfirmed } from '../../lib/order-events';
+-import { placeOrder } from './api';
+-import {
+-  changedPrices,
+-  checkoutFormSchema,
+-  errorText,
+-  fill,
+-  orderRequest,
+-  parseCouponCode,
+-  refusalErrors,
+-  shortBy,
+-  type CheckoutFormInput,
+-  type CheckoutFormValues,
+-} from './checkout';
+-import { CheckoutLines, type ShownLine } from './CheckoutLines';
++import { fill, shortBy } from './checkout';
++import { CheckoutLines } from './CheckoutLines';
+ import { FieldError, RadioCards, TextField } from './fields';
+-import { useCart, useCheckoutQuote } from './hooks';
+ import { PromoBox } from './PromoBox';
++import { useCheckout } from './use-checkout';
+ import type { CheckoutChoice, CheckoutWords } from './words';
+ 
+ // Step 26c: /checkout's one React island (decision 1; Figma checkout_process 37:3765). Everything
+ // it shows comes as props from the Astro page (the words, the zones, the payment methods), so no
+ // translation code reaches the browser. The cart comes from this browser's storage, the prices
+ // from the server's quote; the island adds no money itself.
++// Step 29c.6: what the form does is in use-checkout.ts, shared with Bento's form; this file draws
++// Classic's checkout card
+ interface CheckoutFormProps {
+   words: CheckoutWords;
+   zones: CheckoutChoice[];
+@@ -53,13 +31,6 @@ interface CheckoutFormProps {
+   numberLocale: string;
+ }
+ 
+-// What stays on screen once the order is confirmed: the dialog opens over the checkout as it was
+-// (Figma confirmation_status), while the cart is already empty
+-interface Placed {
+-  quote: ShopCartQuote;
+-  lines: CartLine[];
+-}
+-
+ export default function CheckoutForm({
+   words,
+   zones,
+@@ -68,181 +39,38 @@ export default function CheckoutForm({
+   language,
+   numberLocale,
+ }: CheckoutFormProps) {
+-  const money = (value: string): string => shopMoney(value, language);
+-  const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
+-  const count = (value: number): string => numbers.format(value);
+-
+   const {
+-    register,
+-    handleSubmit,
+-    setError,
+-    control,
+-    formState: { errors, isSubmitting },
+-  } = useForm<CheckoutFormInput, unknown, CheckoutFormValues>({
+-    // contractErrorMap: Zod's own issues come out as our codes (`required`), so every message
+-    // is a code the words have a sentence for
+-    resolver: zodResolver(checkoutFormSchema, { error: contractErrorMap }),
+-    defaultValues: {
+-      name: '',
+-      phone: '',
+-      address: '',
+-      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge
+-      zoneId: '',
+-      // The first method the shop takes; the cards are the same price, so a default costs nothing
+-      paymentMethod: payments[0]?.id ?? 'cod',
+-      termsAccepted: false,
+-    },
+-  });
+-  const zoneId = useWatch({ control, name: 'zoneId' });
+-  const termsAccepted = useWatch({ control, name: 'termsAccepted' });
+-  // Step 27d: the hint under the payment cards, and the button's words on the way to the gateway
+-  const paymentMethod = useWatch({ control, name: 'paymentMethod' });
++    form: { register },
++    errors,
++    errorOf,
++    money,
++    count,
++    cart,
++    lines,
++    empty,
++    quote,
++    state,
++    pricing,
++    retry,
++    shown,
++    quantities,
++    changed,
++    frozen,
++    termsAccepted,
++    paymentMethod,
++    coupon,
++    submit,
++    submitError,
++    leaving,
++    busy,
++    canOrder,
++    removedText,
++  } = useCheckout({ words, payments, language, numberLocale });
+ 
+-  const cart = useCart();
+-  // The promo box's text, and the code sent with every quote since Apply (decision 2)
+-  const [couponText, setCouponText] = useState('');
+-  const [couponCode, setCouponCode] = useState<string | undefined>(undefined);
+-  const [couponFormatError, setCouponFormatError] = useState(false);
+-  const [placed, setPlaced] = useState<Placed | null>(null);
+-  // The quote the shopper saw when Confirm Order was refused with shop_order_changed
+-  const [refusedQuote, setRefusedQuote] = useState<ShopCartQuote | null>(null);
+-  const [submitError, setSubmitError] = useState<string | null>(null);
+-  // Going to /checkout/verify (step 27d: or to the payment page): the button keeps saying what is
+-  // happening until the page goes, so a second press cannot place a second order
+-  const [leaving, setLeaving] = useState<'verify' | 'pay' | null>(null);
+-
+-  // No more quotes once the order is placed: the cart is empty then, and the screen stays as it was
+-  const { state, pricing, retry, refresh } = useCheckoutQuote(
+-    placed ? null : cart,
+-    zoneId,
+-    couponCode,
+-  );
+-
+-  const quote = placed?.quote ?? (state.status === 'ready' ? state.quote : null);
+-  const lines = placed?.lines ?? cart;
+-
+-  // A cart emptied here, in the drawer or in another tab. Not before the browser has read the
+-  // stored cart (null), and not after the order: its cart is emptied on purpose
+-  if (placed === null && lines !== null && lines.length === 0) {
++  if (empty) {
+     return <EmptyCheckout words={words} />;
+   }
+ 
+-  const quantities = new Map((lines ?? []).map((line) => [line.listingId, line.quantity]));
+-  // The quote's lines still in the cart, in the quote's order (the cart's order)
+-  const shown =
+-    quote?.lines.filter(
+-      (line): line is ShownLine => line.status !== 'unavailable' && quantities.has(line.listingId),
+-    ) ?? [];
+-  const outOfStock = shown.some((line) => line.status === 'out_of_stock');
+-  const changed =
+-    refusedQuote !== null && quote !== null && !pricing
+-      ? changedPrices(refusedQuote, quote)
+-      : new Map<string, string>();
+-
+-  // What the last quote did with the code in the box: only an answer for this very code counts
+-  const couponResult =
+-    quote !== null && quote.coupon.status !== 'none' && quote.coupon.code === couponCode
+-      ? quote.coupon
+-      : null;
+-  const applying = couponCode !== undefined && couponResult === null && state.status !== 'failed';
+-  const busy = isSubmitting || leaving !== null;
+-  // Confirm Order waits for an answer for this exact cart, zone and code. Every reason it is
+-  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum
+-  const canOrder =
+-    placed === null &&
+-    quote !== null &&
+-    !pricing &&
+-    quote.itemCount > 0 &&
+-    !outOfStock &&
+-    !quote.belowMinimum &&
+-    termsAccepted &&
+-    !busy;
+-
+-  function applyCoupon(): void {
+-    const parsed = parseCouponCode(couponText);
+-    // null: an empty box, which does nothing and says nothing
+-    setCouponFormatError(parsed?.ok === false);
+-    if (!parsed?.ok) return;
+-    // The box shows the code as the shop writes it ("WELCOME10")
+-    setCouponText(parsed.code);
+-    setCouponCode(parsed.code);
+-  }
+-
+-  function removeCoupon(): void {
+-    setCouponText('');
+-    setCouponCode(undefined);
+-    setCouponFormatError(false);
+-  }
+-
+-  function showRefusal(problem: Problem, seen: ShopCartQuote): void {
+-    const { fields, general } = refusalErrors(problem);
+-    fields.forEach(({ field, code }, index) => {
+-      // The first field with an error gets the focus, like a refusal from the form's own check
+-      setError(field, { type: 'server', message: code }, { shouldFocus: index === 0 });
+-    });
+-    if (problem.code === 'shop_order_changed') {
+-      // Price the cart again; the lines whose price moved then say what it was (decision 10)
+-      setRefusedQuote(seen);
+-      refresh();
+-    } else if (problem.code === 'shop_order_below_minimum' || problem.code === 'shop_cart_empty') {
+-      refresh();
+-    }
+-    const minimum = problem.params?.minimum;
+-    // Step 27a: shop_order_limit's wait, in the shop's digits ("১২ মিনিট" in Bangla)
+-    const minutes = problem.params?.minutes;
+-    setSubmitError(
+-      general === null
+-        ? null
+-        : errorText(words, general, {
+-            minimum: minimum === undefined ? '' : money(String(minimum)),
+-            minutes: typeof minutes === 'number' ? formatNumber(minutes, language) : '',
+-          }),
+-    );
+-  }
+-
+-  const submit = handleSubmit(async (values) => {
+-    if (lines === null || quote === null || !canOrder) return;
+-    const request = orderRequest(values, lines, couponCode, quote);
+-    if (request === null) return;
+-    setSubmitError(null);
+-    setRefusedQuote(null);
+-
+-    const result = await placeOrder(request);
+-    if (result.kind === 'failed') {
+-      setSubmitError(words.orderFailed);
+-      return;
+-    }
+-    if (result.kind === 'refused') {
+-      showRefusal(result.problem, quote);
+-      return;
+-    }
+-    const { answer } = result;
+-    if (answer.next === 'verify') {
+-      // Cash on Delivery: the order waits for its code. The cart stays until the code is right,
+-      // so a shopper who gives up on the code still has it
+-      setLeaving('verify');
+-      window.location.assign('/checkout/verify');
+-      return;
+-    }
+-    if (answer.next === 'pay') {
+-      // Step 27d: Pay online. The browser goes to the gateway's page, or, when none opened, to
+-      // /checkout/paid, which says so and offers "Try again". The cart stays until the payment
+-      // arrives, for the same reason as above. The address came from the API through the shop's
+-      // own route and was checked there (shopPaymentUrlSchema: http or https only)
+-      setLeaving('pay');
+-      window.location.assign(answer.paymentUrl ?? '/checkout/paid');
+-      return;
+-    }
+-    // Confirmed at once (only the mock did this, before step 27d): the screen stays as it is, the
+-    // ordered lines leave the cart, and the "Order Confirmed" dialog (26c.5) hears the event
+-    setPlaced({ quote, lines });
+-    removeFromCart(new Set(lines.map((line) => line.listingId)));
+-    announceOrderConfirmed({ orderNo: answer.orderNo, phone: answer.phone });
+-  });
+-
+-  const errorOf = (code: string | undefined): string | undefined =>
+-    code === undefined ? undefined : errorText(words, code);
+-
+   return (
+     // Figma: 848px wide, 36px under the header (16px on a phone), a 4px glass frame. Every gap
+     // below is Figma's, measured between trimmed text boxes (trim-text, as on the product page):
+@@ -320,14 +148,14 @@ export default function CheckoutForm({
+               quantities={quantities}
+               changed={changed}
+               pricing={pricing}
+-              frozen={placed !== null}
++              frozen={frozen}
+               words={words}
+               money={money}
+               count={count}
+             />
+             <Totals
+               quote={quote}
+-              couponCode={couponResult?.status === 'applied' ? couponResult.code : null}
++              couponCode={coupon.result?.status === 'applied' ? coupon.result.code : null}
+               pricing={pricing}
+               minimumOrder={minimumOrder}
+               words={words}
+@@ -337,29 +165,19 @@ export default function CheckoutForm({
+         )}
+         {/* "2 items are no longer sold…": nothing on screen says it, so a screen reader hears it */}
+         <p role="status" className="sr-only">
+-          {state.status === 'ready' && state.removed > 0
+-            ? fill(
+-                new Intl.PluralRules(numberLocale).select(state.removed) === 'one'
+-                  ? words.removedOne
+-                  : words.removedOther,
+-                { count: count(state.removed) },
+-              )
+-            : ''}
++          {removedText}
+         </p>
+ 
+         <PromoBox
+           words={words}
+           money={money}
+-          text={couponText}
+-          onTextChange={(text) => {
+-            setCouponText(text);
+-            setCouponFormatError(false);
+-          }}
+-          onApply={applyCoupon}
+-          onRemove={removeCoupon}
+-          applying={applying}
+-          result={couponResult}
+-          formatError={couponFormatError ? errorText(words, 'shop_coupon_format') : null}
++          text={coupon.text}
++          onTextChange={coupon.change}
++          onApply={coupon.apply}
++          onRemove={coupon.remove}
++          applying={coupon.applying}
++          result={coupon.result}
++          formatError={coupon.formatError}
+         />
+ 
+         {/* Figma: 48px around the payment cards, 16px more than the form's gap */}
+```
+
+Classic's form now reads the hook. The JSX is unchanged apart from the names it reads (`coupon.text` for
+`couponText`, and so on), so Classic's e2e tests and the guard's checkout pictures still match.
+
+`apps/shop/src/islands/checkout/bento/phone.ts` (new):
+
+```ts
+// Step 29c.6: Bento's mobile number box shows "+880" in front (CLAUDE.md → Bento design →
+// Checkout), so a shopper may type the number without its first 0: "1786120356". The shared check
+// (shopPhoneSchema in @omnivo/contracts) wants 11 digits from 01, or +880 in front of the 1, so the
+// 10 digits get +880 here, before the check. Anything else goes on as typed: "01786120356",
+// "+880 1786-120356" and Bangla digits already pass, and a wrong number is still the check's error.
+const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
+
+export function withCountryCode(typed: string): string {
+  const digits = typed
+    .replace(/[০-৯]/g, (digit) => String(BANGLA_DIGITS.indexOf(digit)))
+    .replace(/[\s-]/g, '');
+  return /^1[3-9]\d{8}$/.test(digits) ? `+880${digits}` : typed;
+}
+```
+
+- **Only a bare local number gets `+880`:** ten digits that start with 13–19. Anything else is passed on as typed,
+  and the shared check (`checkoutFormSchema`) says what is wrong with it, in the same words as Classic.
+- **Bangla digits become ASCII first,** and spaces and dashes go, as people type "17-8612 0356".
+- **It runs in `setValueAs`,** so the form's value, and so the order, always has the full number. The test checks
+  that the phone code page says "+880 17•• ••• 356". It fails without `setValueAs` (checked).
+
+`apps/shop/src/islands/checkout/bento/words.ts` (new):
+
+```ts
+import type { ShopCheckoutSettings } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../../lib/locale';
+
+// Step 29c.6: the words only Bento's checkout sheet uses, translated on the server by the page and
+// handed to the island as one prop, like Classic's (islands/checkout/words.ts). The form's checks,
+// its errors and the coupon's lines stay Classic's words: the same rules say the same things in
+// every design. Only this file's types reach the browser.
+export function bentoCheckoutWords({ t }: ShopLocale) {
+  return {
+    title: t('shop.bento.checkout.title'),
+    basket: t('shop.bento.checkout.basket'),
+    details: t('shop.bento.checkout.details'),
+    name: t('shop.bento.checkout.name'),
+    phone: t('shop.bento.checkout.phone'),
+    phoneHint: t('shop.bento.checkout.phoneHint'),
+    address: t('shop.bento.checkout.address'),
+    addressPlaceholder: t('shop.bento.checkout.addressPlaceholder'),
+    area: t('shop.bento.checkout.area'),
+    payment: t('shop.bento.checkout.payment'),
+    codLine: t('shop.bento.checkout.codLine'),
+    onlineLine: t('shop.bento.checkout.onlineLine'),
+    promoPlaceholder: t('shop.bento.checkout.promoPlaceholder'),
+    apply: t('shop.bento.checkout.apply'),
+    subtotal: t('shop.bento.basket.subtotal'),
+    delivery: t('shop.bento.checkout.delivery'),
+    outOfStock: t('shop.bento.basket.outOfStock'),
+    less: t('shop.bento.card.less', { name: '{{name}}' }),
+    more: t('shop.bento.card.more', { name: '{{name}}' }),
+    placeOrder: t('shop.bento.checkout.placeOrder', { amount: '{{amount}}' }),
+    placeOrderPlain: t('shop.bento.checkout.placeOrderPlain'),
+    emptyTitle: t('shop.bento.basket.emptyTitle'),
+    emptyText: t('shop.bento.basket.emptyText'),
+  };
+}
+
+export type BentoCheckoutWords = ReturnType<typeof bentoCheckoutWords>;
+
+// A delivery area as one of Option C's slot rows: the name on the left, the charge on the right.
+// Classic's cards put both in one label ("Inside Dhaka — ৳80"); the row needs them apart
+export interface BentoZoneRow {
+  id: string;
+  name: string;
+  charge: string;
+}
+
+export function bentoZoneRows({ money }: ShopLocale, settings: ShopCheckoutSettings) {
+  return settings.zones.map((zone): BentoZoneRow => ({
+    id: zone.id,
+    name: zone.name,
+    charge: money(zone.charge),
+  }));
+}
+```
+
+The words only Bento's sheet uses, translated on the server and passed as one prop. The form's errors and the
+coupon's lines stay Classic's words (`checkoutWords`): the same rules say the same things in both designs.
+`bentoZoneRows()` gives each zone its charge already formatted, because the island must not format money in a
+language it was not told about.
+
+`apps/shop/src/islands/checkout/bento/BentoCheckoutForm.tsx` (new):
+
+```tsx
+import {
+  Add01Icon,
+  Alert02Icon,
+  Cash01Icon,
+  CheckmarkCircle02Icon,
+  CheckmarkSquare02Icon,
+  CouponPercentIcon,
+  CreditCardIcon,
+  Delete02Icon,
+  Loading03Icon,
+  MinusSignIcon,
+  ShoppingBasket01Icon,
+  SquareIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import type { ShopCartQuote, ShopCouponResult, ShopPaymentMethod } from '@omnivo/contracts';
+import type { Language } from '@omnivo/i18n';
+import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+import type { UseFormRegisterReturn } from 'react-hook-form';
+
+import { MAX_QUANTITY, removeFromCart, stepInCart } from '../../../lib/cart';
+import { discountText, errorText, fill, shortBy } from '../checkout';
+import type { ShownLine } from '../CheckoutLines';
+import { useCheckout } from '../use-checkout';
+import type { CheckoutChoice, CheckoutWords } from '../words';
+import { withCountryCode } from './phone';
+import type { BentoCheckoutWords, BentoZoneRow } from './words';
+
+// Step 29c.6: Bento's checkout (CLAUDE.md → Bento design → Checkout; spec § 3.4). The /checkout
+// page drawn as one sheet, not a modal: the lines with a stepper, Your details, Delivery area as
+// rows, Payment, the promo pill, the totals on `soft`, the terms and "Place order ৳…".
+// Everything it does comes from islands/checkout/use-checkout.ts, the hook Classic's form uses too:
+// this file is only markup. The words come as props from the page (no i18next in the browser).
+// 29d adds the delivery time and the bKash, Nagad and card buttons here.
+interface BentoCheckoutFormProps {
+  words: CheckoutWords;
+  bento: BentoCheckoutWords;
+  zones: BentoZoneRow[];
+  payments: CheckoutChoice<ShopPaymentMethod>[];
+  minimumOrder: string | null;
+  language: Language;
+  numberLocale: string;
+}
+
+const PAYMENT_ICONS: Record<ShopPaymentMethod, IconSvgElement> = {
+  cod: Cash01Icon,
+  online: CreditCardIcon,
+};
+
+// The sheet (spec § 2.5) at the 848px width of a page with an order on it
+const SHEET =
+  'mx-auto mt-4 max-w-[848px] rounded-[28px] border border-rule bg-card p-5 shadow-bento md:mt-6 md:p-9';
+const SECTION_TITLE = 'text-[18px] leading-6 font-extrabold text-ink';
+
+export default function BentoCheckoutForm({
+  words,
+  bento,
+  zones,
+  payments,
+  minimumOrder,
+  language,
+  numberLocale,
+}: BentoCheckoutFormProps) {
+  const {
+    form: { register },
+    errors,
+    errorOf,
+    money,
+    count,
+    cart,
+    empty,
+    quote,
+    state,
+    pricing,
+    retry,
+    shown,
+    quantities,
+    changed,
+    frozen,
+    termsAccepted,
+    paymentMethod,
+    coupon,
+    submit,
+    submitError,
+    leaving,
+    busy,
+    canOrder,
+    removedText,
+  } = useCheckout({ words, payments, language, numberLocale });
+  const id = useId();
+
+  if (empty) return <EmptyBasket words={words} bento={bento} />;
+
+  const buttonText =
+    leaving === 'pay'
+      ? words.openingPayment
+      : busy
+        ? words.placing
+        : quote !== null && quote.itemCount > 0
+          ? fill(bento.placeOrder, { amount: money(quote.total) })
+          : bento.placeOrderPlain;
+
+  return (
+    <div className={SHEET}>
+      <h1 className="text-[24px] leading-tight font-extrabold tracking-[-0.8px] text-ink md:text-[28px]">
+        {bento.title}
+      </h1>
+      {/* noValidate: the browser's own bubbles would show English on a Bangla shop. inert until
+          the island runs, for the reason Classic's form gives (26e): nothing typed is lost */}
+      <form
+        noValidate
+        inert={cart === null}
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+        className="mt-6 flex flex-col gap-8"
+      >
+        <section aria-labelledby={`${id}-basket`}>
+          <h2 id={`${id}-basket`} className={SECTION_TITLE}>
+            {bento.basket}
+          </h2>
+          <div className="mt-3">
+            {quote === null ? (
+              state.status === 'failed' ? (
+                <QuoteFailed words={words} onRetry={retry} />
+              ) : (
+                <QuoteLoading words={words} />
+              )
+            ) : (
+              <BentoLines
+                lines={shown}
+                quantities={quantities}
+                changed={changed}
+                pricing={pricing}
+                frozen={frozen}
+                words={words}
+                bento={bento}
+                money={money}
+                count={count}
+              />
+            )}
+          </div>
+          <p role="status" className="sr-only">
+            {removedText}
+          </p>
+        </section>
+
+        <section aria-labelledby={`${id}-details`} className="flex flex-col gap-5">
+          <h2 id={`${id}-details`} className={SECTION_TITLE}>
+            {bento.details}
+          </h2>
+          <div className="grid gap-5 md:grid-cols-2 md:gap-4">
+            <Field
+              label={bento.name}
+              autoComplete="name"
+              error={errorOf(errors.name?.message)}
+              {...register('name')}
+            />
+            {/* The +880 in front is the box's prefix; withCountryCode() puts it on a number typed
+                without its 0, and "01786…" still goes as typed */}
+            <Field
+              label={bento.phone}
+              prefix="+880"
+              hint={bento.phoneHint}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              error={errorOf(errors.phone?.message)}
+              {...register('phone', { setValueAs: withCountryCode })}
+            />
+          </div>
+          <Field
+            label={bento.address}
+            placeholder={bento.addressPlaceholder}
+            autoComplete="street-address"
+            error={errorOf(errors.address?.message)}
+            {...register('address')}
+          />
+        </section>
+
+        <ChoiceRows
+          legend={bento.area}
+          field={register('zoneId')}
+          error={errorOf(errors.zoneId?.message)}
+          rows={zones.map((zone) => ({ id: zone.id, label: zone.name, end: zone.charge }))}
+          hint={words.freeDeliveryFrom}
+        />
+
+        <ChoiceRows
+          legend={bento.payment}
+          field={register('paymentMethod')}
+          error={errorOf(errors.paymentMethod?.message)}
+          rows={payments.map((payment) => ({
+            id: payment.id,
+            label: payment.label,
+            line: payment.id === 'cod' ? bento.codLine : bento.onlineLine,
+            icon: PAYMENT_ICONS[payment.id],
+          }))}
+          // Step 27d: where the shopper pays, before they press the button that takes them there
+          hint={paymentMethod === 'online' ? words.onlineHint : null}
+        />
+
+        <PromoPill
+          words={words}
+          bento={bento}
+          money={money}
+          text={coupon.text}
+          onTextChange={coupon.change}
+          onApply={coupon.apply}
+          onRemove={coupon.remove}
+          applying={coupon.applying}
+          result={coupon.result}
+          formatError={coupon.formatError}
+        />
+
+        {quote !== null && (
+          <Totals
+            quote={quote}
+            couponCode={coupon.result?.status === 'applied' ? coupon.result.code : null}
+            pricing={pricing}
+            minimumOrder={minimumOrder}
+            words={words}
+            bento={bento}
+            money={money}
+          />
+        )}
+
+        <div className="flex flex-col gap-5">
+          <label className="flex cursor-pointer items-center gap-3 text-[15px] text-body">
+            {/* The real checkbox stays for the keyboard and screen readers; the icon shows */}
+            <input type="checkbox" className="peer sr-only" {...register('termsAccepted')} />
+            <span className="grid size-5 shrink-0 place-items-center rounded-sm text-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+              <HugeiconsIcon
+                icon={termsAccepted ? CheckmarkSquare02Icon : SquareIcon}
+                size={20}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </span>
+            <span>
+              {words.termsBefore}
+              {/* A new tab: following the link must not lose what the shopper typed here */}
+              <a
+                href="/pages/terms"
+                target="_blank"
+                rel="noopener"
+                className="font-semibold text-ink underline underline-offset-3"
+              >
+                {words.termsLink}
+              </a>
+              {words.termsAfter}
+            </span>
+          </label>
+
+          <div>
+            {/* role="alert": the shopper pressed the button and waits for this answer. Always in
+                the page; 12px above the button only when it says something */}
+            <div role="alert" className="not-empty:pb-3">
+              {submitError !== null && <BentoError text={submitError} />}
+            </div>
+            <button
+              type="submit"
+              disabled={!canOrder}
+              className="h-14 w-full rounded-2xl bg-accent text-[16px] font-bold text-brand tabular-nums transition-[scale,opacity] duration-150 ease-shop not-disabled:active:scale-[0.98] disabled:opacity-40"
+            >
+              {buttonText}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function BentoError({ id, text }: { id?: string; text: string }) {
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-[14px] font-medium text-sale">
+      <HugeiconsIcon
+        icon={Alert02Icon}
+        size={16}
+        strokeWidth={1.5}
+        className="mt-0.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{text}</span>
+    </p>
+  );
+}
+
+// A box with its label, an optional prefix inside it ("+880"), a hint and an error. Everything else
+// (register's name, onChange, onBlur and ref, type, autoComplete) goes to the <input> as it is
+type FieldProps = ComponentProps<'input'> & {
+  label: string;
+  error: string | undefined;
+  prefix?: string;
+  hint?: string;
+};
+
+function Field({ label, error, prefix, hint, ...input }: FieldProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const described = [hint === undefined ? null : hintId, error === undefined ? null : errorId]
+    .filter((part) => part !== null)
+    .join(' ');
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-[14px] font-semibold text-ink">
+        {label}
+      </label>
+      <div className="flex h-12 items-center rounded-2xl border border-field bg-card transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)] has-aria-invalid:border-sale">
+        {prefix !== undefined && (
+          // aria-hidden: the hint says it in words ("With or without +880")
+          <span aria-hidden="true" className="pl-4 text-[15px] font-semibold text-muted">
+            {prefix}
+          </span>
+        )}
+        <input
+          id={id}
+          aria-invalid={error === undefined ? undefined : true}
+          aria-describedby={described === '' ? undefined : described}
+          className="h-full w-full min-w-0 rounded-2xl bg-transparent px-4 text-[15px] text-ink outline-none placeholder:text-muted"
+          {...input}
+        />
+      </div>
+      {hint !== undefined && (
+        <p id={hintId} className="sr-only">
+          {hint}
+        </p>
+      )}
+      {error !== undefined && <BentoError id={errorId} text={error} />}
+    </div>
+  );
+}
+
+// Option C's slot rows: one row per choice, the whole row a <label> around a real radio, so the
+// arrow keys move between them and a screen reader says "1 of 2"
+interface ChoiceRow {
+  id: string;
+  label: string;
+  // Under the label (the payment's way): 13px muted
+  line?: string;
+  // On the right (the area's charge)
+  end?: string;
+  icon?: IconSvgElement;
+}
+
+interface ChoiceRowsProps {
+  legend: string;
+  rows: ChoiceRow[];
+  field: UseFormRegisterReturn;
+  error: string | undefined;
+  hint: string | null;
+}
+
+function ChoiceRows({ legend, rows, field, error, hint }: ChoiceRowsProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <fieldset aria-describedby={error === undefined ? undefined : errorId}>
+      <legend className={SECTION_TITLE}>{legend}</legend>
+      <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+        {rows.map((row) => (
+          <label
+            key={row.id}
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-card px-4 py-3 transition-colors duration-150 hover:border-brand has-checked:border-brand has-checked:bg-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+          >
+            {/* A 20px circle: the brand dot when picked, with a ring of the card's white */}
+            <input
+              type="radio"
+              value={row.id}
+              className="size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted bg-card checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3.5px_var(--color-card)] focus-visible:outline-none"
+              {...field}
+            />
+            {row.icon !== undefined && (
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-brand">
+                <HugeiconsIcon icon={row.icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+              </span>
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[15px] font-semibold text-ink">{row.label}</span>
+              {row.line !== undefined && <span className="text-[13px] text-muted">{row.line}</span>}
+            </span>
+            {row.end !== undefined && (
+              <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">
+                {row.end}
+              </span>
+            )}
+          </label>
+        ))}
+      </div>
+      {hint !== null && <p className="mt-2.5 text-[14px] text-muted">{hint}</p>}
+      {error !== undefined && (
+        <div className="mt-2.5">
+          <BentoError id={errorId} text={error} />
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+// The lines, with Bento's stepper: the count between − and +, and at 1 the minus takes the line
+// out (it shows a delete icon then), as in the cart drawer. An out-of-stock line keeps only delete
+interface BentoLinesProps {
+  lines: ShownLine[];
+  quantities: ReadonlyMap<string, number>;
+  changed: ReadonlyMap<string, string>;
+  pricing: boolean;
+  frozen: boolean;
+  words: CheckoutWords;
+  bento: BentoCheckoutWords;
+  money: (value: string) => string;
+  count: (value: number) => string;
+}
+
+const STEP =
+  'grid size-9 place-items-center rounded-2xl text-brand transition-colors duration-150 not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:opacity-40';
+
+function BentoLines({
+  lines,
+  quantities,
+  changed,
+  pricing,
+  frozen,
+  words,
+  bento,
+  money,
+  count,
+}: BentoLinesProps) {
+  const list = useRef<HTMLUListElement>(null);
+  // The line whose first button should have the focus after the next drawing (see remove())
+  const focusNext = useRef<string | null>(null);
+
+  useEffect(() => {
+    const next = focusNext.current;
+    if (next === null) return;
+    focusNext.current = null;
+    list.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(next)}"] button`)?.focus();
+  });
+
+  // The focus goes to the next line (or the one before), so a shopper clearing the basket from the
+  // keyboard keeps pressing Enter. The line is gone only after React draws the new cart
+  function remove(index: number, listingId: string): void {
+    const neighbour = lines[index + 1] ?? lines[index - 1];
+    focusNext.current = neighbour?.listingId ?? null;
+    removeFromCart(new Set([listingId]));
+  }
+
+  return (
+    <ul ref={list} aria-label={words.items} className="divide-y divide-rule">
+      {lines.map((line, index) => {
+        const quantity = quantities.get(line.listingId) ?? line.quantity;
+        const inStock = line.status === 'available';
+        const name = { name: line.name };
+        const was = changed.get(line.listingId);
+        const atOne = quantity <= 1;
+        return (
+          <li key={line.listingId} data-line={line.listingId} className="flex gap-3.5 py-4">
+            <span className="block size-20 shrink-0 overflow-hidden rounded-[18px] bg-tint">
+              <img
+                src={line.image.url}
+                alt=""
+                className={`size-full object-contain p-1.5 mix-blend-multiply ${inStock ? '' : 'opacity-60 grayscale'}`}
+              />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <a
+                href={`/p/${encodeURIComponent(line.slug)}`}
+                className="line-clamp-2 text-[16px] leading-5 font-bold text-ink hover:underline"
+              >
+                {line.name}
+              </a>
+              <p className="mt-0.5 text-[13px] text-muted">{line.packSize}</p>
+              {was !== undefined && (
+                <p className="mt-1 text-[13px] font-medium text-muted">
+                  {fill(words.priceChanged, { old: money(was) })}
+                </p>
+              )}
+              {!inStock && (
+                <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sale">
+                  <HugeiconsIcon
+                    icon={Alert02Icon}
+                    size={16}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  {bento.outOfStock}
+                </p>
+              )}
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                {inStock ? (
+                  <div className="flex items-center rounded-2xl bg-accent">
+                    <button
+                      type="button"
+                      aria-label={fill(atOne ? words.remove : bento.less, name)}
+                      aria-disabled={frozen}
+                      onClick={() => {
+                        if (frozen) return;
+                        if (atOne) remove(index, line.listingId);
+                        else stepInCart(line.listingId, -1);
+                      }}
+                      className={STEP}
+                    >
+                      <HugeiconsIcon
+                        icon={atOne ? Delete02Icon : MinusSignIcon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <span className="min-w-8 text-center text-[15px] font-bold text-brand tabular-nums">
+                      {count(quantity)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={fill(bento.more, name)}
+                      aria-disabled={frozen || quantity >= MAX_QUANTITY}
+                      onClick={() => {
+                        if (!frozen && quantity < MAX_QUANTITY) stepInCart(line.listingId, 1);
+                      }}
+                      className={STEP}
+                    >
+                      <HugeiconsIcon
+                        icon={Add01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={fill(words.remove, name)}
+                    aria-disabled={frozen}
+                    onClick={() => {
+                      if (!frozen) remove(index, line.listingId);
+                    }}
+                    className="grid size-9 place-items-center rounded-2xl bg-soft text-sale transition-colors duration-150 not-aria-disabled:hover:bg-sale not-aria-disabled:hover:text-white"
+                  >
+                    <HugeiconsIcon
+                      icon={Delete02Icon}
+                      size={18}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+                {inStock && (
+                  <span
+                    className={`ml-auto shrink-0 text-[16px] font-extrabold text-ink tabular-nums transition-opacity duration-150 ${pricing ? 'opacity-60' : ''}`}
+                  >
+                    {money(line.lineTotal)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// The promo pill: the code box and Apply inside one `soft` pill. Not part of the form: a code goes
+// with the order as the code the last quote applied (Classic's decision 2)
+interface PromoPillProps {
+  words: CheckoutWords;
+  bento: BentoCheckoutWords;
+  money: (value: string) => string;
+  text: string;
+  onTextChange: (text: string) => void;
+  onApply: () => void;
+  onRemove: () => void;
+  applying: boolean;
+  result: Exclude<ShopCouponResult, { status: 'none' }> | null;
+  formatError: string | null;
+}
+
+function PromoPill({
+  words,
+  bento,
+  money,
+  text,
+  onTextChange,
+  onApply,
+  onRemove,
+  applying,
+  result,
+  formatError,
+}: PromoPillProps) {
+  const id = useId();
+  const statusId = `${id}-status`;
+  const remove = (
+    <button
+      type="button"
+      onClick={onRemove}
+      className="font-semibold text-ink underline underline-offset-3"
+    >
+      {words.removeCoupon}
+    </button>
+  );
+  let status: ReactNode = null;
+  if (formatError !== null) {
+    status = <BentoError text={formatError} />;
+  } else if (result?.status === 'applied') {
+    const off = discountText(result.discount, money);
+    status = (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium text-ink">
+        <span className="flex items-center gap-1.5">
+          <HugeiconsIcon
+            icon={CheckmarkCircle02Icon}
+            size={16}
+            strokeWidth={1.5}
+            className="text-brand"
+            aria-hidden="true"
+          />
+          {result.upTo === null
+            ? fill(words.couponApplied, { code: result.code, off })
+            : fill(words.couponAppliedUpTo, { code: result.code, off, upTo: money(result.upTo) })}
+        </span>
+        {remove}
+      </p>
+    );
+  } else if (result?.status === 'refused') {
+    status = (
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-[14px]">
+        <BentoError
+          text={errorText(words, result.reason, {
+            minimum: result.minimum === null ? '' : money(result.minimum),
+          })}
+        />
+        {remove}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex h-14 items-center gap-2 rounded-full border border-field bg-soft p-1.5 pl-4 transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]">
+        <HugeiconsIcon
+          icon={CouponPercentIcon}
+          size={20}
+          strokeWidth={1.5}
+          className="shrink-0 text-muted"
+          aria-hidden="true"
+        />
+        <label htmlFor={id} className="sr-only">
+          {words.promo}
+        </label>
+        <input
+          id={id}
+          type="text"
+          value={text}
+          // Codes come from a flyer: no autofill, no spelling fixes, capitals on a phone keyboard
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder={bento.promoPlaceholder}
+          aria-describedby={statusId}
+          onChange={(event) => {
+            onTextChange(event.currentTarget.value);
+          }}
+          onKeyDown={(event) => {
+            // Enter applies the code; without this it would submit the whole order
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            onApply();
+          }}
+          className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink uppercase outline-none placeholder:font-normal placeholder:text-muted placeholder:normal-case"
+        />
+        <button
+          type="button"
+          onClick={onApply}
+          aria-disabled={applying}
+          className="h-full shrink-0 rounded-full bg-brand px-5 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop not-aria-disabled:hover:bg-ink not-aria-disabled:active:scale-[0.97] aria-disabled:opacity-60"
+        >
+          {applying ? words.applying : bento.apply}
+        </button>
+      </div>
+      {/* role="status", always in the page: a live region that appears with its text is often not
+          read. Its space only when it has something to say */}
+      <div id={statusId} role="status" className="px-4 not-empty:pt-2.5">
+        {status}
+      </div>
+    </div>
+  );
+}
+
+// The totals on `soft` (CLAUDE.md → Bento design → Checkout): Subtotal, Discount (only with an
+// applied code), Delivery (or "Pick a location" before an area is picked), then Total. The amounts
+// are the quote's, faded while a newer cart is being priced
+interface TotalsProps {
+  quote: ShopCartQuote;
+  couponCode: string | null;
+  pricing: boolean;
+  minimumOrder: string | null;
+  words: CheckoutWords;
+  bento: BentoCheckoutWords;
+  money: (value: string) => string;
+}
+
+function Totals({ quote, couponCode, pricing, minimumOrder, words, bento, money }: TotalsProps) {
+  const amount = `tabular-nums transition-opacity duration-150 ${pricing ? 'opacity-60' : ''}`;
+  const delivery =
+    quote.deliveryCharge === null
+      ? words.pickZone
+      : quote.freeDelivery
+        ? words.free
+        : money(quote.deliveryCharge);
+  return (
+    <div className="rounded-[20px] bg-soft p-5">
+      <dl className="flex flex-col gap-2.5 text-[15px] text-body">
+        <div className="flex items-center justify-between gap-4">
+          <dt>{bento.subtotal}</dt>
+          <dd className={`font-semibold text-ink ${amount}`}>{money(quote.subtotal)}</dd>
+        </div>
+        {couponCode !== null && (
+          <div className="flex items-center justify-between gap-4">
+            <dt>{fill(words.discount, { code: couponCode })}</dt>
+            {/* U+2212, the minus sign, not a hyphen: it is a sum, and it lines up with digits */}
+            <dd className={`font-semibold text-ink ${amount}`}>−{money(quote.discount)}</dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-4">
+          <dt>{bento.delivery}</dt>
+          <dd
+            className={
+              quote.deliveryCharge === null ? 'text-muted' : `font-semibold text-ink ${amount}`
+            }
+          >
+            {delivery}
+          </dd>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-rule pt-3.5">
+          <dt className="text-[17px] font-bold text-ink">{words.total}</dt>
+          <dd className={`text-[22px] font-extrabold text-ink ${amount}`}>{money(quote.total)}</dd>
+        </div>
+      </dl>
+      {/* Under the minimum: Place order is disabled, and this says how much more to add */}
+      {quote.belowMinimum && minimumOrder !== null && (
+        <div className="mt-3">
+          <BentoError
+            text={fill(words.belowMinimum, {
+              minimum: money(minimumOrder),
+              more: money(shortBy(minimumOrder, quote.subtotal)),
+            })}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuoteLoading({ words }: { words: CheckoutWords }) {
+  return (
+    <p
+      role="status"
+      className="flex items-center justify-center gap-2.5 py-8 font-medium text-muted"
+    >
+      <HugeiconsIcon
+        icon={Loading03Icon}
+        size={24}
+        strokeWidth={1.5}
+        className="animate-spin motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+      {words.loading}
+    </p>
+  );
+}
+
+// The drawer's failed tile at the lines' place: without prices nothing can be ordered
+function QuoteFailed({ words, onRetry }: { words: CheckoutWords; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-4 rounded-[26px] bg-soft p-8 text-center"
+    >
+      <span className="grid size-[72px] place-items-center rounded-full bg-card text-sale">
+        <HugeiconsIcon icon={Alert02Icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+      </span>
+      <p className="max-w-80 text-[15px] leading-6 text-body">{words.failed}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+      >
+        {words.retry}
+      </button>
+    </div>
+  );
+}
+
+// The empty state (spec § 2.6) in the sheet's place
+function EmptyBasket({ words, bento }: { words: CheckoutWords; bento: BentoCheckoutWords }) {
+  return (
+    <div className="mx-auto mt-4 flex max-w-[848px] flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:mt-6 md:p-12">
+      <span className="grid size-[72px] place-items-center rounded-full bg-card text-brand">
+        <HugeiconsIcon icon={ShoppingBasket01Icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+      </span>
+      <h1 className="mt-5 text-[22px] leading-7 font-extrabold text-ink">{bento.emptyTitle}</h1>
+      <p className="mt-2 max-w-[420px] text-[15px] leading-6 text-body">{bento.emptyText}</p>
+      <a
+        href="/"
+        className="mt-6 flex h-12 items-center rounded-2xl bg-brand px-6 text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97]"
+      >
+        {words.continueShopping}
+      </a>
+    </div>
+  );
+}
+```
+
+- **One sheet,** 848px, radius 28, with sections in the order a shopper fills them: the basket, the details, the
+  area, the payment, the promo pill, the totals, the terms and "Place order". Two columns from `md` where two boxes
+  sit side by side (name and phone).
+- **`inert` until the island runs,** as Classic's form. Text typed before React starts would be lost.
+- **The lines' stepper is `accent`,** like the cards', and the minus becomes delete at 1. The last line removed
+  shows the empty basket in the sheet.
+- **The area and the payment are radio rows,** each a `<label>` around a real radio, with the charge or the method's
+  line on the right. The radio's checked look is drawn with `checked:` classes on the input, so the keyboard and
+  screen readers get a real radio group.
+- **"Place order ৳538"** names the quote's total. Until a zone is picked the total has no delivery charge yet, and
+  the Delivery row says "Pick a location", as in Classic. With no answer yet the button says "Place order". While the
+  order is sent it says "Placing the order…", or "Opening the payment page…" for Pay online (the hook's `busy` and
+  `leaving`), so a second press cannot place a second order.
+- **The text on `accent` is `brand`,** never white (2.8:1 on the default green).
+
+##### The dispatcher
+
+`apps/shop/src/designs/types.ts`:
+
+```diff
+@@ -95,3 +95,12 @@ export interface ProductBodyProps {
+   // on "now"
+   saleUntil: Date | null;
+ }
++
++// Step 29c.6: the checkout's body (designs/CheckoutBody.astro). The cart is in the browser, so the
++// page passes only what the island needs before its first quote: the zones, the payment methods
++// and the amounts the page explains
++export interface CheckoutBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  settings: ShopCheckoutSettings;
++}
+```
+
+`apps/shop/src/designs/CheckoutBody.astro` (new):
+
+```
+---
+import { numberLocale } from '@omnivo/i18n';
+
+import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
+import CheckoutForm from '../islands/checkout/CheckoutForm';
+import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
+import BentoCheckoutForm from '../islands/checkout/bento/BentoCheckoutForm';
+import { bentoCheckoutWords, bentoZoneRows } from '../islands/checkout/bento/words';
+import type { CheckoutBodyProps } from './types';
+
+// Step 29c.6: /checkout's body in the shop's design. The page (src/pages/checkout.astro) loads the
+// shop and the settings; this picks the island that draws them. Unlike the other dispatchers it
+// names each island in the markup, not through a variable: Astro hydrates a `client:load`
+// component only when it can see which file it is, and a component picked at run time is not.
+// Both islands run the same hook (islands/checkout/use-checkout.ts); only their markup differs.
+type Props = CheckoutBodyProps;
+
+const { shop, locale, settings } = Astro.props;
+const design = shop.design.id;
+// The `never` line fails the type check when a design is added to SHOP_DESIGN_IDS and this file is
+// not told about it, as the switch in the other dispatchers does
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no checkout for the design ${String(missing)}`);
+  }
+}
+
+const words = checkoutWords(locale, settings);
+const choices = checkoutChoices(locale, settings);
+---
+
+{/* Only what is serializable goes to an island: Astro writes these props into the HTML as JSON
+    for the browser. Words, labels, amounts as strings; never a function like t() */}
+{design === 'bento' ? (
+  <BentoCheckoutForm
+    client:load
+    words={words}
+    bento={bentoCheckoutWords(locale)}
+    zones={bentoZoneRows(locale, settings)}
+    payments={choices.payments}
+    minimumOrder={settings.minimumOrder}
+    language={locale.language}
+    numberLocale={numberLocale(locale.language)}
+  />
+) : (
+  <CheckoutForm
+    client:load
+    words={words}
+    zones={choices.zones}
+    payments={choices.payments}
+    minimumOrder={settings.minimumOrder}
+    language={locale.language}
+    numberLocale={numberLocale(locale.language)}
+  />
+)}
+{/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is confirmed
+    here any more (Pay online confirms on /checkout/paid); the island keeps the event for the
+    contract's `confirmed` answer. Bento's own dialog comes in 29c.7 */}
+<OrderConfirmedDialog locale={locale} />
+```
+
+- **The islands are named in the markup,** not picked into a variable as the other dispatchers do. Astro hydrates a
+  `client:load` component only when it can see which file it is at build time; `<Form client:load />` with `Form`
+  chosen at run time would draw HTML that never runs.
+- **The `switch` with the `never` line** still makes the type check fail when a design is added and this file is not
+  told, like the other dispatchers.
+- **Only what can be written as JSON goes to an island:** words, labels and amounts as strings, never `t()`.
+
+`apps/shop/src/pages/checkout.astro`:
+
+```diff
+@@ -1,9 +1,5 @@
+ ---
+-import { numberLocale } from '@omnivo/i18n';
+-
+-import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
+-import CheckoutForm from '../islands/checkout/CheckoutForm';
+-import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
++import CheckoutBody from '../designs/CheckoutBody.astro';
+ import ShopLayout from '../layouts/ShopLayout.astro';
+ import { shopLocale } from '../lib/locale';
+ 
+@@ -22,7 +18,6 @@ const [shop, settings, categories] = await Promise.all([
+ ]);
+ const locale = await shopLocale(shop.language);
+ const { t } = locale;
+-const choices = checkoutChoices(locale, settings);
+ 
+ // The page answers per shopper (their cookie may hold an order), so no cache may keep it
+ Astro.response.headers.set('Cache-Control', 'no-store');
+@@ -34,19 +29,6 @@ Astro.response.headers.set('Cache-Control', 'no-store');
+   title={t('shop.checkout.pageTitle', { shop: shop.name })}
+   categories={categories}
+ >
+-  {/* Only what is serializable goes to an island: Astro writes these props into the HTML as
+-      JSON for the browser. Words, labels, amounts as strings; never a function like t() */}
+-  <CheckoutForm
+-    client:load
+-    words={checkoutWords(locale, settings)}
+-    zones={choices.zones}
+-    payments={choices.payments}
+-    minimumOrder={settings.minimumOrder}
+-    language={locale.language}
+-    numberLocale={numberLocale(locale.language)}
+-  />
+-  {/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is
+-      confirmed here any more (Pay online confirms on /checkout/paid); the island keeps the event
+-      for the contract's `confirmed` answer */}
+-  <OrderConfirmedDialog locale={locale} />
++  {/* Step 29c.6: the form in the shop's design (Classic's island, or Bento's sheet) */}
++  <CheckoutBody shop={shop} locale={locale} settings={settings} />
+ </ShopLayout>
+```
+
+`apps/shop/src/boundaries.spec.ts`:
+
+```diff
+@@ -159,13 +159,30 @@ describe('shop imports', () => {
+     expect(offenders).toEqual([]);
+   });
+ 
++  // Step 29c.6: the checkout's body is drawn per design by a dispatcher (designs/CheckoutBody.astro),
++  // so that file names the islands and hydrates the one the shop's design uses. It may, because only
++  // the checkout pages draw it (the next rule), so React still reaches no other page
++  const checkoutDispatcher = './designs/CheckoutBody.astro';
++
+   it('hydrates islands only on the checkout pages', () => {
+     // client:load and the other client:* directives are what send an island's JavaScript to the
+     // browser. A product card with one would load React on every page of the shop
+     const offenders = Object.entries(files)
+       .filter(([path]) => path.endsWith('.astro') && !path.startsWith('./pages/checkout'))
++      .filter(([path]) => path !== checkoutDispatcher)
+       .filter(([, source]) => /\sclient:(load|idle|visible|media|only)\b/.test(source))
+       .map(([path]) => path);
+     expect(offenders).toEqual([]);
+   });
++
++  it('draws the checkout’s dispatcher only on the checkout pages', () => {
++    expect(files[checkoutDispatcher]).toBeDefined();
++    const offenders = Object.entries(files)
++      .filter(([path]) => !path.startsWith('./pages/checkout'))
++      .filter(([, source]) =>
++        importsOf(source).some((name) => name.endsWith('/CheckoutBody.astro')),
++      )
++      .map(([path]) => path);
++    expect(offenders).toEqual([]);
++  });
+ });
+```
+
+The rule "hydrates islands only on the checkout pages" named the pages under `pages/checkout`. The dispatcher sits
+in `designs/`, so it is named as the one exception, and a new rule checks that only the checkout pages draw it.
+Together they say the same as before: React reaches no page but the checkout.
+
+##### The frame
+
+`apps/shop/src/designs/bento/Layout.astro`:
+
+```diff
+@@ -5,6 +5,8 @@ import './bento.css';
+ import { ClientRouter } from 'astro:transitions';
+ 
+ import type { LayoutProps } from '../types';
++import CartBar from './CartBar.astro';
++import CartDrawer from './CartDrawer.astro';
+ import Footer from './Footer.astro';
+ import Header from './Header.astro';
+ 
+@@ -48,6 +50,10 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+       <slot />
+     </main>
+     <Footer shop={shop} locale={locale} categories={categories} />
++    {/* Step 29c.6: the cart bar and the cart drawer, persisted like the header. Direct children of
++        <body>: bento.css gives the page room at the bottom while the bar shows (body:has(> …)) */}
++    <CartBar locale={locale} />
++    <CartDrawer locale={locale} />
+ 
+     {/* Spec § 1.2: no spinner for a page change. The page on screen stays until the next one is
+         in; only when that takes over 400ms does this 2px accent line grow at the very top.
+```
+
+`apps/shop/src/designs/bento/bento.css`:
+
+```diff
+@@ -267,3 +267,30 @@
+     padding: 28px;
+   }
+ }
++
++/* Step 29c.6: the cart bar (CartBar.astro, spec § 2.3). The first time it shows in a visit it rises
++   16px into place with a short overshoot (Option C's motion); the base layer's reduced-motion rule
++   turns it off, and the bar is simply there */
++@keyframes bento-rise {
++  0% {
++    translate: 0 16px;
++    opacity: 0;
++  }
++  70% {
++    translate: 0 -3px;
++    opacity: 1;
++  }
++  100% {
++    translate: 0 0;
++  }
++}
++:root[data-design='bento'] .bento-rise {
++  animation: bento-rise 250ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
++}
++
++/* While the bar shows, the page gets 96px more at its bottom, so the bar never covers the footer's
++   last line. :has() and not a class the script sets: the router replaces <body> on every page
++   change (the bar is moved into the new one), and a class on the old body would be lost */
++:root[data-design='bento'] body:has(> bento-cart-bar:not([hidden])) {
++  padding-bottom: 96px;
++}
+```
+
+- **The bar and the drawer are direct children of `<body>`,** after the footer.
+- **The page gets 96px more at its bottom while the bar shows,** so the bar never covers the footer's last line. It
+  is a `:has()` rule, not a class the script sets: the router replaces `<body>` on every page change, and a class on
+  the old body would be lost.
+- **`bento-rise`** is 250ms with a small overshoot (Option C's motion). The base layer's reduced-motion rule turns it
+  off.
+
+##### The words
+
+`packages/i18n/src/locales/shop/en.ts` and `bn.ts`:
+
+```diff
+@@ -448,6 +448,50 @@ export const shopEn = {
+       about: 'About this product',
+       related: 'You may also like',
+     },
++    // Step 29c.6: the cart bar and the cart drawer (docs/step-29c-bento-pages.en.md § 2.3, § 3.3).
++    // Bento calls the cart a basket, as Option C does
++    basket: {
++      // The bar's round button, for a screen reader: what it is and how much is in it
++      open_one: 'Basket, {{count}} item',
++      open_other: 'Basket, {{count}} items',
++      items_one: '{{count}} item',
++      items_other: '{{count}} items',
++      moreForFree: '{{amount}} more for free delivery',
++      freeDelivery: 'Free delivery',
++      checkout: 'Checkout',
++      title: 'Your basket',
++      close: 'Close the basket',
++      outOfStock: 'Out of stock: not in the total',
++      subtotal: 'Subtotal',
++      deliveryLater: 'Delivery is added at checkout',
++      failed: 'The prices did not load. Check the connection and try again.',
++      emptyTitle: 'Your basket is empty',
++      emptyText: 'Add something you like from the shop.',
++      removed_one: '{{count}} item is no longer sold, so it left your basket.',
++      removed_other: '{{count}} items are no longer sold, so they left your basket.',
++    },
++    // Step 29c.6: the checkout sheet (CLAUDE.md → Bento design → Checkout). The form's checks, its
++    // errors and the coupon's lines are Classic's words (shop.checkout.*, errors.*)
++    checkout: {
++      title: 'Checkout',
++      basket: 'Your basket',
++      details: 'Your details',
++      name: 'Your name',
++      phone: 'Mobile number',
++      // The box's prefix says the country code; a screen reader hears it with the label
++      phoneHint: 'With or without +880',
++      address: 'Delivery address',
++      addressPlaceholder: 'House, road, area',
++      area: 'Delivery area',
++      payment: 'Payment',
++      codLine: 'Pay the rider when your order comes',
++      onlineLine: 'bKash, Nagad, a card or internet banking',
++      promoPlaceholder: 'Promo code',
++      apply: 'Apply',
++      delivery: 'Delivery',
++      placeOrder: 'Place order {{amount}}',
++      placeOrderPlain: 'Place order',
++    },
+   },
+   footer: {
+     pages: 'Shop pages',
+```
+
+```diff
+@@ -377,6 +377,46 @@ export const shopBn: ShopMessages = {
+       about: 'এই পণ্য সম্পর্কে',
+       related: 'আপনার পছন্দ হতে পারে',
+     },
++    // Step 29c.6: কার্ট বার আর কার্ট ড্রয়ার
++    basket: {
++      open_one: 'ঝুড়ি, {{count}}টি পণ্য',
++      open_other: 'ঝুড়ি, {{count}}টি পণ্য',
++      items_one: '{{count}}টি পণ্য',
++      items_other: '{{count}}টি পণ্য',
++      moreForFree: 'আর {{amount}} হলে ফ্রি ডেলিভারি',
++      freeDelivery: 'ফ্রি ডেলিভারি',
++      checkout: 'চেকআউট',
++      title: 'আপনার ঝুড়ি',
++      close: 'ঝুড়ি বন্ধ করুন',
++      outOfStock: 'স্টকে নেই: মোটে ধরা হয়নি',
++      subtotal: 'সাবটোটাল',
++      deliveryLater: 'ডেলিভারি চার্জ চেকআউটে যোগ হবে',
++      failed: 'দাম আনা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
++      emptyTitle: 'আপনার ঝুড়ি খালি',
++      emptyText: 'শপ থেকে পছন্দের কিছু যোগ করুন।',
++      removed_one: '{{count}}টি পণ্য আর বিক্রি হয় না, তাই ঝুড়ি থেকে সরানো হয়েছে।',
++      removed_other: '{{count}}টি পণ্য আর বিক্রি হয় না, তাই ঝুড়ি থেকে সরানো হয়েছে।',
++    },
++    // Step 29c.6: চেকআউট
++    checkout: {
++      title: 'চেকআউট',
++      basket: 'আপনার ঝুড়ি',
++      details: 'আপনার তথ্য',
++      name: 'আপনার নাম',
++      phone: 'মোবাইল নম্বর',
++      phoneHint: '+880 দিয়ে বা ছাড়া',
++      address: 'ডেলিভারির ঠিকানা',
++      addressPlaceholder: 'বাসা, রোড, এলাকা',
++      area: 'ডেলিভারি এলাকা',
++      payment: 'পেমেন্ট',
++      codLine: 'অর্ডার হাতে পেয়ে রাইডারকে টাকা দিন',
++      onlineLine: 'বিকাশ, নগদ, কার্ড বা ইন্টারনেট ব্যাংকিং',
++      promoPlaceholder: 'প্রোমো কোড',
++      apply: 'প্রয়োগ করুন',
++      delivery: 'ডেলিভারি',
++      placeOrder: 'অর্ডার করুন {{amount}}',
++      placeOrderPlain: 'অর্ডার করুন',
++    },
+   },
+   footer: {
+     pages: 'দোকানের পেজ',
+```
+
+`_one` and `_other` keys for every sentence with a count, as i18next picks them with the language's plural rules.
+
+##### The tests
+
+`apps/shop/src/designs/bento/basket.spec.ts` and `apps/shop/src/islands/checkout/bento/phone.spec.ts` (new):
+
+```ts
+import type { ShopCartQuote } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { basketBarShows, cartKey, freeDeliveryProgress } from './basket';
+
+// A quote with no lines: only the free-delivery fields matter here
+function quote(fields: Partial<ShopCartQuote>): ShopCartQuote {
+  return {
+    lines: [],
+    itemCount: 3,
+    subtotal: '740.0000',
+    discount: '0.0000',
+    coupon: { status: 'none' },
+    deliveryCharge: null,
+    freeDelivery: false,
+    total: '740.0000',
+    belowMinimum: false,
+    freeDeliveryFrom: '1000.0000',
+    freeDeliveryLeft: '260.0000',
+    ...fields,
+  };
+}
+
+describe('basketBarShows', () => {
+  it('shows on the pages a shopper browses', () => {
+    for (const path of ['/', '/c/all', '/c/honey', '/search', '/p/neem-honey', '/pages/about']) {
+      expect(basketBarShows(path)).toBe(true);
+    }
+  });
+
+  it('stays off the checkout and the order pages', () => {
+    for (const path of [
+      '/checkout',
+      '/checkout/',
+      '/checkout/verify',
+      '/checkout/paid',
+      '/order/W-000123',
+      '/t/abcdefghijklmnopqrstuv',
+      '/track',
+    ]) {
+      expect(basketBarShows(path)).toBe(false);
+    }
+  });
+
+  it('matches whole parts of the path only', () => {
+    // A product whose slug starts like a flow page is still a product
+    expect(basketBarShows('/p/checkout-basket')).toBe(true);
+    expect(basketBarShows('/checkout-help')).toBe(true);
+    expect(basketBarShows('/tracker')).toBe(true);
+  });
+});
+
+describe('cartKey', () => {
+  it('is the same for the same cart and different for another count', () => {
+    const lines = [{ listingId: 'a', quantity: 1 }];
+    expect(cartKey(lines)).toBe(cartKey([{ listingId: 'a', quantity: 1 }]));
+    expect(cartKey(lines)).not.toBe(cartKey([{ listingId: 'a', quantity: 2 }]));
+  });
+});
+
+describe('freeDeliveryProgress', () => {
+  it('fills the bar by the share already in the cart, with the quote’s own amount', () => {
+    expect(freeDeliveryProgress(quote({}))).toEqual({
+      free: false,
+      left: '260.0000',
+      percent: 74,
+    });
+  });
+
+  it('is full once the order is free', () => {
+    const free = quote({ freeDelivery: true, freeDeliveryLeft: '0.0000' });
+    expect(freeDeliveryProgress(free)).toEqual({ free: true, left: '0.0000', percent: 100 });
+  });
+
+  it('never shows a full bar before it is free', () => {
+    const almost = quote({ freeDeliveryLeft: '0.5000' });
+    expect(freeDeliveryProgress(almost)).toMatchObject({ free: false, percent: 99 });
+  });
+
+  it('draws no bar for a shop with no free delivery', () => {
+    expect(freeDeliveryProgress(quote({ freeDeliveryFrom: null, freeDeliveryLeft: null }))).toBe(
+      null,
+    );
+  });
+});
+```
+
+```ts
+import { shopPhoneSchema } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { withCountryCode } from './phone';
+
+describe('withCountryCode', () => {
+  it('puts +880 before a number typed after the box’s prefix', () => {
+    expect(withCountryCode('1786120356')).toBe('+8801786120356');
+    expect(withCountryCode('1786-120 356')).toBe('+8801786120356');
+    expect(withCountryCode('১৭৮৬১২০৩৫৬')).toBe('+8801786120356');
+  });
+
+  it('leaves every other way of typing it as it was', () => {
+    for (const typed of ['01786120356', '+880 1786-120356', '8801786120356', '', '12345']) {
+      expect(withCountryCode(typed)).toBe(typed);
+    }
+  });
+
+  it('gives the shared check the number it already takes', () => {
+    expect(shopPhoneSchema.parse(withCountryCode('1786120356'))).toBe('01786120356');
+    // Not a mobile number (the operator digit is 2): still the check's error, not a fixed number
+    expect(shopPhoneSchema.safeParse(withCountryCode('1286120356')).success).toBe(false);
+  });
+});
+```
+
+`apps/shop/e2e/bento/basket.e2e.ts` (new), in the `bento` project:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.6: Bento's cart bar, cart drawer and checkout sheet (docs/step-29c-bento-pages.en.md
+// § 2.3, § 3.3, § 3.4). The shampoo is ৳229 in the mock, and the shop's free delivery starts at
+// ৳1,000, so one in the basket is "৳771 more for free delivery".
+
+const SHAMPOO = {
+  path: '/p/himalaya-anti-dandruff-shampoo-180ml',
+  name: 'Himalaya Anti-Dandruff Soothing & Moisturizing Shampoo',
+};
+
+async function addShampoo(page: Page): Promise<void> {
+  await page.goto(SHAMPOO.path);
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+}
+
+function bar(page: Page) {
+  return page.locator('bento-cart-bar');
+}
+
+// The bar's first line, "2 items · ৳458". Its text, not the bar's: the bar also holds the hidden
+// "Free delivery" for when the order reaches it
+function barLine(page: Page) {
+  return bar(page).locator('p').first();
+}
+
+test('the bar shows once the basket has a line, with the server’s amount and the way to free delivery', async ({
+  page,
+}) => {
+  await page.goto(SHAMPOO.path);
+  // An empty basket has nothing to open: no bar
+  await expect(bar(page)).toBeHidden();
+
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Basket, 1 item' })).toBeVisible();
+  await expect(barLine(page)).toHaveText('1 item · ৳229');
+  await expect(bar(page).getByText('৳771 more for free delivery')).toBeVisible();
+
+  // The count changes at once with the card's stepper; the amount follows the answer
+  await page.getByRole('button', { name: /^One more/ }).click();
+  await expect(page.getByRole('button', { name: 'Basket, 2 items' })).toBeVisible();
+  await expect(barLine(page)).toHaveText('2 items · ৳458');
+});
+
+test('the bar is the same element after a click, and stays off the checkout', async ({ page }) => {
+  await addShampoo(page);
+  await expect(bar(page)).toContainText('৳229');
+  // A mark on the element itself: a full load or a new bar would not have it
+  await bar(page).evaluate((element) => {
+    element.setAttribute('data-test-mark', '1');
+  });
+
+  await page
+    .getByRole('navigation', { name: 'Categories' })
+    .getByRole('link', { name: /^All/ })
+    .click();
+  await expect(page).toHaveURL('/c/all');
+  await expect(bar(page)).toHaveAttribute('data-test-mark', '1');
+  await expect(bar(page)).toBeVisible();
+
+  await bar(page).getByRole('link', { name: 'Checkout' }).click();
+  await expect(page).toHaveURL('/checkout');
+  await expect(bar(page)).toBeHidden();
+
+  // Back to a page a shopper browses: the bar comes back, with no new request needed to draw it
+  await page.goBack();
+  await expect(page).toHaveURL('/c/all');
+  await expect(bar(page)).toBeVisible();
+  await expect(barLine(page)).toHaveText('1 item · ৳229');
+});
+
+test('the drawer opens from the bar, changes the basket and closes back to the button', async ({
+  page,
+}) => {
+  await addShampoo(page);
+  const basket = page.getByRole('button', { name: 'Basket, 1 item' });
+  await basket.click();
+
+  const drawer = page.getByRole('dialog', { name: 'Your basket' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText('1 item');
+  await expect(drawer).toContainText('Subtotal৳229');
+  await expect(drawer).toContainText('৳771 more for free delivery');
+  await expect(drawer).toContainText('Delivery is added at checkout');
+
+  await drawer.getByRole('button', { name: `One more ${SHAMPOO.name}` }).click();
+  await expect(drawer).toContainText('2 items');
+  await expect(drawer).toContainText('Subtotal৳458');
+
+  // At 1 the minus is the delete button
+  await drawer.getByRole('button', { name: `One less ${SHAMPOO.name}` }).click();
+  await expect(drawer).toContainText('Subtotal৳229');
+  await drawer.getByRole('button', { name: `Remove ${SHAMPOO.name}` }).click();
+  await expect(drawer).toContainText('Your basket is empty');
+  const keepShopping = drawer.getByRole('button', { name: 'Continue shopping' });
+  await expect(keepShopping).toBeFocused();
+  await keepShopping.click();
+  await expect(drawer).toBeHidden();
+  // Nothing in the basket: the bar went too
+  await expect(bar(page)).toBeHidden();
+});
+
+test('Escape closes the drawer and gives the focus back to the basket button', async ({ page }) => {
+  await addShampoo(page);
+  const basket = page.getByRole('button', { name: 'Basket, 1 item' });
+  await basket.click();
+  const drawer = page.getByRole('dialog', { name: 'Your basket' });
+  await expect(drawer).toContainText('Subtotal৳229');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(basket).toBeFocused();
+});
+
+test('a product link in the drawer swaps the page in behind it, and the drawer closes', async ({
+  page,
+}) => {
+  await addShampoo(page);
+  await page.goto('/c/all');
+  await page.getByRole('button', { name: 'Basket, 1 item' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Your basket' });
+  await drawer.getByRole('link', { name: SHAMPOO.name }).click();
+  await expect(page).toHaveURL(SHAMPOO.path);
+  await expect(drawer).toBeHidden();
+});
+
+test('a failed quote says so in the drawer and tries again', async ({ page }) => {
+  await addShampoo(page);
+  await expect(bar(page)).toContainText('৳229');
+  let fail = true;
+  await page.route('**/api/cart/quote', (route) =>
+    fail ? route.fulfill({ status: 503, body: '' }) : route.continue(),
+  );
+  await page.getByRole('button', { name: 'Basket, 1 item' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Your basket' });
+  await expect(drawer.getByRole('alert')).toContainText('The prices did not load');
+  fail = false;
+  await drawer.getByRole('button', { name: 'Try again' }).click();
+  await expect(drawer).toContainText('Subtotal৳229');
+});
+
+test('the checkout sheet takes a number after +880 and goes to the phone code', async ({
+  page,
+}) => {
+  await addShampoo(page);
+  // Two: the mock shop's orders start at ৳300
+  await page.getByRole('button', { name: /^One more/ }).click();
+  await bar(page).getByRole('link', { name: 'Checkout' }).click();
+  await expect(page).toHaveURL('/checkout');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible();
+  // The form is inert until its island runs (as Classic's): fill() before then would be lost
+  await expect(main.locator('form')).not.toHaveAttribute('inert');
+
+  await expect(main).toContainText(SHAMPOO.name);
+  await main.getByRole('textbox', { name: 'Your name' }).fill('Nusrat Jahan');
+  // Typed after the box's +880, without the first 0
+  await main.getByRole('textbox', { name: 'Mobile number' }).fill('1786120356');
+  await main.getByRole('textbox', { name: 'Delivery address' }).fill('House 12, Road 5, Dhanmondi');
+  await main.getByRole('radio', { name: /Inside Dhaka/ }).check();
+  await expect(main).toContainText('Delivery৳80');
+  await expect(main).toContainText('Total৳538');
+  const place = main.getByRole('button', { name: 'Place order ৳538' });
+  // The terms first (Classic's rule)
+  await expect(place).toBeDisabled();
+  await main
+    .getByRole('checkbox', { name: 'I agree with the Terms and Conditions' })
+    .press('Space');
+  await expect(place).toBeEnabled();
+  await expectNoSideScroll(page);
+  await place.click();
+
+  await expect(page).toHaveURL('/checkout/verify');
+  await expect(page.getByRole('main')).toContainText('+880 17•• ••• 356');
+});
+
+test('the checkout’s stepper changes the basket, and the last line empties it', async ({
+  page,
+}) => {
+  await addShampoo(page);
+  await page.goto('/checkout');
+  const main = page.getByRole('main');
+  await expect(main.locator('form')).not.toHaveAttribute('inert');
+  await main.getByRole('button', { name: `One more ${SHAMPOO.name}` }).click();
+  await expect(main).toContainText('Subtotal৳458');
+  await main.getByRole('button', { name: `One less ${SHAMPOO.name}` }).click();
+  await expect(main).toContainText('Subtotal৳229');
+  await main.getByRole('button', { name: `Remove ${SHAMPOO.name}` }).click();
+  await expect(main.getByRole('heading', { name: 'Your basket is empty' })).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('the bar, the drawer and the checkout fit the screen', async ({ page }) => {
+    await addShampoo(page);
+    await expect(bar(page)).toContainText('৳229');
+    await expectNoSideScroll(page);
+    const box = await bar(page).boundingBox();
+    // The screen minus 12px on each side
+    expect(box?.width).toBe(366);
+
+    await page.getByRole('button', { name: 'Basket, 1 item' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Your basket' });
+    await expect(drawer).toContainText('Subtotal৳229');
+    expect((await drawer.boundingBox())?.width).toBe(390);
+    await drawer.getByRole('link', { name: 'Checkout' }).click();
+
+    await expect(page).toHaveURL('/checkout');
+    await expect(page.getByRole('main').locator('form')).not.toHaveAttribute('inert');
+    await expectNoSideScroll(page);
+  });
+});
+```
+
+- **The bar's line is read on its own** (`barLine`). The bar also holds the hidden "Free delivery", which
+  `toContainText` on the whole bar would read.
+- **The checkout test puts two shampoos in the basket.** The mock shop's orders start at ৳300, and one is ৳229.
+- **The phone test measures the bar (366px: the screen less 12px each side) and the drawer (390px),** and checks that
+  nothing scrolls sideways on the checkout.
+
+##### 29c.6 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src apps/shop/e2e
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+#### 29c.7: Bento's flow pages in the sheet
+
+This part draws the pages a shopper meets after the cart in Bento's look (spec § 4): the phone code, back from the
+payment, an order's page, a tracking link, `/track`, the four text pages and page not found, and the "Order
+confirmed" dialog. Each sits in one white sheet (spec § 2.5). Their rules do not change: every page still finds its
+order by its cookie, its token or its form, as before.
+
+How it is built:
+
+- **Each flow page gets a dispatcher,** like the home, list and product pages (29a). The page in `src/pages/` keeps
+  every rule (cookies, redirects, headers, the form's answer) and passes what it found to `src/designs/<Name>Body.astro`,
+  which draws Classic's body or Bento's.
+- **Classic's markup moves out of the pages unchanged,** into `src/components/pages/Classic<Name>Body.astro`. The
+  guard's track, text page and page not found pictures still match, and so do Classic's e2e tests.
+- **The two pages with a script share it.** The phone code's `<verify-code>` and the payment page's `<payment-wait>`
+  move from the pages' `<script>`s into `src/lib/`. Both designs import the same element, and each draws markup with
+  the same `data-*` hooks (`data-submit`, `data-error`, `data-retry`…). The rules of the code (tries, the wait, the
+  end) are written once.
+- **The dialog shares its element too,** and only the way home differs: a page load on Classic, the router on Bento.
+
+What a Bento shopper gets on top of the look: placing a Cash on Delivery order swaps the phone code in with no page
+load, the dialog's "Continue shopping" and "View order details" swap too, and the `/track` form's answer is swapped in
+by the router. The gateway's pages stay full page loads (spec § 1.4).
+
+Differences from the spec, all small:
+
+- **"Try again" and "Pay on delivery instead" are buttons, not forms.** The spec says to mark both forms
+  `data-astro-reload`. They are buttons whose script sends `window.location` to the gateway or back to the page, which
+  is always a page load, so nothing needs marking. The fake gateway's form is the one form that ends on another site,
+  and it got `data-astro-reload`.
+- **"Checking your payment" still looks again with a page load** after 4 seconds. The element is shared with Classic,
+  which has no router. Its "Check again" link is swapped in by the router.
+- **An order's lines sit on `soft`, not on their category's tint.** An order's line has no category in the contract,
+  the same reason as the checkout's lines in 29c.6.
+- **A tracking link's and a found order's title is the order's number,** like the order's page (§ 4.4). The spec
+  names no title for § 4.5; Classic's says "Track Order" above the number.
+- **The phone code's sentence and the dialog's words** are Bento's own keys (`shop.bento.flow.*`) where Bento says
+  something in sentence case or other words ("Check your phone", "Confirm order", "Order confirmed"). Everything else
+  is Classic's words.
+- **The fake gateway's test page keeps Classic's markup** inside Bento's frame. It is a test page, never a shop's.
+
+##### The shared elements
+
+`apps/shop/src/lib/verify-code-element.ts` (new):
+
+```ts
+// Step 29c.7: the phone code's <verify-code> element, moved here unchanged from the <script> of
+// src/pages/checkout/verify.astro (step 26c, 27a). Classic's and Bento's verify bodies both import
+// it, so the rules of the code (tries, the wait, the end) are written once and each design only
+// draws the markup the element finds by its data-* hooks. A custom element suits the router too: a
+// swap removes it (disconnectedCallback clears the timer) and a new page's element starts again.
+
+import { removeFromCart } from './cart';
+import { announceOrderConfirmed } from './order-events';
+import {
+  codeDigits,
+  fillWords,
+  isOrderConfirmed,
+  problemParts,
+  resendSeconds,
+  waitText,
+  type ProblemParts,
+} from './verify';
+
+// The page's words, as the server wrote them (`words` in src/pages/checkout/verify.astro)
+const WORD_KEYS = [
+  'wrong',
+  'triesOne',
+  'triesOther',
+  'tooMany',
+  'noOrder',
+  'expired',
+  'sendsUsed',
+  'format',
+  'wait',
+  'failed',
+  'resendIn',
+  'resent',
+  'checking',
+  'confirm',
+] as const;
+// Step 29c.7: exported, so the page's `words` are checked against what this element reads
+export type VerifyWordKey = (typeof WORD_KEYS)[number];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function readIds(json: string | undefined): Set<string> {
+  const value: unknown = JSON.parse(json ?? '[]');
+  return new Set(
+    Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [],
+  );
+}
+
+// Step 29c.7: the element's type is passed and checked, so a part is never assumed to be what it is
+// not (a .ts file is linted more strictly than an .astro <script>, which allowed a bare <T>)
+function part<T extends Element>(
+  root: ParentNode,
+  selector: string,
+  type: abstract new () => T,
+): T {
+  const element = root.querySelector(selector);
+  if (!(element instanceof type)) throw new Error(`verify: ${selector} is missing`);
+  return element;
+}
+
+async function post(url: string, body?: unknown): Promise<Response> {
+  return fetch(url, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+// A body that is not JSON (a proxy's error page) is "no body", not a crash
+async function bodyOf(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+class VerifyCode extends HTMLElement {
+  private words: Record<string, unknown> = {};
+  private length = 6;
+  private numbers = 'en-IN';
+  private listingIds = new Set<string>();
+  private resendAt = 0;
+  private timer: number | undefined;
+  private busy = false;
+  private done = false;
+
+  connectedCallback(): void {
+    const words: unknown = JSON.parse(this.dataset.words ?? '{}');
+    this.words = isRecord(words) ? words : {};
+    // Every word is read once now, so a missing one fails when the page opens, not when a
+    // shopper first types a wrong code
+    for (const key of WORD_KEYS) this.word(key);
+    this.length = Number(this.dataset.length ?? '6');
+    this.numbers = this.dataset.numberLocale ?? 'en-IN';
+    this.listingIds = readIds(this.dataset.listingIds);
+    this.startWait(Number(this.dataset.resendIn ?? '0'));
+
+    const input = this.input;
+    // Bangla digits become ASCII as they are typed, and anything else is dropped (CLAUDE.md)
+    input.addEventListener('input', () => {
+      const digits = codeDigits(input.value, this.length);
+      if (digits !== input.value) input.value = digits;
+    });
+    part(this, 'form', HTMLFormElement).addEventListener('submit', (event) => {
+      event.preventDefault();
+      void this.verify();
+    });
+    part(this, '[data-resend]', HTMLElement).addEventListener('click', () => {
+      void this.resend();
+    });
+  }
+
+  disconnectedCallback(): void {
+    window.clearInterval(this.timer);
+  }
+
+  // JSON from our own page, checked anyway: a missing word would show "undefined" to a shopper
+  private word(key: VerifyWordKey): string {
+    const word = this.words[key];
+    if (typeof word !== 'string') throw new Error(`verify: word ${key} is missing`);
+    return word;
+  }
+
+  private get input(): HTMLInputElement {
+    return part(this, '#verify-code', HTMLInputElement);
+  }
+
+  private showError(text: string | null): void {
+    const line = part(this, '[data-error]', HTMLElement);
+    part(this, '[data-error-text]', HTMLElement).textContent = text ?? '';
+    line.hidden = text === null;
+    // The box is outlined in promo while its code is the problem
+    if (text === null) this.input.removeAttribute('aria-invalid');
+    else this.input.setAttribute('aria-invalid', 'true');
+  }
+
+  private say(text: string): void {
+    part(this, '[data-status]', HTMLElement).textContent = text;
+  }
+
+  private setBusy(busy: boolean): void {
+    this.busy = busy;
+    const submit = part(this, '[data-submit]', HTMLButtonElement);
+    submit.textContent = busy ? this.word('checking') : this.word('confirm');
+    submit.setAttribute('aria-disabled', String(busy || this.done));
+  }
+
+  // The order can no longer get a code: too many wrong ones, or it is gone. The form goes; the
+  // way back to the checkout takes its place and the focus
+  private end(text: string): void {
+    this.done = true;
+    window.clearInterval(this.timer);
+    for (const selector of ['[data-code-field]', '[data-submit]', '[data-resend-row]']) {
+      part(this, selector, HTMLElement).hidden = true;
+    }
+    this.say('');
+    part(this, '[data-error]', HTMLElement).hidden = false;
+    part(this, '[data-error-text]', HTMLElement).textContent = text;
+    const back = part(this, '[data-start-again]', HTMLAnchorElement);
+    back.hidden = false;
+    back.focus();
+  }
+
+  private async verify(): Promise<void> {
+    if (this.busy || this.done) return;
+    const code = codeDigits(this.input.value, this.length);
+    if (code.length !== this.length) {
+      this.showError(this.word('format'));
+      this.input.focus();
+      return;
+    }
+    this.showError(null);
+    this.say('');
+    this.setBusy(true);
+
+    let response: Response;
+    try {
+      response = await post('/api/orders/verify', { code });
+    } catch (error) {
+      console.error(error);
+      this.setBusy(false);
+      this.showError(this.word('failed'));
+      return;
+    }
+    const body = await bodyOf(response);
+
+    if (response.ok && isOrderConfirmed(body)) {
+      // The order is real now: its lines leave this browser's cart (decision 23), and the
+      // dialog opens over this page. The form stays, unusable, behind it
+      this.done = true;
+      this.setBusy(false);
+      window.clearInterval(this.timer);
+      removeFromCart(this.listingIds);
+      announceOrderConfirmed(body);
+      return;
+    }
+    this.setBusy(false);
+    this.refused(response.ok ? null : problemParts(body));
+  }
+
+  private refused(problem: ProblemParts | null): void {
+    switch (problem?.code) {
+      case 'shop_code_wrong': {
+        const left = problem.params.triesLeft;
+        const tries =
+          typeof left === 'number'
+            ? ` ${fillWords(
+                new Intl.PluralRules(this.numbers).select(left) === 'one'
+                  ? this.word('triesOne')
+                  : this.word('triesOther'),
+                { count: new Intl.NumberFormat(this.numbers).format(left) },
+              )}`
+            : '';
+        this.showError(`${this.word('wrong')}${tries}`);
+        // Ready for the next try: the wrong digits go, the focus stays in the box
+        this.input.value = '';
+        this.input.focus();
+        return;
+      }
+      case 'shop_code_too_many':
+        this.end(this.word('tooMany'));
+        return;
+      case 'shop_code_no_order':
+        this.end(this.word('noOrder'));
+        return;
+      // Step 27a: no try was spent. The digits go, and "Resend code" below is the way on
+      case 'shop_code_expired':
+        this.showError(this.word('expired'));
+        this.input.value = '';
+        this.input.focus();
+        return;
+      // The route's own check (400) says the same as the page's check above
+      case 'invalid_input':
+        this.showError(this.word('format'));
+        this.input.focus();
+        return;
+      default:
+        this.showError(this.word('failed'));
+    }
+  }
+
+  private async resend(): Promise<void> {
+    if (this.done || this.waiting()) return;
+    this.say('');
+    let response: Response;
+    try {
+      response = await post('/api/orders/resend');
+    } catch (error) {
+      console.error(error);
+      this.showError(this.word('failed'));
+      return;
+    }
+    const body = await bodyOf(response);
+    const seconds = resendSeconds(body);
+
+    if (response.ok && seconds !== null) {
+      this.showError(null);
+      this.say(this.word('resent'));
+      this.startWait(seconds);
+      return;
+    }
+    const problem = problemParts(body);
+    if (problem?.code === 'shop_code_no_order') {
+      this.end(this.word('noOrder'));
+    } else if (problem?.code === 'shop_code_sends_used') {
+      this.sendsUsed();
+    } else if (problem?.code === 'shop_code_resend_wait' && seconds !== null) {
+      // Another tab asked a moment ago: the server's wait is the one that counts
+      this.say(this.word('wait'));
+      this.startWait(seconds);
+    } else {
+      this.showError(this.word('failed'));
+    }
+  }
+
+  // Step 27a: the order has had its three codes. Not end(): the last code may still be on its way
+  // or still work for a few minutes, so the box and Confirm Order stay. "Resend code" goes, and
+  // the way back to the checkout shows under them, for a shopper whose phone never gets the SMS
+  private sendsUsed(): void {
+    window.clearInterval(this.timer);
+    part(this, '[data-resend-row]', HTMLElement).hidden = true;
+    this.say('');
+    this.showError(this.word('sendsUsed'));
+    part(this, '[data-start-again]', HTMLElement).hidden = false;
+  }
+
+  private waiting(): boolean {
+    return Date.now() < this.resendAt;
+  }
+
+  // "Resend code in 0:45", counted down from the server's number of seconds. The clock is the
+  // browser's; the server checks its own clock again when the button is pressed
+  private startWait(seconds: number): void {
+    window.clearInterval(this.timer);
+    this.resendAt = Date.now() + seconds * 1000;
+    this.tick();
+    if (seconds > 0) {
+      this.timer = window.setInterval(() => {
+        this.tick();
+      }, 1000);
+    }
+  }
+
+  private tick(): void {
+    const left = (this.resendAt - Date.now()) / 1000;
+    const button = part(this, '[data-resend]', HTMLButtonElement);
+    const label = part(this, '[data-resend-wait]', HTMLElement);
+    if (left <= 0) {
+      window.clearInterval(this.timer);
+      button.removeAttribute('aria-disabled');
+      label.hidden = true;
+      return;
+    }
+    button.setAttribute('aria-disabled', 'true');
+    label.hidden = false;
+    label.textContent = fillWords(this.word('resendIn'), {
+      time: waitText(left, this.numbers),
+    });
+  }
+}
+
+customElements.define('verify-code', VerifyCode);
+```
+
+The phone code's element, moved from the `<script>` of `src/pages/checkout/verify.astro`. What changed in the move:
+
+- **The imports are `./cart`, `./order-events` and `./verify`,** because the file now sits next to them.
+- **`VerifyWordKey` is exported.** The page builds the element's words, and `satisfies Record<VerifyWordKey, string>`
+  in the page fails the type check when a key is missing, before a shopper could see "undefined".
+- **`part()` takes the element's type and checks it** (`instanceof`). In an `.astro` script the lint allowed
+  `part<HTMLButtonElement>(…)`, a type the code only claimed. A `.ts` file is linted with
+  `no-unnecessary-type-parameters`, and a checked type is better anyway: a wrong hook fails at once with its selector.
+
+Why a custom element still suits the router: a swap removes the old page's element (`disconnectedCallback` clears the
+"Resend code" timer) and the new page's element starts in `connectedCallback`. The module itself runs once per visit.
+
+`apps/shop/src/lib/payment-wait-element.ts` (new):
+
+```ts
+// Step 29c.7: /checkout/paid's <payment-wait> element, moved here unchanged from the <script> of
+// src/pages/checkout/paid.astro (step 27d), so Classic's and Bento's bodies share it. Its presses end
+// in full loads on purpose (window.location): "Try again" leaves for the gateway's site, and the
+// others draw the page again from the server's state (docs/step-29c-bento-pages.en.md § 1.4).
+
+import { removeFromCart } from './cart';
+import { announceOrderConfirmed } from './order-events';
+import { isCodeWait, paymentUrlOf } from './payment';
+
+const WORD_KEYS = ['tryAgain', 'opening', 'payOnDelivery', 'sendingCode', 'failed'] as const;
+// Step 29c.7: exported, so the page's `words` are checked against what this element reads
+export type PaymentWaitWordKey = (typeof WORD_KEYS)[number];
+
+// How long "checking" waits before it asks again. Long enough not to ask the gateway in a loop,
+// short enough that a shopper who just paid is not left looking at it
+const CHECK_AGAIN_MS = 4000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+async function bodyOf(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+class PaymentWait extends HTMLElement {
+  private words: Record<string, unknown> = {};
+  private busy = false;
+  private timer: number | undefined;
+
+  connectedCallback(): void {
+    const words: unknown = JSON.parse(this.dataset.words ?? '{}');
+    this.words = isRecord(words) ? words : {};
+    // Every word is read once now, so a missing one fails when the page opens
+    for (const key of WORD_KEYS) this.word(key);
+
+    const state = this.dataset.state;
+    if (state === 'paid') this.paid();
+    if (state === 'checking') {
+      // replace(), not reload(): the address stays /checkout/paid, and the Back button does not
+      // walk through every look
+      this.timer = window.setTimeout(() => {
+        window.location.replace('/checkout/paid');
+      }, CHECK_AGAIN_MS);
+    }
+    this.querySelector('[data-retry]')?.addEventListener('click', () => {
+      void this.retry();
+    });
+    this.querySelector('[data-cod]')?.addEventListener('click', () => {
+      void this.payOnDelivery();
+    });
+  }
+
+  disconnectedCallback(): void {
+    window.clearTimeout(this.timer);
+  }
+
+  private word(key: PaymentWaitWordKey): string {
+    const word = this.words[key];
+    if (typeof word !== 'string') throw new Error(`payment wait: word ${key} is missing`);
+    return word;
+  }
+
+  // The order is real now: its lines leave this browser's cart (as after a right phone code),
+  // and the dialog opens over the page
+  private paid(): void {
+    const ids: unknown = JSON.parse(this.dataset.listingIds ?? '[]');
+    removeFromCart(
+      new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []),
+    );
+    const { orderNo, phone } = this.dataset;
+    if (orderNo !== undefined && phone !== undefined) announceOrderConfirmed({ orderNo, phone });
+  }
+
+  private buttons(): HTMLButtonElement[] {
+    return [...this.querySelectorAll<HTMLButtonElement>('[data-retry], [data-cod]')];
+  }
+
+  // One press at a time: both buttons wait, and the one pressed says what it does
+  private setBusy(pressed: HTMLButtonElement | null, text: string | null): void {
+    this.busy = pressed !== null;
+    for (const button of this.buttons()) {
+      button.setAttribute('aria-disabled', String(this.busy));
+    }
+    if (pressed !== null && text !== null) pressed.textContent = text;
+  }
+
+  private showError(): void {
+    const line = this.querySelector<HTMLElement>('[data-error]');
+    const text = this.querySelector('[data-error-text]');
+    if (line === null || text === null) return;
+    text.textContent = this.word('failed');
+    line.hidden = false;
+  }
+
+  // The press reached the server and was refused, or answered something unexpected: the page is
+  // drawn again from the server's own state (paid meanwhile, Cash on Delivery in another tab, no
+  // tries left), which says more than any message here could
+  private redraw(): void {
+    window.location.replace('/checkout/paid');
+  }
+
+  private async post(url: string): Promise<{ response: Response; body: unknown } | null> {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      });
+      return { response, body: await bodyOf(response) };
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
+
+  private async retry(): Promise<void> {
+    const button = this.querySelector<HTMLButtonElement>('[data-retry]');
+    if (this.busy || button === null) return;
+    this.setBusy(button, this.word('opening'));
+    const answer = await this.post('/api/payments/retry');
+    if (answer === null) {
+      // No answer: the press may not have reached the shop. The buttons work again
+      this.setBusy(null, null);
+      button.textContent = this.word('tryAgain');
+      this.showError();
+      return;
+    }
+    const url = answer.response.ok ? paymentUrlOf(answer.body) : undefined;
+    // The gateway's page. The button keeps "Opening the payment page…" until it opens
+    if (typeof url === 'string') window.location.assign(url);
+    // null: no page opened (the try counts); anything else: see redraw()
+    else this.redraw();
+  }
+
+  private async payOnDelivery(): Promise<void> {
+    const button = this.querySelector<HTMLButtonElement>('[data-cod]');
+    if (this.busy || button === null) return;
+    this.setBusy(button, this.word('sendingCode'));
+    const answer = await this.post('/api/payments/cod');
+    if (answer === null) {
+      this.setBusy(null, null);
+      button.textContent = this.word('payOnDelivery');
+      this.showError();
+      return;
+    }
+    // The order waits for its code now, with the same cookie
+    if (answer.response.ok && isCodeWait(answer.body)) window.location.assign('/checkout/verify');
+    else this.redraw();
+  }
+}
+
+customElements.define('payment-wait', PaymentWait);
+```
+
+Moved the same way from `src/pages/checkout/paid.astro`. Its presses end in full loads on purpose: "Try again" goes
+to the gateway, another site the router cannot follow, and a refused press draws the page again from the server.
+
+`apps/shop/src/lib/order-confirmed-element.ts` (new):
+
+```ts
+import type { ShopOrderConfirmed } from '@omnivo/contracts';
+
+import { ORDER_CONFIRMED_EVENT, type OrderConfirmedEvent } from './order-events';
+import { spacedPhone } from './phone';
+
+// Step 29c.7: the "Order confirmed" dialog's element, moved out of components/OrderConfirmedDialog.astro
+// (step 26c) so Classic's dialog and Bento's (designs/bento/OrderConfirmedDialog.astro) share it.
+// Each design draws its own markup with the same data-* hooks (a <dialog>, [data-close], [data-text],
+// [data-details], [data-continue]) and defines its own tag with this function. Only one thing
+// differs: how the dialog leaves for the home page. Classic loads it (no router on its pages); Bento
+// swaps it in with the router's navigate(). Passed in, so Classic's pages never carry the router's
+// code for a call they would not use.
+
+// The markup is in the same file as the tag's definition: a missing part is a bug to see at once
+// Step 29c.7: the element's type is passed and checked, so a part is never assumed to be what it is
+// not (a .ts file is linted more strictly than an .astro <script>, which allowed a bare <T>)
+function part<T extends Element>(
+  root: ParentNode,
+  selector: string,
+  type: abstract new () => T,
+): T {
+  const element = root.querySelector(selector);
+  if (!(element instanceof type)) throw new Error(`order confirmed dialog: ${selector} is missing`);
+  return element;
+}
+
+export function defineOrderConfirmed(tag: string, goHome: (href: string) => void): void {
+  class OrderConfirmed extends HTMLElement {
+    // Set when one of the two links is pressed: the link leaves the page itself, so the dialog's
+    // close (which a router swap may or may not cause) must not start a second navigation, or send
+    // a shopper who asked for the order's details home instead
+    private leaving = false;
+
+    private readonly onConfirmed = (event: OrderConfirmedEvent): void => {
+      this.open(event.detail);
+    };
+
+    connectedCallback(): void {
+      document.addEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
+      const dialog = part(this, 'dialog', HTMLDialogElement);
+
+      part(this, '[data-close]', HTMLElement).addEventListener('click', () => {
+        dialog.close();
+      });
+      // A click on the dim backdrop lands on the <dialog> itself (see the cart drawer)
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      for (const link of [
+        part(this, '[data-details]', HTMLElement),
+        part(this, '[data-continue]', HTMLElement),
+      ]) {
+        link.addEventListener('click', () => {
+          this.leaving = true;
+        });
+      }
+      // CLAUDE.md: closing it any way is "Continue shopping". The cart is already empty and the
+      // page behind is an order that is done, so there is nothing to go back to. "Continue
+      // shopping" is a link to "/" as well, for a page whose script did not run
+      dialog.addEventListener('close', () => {
+        if (!this.leaving) goHome('/');
+      });
+    }
+
+    // The document listener goes with the element: after a router swap the old page's dialog must
+    // not open over the new page
+    disconnectedCallback(): void {
+      document.removeEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
+    }
+
+    private open(order: ShopOrderConfirmed): void {
+      const dialog = part(this, 'dialog', HTMLDialogElement);
+      if (dialog.open) return;
+      const text = part(this, '[data-text]', HTMLElement);
+      const phone = document.createElement('span');
+      // Each design says how the number looks (Classic: 500 in `body`; Bento: bold in `ink`).
+      // nowrap is in both: "01786 120356" stays on one line
+      phone.className = text.dataset.phoneClass ?? '';
+      phone.textContent = spacedPhone(order.phone);
+      // Text nodes, never innerHTML: the words and the phone are text, whatever they hold
+      text.replaceChildren(text.dataset.before ?? '', phone, text.dataset.after ?? '');
+      // encodeURIComponent: the number comes from the server, but a link is built from it
+      part(this, '[data-details]', HTMLAnchorElement).href =
+        `/order/${encodeURIComponent(order.orderNo)}`;
+      dialog.showModal();
+      // CLAUDE.md: "Continue shopping" has the focus. showModal() would give it to the first
+      // button (the close X), so it is moved here
+      part(this, '[data-continue]', HTMLAnchorElement).focus();
+    }
+  }
+
+  customElements.define(tag, OrderConfirmed);
+}
+```
+
+- **`defineOrderConfirmed(tag, goHome)`.** Each design defines its own tag with the same code. `goHome` is the one
+  thing that differs. It is passed in so Classic's pages never load the router's code for a call they do not use.
+- **`leaving`.** "Continue shopping" and "View order details" are links. Under the router a click swaps the page;
+  without the flag, a `close` event during that swap would start a second navigation, or send a shopper who asked for
+  the order's details home.
+- **The listener on `document` is removed in `disconnectedCallback`,** so the old page's dialog never opens over the
+  next page after a swap.
+- **`data-phone-class`** lets each design say how the number looks (Classic: 500 in `body`; Bento: bold `ink`), while
+  the script still writes the sentence with text nodes, never `innerHTML`.
+
+`apps/shop/src/components/OrderConfirmedDialog.astro`:
+
+```diff
+@@ -50,12 +50,14 @@ const button =
+     </h2>
+     {/* Two words around the phone, so Bangla can put it in the middle of its sentence. The
+         script writes the sentence when it knows the phone: written here, the line breaks of the
+-        markup would put a space before the full stop */}
++        markup would put a space before the full stop. CLAUDE.md: the number at 500 in `body`
++        (data-phone-class, step 29c.7: the script is shared with Bento's dialog) */}
+     <p
+       id="order-confirmed-text"
+       data-text
+       data-before={t('shop.confirmed.textBefore')}
+       data-after={t('shop.confirmed.textAfter')}
++      data-phone-class="font-medium whitespace-nowrap text-body tabular-nums"
+       class="trim-text mx-auto mt-6 max-w-[307px] leading-6 text-muted"
+     ></p>
+ 
+@@ -72,65 +74,11 @@ const button =
+ </order-confirmed>
+ 
+ <script>
+-  import type { ShopOrderConfirmed } from '@omnivo/contracts';
++  import { defineOrderConfirmed } from '../lib/order-confirmed-element';
+ 
+-  import { ORDER_CONFIRMED_EVENT, type OrderConfirmedEvent } from '../lib/order-events';
+-  import { spacedPhone } from '../lib/phone';
+-
+-  function part<T extends Element>(root: ParentNode, selector: string): T {
+-    const element = root.querySelector<T>(selector);
+-    // The markup is in the same file: a missing part is a bug to see at once
+-    if (!element) throw new Error(`order confirmed dialog: ${selector} is missing`);
+-    return element;
+-  }
+-
+-  class OrderConfirmed extends HTMLElement {
+-    private readonly onConfirmed = (event: OrderConfirmedEvent): void => {
+-      this.open(event.detail);
+-    };
+-
+-    connectedCallback(): void {
+-      document.addEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
+-      const dialog = part<HTMLDialogElement>(this, 'dialog');
+-
+-      part(this, '[data-close]').addEventListener('click', () => {
+-        dialog.close();
+-      });
+-      // A click on the dim backdrop lands on the <dialog> itself (see the cart drawer)
+-      dialog.addEventListener('click', (event) => {
+-        if (event.target === dialog) dialog.close();
+-      });
+-      // CLAUDE.md: closing it any way is "Continue shopping". The cart is already empty and the
+-      // page behind is an order that is done, so there is nothing to go back to. "View Order
+-      // Details" is a link: it leaves the page without closing the dialog, so it never gets here
+-      dialog.addEventListener('close', () => {
+-        window.location.assign('/');
+-      });
+-    }
+-
+-    disconnectedCallback(): void {
+-      document.removeEventListener(ORDER_CONFIRMED_EVENT, this.onConfirmed);
+-    }
+-
+-    private open(order: ShopOrderConfirmed): void {
+-      const dialog = part<HTMLDialogElement>(this, 'dialog');
+-      if (dialog.open) return;
+-      const text = part<HTMLElement>(this, '[data-text]');
+-      const phone = document.createElement('span');
+-      // CLAUDE.md: the number at 500 in `body`. nowrap: "01786 120356" stays on one line
+-      phone.className = 'font-medium whitespace-nowrap text-body tabular-nums';
+-      phone.textContent = spacedPhone(order.phone);
+-      // Text nodes, never innerHTML: the words and the phone are text, whatever they hold
+-      text.replaceChildren(text.dataset.before ?? '', phone, text.dataset.after ?? '');
+-      // encodeURIComponent: the number comes from the server, but a link is built from it
+-      part<HTMLAnchorElement>(this, '[data-details]').href =
+-        `/order/${encodeURIComponent(order.orderNo)}`;
+-      dialog.showModal();
+-      // CLAUDE.md: "Continue shopping" has the focus. showModal() would give it to the first
+-      // button (the close X), so it is moved here
+-      part<HTMLAnchorElement>(this, '[data-continue]').focus();
+-    }
+-  }
+-
+-  customElements.define('order-confirmed', OrderConfirmed);
++  // Step 29c.7: the element's code is shared with Bento's dialog (lib/order-confirmed-element.ts).
++  // Classic's pages have no router, so leaving for the home page is a page load, as before
++  defineOrderConfirmed('order-confirmed', (href) => {
++    window.location.assign(href);
++  });
+ </script>
+```
+
+Classic's dialog keeps its markup and calls the shared code with a page load home, as before.
+
+##### The pages and their dispatchers
+
+`apps/shop/src/designs/types.ts`:
+
+```diff
+@@ -2,14 +2,22 @@ import type {
+   PublicShop,
+   ShopCategory,
+   ShopCheckoutSettings,
++  ShopCodeWait,
+   ShopHome,
+   ShopListingPage,
+   ShopListingQuery,
++  ShopOrder,
++  ShopPaymentWait,
+   ShopProduct,
+   ShopListing,
++  ShopTextPage,
++  ShopTracking,
+ } from '@omnivo/contracts';
+ 
++import type { ShopTestTracking } from '../data/types';
+ import type { ShopLocale } from '../lib/locale';
++import type { PaymentWaitWordKey } from '../lib/payment-wait-element';
++import type { VerifyWordKey } from '../lib/verify-code-element';
+ 
+ // Step 29a: what each part of a page receives, whatever the shop's design
+ // (docs/step-29-storefront-designs.en.md). The page files in src/pages load the data once and pass
+@@ -104,3 +112,87 @@ export interface CheckoutBodyProps {
+   locale: ShopLocale;
+   settings: ShopCheckoutSettings;
+ }
++
++// Step 29c.7: the flow pages (docs/step-29c-bento-pages.en.md § 4). Each page still finds its order
++// by its cookie, its token or its form, exactly as before; it passes what it found to a dispatcher
++// in this folder, and the shop's design draws it. The words the pages' elements read
++// (lib/verify-code-element.ts, lib/payment-wait-element.ts) are built once in the page, so both
++// designs say the same things; a design may only restyle one (Bento's "Confirm order")
++
++// /checkout/verify: the order that waits for its phone code
++export interface VerifyBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  wait: ShopCodeWait;
++  // The mock's code, shown on the page because it sends no SMS (ShopSource.testCode)
++  testCode: string | null;
++  words: Record<VerifyWordKey, string>;
++}
++
++// /checkout/paid: where an online order's payment is
++export interface PaidBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  wait: ShopPaymentWait;
++  words: Record<PaymentWaitWordKey, string>;
++}
++
++// /order/<no>: one order of this browser's
++export interface OrderBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  order: ShopOrder;
++}
++
++// /t/<token>: a tracking link, or null for one that does not work (the page answers 404 then)
++export interface TrackingLinkBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  tracking: ShopTracking | null;
++}
++
++// One box of the /track form, worked out by the page from its answer (src/server/track.ts, which
++// only the page may import): what the shopper typed, and the first thing to fix in it
++export interface TrackField {
++  name: 'phone' | 'orderNo';
++  label: string;
++  placeholder: string;
++  value: string;
++  // The words of the first error code of the box, or null
++  error: string | null;
++  // The first box with an error takes the focus when the page opens
++  autofocus: boolean;
++  // The keyboard and autofill attributes of the box (type, inputmode, autocomplete…)
++  attributes: Readonly<Record<string, string>>;
++}
++
++// /track: the form, or the order it found
++export interface TrackBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  // The order the form found, else null (the form is drawn, with `fields` and `refusal`)
++  found: ShopTracking | null;
++  fields: readonly TrackField[];
++  // "No order has this number and mobile number", "Too many tries…": about both boxes
++  refusal: string | null;
++  // The mock's demo orders, shown because it sends no SMS (ShopSource.testTracking)
++  testTracking: readonly ShopTestTracking[] | null;
++}
++
++// /pages/<slug>: one of the four text pages
++export interface TextPageBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  page: ShopTextPage;
++  // The footer's word for the page, which is its title
++  title: string;
++  // "Last updated 1 Nov 2026", or null for a page with no date
++  updated: string | null;
++}
++
++// Page not found. The categories give Bento's rail, so a shopper can go on at once
++export interface NotFoundBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  categories: ShopCategory[];
++}
+```
+
+- **The words are typed by the elements' keys,** so both designs get the same complete set from the page. A design
+  may restyle one: Bento's phone code passes its own `confirm`.
+- **`TrackField` is worked out by the page.** `server/track.ts` may be imported by `pages/track.astro` only
+  (`boundaries.spec.ts`), so the bodies get plain values: what was typed, the first error's words and which box takes
+  the focus.
+
+The seven dispatchers are the same short file; one of them:
+
+`apps/shop/src/designs/VerifyBody.astro` (new):
+
+```
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicVerifyBody from '../components/pages/ClassicVerifyBody.astro';
+import BentoVerifyBody from './bento/VerifyBody.astro';
+import type { VerifyBodyProps } from './types';
+
+// Step 29c.7: /checkout/verify, the phone code, in the shop's design. The page (src/pages/checkout/verify.astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = VerifyBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicVerifyBody;
+    case 'bento':
+      return BentoVerifyBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />
+```
+
+The others: `PaidBody.astro`, `OrderBody.astro`, `TrackingLinkBody.astro`, `TrackBody.astro`, `TextPageBody.astro`
+and `NotFoundBody.astro`, each with its own props type. The `never` line fails the type check when a design is added
+and a switch is not told.
+
+The pages:
+
+```diff
+@@ -1,13 +1,8 @@
+ ---
+-import { Alert02Icon } from '@hugeicons/core-free-icons';
+-import { HugeiconsIcon } from '@hugeicons/react';
+-import { numberLocale } from '@omnivo/i18n';
+-import { SHOP_CODE_LENGTH } from '@omnivo/contracts';
+-
+-import OrderConfirmedDialog from '../../components/OrderConfirmedDialog.astro';
++import VerifyBody from '../../designs/VerifyBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
+-import { waitText } from '../../lib/verify';
++import type { VerifyWordKey } from '../../lib/verify-code-element';
+ import { checkoutToken } from '../../server/cookies';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+@@ -27,7 +22,6 @@ if (wait === null) return Astro.redirect('/checkout');
+ const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+ const locale = await shopLocale(shop.language);
+ const { t } = locale;
+-const numbers = numberLocale(locale.language);
+ 
+ // Words with a value in them go to the script as templates with their {{placeholders}} kept. Literal
+ // objects, not a helper: t() checks each key's values against its words, and a computed key
+@@ -49,13 +43,11 @@ const words = {
+   resent: t('shop.verify.resent'),
+   checking: t('shop.verify.checking'),
+   confirm: t('shop.checkout.confirm'),
+-};
++  // Step 29c.7: every key the element reads (lib/verify-code-element.ts), checked by the type
++} satisfies Record<VerifyWordKey, string>;
+ 
+ // The page is this shopper's own (their cookie), so no cache may keep it
+ Astro.response.headers.set('Cache-Control', 'no-store');
+-
+-const textLink =
+-  'font-semibold text-brand underline-offset-3 transition-colors duration-150 not-aria-disabled:hover:underline aria-disabled:cursor-not-allowed aria-disabled:text-muted';
+ ---
+ 
+ <ShopLayout
+@@ -64,432 +56,6 @@ const textLink =
+   title={t('shop.verify.pageTitle', { shop: shop.name })}
+   categories={categories}
+ >
+-  <verify-code
+-    data-length={SHOP_CODE_LENGTH}
+-    data-number-locale={numbers}
+-    data-listing-ids={JSON.stringify(wait.listingIds)}
+-    data-resend-in={wait.resendInSeconds}
+-    data-words={JSON.stringify(words)}
+-  >
+-    {/* The checkout card at 560px (CLAUDE.md), with the checkout's 4px glass frame, and the
+-        checkout's 160px to the footer */}
+-    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+-      <div class="rounded-t-xl bg-cream p-6 text-center">
+-        <h1 class="trim-text text-sf-title font-semibold">{t('shop.verify.title')}</h1>
+-      </div>
+-      {/* noValidate: the browser's own bubbles would be in the browser's language */}
+-      <form novalidate class="flex flex-col gap-8 p-5 md:p-9">
+-        <div class="flex flex-col gap-3">
+-          <p class="text-body">{t('shop.verify.sent', { phone: wait.maskedPhone })}</p>
+-          {/* Only a test shop has a code to show (ShopSource.testCode): the mock sends no SMS */}
+-          {source.testCode !== null && (
+-            <p class="rounded-lg bg-canvas px-4 py-3 text-sf-small font-medium text-body">
+-              {t('shop.verify.mockCode', { code: source.testCode })}
+-            </p>
+-          )}
+-        </div>
+-
+-        {/* The box and its error line share one block: as two children of the form, the empty
+-            error line would still take the form's 32px gap */}
+-        <div class="flex flex-col">
+-          <div data-code-field class="flex flex-col gap-3">
+-            <label for="verify-code" class="trim-text font-semibold">
+-              {t('shop.verify.code')}
+-            </label>
+-            {/* one-time-code: a phone offers the code from the SMS above the keyboard.
+-              inputmode numeric: the digit keyboard; type stays text, because a number box drops
+-              a leading 0 and shows a spinner */}
+-            <input
+-              id="verify-code"
+-              name="code"
+-              type="text"
+-              inputmode="numeric"
+-              autocomplete="one-time-code"
+-              aria-describedby="verify-error"
+-              class="h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 text-center text-sf-title tracking-[0.3em] tabular-nums transition-colors duration-150 hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand aria-invalid:border-promo"
+-            />
+-          </div>
+-          {/* role="alert": the shopper pressed the button and waits for this answer. Empty until
+-            there is something to say; the script fills the text and shows the line, and only
+-            then is it 12px under the box. It stays when the box goes (five wrong codes) */}
+-          <div id="verify-error" role="alert" class="has-[>p:not([hidden])]:pt-3">
+-            <p
+-              data-error
+-              hidden
+-              class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+-            >
+-              <HugeiconsIcon
+-                icon={Alert02Icon}
+-                size={16}
+-                strokeWidth={1.5}
+-                className="mt-1 shrink-0"
+-                aria-hidden="true"
+-              />
+-              <span data-error-text></span>
+-            </p>
+-          </div>
+-        </div>
+-
+-        <div class="flex flex-col gap-6">
+-          {/* aria-disabled, not disabled, while it waits: a disabled button loses the focus */}
+-          <button
+-            type="submit"
+-            data-submit
+-            class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
+-          >
+-            {words.confirm}
+-          </button>
+-          <p data-resend-row class="text-center">
+-            <button
+-              type="button"
+-              data-resend
+-              aria-disabled={wait.resendInSeconds > 0 ? 'true' : undefined}
+-              class={textLink}
+-            >
+-              {/* The space is part of the text, so the button's name reads "Resend code in 0:45".
+-                  Astro drops the line break before the <span>, so a typed space would be lost */}
+-              {`${t('shop.verify.resend')} `}
+-              {/* The server's wait, drawn here first so the page does not jump when the script
+-                  starts; the script counts it down */}
+-              <span data-resend-wait class="tabular-nums" hidden={wait.resendInSeconds === 0}>
+-                {t('shop.verify.resendIn', { time: waitText(wait.resendInSeconds, numbers) })}
+-              </span>
+-            </button>
+-          </p>
+-          {/* "A new code is on its way." Polite: it is news, not an error */}
+-          <p
+-            data-status
+-            role="status"
+-            class="text-center text-sf-small text-muted empty:hidden"
+-          ></p>
+-          {/* After five wrong codes or a dropped order: the only way on is a new order. Step 27a:
+-              also after the third code, next to the box (the last code may still work) */}
+-          <a
+-            data-start-again
+-            href="/checkout"
+-            hidden
+-            class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
+-          >
+-            {t('shop.verify.startAgain')}
+-          </a>
+-        </div>
+-      </form>
+-    </div>
+-  </verify-code>
+-
+-  <OrderConfirmedDialog locale={locale} />
++  {/* Step 29c.7: the page in the shop's design (Classic's card, or Bento's sheet) */}
++  <VerifyBody shop={shop} locale={locale} wait={wait} testCode={source.testCode} words={words} />
+ </ShopLayout>
+-
+-<script>
+-  import { removeFromCart } from '../../lib/cart';
+-  import { announceOrderConfirmed } from '../../lib/order-events';
+-  import {
+-    codeDigits,
+-    fillWords,
+-    isOrderConfirmed,
+-    problemParts,
+-    resendSeconds,
+-    waitText,
+-    type ProblemParts,
+-  } from '../../lib/verify';
+-
+-  // The page's words, as the server wrote them (see `words` above)
+-  const WORD_KEYS = [
+-    'wrong',
+-    'triesOne',
+-    'triesOther',
+-    'tooMany',
+-    'noOrder',
+-    'expired',
+-    'sendsUsed',
+-    'format',
+-    'wait',
+-    'failed',
+-    'resendIn',
+-    'resent',
+-    'checking',
+-    'confirm',
+-  ] as const;
+-  type WordKey = (typeof WORD_KEYS)[number];
+-
+-  function isRecord(value: unknown): value is Record<string, unknown> {
+-    return typeof value === 'object' && value !== null;
+-  }
+-
+-  function readIds(json: string | undefined): Set<string> {
+-    const value: unknown = JSON.parse(json ?? '[]');
+-    return new Set(
+-      Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [],
+-    );
+-  }
+-
+-  function part<T extends Element>(root: ParentNode, selector: string): T {
+-    const element = root.querySelector<T>(selector);
+-    if (!element) throw new Error(`verify: ${selector} is missing`);
+-    return element;
+-  }
+-
+-  async function post(url: string, body?: unknown): Promise<Response> {
+-    return fetch(url, {
+-      method: 'POST',
+-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+-    });
+-  }
+-
+-  // A body that is not JSON (a proxy's error page) is "no body", not a crash
+-  async function bodyOf(response: Response): Promise<unknown> {
+-    try {
+-      return await response.json();
+-    } catch {
+-      return null;
+-    }
+-  }
+-
+-  class VerifyCode extends HTMLElement {
+-    private words: Record<string, unknown> = {};
+-    private length = 6;
+-    private numbers = 'en-IN';
+-    private listingIds = new Set<string>();
+-    private resendAt = 0;
+-    private timer: number | undefined;
+-    private busy = false;
+-    private done = false;
+-
+-    connectedCallback(): void {
+-      const words: unknown = JSON.parse(this.dataset.words ?? '{}');
+-      this.words = isRecord(words) ? words : {};
+-      // Every word is read once now, so a missing one fails when the page opens, not when a
+-      // shopper first types a wrong code
+-      for (const key of WORD_KEYS) this.word(key);
+-      this.length = Number(this.dataset.length ?? '6');
+-      this.numbers = this.dataset.numberLocale ?? 'en-IN';
+-      this.listingIds = readIds(this.dataset.listingIds);
+-      this.startWait(Number(this.dataset.resendIn ?? '0'));
+-
+-      const input = this.input;
+-      // Bangla digits become ASCII as they are typed, and anything else is dropped (CLAUDE.md)
+-      input.addEventListener('input', () => {
+-        const digits = codeDigits(input.value, this.length);
+-        if (digits !== input.value) input.value = digits;
+-      });
+-      part(this, 'form').addEventListener('submit', (event) => {
+-        event.preventDefault();
+-        void this.verify();
+-      });
+-      part(this, '[data-resend]').addEventListener('click', () => {
+-        void this.resend();
+-      });
+-    }
+-
+-    disconnectedCallback(): void {
+-      window.clearInterval(this.timer);
+-    }
+-
+-    // JSON from our own page, checked anyway: a missing word would show "undefined" to a shopper
+-    private word(key: WordKey): string {
+-      const word = this.words[key];
+-      if (typeof word !== 'string') throw new Error(`verify: word ${key} is missing`);
+-      return word;
+-    }
+-
+-    private get input(): HTMLInputElement {
+-      return part(this, '#verify-code');
+-    }
+-
+-    private showError(text: string | null): void {
+-      const line = part<HTMLElement>(this, '[data-error]');
+-      part(this, '[data-error-text]').textContent = text ?? '';
+-      line.hidden = text === null;
+-      // The box is outlined in promo while its code is the problem
+-      if (text === null) this.input.removeAttribute('aria-invalid');
+-      else this.input.setAttribute('aria-invalid', 'true');
+-    }
+-
+-    private say(text: string): void {
+-      part(this, '[data-status]').textContent = text;
+-    }
+-
+-    private setBusy(busy: boolean): void {
+-      this.busy = busy;
+-      const submit = part<HTMLButtonElement>(this, '[data-submit]');
+-      submit.textContent = busy ? this.word('checking') : this.word('confirm');
+-      submit.setAttribute('aria-disabled', String(busy || this.done));
+-    }
+-
+-    // The order can no longer get a code: too many wrong ones, or it is gone. The form goes; the
+-    // way back to the checkout takes its place and the focus
+-    private end(text: string): void {
+-      this.done = true;
+-      window.clearInterval(this.timer);
+-      for (const selector of ['[data-code-field]', '[data-submit]', '[data-resend-row]']) {
+-        part<HTMLElement>(this, selector).hidden = true;
+-      }
+-      this.say('');
+-      part<HTMLElement>(this, '[data-error]').hidden = false;
+-      part(this, '[data-error-text]').textContent = text;
+-      const back = part<HTMLAnchorElement>(this, '[data-start-again]');
+-      back.hidden = false;
+-      back.focus();
+-    }
+-
+-    private async verify(): Promise<void> {
+-      if (this.busy || this.done) return;
+-      const code = codeDigits(this.input.value, this.length);
+-      if (code.length !== this.length) {
+-        this.showError(this.word('format'));
+-        this.input.focus();
+-        return;
+-      }
+-      this.showError(null);
+-      this.say('');
+-      this.setBusy(true);
+-
+-      let response: Response;
+-      try {
+-        response = await post('/api/orders/verify', { code });
+-      } catch (error) {
+-        console.error(error);
+-        this.setBusy(false);
+-        this.showError(this.word('failed'));
+-        return;
+-      }
+-      const body = await bodyOf(response);
+-
+-      if (response.ok && isOrderConfirmed(body)) {
+-        // The order is real now: its lines leave this browser's cart (decision 23), and the
+-        // dialog opens over this page. The form stays, unusable, behind it
+-        this.done = true;
+-        this.setBusy(false);
+-        window.clearInterval(this.timer);
+-        removeFromCart(this.listingIds);
+-        announceOrderConfirmed(body);
+-        return;
+-      }
+-      this.setBusy(false);
+-      this.refused(response.ok ? null : problemParts(body));
+-    }
+-
+-    private refused(problem: ProblemParts | null): void {
+-      switch (problem?.code) {
+-        case 'shop_code_wrong': {
+-          const left = problem.params.triesLeft;
+-          const tries =
+-            typeof left === 'number'
+-              ? ` ${fillWords(
+-                  new Intl.PluralRules(this.numbers).select(left) === 'one'
+-                    ? this.word('triesOne')
+-                    : this.word('triesOther'),
+-                  { count: new Intl.NumberFormat(this.numbers).format(left) },
+-                )}`
+-              : '';
+-          this.showError(`${this.word('wrong')}${tries}`);
+-          // Ready for the next try: the wrong digits go, the focus stays in the box
+-          this.input.value = '';
+-          this.input.focus();
+-          return;
+-        }
+-        case 'shop_code_too_many':
+-          this.end(this.word('tooMany'));
+-          return;
+-        case 'shop_code_no_order':
+-          this.end(this.word('noOrder'));
+-          return;
+-        // Step 27a: no try was spent. The digits go, and "Resend code" below is the way on
+-        case 'shop_code_expired':
+-          this.showError(this.word('expired'));
+-          this.input.value = '';
+-          this.input.focus();
+-          return;
+-        // The route's own check (400) says the same as the page's check above
+-        case 'invalid_input':
+-          this.showError(this.word('format'));
+-          this.input.focus();
+-          return;
+-        default:
+-          this.showError(this.word('failed'));
+-      }
+-    }
+-
+-    private async resend(): Promise<void> {
+-      if (this.done || this.waiting()) return;
+-      this.say('');
+-      let response: Response;
+-      try {
+-        response = await post('/api/orders/resend');
+-      } catch (error) {
+-        console.error(error);
+-        this.showError(this.word('failed'));
+-        return;
+-      }
+-      const body = await bodyOf(response);
+-      const seconds = resendSeconds(body);
+-
+-      if (response.ok && seconds !== null) {
+-        this.showError(null);
+-        this.say(this.word('resent'));
+-        this.startWait(seconds);
+-        return;
+-      }
+-      const problem = problemParts(body);
+-      if (problem?.code === 'shop_code_no_order') {
+-        this.end(this.word('noOrder'));
+-      } else if (problem?.code === 'shop_code_sends_used') {
+-        this.sendsUsed();
+-      } else if (problem?.code === 'shop_code_resend_wait' && seconds !== null) {
+-        // Another tab asked a moment ago: the server's wait is the one that counts
+-        this.say(this.word('wait'));
+-        this.startWait(seconds);
+-      } else {
+-        this.showError(this.word('failed'));
+-      }
+-    }
+-
+-    // Step 27a: the order has had its three codes. Not end(): the last code may still be on its way
+-    // or still work for a few minutes, so the box and Confirm Order stay. "Resend code" goes, and
+-    // the way back to the checkout shows under them, for a shopper whose phone never gets the SMS
+-    private sendsUsed(): void {
+-      window.clearInterval(this.timer);
+-      part<HTMLElement>(this, '[data-resend-row]').hidden = true;
+-      this.say('');
+-      this.showError(this.word('sendsUsed'));
+-      part<HTMLElement>(this, '[data-start-again]').hidden = false;
+-    }
+-
+-    private waiting(): boolean {
+-      return Date.now() < this.resendAt;
+-    }
+-
+-    // "Resend code in 0:45", counted down from the server's number of seconds. The clock is the
+-    // browser's; the server checks its own clock again when the button is pressed
+-    private startWait(seconds: number): void {
+-      window.clearInterval(this.timer);
+-      this.resendAt = Date.now() + seconds * 1000;
+-      this.tick();
+-      if (seconds > 0) {
+-        this.timer = window.setInterval(() => {
+-          this.tick();
+-        }, 1000);
+-      }
+-    }
+-
+-    private tick(): void {
+-      const left = (this.resendAt - Date.now()) / 1000;
+-      const button = part<HTMLButtonElement>(this, '[data-resend]');
+-      const label = part<HTMLElement>(this, '[data-resend-wait]');
+-      if (left <= 0) {
+-        window.clearInterval(this.timer);
+-        button.removeAttribute('aria-disabled');
+-        label.hidden = true;
+-        return;
+-      }
+-      button.setAttribute('aria-disabled', 'true');
+-      label.hidden = false;
+-      label.textContent = fillWords(this.word('resendIn'), {
+-        time: waitText(left, this.numbers),
+-      });
+-    }
+-  }
+-
+-  customElements.define('verify-code', VerifyCode);
+-</script>
+```
+
+```diff
+@@ -1,12 +1,8 @@
+ ---
+-import { Alert02Icon } from '@hugeicons/core-free-icons';
+-import { HugeiconsIcon } from '@hugeicons/react';
+-import { numberLocale } from '@omnivo/i18n';
+-
+-import OrderConfirmedDialog from '../../components/OrderConfirmedDialog.astro';
++import PaidBody from '../../designs/PaidBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
+-import { spacedPhone } from '../../lib/phone';
++import type { PaymentWaitWordKey } from '../../lib/payment-wait-element';
+ import { checkoutToken, clearCheckoutCookie, ordersCookie } from '../../server/cookies';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+@@ -31,8 +27,7 @@ if (wait === null) return Astro.redirect('/checkout/verify');
+ // Step 26d.4: the categories for the header's drawer
+ const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+ const locale = await shopLocale(shop.language);
+-const { t, money } = locale;
+-const numbers = new Intl.NumberFormat(numberLocale(locale.language));
++const { t } = locale;
+ 
+ if (wait.state === 'paid') {
+   // The order is confirmed: it moves from "waiting" to this browser's orders, as a right phone
+@@ -48,27 +43,16 @@ if (wait.state === 'paid') {
+ // The page is this shopper's own (their cookie), so no cache may keep it
+ Astro.response.headers.set('Cache-Control', 'no-store');
+ 
+-const title =
+-  wait.state === 'paid'
+-    ? t('shop.confirmed.title')
+-    : wait.state === 'checking'
+-      ? t('shop.paid.checkingTitle')
+-      : t(`shop.paid.titles.${wait.problem}`);
+-
+ // The words of the two buttons while they wait, and the line for a press that failed. Only what
+-// the script writes; the rest is drawn here
++// the script writes; the rest is drawn by the shop's design (src/designs/PaidBody.astro)
+ const words = {
+   tryAgain: t('shop.paid.tryAgain'),
+   opening: t('shop.paid.opening'),
+   payOnDelivery: t('shop.paid.payOnDelivery'),
+   sendingCode: t('shop.paid.sendingCode'),
+   failed: t('shop.paid.failed'),
+-};
+-
+-const button =
+-  'flex items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+-const primary = `${button} h-16 w-full bg-accent text-[18px] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted`;
+-const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-accent aria-disabled:text-muted`;
++  // Step 29c.7: every key the element reads (lib/payment-wait-element.ts), checked by the type
++} satisfies Record<PaymentWaitWordKey, string>;
+ ---
+ 
+ <ShopLayout
+@@ -77,276 +61,6 @@ const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-acc
+   title={t('shop.paid.pageTitle', { shop: shop.name })}
+   categories={categories}
+ >
+-  <payment-wait
+-    data-state={wait.state}
+-    data-words={JSON.stringify(words)}
+-    data-listing-ids={wait.state === 'paid' ? JSON.stringify(wait.listingIds) : undefined}
+-    data-order-no={wait.state === 'paid' ? wait.orderNo : undefined}
+-    data-phone={wait.state === 'paid' ? wait.phone : undefined}
+-  >
+-    {/* The verify page's card: 560px, the checkout's 4px glass frame and its 160px to the footer */}
+-    <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+-      <div class="rounded-t-xl bg-cream p-6 text-center">
+-        <h1 class="trim-text text-sf-title font-semibold">{title}</h1>
+-      </div>
+-      <div class="flex flex-col gap-8 p-5 md:p-9">
+-        {wait.state === 'paid' && (
+-          // What the dialog says, for a page without its script and for after the dialog is
+-          // closed by "View Order Details" in another tab. The dialog opens over it
+-          <>
+-            <p class="text-body">
+-              {t('shop.confirmed.textBefore')}
+-              <span class="font-medium whitespace-nowrap tabular-nums">
+-                {spacedPhone(wait.phone)}
+-              </span>
+-              {t('shop.confirmed.textAfter')}
+-            </p>
+-            <a href={`/order/${encodeURIComponent(wait.orderNo)}`} class={secondary}>
+-              {t('shop.confirmed.details')}
+-            </a>
+-          </>
+-        )}
+-
+-        {wait.state === 'checking' && (
+-          <>
+-            {/* role="status": the script reloads the page by itself; this says why it waits */}
+-            <p role="status" class="text-body">
+-              {t('shop.paid.checkingText')}
+-            </p>
+-            {/* A link to this page: it works without the script too */}
+-            <a href="/checkout/paid" class={secondary}>
+-              {t('shop.paid.checkAgain')}
+-            </a>
+-          </>
+-        )}
+-
+-        {wait.state === 'unpaid' && (
+-          <>
+-            <div class="flex flex-col gap-3">
+-              <p class="text-body">{t(`shop.paid.texts.${wait.problem}`)}</p>
+-              <p class="text-body">{t('shop.paid.kept', { total: money(wait.total) })}</p>
+-              {/* The count in the shop's digits ("১ বার" in Bangla): `replace` writes the
+-                    formatted number where {{count}} goes, `count` still picks _one or _other */}
+-              <p class="font-semibold">
+-                {wait.triesLeft > 0
+-                  ? t('shop.paid.triesLeft', {
+-                      count: wait.triesLeft,
+-                      replace: { count: numbers.format(wait.triesLeft) },
+-                    })
+-                  : t('shop.paid.noTriesLeft')}
+-              </p>
+-            </div>
+-
+-            <div class="flex flex-col">
+-              {/* role="alert": the shopper pressed a button and waits. In the page from the
+-                    start, so a screen reader hears the line when it shows; 24px above the buttons
+-                    only then, like the verify page's error line */}
+-              <div role="alert" class="has-[>p:not([hidden])]:pb-6">
+-                <p
+-                  data-error
+-                  hidden
+-                  class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+-                >
+-                  <HugeiconsIcon
+-                    icon={Alert02Icon}
+-                    size={16}
+-                    strokeWidth={1.5}
+-                    className="mt-1 shrink-0"
+-                    aria-hidden="true"
+-                  />
+-                  <span data-error-text />
+-                </p>
+-              </div>
+-              <div class="flex flex-col gap-6">
+-                {/* aria-disabled while a press waits, not disabled: a disabled button loses the
+-                    focus. The first button the shopper can press is the one to press: a new try */}
+-                {wait.triesLeft > 0 && (
+-                  <button type="button" data-retry class={primary}>
+-                    {words.tryAgain}
+-                  </button>
+-                )}
+-                {wait.payOnDelivery && (
+-                  <div class="flex flex-col gap-3">
+-                    <button
+-                      type="button"
+-                      data-cod
+-                      aria-describedby="paid-cod-hint"
+-                      class={wait.triesLeft > 0 ? secondary : primary}
+-                    >
+-                      {words.payOnDelivery}
+-                    </button>
+-                    <p id="paid-cod-hint" class="text-center text-sf-small text-muted">
+-                      {t('shop.paid.payOnDeliveryHint')}
+-                    </p>
+-                  </div>
+-                )}
+-                {/* Nothing left to press: the cart is still in this browser, so a new order is a
+-                    tap away. The order here is dropped after its hour, with its stock */}
+-                {wait.triesLeft === 0 && !wait.payOnDelivery && (
+-                  <a href="/checkout" class={secondary}>
+-                    {t('shop.paid.startAgain')}
+-                  </a>
+-                )}
+-              </div>
+-            </div>
+-          </>
+-        )}
+-      </div>
+-    </div>
+-  </payment-wait>
+-
+-  {wait.state === 'paid' && <OrderConfirmedDialog locale={locale} />}
++  {/* Step 29c.7: the page in the shop's design (Classic's card, or Bento's sheet) */}
++  <PaidBody shop={shop} locale={locale} wait={wait} words={words} />
+ </ShopLayout>
+-
+-<script>
+-  import { removeFromCart } from '../../lib/cart';
+-  import { announceOrderConfirmed } from '../../lib/order-events';
+-  import { isCodeWait, paymentUrlOf } from '../../lib/payment';
+-
+-  const WORD_KEYS = ['tryAgain', 'opening', 'payOnDelivery', 'sendingCode', 'failed'] as const;
+-  type WordKey = (typeof WORD_KEYS)[number];
+-
+-  // How long "checking" waits before it asks again. Long enough not to ask the gateway in a loop,
+-  // short enough that a shopper who just paid is not left looking at it
+-  const CHECK_AGAIN_MS = 4000;
+-
+-  function isRecord(value: unknown): value is Record<string, unknown> {
+-    return typeof value === 'object' && value !== null;
+-  }
+-
+-  async function bodyOf(response: Response): Promise<unknown> {
+-    try {
+-      return await response.json();
+-    } catch {
+-      return null;
+-    }
+-  }
+-
+-  class PaymentWait extends HTMLElement {
+-    private words: Record<string, unknown> = {};
+-    private busy = false;
+-    private timer: number | undefined;
+-
+-    connectedCallback(): void {
+-      const words: unknown = JSON.parse(this.dataset.words ?? '{}');
+-      this.words = isRecord(words) ? words : {};
+-      // Every word is read once now, so a missing one fails when the page opens
+-      for (const key of WORD_KEYS) this.word(key);
+-
+-      const state = this.dataset.state;
+-      if (state === 'paid') this.paid();
+-      if (state === 'checking') {
+-        // replace(), not reload(): the address stays /checkout/paid, and the Back button does not
+-        // walk through every look
+-        this.timer = window.setTimeout(() => {
+-          window.location.replace('/checkout/paid');
+-        }, CHECK_AGAIN_MS);
+-      }
+-      this.querySelector('[data-retry]')?.addEventListener('click', () => {
+-        void this.retry();
+-      });
+-      this.querySelector('[data-cod]')?.addEventListener('click', () => {
+-        void this.payOnDelivery();
+-      });
+-    }
+-
+-    disconnectedCallback(): void {
+-      window.clearTimeout(this.timer);
+-    }
+-
+-    private word(key: WordKey): string {
+-      const word = this.words[key];
+-      if (typeof word !== 'string') throw new Error(`payment wait: word ${key} is missing`);
+-      return word;
+-    }
+-
+-    // The order is real now: its lines leave this browser's cart (as after a right phone code),
+-    // and the dialog opens over the page
+-    private paid(): void {
+-      const ids: unknown = JSON.parse(this.dataset.listingIds ?? '[]');
+-      removeFromCart(
+-        new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []),
+-      );
+-      const { orderNo, phone } = this.dataset;
+-      if (orderNo !== undefined && phone !== undefined) announceOrderConfirmed({ orderNo, phone });
+-    }
+-
+-    private buttons(): HTMLButtonElement[] {
+-      return [...this.querySelectorAll<HTMLButtonElement>('[data-retry], [data-cod]')];
+-    }
+-
+-    // One press at a time: both buttons wait, and the one pressed says what it does
+-    private setBusy(pressed: HTMLButtonElement | null, text: string | null): void {
+-      this.busy = pressed !== null;
+-      for (const button of this.buttons()) {
+-        button.setAttribute('aria-disabled', String(this.busy));
+-      }
+-      if (pressed !== null && text !== null) pressed.textContent = text;
+-    }
+-
+-    private showError(): void {
+-      const line = this.querySelector<HTMLElement>('[data-error]');
+-      const text = this.querySelector('[data-error-text]');
+-      if (line === null || text === null) return;
+-      text.textContent = this.word('failed');
+-      line.hidden = false;
+-    }
+-
+-    // The press reached the server and was refused, or answered something unexpected: the page is
+-    // drawn again from the server's own state (paid meanwhile, Cash on Delivery in another tab, no
+-    // tries left), which says more than any message here could
+-    private redraw(): void {
+-      window.location.replace('/checkout/paid');
+-    }
+-
+-    private async post(url: string): Promise<{ response: Response; body: unknown } | null> {
+-      try {
+-        const response = await fetch(url, {
+-          method: 'POST',
+-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+-        });
+-        return { response, body: await bodyOf(response) };
+-      } catch (error) {
+-        console.error(error);
+-        return null;
+-      }
+-    }
+-
+-    private async retry(): Promise<void> {
+-      const button = this.querySelector<HTMLButtonElement>('[data-retry]');
+-      if (this.busy || button === null) return;
+-      this.setBusy(button, this.word('opening'));
+-      const answer = await this.post('/api/payments/retry');
+-      if (answer === null) {
+-        // No answer: the press may not have reached the shop. The buttons work again
+-        this.setBusy(null, null);
+-        button.textContent = this.word('tryAgain');
+-        this.showError();
+-        return;
+-      }
+-      const url = answer.response.ok ? paymentUrlOf(answer.body) : undefined;
+-      // The gateway's page. The button keeps "Opening the payment page…" until it opens
+-      if (typeof url === 'string') window.location.assign(url);
+-      // null: no page opened (the try counts); anything else: see redraw()
+-      else this.redraw();
+-    }
+-
+-    private async payOnDelivery(): Promise<void> {
+-      const button = this.querySelector<HTMLButtonElement>('[data-cod]');
+-      if (this.busy || button === null) return;
+-      this.setBusy(button, this.word('sendingCode'));
+-      const answer = await this.post('/api/payments/cod');
+-      if (answer === null) {
+-        this.setBusy(null, null);
+-        button.textContent = this.word('payOnDelivery');
+-        this.showError();
+-        return;
+-      }
+-      // The order waits for its code now, with the same cookie
+-      if (answer.response.ok && isCodeWait(answer.body)) window.location.assign('/checkout/verify');
+-      else this.redraw();
+-    }
+-  }
+-
+-  customElements.define('payment-wait', PaymentWait);
+-</script>
+```
+
+```diff
+@@ -1,11 +1,7 @@
+ ---
+-import { compareMoney } from '@omnivo/contracts';
+-import { formatDateTime, formatNumber } from '@omnivo/i18n';
+-
+-import OrderTimeline from '../../components/OrderTimeline.astro';
++import OrderBody from '../../designs/OrderBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
+-import { spacedPhone } from '../../lib/phone';
+ import { orderTokens } from '../../server/cookies';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+@@ -25,23 +21,11 @@ if (order === null) return Astro.rewrite('/404');
+ // Step 26d.4: the categories for the header's drawer
+ const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+ const locale = await shopLocale(shop.language);
+-const { t, money } = locale;
+-const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
++const { t } = locale;
+ 
+ // A phone and a home address: no cache may keep them. A search engine never sees the page: it
+ // has no orders cookie, so it gets the 404 above
+ Astro.response.headers.set('Cache-Control', 'no-store');
+-
+-const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
+-const details = [
+-  { label: t('shop.checkout.name'), value: order.name },
+-  { label: t('shop.checkout.phone'), value: spacedPhone(order.phone) },
+-  { label: t('shop.checkout.address'), value: order.address },
+-  { label: t('shop.checkout.zone'), value: order.zoneName },
+-  // Step 27d: "Paid online", not the checkout's "Pay online": a confirmed online order is paid
+-  { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+-];
+-const heading = 'font-semibold';
+ ---
+ 
+ <ShopLayout
+@@ -50,114 +34,6 @@ const heading = 'font-semibold';
+   title={t('shop.order.pageTitle', { orderNo: order.orderNo, shop: shop.name })}
+   categories={categories}
+ >
+-  {/* The checkout card at 848px, read-only (CLAUDE.md), 160px above the footer like the checkout */}
+-  <div class="mx-auto mt-4 max-w-[848px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+-    <div class="rounded-t-xl bg-cream p-6 text-center">
+-      <h1 class="trim-text text-sf-title font-semibold">{t('shop.order.title')}</h1>
+-    </div>
+-    <div class="flex flex-col gap-8 p-5 md:p-9">
+-      <div class="flex flex-col gap-1">
+-        {/* CLAUDE.md: the number is never broken over two lines */}
+-        <p class="font-mono text-sf-title font-semibold whitespace-nowrap">{order.orderNo}</p>
+-        <p class="text-sf-small text-muted">
+-          {t('shop.order.placedOn', { date: when(order.placedAt) })}
+-        </p>
+-      </div>
+-
+-      <section class="flex flex-col gap-4">
+-        <h2 id="order-timeline" class={heading}>
+-          {t('shop.order.timeline')}
+-        </h2>
+-        <OrderTimeline
+-          order={order}
+-          locale={locale}
+-          timeZone={shop.timeZone}
+-          labelledBy="order-timeline"
+-        />
+-      </section>
+-
+-      <section class="flex flex-col gap-4">
+-        <h2 class={heading}>{t('shop.order.delivery')}</h2>
+-        {/* Two columns from md, like the checkout's Full Name and Mobile Number */}
+-        <dl class="grid gap-4 md:grid-cols-2">
+-          {details.map(({ label, value }) => (
+-            <div class="flex flex-col gap-1">
+-              <dt class="text-sf-small font-medium text-muted">{label}</dt>
+-              <dd class="wrap-break-word text-body">{value}</dd>
+-            </div>
+-          ))}
+-        </dl>
+-      </section>
+-
+-      <section class="flex flex-col gap-5">
+-        <h2 id="order-items" class={heading}>
+-          {t('shop.order.items')}
+-        </h2>
+-        {/* The checkout's lines without the stepper and the delete button: the count and the
+-            price as they were ordered (decision 13), not today's */}
+-        <ul aria-labelledby="order-items" class="flex flex-col gap-5">
+-          {order.lines.map((line) => (
+-            <li class="flex gap-4 md:gap-5">
+-              <span class="block h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-canvas md:h-[130px] md:w-[155px]">
+-                <img
+-                  src={line.image.url}
+-                  alt=""
+-                  class="size-full object-contain mix-blend-multiply"
+-                />
+-              </span>
+-              <div class="flex min-w-0 flex-1 items-start justify-between gap-3">
+-                <div class="flex min-w-0 flex-col gap-1 md:gap-2">
+-                  <a
+-                    href={`/p/${encodeURIComponent(line.slug)}`}
+-                    class="line-clamp-2 max-w-72 font-semibold hover:underline md:text-sf-subtitle"
+-                  >
+-                    {line.name}
+-                  </a>
+-                  <p class="text-sf-small text-muted tabular-nums">
+-                    {line.packSize !== '' && <span>{line.packSize} · </span>}
+-                    {t('shop.order.lineQuantity', {
+-                      quantity: formatNumber(line.quantity, locale.language),
+-                      price: money(line.unitPrice),
+-                    })}
+-                  </p>
+-                </div>
+-                <span class="shrink-0 font-semibold text-price tabular-nums md:text-sf-subtitle">
+-                  {money(line.lineTotal)}
+-                </span>
+-              </div>
+-            </li>
+-          ))}
+-        </ul>
+-
+-        {/* The checkout's rows, with the Subtotal first: here nothing above them adds up */}
+-        <div>
+-          <div class="flex flex-col gap-6 border-y border-rule py-6 font-semibold">
+-            <p class="flex items-center justify-between gap-4">
+-              <span class="trim-text">{t('shop.order.subtotal')}</span>
+-              <span class="trim-text tabular-nums">{money(order.subtotal)}</span>
+-            </p>
+-            {order.couponCode !== null && (
+-              <p class="flex items-center justify-between gap-4">
+-                <span class="trim-text">
+-                  {t('shop.checkout.discount', { code: order.couponCode })}
+-                </span>
+-                {/* U+2212, the minus sign, as on the checkout */}
+-                <span class="trim-text tabular-nums">−{money(order.discount)}</span>
+-              </p>
+-            )}
+-            <p class="flex items-center justify-between gap-4">
+-              <span class="trim-text">{t('shop.checkout.deliveryCharge')}</span>
+-              <span class="trim-text tabular-nums">
+-                {freeDelivery ? t('shop.order.free') : money(order.deliveryCharge)}
+-              </span>
+-            </p>
+-          </div>
+-          <p class="flex items-center justify-between gap-4 pt-6 text-sf-subtitle leading-5 font-bold">
+-            <span class="trim-text">{t('shop.checkout.total')}</span>
+-            <span class="trim-text text-price tabular-nums">{money(order.total)}</span>
+-          </p>
+-        </div>
+-      </section>
+-    </div>
+-  </div>
++  {/* Step 29c.7: the order in the shop's design (Classic's card, or Bento's sheet) */}
++  <OrderBody shop={shop} locale={locale} order={order} />
+ </ShopLayout>
+```
+
+```diff
+@@ -1,10 +1,7 @@
+ ---
+-import { Unlink04Icon } from '@hugeicons/core-free-icons';
+ import { shopTrackingTokenSchema } from '@omnivo/contracts';
+ 
+-import EmptyState from '../../components/EmptyState.astro';
+-import PageCard from '../../components/PageCard.astro';
+-import TrackingView from '../../components/TrackingView.astro';
++import TrackingLinkBody from '../../designs/TrackingLinkBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
+ 
+@@ -51,21 +48,6 @@ if (tracking === null) {
+   }
+   categories={categories}
+ >
+-  {tracking === null ? (
+-    <div class="mt-4 md:mt-9">
+-      <EmptyState
+-        icon={Unlink04Icon}
+-        level="h1"
+-        title={t('shop.track.linkGoneTitle')}
+-        text={t('shop.track.linkGoneText')}
+-        action={{ href: '/track', label: t('shop.track.linkGoneAction') }}
+-      />
+-    </div>
+-  ) : (
+-    <PageCard title={t('shop.track.title')}>
+-      <TrackingView tracking={tracking} locale={locale} timeZone={shop.timeZone}>
+-        <p class="text-sf-small text-muted">{t('shop.track.linkPrivate')}</p>
+-      </TrackingView>
+-    </PageCard>
+-  )}
++  {/* Step 29c.7: the link's page in the shop's design (Classic's card, or Bento's sheet) */}
++  <TrackingLinkBody shop={shop} locale={locale} tracking={tracking} />
+ </ShopLayout>
+```
+
+```diff
+@@ -1,12 +1,8 @@
+ ---
+-import { Alert02Icon } from '@hugeicons/core-free-icons';
+-import { HugeiconsIcon } from '@hugeicons/react';
+-
+-import PageCard from '../components/PageCard.astro';
+-import TrackingView from '../components/TrackingView.astro';
++import TrackBody from '../designs/TrackBody.astro';
++import type { TrackField } from '../designs/types';
+ import ShopLayout from '../layouts/ShopLayout.astro';
+ import { shopLocale } from '../lib/locale';
+-import { spacedPhone } from '../lib/phone';
+ import {
+   answerTrackForm,
+   type TrackFieldErrors,
+@@ -58,9 +54,9 @@ const refusal =
+     : null;
+ 
+ // The two boxes. The first code of a box is its message: one thing to fix at a time, like the
+-// checkout's fields. `as const` keeps each name a key of TrackFormValues, so values[field.name]
+-// and fieldErrors[field.name] below are checked
+-const fields = [
++// checkout's fields. `as const` keeps each name a key of TrackFormValues, so values[box.name]
++// and fieldErrors[box.name] below are checked
++const boxes = [
+   {
+     name: 'phone',
+     label: t('shop.track.phone'),
+@@ -83,11 +79,19 @@ const fields = [
+   },
+ ] as const;
+ 
+-const firstError = fields.find((field) => fieldErrors[field.name] !== undefined)?.name;
++const firstError = boxes.find((box) => fieldErrors[box.name] !== undefined)?.name;
+ const errorText = (name: keyof TrackFormValues): string | null => {
+   const code = fieldErrors[name]?.[0];
+   return code === undefined ? null : t(`errors.${code}`);
+ };
++// Step 29c.7: each box as the design draws it. The form's rules stay here (and in
++// server/track.ts, which only this page may import); the design gets only what to show
++const fields: TrackField[] = boxes.map((box) => ({
++  ...box,
++  value: values[box.name],
++  error: errorText(box.name),
++  autofocus: box.name === firstError,
++}));
+ ---
+ 
+ <ShopLayout
+@@ -100,120 +104,13 @@ const errorText = (name: keyof TrackFormValues): string | null => {
+   }
+   categories={categories}
+ >
+-  <PageCard title={t('shop.track.title')} width={answer?.kind === 'found' ? 'wide' : 'narrow'}>
+-    {answer?.kind === 'found' ? (
+-      <TrackingView tracking={answer.tracking} locale={locale} timeZone={shop.timeZone}>
+-        {/* A GET of this page: the empty form again */}
+-        <a
+-          href="/track"
+-          class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
+-        >
+-          {t('shop.track.another')}
+-        </a>
+-      </TrackingView>
+-    ) : (
+-      /* noValidate: the browser's own bubbles would be in the browser's language. The server
+-         checks the boxes and draws its own errors, so the form works without a script */
+-      <form method="post" action="/track" novalidate class="flex flex-col gap-8 p-5 md:p-9">
+-        <div class="flex flex-col gap-3">
+-          <p class="text-body">{t('shop.track.intro')}</p>
+-          {/* Only a test shop has orders to offer (ShopSource.testTracking): the mock sends no
+-              SMS, so this is where a tester gets a number, its phone and its link (decision 18) */}
+-          {source.testTracking !== null && (
+-            <div class="flex flex-col gap-2 rounded-lg bg-canvas px-4 py-3 text-sf-small font-medium text-body">
+-              <p>{t('shop.track.mockOrders')}</p>
+-              <ul class="flex flex-col gap-1">
+-                {source.testTracking.map((demo) => (
+-                  <li class="flex flex-wrap gap-x-2 tabular-nums">
+-                    <span>
+-                      {t('shop.track.mockOrder', {
+-                        orderNo: demo.orderNo,
+-                        phone: spacedPhone(demo.phone),
+-                      })}
+-                    </span>
+-                    <a href={`/t/${demo.token}`} class="font-semibold underline underline-offset-3">
+-                      {t('shop.track.mockLink', { orderNo: demo.orderNo })}
+-                    </a>
+-                  </li>
+-                ))}
+-              </ul>
+-            </div>
+-          )}
+-        </div>
+-
+-        {/* "No order has this number and mobile number", "Too many tries…": about both boxes, so
+-            above them. It takes the focus when the page opens (autofocus on a tabindex="-1"
+-            element), so a screen reader reads it first; role="alert" does not speak for text
+-            that was already in the page when it loaded */}
+-        {refusal !== null && (
+-          <p
+-            role="alert"
+-            tabindex="-1"
+-            autofocus
+-            class="flex items-start gap-1.5 font-medium text-promo focus:outline-none"
+-          >
+-            <HugeiconsIcon
+-              icon={Alert02Icon}
+-              size={16}
+-              strokeWidth={1.5}
+-              className="mt-0.5 shrink-0"
+-              aria-hidden="true"
+-            />
+-            <span>{refusal}</span>
+-          </p>
+-        )}
+-
+-        {/* Two columns from md, like the checkout's Full Name and Mobile Number. In the 560px
+-            card each box is still 230px wide, enough for "01786 120356" */}
+-        <div class="grid gap-6 md:grid-cols-2 md:gap-4">
+-          {fields.map((field) => {
+-            const id = `track-${field.name}`;
+-            const error = errorText(field.name);
+-            return (
+-              <div class="flex flex-col gap-3">
+-                <label for={id} class="trim-text font-semibold">
+-                  {field.label}
+-                </label>
+-                {/* The checkout's input (CLAUDE.md → Checkout card). The value is what the
+-                    shopper typed, put back as it was (server/track.ts), never the schema's */}
+-                <input
+-                  id={id}
+-                  name={field.name}
+-                  value={values[field.name]}
+-                  placeholder={field.placeholder}
+-                  {...field.attributes}
+-                  autofocus={field.name === firstError}
+-                  aria-invalid={error === null ? undefined : 'true'}
+-                  aria-describedby={error === null ? undefined : `${id}-error`}
+-                  class="h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 transition-colors duration-150 placeholder:text-muted hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand aria-invalid:border-promo"
+-                />
+-                {error !== null && (
+-                  <p
+-                    id={`${id}-error`}
+-                    class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+-                  >
+-                    <HugeiconsIcon
+-                      icon={Alert02Icon}
+-                      size={16}
+-                      strokeWidth={1.5}
+-                      className="mt-1 shrink-0"
+-                      aria-hidden="true"
+-                    />
+-                    <span>{error}</span>
+-                  </p>
+-                )}
+-              </div>
+-            );
+-          })}
+-        </div>
+-
+-        <button
+-          type="submit"
+-          class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
+-        >
+-          {t('shop.track.submit')}
+-        </button>
+-      </form>
+-    )}
+-  </PageCard>
++  {/* Step 29c.7: the form or the order it found, in the shop's design */}
++  <TrackBody
++    shop={shop}
++    locale={locale}
++    found={answer?.kind === 'found' ? answer.tracking : null}
++    fields={fields}
++    refusal={refusal}
++    testTracking={source.testTracking}
++  />
+ </ShopLayout>
+```
+
+```diff
+@@ -1,7 +1,7 @@
+ ---
+ import { formatDate } from '@omnivo/i18n';
+ 
+-import PageCard from '../../components/PageCard.astro';
++import TextPageBody from '../../designs/TextPageBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
+ import { dayInShop, isTextPageSlug } from '../../lib/text-page';
+@@ -40,10 +40,6 @@ const updated =
+   title={t('shop.pages.pageTitle', { title, shop: shop.name })}
+   categories={categories}
+ >
+-  <PageCard title={title} note={updated}>
+-    {/* set:html: the tenant's HTML, cleaned by the ERP when it was saved (26e.1), never a
+-        shopper's. Its sections sit in the card's 4px frame, 8px apart, like the product page's
+-        description sections in their card */}
+-    <div class="shop-prose mt-1" set:html={page.html} />
+-  </PageCard>
++  {/* Step 29c.7: the page in the shop's design (Classic's card, or Bento's sheet) */}
++  <TextPageBody shop={shop} locale={locale} page={page} title={title} updated={updated} />
+ </ShopLayout>
+```
+
+```diff
+@@ -1,8 +1,6 @@
+ ---
+-import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
+-
+-import EmptyState from '../components/EmptyState.astro';
+ import NoShopPage from '../components/NoShopPage.astro';
++import NotFoundBody from '../designs/NotFoundBody.astro';
+ import ShopLayout from '../layouts/ShopLayout.astro';
+ import { shopLocale } from '../lib/locale';
+ 
+@@ -33,15 +31,7 @@ const page = Astro.locals.shopMissing ? null : await load();
+     title={page.locale.t('shop.notFound.pageTitle', { shop: page.shop.name })}
+     categories={page.categories}
+   >
+-    {/* The checkout card's distance from the header and to the footer */}
+-    <div class="mt-4 md:mt-9">
+-      <EmptyState
+-        icon={FileNotFoundIcon}
+-        level="h1"
+-        title={page.locale.t('shop.notFound.title')}
+-        text={page.locale.t('shop.notFound.text')}
+-        action={{ href: '/', label: page.locale.t('shop.notFound.action') }}
+-      />
+-    </div>
++    {/* Step 29c.7: the empty state in the shop's design (Bento's comes with its category rail) */}
++    <NotFoundBody shop={page.shop} locale={page.locale} categories={page.categories} />
+   </ShopLayout>
+ )}
+```
+
+Each page keeps what it did before the markup (cookies, `Astro.redirect`, `Astro.rewrite('/404')`, status codes and
+the `no-store`, `noindex` and `no-referrer` headers) and ends with one dispatcher.
+
+`apps/shop/src/pages/checkout/fake-gateway.astro`:
+
+```diff
+@@ -46,8 +46,15 @@ const button =
+       <h1 class="trim-text text-sf-title font-semibold">{t('shop.fakeGateway.title')}</h1>
+     </div>
+     {/* One form, three submit buttons: the pressed button's name and value go with the post, so
+-        each says its own val_id and the page needs no script */}
+-    <form method="post" action={SHOP_PAYMENT_RETURN_PATH} class="flex flex-col gap-8 p-5 md:p-9">
++        each says its own val_id and the page needs no script. Step 29c.7: data-astro-reload, so
++        on a Bento shop the post is a real one, like SSLCommerz's from its own site, not one sent
++        by the router (docs/step-29c-bento-pages.en.md § 1.4). A Classic page has no router */}
++    <form
++      method="post"
++      action={SHOP_PAYMENT_RETURN_PATH}
++      data-astro-reload
++      class="flex flex-col gap-8 p-5 md:p-9"
++    >
+       <input type="hidden" name="tran_id" value={tranId} />
+       <p class="flex items-start gap-2 rounded-lg bg-canvas px-4 py-3 text-sf-small text-body">
+         <HugeiconsIcon
+```
+
+`data-astro-reload`: on a Bento shop the test page's post is a real one, like SSLCommerz's from its own site, not one
+the router sends with `fetch()`. A Classic page has no router, so the attribute does nothing there.
+
+##### Classic's bodies, moved
+
+```
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_CODE_LENGTH } from '@omnivo/contracts';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { VerifyBodyProps } from '../../designs/types';
+import { waitText } from '../../lib/verify';
+import OrderConfirmedDialog from '../OrderConfirmedDialog.astro';
+
+// Step 26c: the phone code for a Cash on Delivery order (CLAUDE.md → Phone verification).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/checkout/verify.astro, which
+// still finds the order by its cookie and now draws the shop's design (src/designs/VerifyBody.astro).
+// The <verify-code> element's script is lib/verify-code-element.ts, shared with Bento
+type Props = VerifyBodyProps;
+
+const { locale, wait, testCode, words } = Astro.props;
+const { t } = locale;
+const numbers = numberLocale(locale.language);
+
+const textLink =
+  'font-semibold text-brand underline-offset-3 transition-colors duration-150 not-aria-disabled:hover:underline aria-disabled:cursor-not-allowed aria-disabled:text-muted';
+---
+
+<verify-code
+  data-length={SHOP_CODE_LENGTH}
+  data-number-locale={numbers}
+  data-listing-ids={JSON.stringify(wait.listingIds)}
+  data-resend-in={wait.resendInSeconds}
+  data-words={JSON.stringify(words)}
+>
+  {/* The checkout card at 560px (CLAUDE.md), with the checkout's 4px glass frame, and the
+      checkout's 160px to the footer */}
+  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+    <div class="rounded-t-xl bg-cream p-6 text-center">
+      <h1 class="trim-text text-sf-title font-semibold">{t('shop.verify.title')}</h1>
+    </div>
+    {/* noValidate: the browser's own bubbles would be in the browser's language */}
+    <form novalidate class="flex flex-col gap-8 p-5 md:p-9">
+      <div class="flex flex-col gap-3">
+        <p class="text-body">{t('shop.verify.sent', { phone: wait.maskedPhone })}</p>
+        {/* Only a test shop has a code to show (ShopSource.testCode): the mock sends no SMS */}
+        {testCode !== null && (
+          <p class="rounded-lg bg-canvas px-4 py-3 text-sf-small font-medium text-body">
+            {t('shop.verify.mockCode', { code: testCode })}
+          </p>
+        )}
+      </div>
+
+      {/* The box and its error line share one block: as two children of the form, the empty
+          error line would still take the form's 32px gap */}
+      <div class="flex flex-col">
+        <div data-code-field class="flex flex-col gap-3">
+          <label for="verify-code" class="trim-text font-semibold">
+            {t('shop.verify.code')}
+          </label>
+          {/* one-time-code: a phone offers the code from the SMS above the keyboard.
+            inputmode numeric: the digit keyboard; type stays text, because a number box drops
+            a leading 0 and shows a spinner */}
+          <input
+            id="verify-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            aria-describedby="verify-error"
+            class="h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 text-center text-sf-title tracking-[0.3em] tabular-nums transition-colors duration-150 hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand aria-invalid:border-promo"
+          />
+        </div>
+        {/* role="alert": the shopper pressed the button and waits for this answer. Empty until
+          there is something to say; the script fills the text and shows the line, and only
+          then is it 12px under the box. It stays when the box goes (five wrong codes) */}
+        <div id="verify-error" role="alert" class="has-[>p:not([hidden])]:pt-3">
+          <p
+            data-error
+            hidden
+            class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+          >
+            <HugeiconsIcon
+              icon={Alert02Icon}
+              size={16}
+              strokeWidth={1.5}
+              className="mt-1 shrink-0"
+              aria-hidden="true"
+            />
+            <span data-error-text></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-6">
+        {/* aria-disabled, not disabled, while it waits: a disabled button loses the focus */}
+        <button
+          type="submit"
+          data-submit
+          class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
+        >
+          {words.confirm}
+        </button>
+        <p data-resend-row class="text-center">
+          <button
+            type="button"
+            data-resend
+            aria-disabled={wait.resendInSeconds > 0 ? 'true' : undefined}
+            class={textLink}
+          >
+            {/* The space is part of the text, so the button's name reads "Resend code in 0:45".
+                Astro drops the line break before the <span>, so a typed space would be lost */}
+            {`${t('shop.verify.resend')} `}
+            {/* The server's wait, drawn here first so the page does not jump when the script
+                starts; the script counts it down */}
+            <span data-resend-wait class="tabular-nums" hidden={wait.resendInSeconds === 0}>
+              {t('shop.verify.resendIn', { time: waitText(wait.resendInSeconds, numbers) })}
+            </span>
+          </button>
+        </p>
+        {/* "A new code is on its way." Polite: it is news, not an error */}
+        <p data-status role="status" class="text-center text-sf-small text-muted empty:hidden"></p>
+        {/* After five wrong codes or a dropped order: the only way on is a new order. Step 27a:
+            also after the third code, next to the box (the last code may still work) */}
+        <a
+          data-start-again
+          href="/checkout"
+          hidden
+          class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
+        >
+          {t('shop.verify.startAgain')}
+        </a>
+      </div>
+    </form>
+  </div>
+</verify-code>
+
+<OrderConfirmedDialog locale={locale} />
+
+<script>
+  // Step 29c.7: the element's code, shared with Bento's verify body
+  import '../../lib/verify-code-element';
+</script>
+```
+
+```
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { PaidBodyProps } from '../../designs/types';
+import { spacedPhone } from '../../lib/phone';
+import OrderConfirmedDialog from '../OrderConfirmedDialog.astro';
+
+// Step 27d: where an online order's payment is (CLAUDE.md → Back from the payment).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/checkout/paid.astro, which still
+// finds the order by its cookie and sets the cookies; it now draws the shop's design
+// (src/designs/PaidBody.astro). The <payment-wait> element's script is lib/payment-wait-element.ts
+type Props = PaidBodyProps;
+
+const { locale, wait, words } = Astro.props;
+const { t, money } = locale;
+const numbers = new Intl.NumberFormat(numberLocale(locale.language));
+
+const title =
+  wait.state === 'paid'
+    ? t('shop.confirmed.title')
+    : wait.state === 'checking'
+      ? t('shop.paid.checkingTitle')
+      : t(`shop.paid.titles.${wait.problem}`);
+
+const button =
+  'flex items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+const primary = `${button} h-16 w-full bg-accent text-[18px] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted`;
+const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-accent aria-disabled:text-muted`;
+---
+
+<payment-wait
+  data-state={wait.state}
+  data-words={JSON.stringify(words)}
+  data-listing-ids={wait.state === 'paid' ? JSON.stringify(wait.listingIds) : undefined}
+  data-order-no={wait.state === 'paid' ? wait.orderNo : undefined}
+  data-phone={wait.state === 'paid' ? wait.phone : undefined}
+>
+  {/* The verify page's card: 560px, the checkout's 4px glass frame and its 160px to the footer */}
+  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+    <div class="rounded-t-xl bg-cream p-6 text-center">
+      <h1 class="trim-text text-sf-title font-semibold">{title}</h1>
+    </div>
+    <div class="flex flex-col gap-8 p-5 md:p-9">
+      {wait.state === 'paid' && (
+        // What the dialog says, for a page without its script and for after the dialog is
+        // closed by "View Order Details" in another tab. The dialog opens over it
+        <>
+          <p class="text-body">
+            {t('shop.confirmed.textBefore')}
+            <span class="font-medium whitespace-nowrap tabular-nums">
+              {spacedPhone(wait.phone)}
+            </span>
+            {t('shop.confirmed.textAfter')}
+          </p>
+          <a href={`/order/${encodeURIComponent(wait.orderNo)}`} class={secondary}>
+            {t('shop.confirmed.details')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'checking' && (
+        <>
+          {/* role="status": the script reloads the page by itself; this says why it waits */}
+          <p role="status" class="text-body">
+            {t('shop.paid.checkingText')}
+          </p>
+          {/* A link to this page: it works without the script too */}
+          <a href="/checkout/paid" class={secondary}>
+            {t('shop.paid.checkAgain')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'unpaid' && (
+        <>
+          <div class="flex flex-col gap-3">
+            <p class="text-body">{t(`shop.paid.texts.${wait.problem}`)}</p>
+            <p class="text-body">{t('shop.paid.kept', { total: money(wait.total) })}</p>
+            {/* The count in the shop's digits ("১ বার" in Bangla): `replace` writes the
+                  formatted number where {{count}} goes, `count` still picks _one or _other */}
+            <p class="font-semibold">
+              {wait.triesLeft > 0
+                ? t('shop.paid.triesLeft', {
+                    count: wait.triesLeft,
+                    replace: { count: numbers.format(wait.triesLeft) },
+                  })
+                : t('shop.paid.noTriesLeft')}
+            </p>
+          </div>
+
+          <div class="flex flex-col">
+            {/* role="alert": the shopper pressed a button and waits. In the page from the
+                  start, so a screen reader hears the line when it shows; 24px above the buttons
+                  only then, like the verify page's error line */}
+            <div role="alert" class="has-[>p:not([hidden])]:pb-6">
+              <p
+                data-error
+                hidden
+                class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+              >
+                <HugeiconsIcon
+                  icon={Alert02Icon}
+                  size={16}
+                  strokeWidth={1.5}
+                  className="mt-1 shrink-0"
+                  aria-hidden="true"
+                />
+                <span data-error-text />
+              </p>
+            </div>
+            <div class="flex flex-col gap-6">
+              {/* aria-disabled while a press waits, not disabled: a disabled button loses the
+                  focus. The first button the shopper can press is the one to press: a new try */}
+              {wait.triesLeft > 0 && (
+                <button type="button" data-retry class={primary}>
+                  {words.tryAgain}
+                </button>
+              )}
+              {wait.payOnDelivery && (
+                <div class="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    data-cod
+                    aria-describedby="paid-cod-hint"
+                    class={wait.triesLeft > 0 ? secondary : primary}
+                  >
+                    {words.payOnDelivery}
+                  </button>
+                  <p id="paid-cod-hint" class="text-center text-sf-small text-muted">
+                    {t('shop.paid.payOnDeliveryHint')}
+                  </p>
+                </div>
+              )}
+              {/* Nothing left to press: the cart is still in this browser, so a new order is a
+                  tap away. The order here is dropped after its hour, with its stock */}
+              {wait.triesLeft === 0 && !wait.payOnDelivery && (
+                <a href="/checkout" class={secondary}>
+                  {t('shop.paid.startAgain')}
+                </a>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+</payment-wait>
+
+{wait.state === 'paid' && <OrderConfirmedDialog locale={locale} />}
+
+<script>
+  // Step 29c.7: the element's code, shared with Bento's paid body
+  import '../../lib/payment-wait-element';
+</script>
+```
+
+```
+---
+import { compareMoney } from '@omnivo/contracts';
+import { formatDateTime, formatNumber } from '@omnivo/i18n';
+
+import type { OrderBodyProps } from '../../designs/types';
+import { spacedPhone } from '../../lib/phone';
+import OrderTimeline from '../OrderTimeline.astro';
+
+// Step 26c: one order, from "View Order Details" (CLAUDE.md → Order details).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/order/[no].astro, which still
+// checks the orders cookie and now draws the shop's design (src/designs/OrderBody.astro)
+type Props = OrderBodyProps;
+
+const { shop, locale, order } = Astro.props;
+const { t, money } = locale;
+const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
+
+const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
+const details = [
+  { label: t('shop.checkout.name'), value: order.name },
+  { label: t('shop.checkout.phone'), value: spacedPhone(order.phone) },
+  { label: t('shop.checkout.address'), value: order.address },
+  { label: t('shop.checkout.zone'), value: order.zoneName },
+  // Step 27d: "Paid online", not the checkout's "Pay online": a confirmed online order is paid
+  { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+];
+const heading = 'font-semibold';
+---
+
+{/* The checkout card at 848px, read-only (CLAUDE.md), 160px above the footer like the checkout */}
+<div class="mx-auto mt-4 max-w-[848px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+  <div class="rounded-t-xl bg-cream p-6 text-center">
+    <h1 class="trim-text text-sf-title font-semibold">{t('shop.order.title')}</h1>
+  </div>
+  <div class="flex flex-col gap-8 p-5 md:p-9">
+    <div class="flex flex-col gap-1">
+      {/* CLAUDE.md: the number is never broken over two lines */}
+      <p class="font-mono text-sf-title font-semibold whitespace-nowrap">{order.orderNo}</p>
+      <p class="text-sf-small text-muted">
+        {t('shop.order.placedOn', { date: when(order.placedAt) })}
+      </p>
+    </div>
+
+    <section class="flex flex-col gap-4">
+      <h2 id="order-timeline" class={heading}>
+        {t('shop.order.timeline')}
+      </h2>
+      <OrderTimeline
+        order={order}
+        locale={locale}
+        timeZone={shop.timeZone}
+        labelledBy="order-timeline"
+      />
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={heading}>{t('shop.order.delivery')}</h2>
+      {/* Two columns from md, like the checkout's Full Name and Mobile Number */}
+      <dl class="grid gap-4 md:grid-cols-2">
+        {details.map(({ label, value }) => (
+          <div class="flex flex-col gap-1">
+            <dt class="text-sf-small font-medium text-muted">{label}</dt>
+            <dd class="wrap-break-word text-body">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="flex flex-col gap-5">
+      <h2 id="order-items" class={heading}>
+        {t('shop.order.items')}
+      </h2>
+      {/* The checkout's lines without the stepper and the delete button: the count and the
+          price as they were ordered (decision 13), not today's */}
+      <ul aria-labelledby="order-items" class="flex flex-col gap-5">
+        {order.lines.map((line) => (
+          <li class="flex gap-4 md:gap-5">
+            <span class="block h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-canvas md:h-[130px] md:w-[155px]">
+              <img
+                src={line.image.url}
+                alt=""
+                class="size-full object-contain mix-blend-multiply"
+              />
+            </span>
+            <div class="flex min-w-0 flex-1 items-start justify-between gap-3">
+              <div class="flex min-w-0 flex-col gap-1 md:gap-2">
+                <a
+                  href={`/p/${encodeURIComponent(line.slug)}`}
+                  class="line-clamp-2 max-w-72 font-semibold hover:underline md:text-sf-subtitle"
+                >
+                  {line.name}
+                </a>
+                <p class="text-sf-small text-muted tabular-nums">
+                  {line.packSize !== '' && <span>{line.packSize} · </span>}
+                  {t('shop.order.lineQuantity', {
+                    quantity: formatNumber(line.quantity, locale.language),
+                    price: money(line.unitPrice),
+                  })}
+                </p>
+              </div>
+              <span class="shrink-0 font-semibold text-price tabular-nums md:text-sf-subtitle">
+                {money(line.lineTotal)}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/* The checkout's rows, with the Subtotal first: here nothing above them adds up */}
+      <div>
+        <div class="flex flex-col gap-6 border-y border-rule py-6 font-semibold">
+          <p class="flex items-center justify-between gap-4">
+            <span class="trim-text">{t('shop.order.subtotal')}</span>
+            <span class="trim-text tabular-nums">{money(order.subtotal)}</span>
+          </p>
+          {order.couponCode !== null && (
+            <p class="flex items-center justify-between gap-4">
+              <span class="trim-text">
+                {t('shop.checkout.discount', { code: order.couponCode })}
+              </span>
+              {/* U+2212, the minus sign, as on the checkout */}
+              <span class="trim-text tabular-nums">−{money(order.discount)}</span>
+            </p>
+          )}
+          <p class="flex items-center justify-between gap-4">
+            <span class="trim-text">{t('shop.checkout.deliveryCharge')}</span>
+            <span class="trim-text tabular-nums">
+              {freeDelivery ? t('shop.order.free') : money(order.deliveryCharge)}
+            </span>
+          </p>
+        </div>
+        <p class="flex items-center justify-between gap-4 pt-6 text-sf-subtitle leading-5 font-bold">
+          <span class="trim-text">{t('shop.checkout.total')}</span>
+          <span class="trim-text text-price tabular-nums">{money(order.total)}</span>
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+```
+
+```
+---
+import { Unlink04Icon } from '@hugeicons/core-free-icons';
+
+import type { TrackingLinkBodyProps } from '../../designs/types';
+import EmptyState from '../EmptyState.astro';
+import PageCard from '../PageCard.astro';
+import TrackingView from '../TrackingView.astro';
+
+// Step 26e: a tracking link (CLAUDE.md → Tracking link).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/t/[token].astro, which still
+// reads the token and sets the headers; it now draws the shop's design
+// (src/designs/TrackingLinkBody.astro)
+type Props = TrackingLinkBodyProps;
+
+const { shop, locale, tracking } = Astro.props;
+const { t } = locale;
+---
+
+{tracking === null ? (
+  <div class="mt-4 md:mt-9">
+    <EmptyState
+      icon={Unlink04Icon}
+      level="h1"
+      title={t('shop.track.linkGoneTitle')}
+      text={t('shop.track.linkGoneText')}
+      action={{ href: '/track', label: t('shop.track.linkGoneAction') }}
+    />
+  </div>
+) : (
+  <PageCard title={t('shop.track.title')}>
+    <TrackingView tracking={tracking} locale={locale} timeZone={shop.timeZone}>
+      <p class="text-sf-small text-muted">{t('shop.track.linkPrivate')}</p>
+    </TrackingView>
+  </PageCard>
+)}
+```
+
+```
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { TrackBodyProps } from '../../designs/types';
+import { spacedPhone } from '../../lib/phone';
+import PageCard from '../PageCard.astro';
+import TrackingView from '../TrackingView.astro';
+
+// Step 26e: the way back for a shopper who lost the SMS (CLAUDE.md → Track order).
+// Step 29c.7: Classic's markup, moved here from src/pages/track.astro, which still answers the form
+// (src/server/track.ts) and now passes the boxes it worked out to the shop's design
+// (src/designs/TrackBody.astro). Only the names changed: `found` for the answer's order, and each
+// box's value, error and focus from `fields`
+type Props = TrackBodyProps;
+
+const { shop, locale, found, fields, refusal, testTracking } = Astro.props;
+const { t } = locale;
+---
+
+<PageCard title={t('shop.track.title')} width={found === null ? 'narrow' : 'wide'}>
+  {found !== null ? (
+    <TrackingView tracking={found} locale={locale} timeZone={shop.timeZone}>
+      {/* A GET of this page: the empty form again */}
+      <a
+        href="/track"
+        class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
+      >
+        {t('shop.track.another')}
+      </a>
+    </TrackingView>
+  ) : (
+    /* noValidate: the browser's own bubbles would be in the browser's language. The server
+       checks the boxes and draws its own errors, so the form works without a script */
+    <form method="post" action="/track" novalidate class="flex flex-col gap-8 p-5 md:p-9">
+      <div class="flex flex-col gap-3">
+        <p class="text-body">{t('shop.track.intro')}</p>
+        {/* Only a test shop has orders to offer (ShopSource.testTracking): the mock sends no
+            SMS, so this is where a tester gets a number, its phone and its link (decision 18) */}
+        {testTracking !== null && (
+          <div class="flex flex-col gap-2 rounded-lg bg-canvas px-4 py-3 text-sf-small font-medium text-body">
+            <p>{t('shop.track.mockOrders')}</p>
+            <ul class="flex flex-col gap-1">
+              {testTracking.map((demo) => (
+                <li class="flex flex-wrap gap-x-2 tabular-nums">
+                  <span>
+                    {t('shop.track.mockOrder', {
+                      orderNo: demo.orderNo,
+                      phone: spacedPhone(demo.phone),
+                    })}
+                  </span>
+                  <a href={`/t/${demo.token}`} class="font-semibold underline underline-offset-3">
+                    {t('shop.track.mockLink', { orderNo: demo.orderNo })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {/* "No order has this number and mobile number", "Too many tries…": about both boxes, so
+          above them. It takes the focus when the page opens (autofocus on a tabindex="-1"
+          element), so a screen reader reads it first; role="alert" does not speak for text
+          that was already in the page when it loaded */}
+      {refusal !== null && (
+        <p
+          role="alert"
+          tabindex="-1"
+          autofocus
+          class="flex items-start gap-1.5 font-medium text-promo focus:outline-none"
+        >
+          <HugeiconsIcon
+            icon={Alert02Icon}
+            size={16}
+            strokeWidth={1.5}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{refusal}</span>
+        </p>
+      )}
+
+      {/* Two columns from md, like the checkout's Full Name and Mobile Number. In the 560px
+          card each box is still 230px wide, enough for "01786 120356" */}
+      <div class="grid gap-6 md:grid-cols-2 md:gap-4">
+        {fields.map((field) => {
+          const id = `track-${field.name}`;
+          const { error } = field;
+          return (
+            <div class="flex flex-col gap-3">
+              <label for={id} class="trim-text font-semibold">
+                {field.label}
+              </label>
+              {/* The checkout's input (CLAUDE.md → Checkout card). The value is what the
+                  shopper typed, put back as it was (server/track.ts), never the schema's */}
+              <input
+                id={id}
+                name={field.name}
+                value={field.value}
+                placeholder={field.placeholder}
+                {...field.attributes}
+                autofocus={field.autofocus}
+                aria-invalid={error === null ? undefined : 'true'}
+                aria-describedby={error === null ? undefined : `${id}-error`}
+                class="h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 transition-colors duration-150 placeholder:text-muted hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand aria-invalid:border-promo"
+              />
+              {error !== null && (
+                <p
+                  id={`${id}-error`}
+                  class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+                >
+                  <HugeiconsIcon
+                    icon={Alert02Icon}
+                    size={16}
+                    strokeWidth={1.5}
+                    className="mt-1 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{error}</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="submit"
+        class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-brand hover:text-accent"
+      >
+        {t('shop.track.submit')}
+      </button>
+    </form>
+  )}
+</PageCard>
+```
+
+```
+---
+import type { TextPageBodyProps } from '../../designs/types';
+import PageCard from '../PageCard.astro';
+
+// Step 26e: the footer's four pages (CLAUDE.md → Text pages).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/pages/[slug].astro, which still
+// finds the page and now draws the shop's design (src/designs/TextPageBody.astro)
+type Props = TextPageBodyProps;
+
+const { page, title, updated } = Astro.props;
+---
+
+<PageCard title={title} note={updated}>
+  {/* set:html: the tenant's HTML, cleaned by the ERP when it was saved (26e.1), never a
+      shopper's. Its sections sit in the card's 4px frame, 8px apart, like the product page's
+      description sections in their card */}
+  <div class="shop-prose mt-1" set:html={page.html} />
+</PageCard>
+```
+
+```
+---
+import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
+
+import type { NotFoundBodyProps } from '../../designs/types';
+import EmptyState from '../EmptyState.astro';
+
+// Step 26e: page not found (CLAUDE.md → Page not found).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/404.astro, which now draws the
+// shop's design (src/designs/NotFoundBody.astro)
+type Props = NotFoundBodyProps;
+
+const { t } = Astro.props.locale;
+---
+
+{/* The checkout card's distance from the header and to the footer */}
+<div class="mt-4 md:mt-9">
+  <EmptyState
+    icon={FileNotFoundIcon}
+    level="h1"
+    title={t('shop.notFound.title')}
+    text={t('shop.notFound.text')}
+    action={{ href: '/', label: t('shop.notFound.action') }}
+  />
+</div>
+```
+
+The markup is the pages' own, moved line for line. Only the names changed where the page's values became props:
+`testCode` for `source.testCode`, and on `/track` `found` for the answer's order and each box's `value`, `error` and
+`autofocus` from `fields`. The two scripts are one line each now, the import of the shared element.
+
+##### Bento's sheet, steps and tracking view
+
+`apps/shop/src/designs/bento/Sheet.astro` (new):
+
+```
+---
+// Step 29c.7: the sheet every Bento flow page sits in (docs/step-29c-bento-pages.en.md § 2.5): a
+// white card with a 1px rule, radius 28, the soft brand shadow, 36px padding (20px on a phone), 24px
+// under the header (16px on a phone). The title is inside it, not in a header band like Classic's
+// checkout card. The checkout's island draws the same sheet itself (React cannot use this file).
+interface Props {
+  // The page's h1
+  title: string;
+  // A line under the title ("Placed on 23 Sep 2026", "Last updated 1 Nov 2026"), or nothing
+  note?: string | null | undefined;
+  // 560px for a form, 848px for an order or a text page
+  width?: 'form' | 'wide';
+  // An order number as the title: Outfit with tabular-nums (open point D12), never broken
+  number?: boolean;
+}
+
+const { title, note = null, width = 'wide', number = false } = Astro.props;
+---
+
+<div
+  class:list={[
+    'mx-auto mt-4 rounded-[28px] border border-rule bg-card p-5 shadow-bento md:mt-6 md:p-9',
+    width === 'wide' ? 'max-w-[848px]' : 'max-w-[560px]',
+  ]}
+>
+  <div class="flex flex-col gap-1.5">
+    <h1
+      class:list={[
+        'text-[24px] leading-tight font-extrabold tracking-[-0.8px] text-ink md:text-[28px]',
+        number ? 'whitespace-nowrap tabular-nums' : 'text-balance',
+      ]}
+    >
+      {title}
+    </h1>
+    {note !== null && <p class="text-sf-small text-muted">{note}</p>}
+  </div>
+  {/* 28px between the title and the page's own blocks; each body spaces its blocks itself */}
+  <div class="mt-7">
+    <slot />
+  </div>
+</div>
+```
+
+- **The title is inside the sheet,** not in a band like Classic's card.
+- **`number`** draws an order number as the title: Outfit with `tabular-nums` (D12), and never broken over two lines.
+- **The checkout's island draws the same sheet itself,** because React cannot use an Astro file.
+
+`apps/shop/src/designs/bento/Steps.astro` (new):
+
+```
+---
+import { Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { TimelineState } from '../../lib/order-timeline';
+
+// Step 29c.7: Bento's steps (docs/step-29c-bento-pages.en.md § 4.5), for an order's status and for
+// a parcel's news. Which steps there are and which is current is worked out once for both designs
+// (lib/order-timeline.ts, lib/tracking-view.ts); this file only draws them. Drawn on the server, with
+// no script, like Classic's OrderTimeline.
+export interface Step {
+  label: string;
+  // ISO time, or null for a step still ahead
+  at: string | null;
+  // The time as the shop writes it ("11 Nov 2026, 10:02"), worked out by the caller in the shop's
+  // time zone
+  when: string | null;
+  state: TimelineState;
+  // The courier's own words under a parcel's step
+  note?: string | null;
+}
+
+interface Props {
+  steps: Step[];
+  // The id of the heading that names the list
+  labelledBy: string;
+}
+
+const { steps, labelledBy } = Astro.props;
+
+// 28px dots. Done: brand with a white tick. Current: accent with a brand dot and a 4px accent ring
+// at 30%. Later: an empty 2px field ring. The ring is a shadow, so it takes no room in the line
+const DOT: Record<TimelineState, string> = {
+  done: 'bg-brand text-white',
+  current: 'bg-accent shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_30%,transparent)]',
+  later: 'border-2 border-field bg-card',
+};
+---
+
+<ol aria-labelledby={labelledBy} class="flex flex-col">
+  {steps.map((step, index) => {
+    const last = index === steps.length - 1;
+    // The line to the next dot is brand while the next step is reached, field after that. A
+    // parcel's news are all reached, so its line is brand all the way
+    const next = steps[index + 1];
+    const line = next !== undefined && next.state !== 'later' ? 'bg-brand' : 'bg-field';
+    return (
+      <li
+        class:list={['relative flex gap-4', !last && 'pb-6']}
+        aria-current={step.state === 'current' ? 'step' : undefined}
+      >
+        {/* The 2px line from under this dot to the next one; 13px centers it under the 28px dot */}
+        {!last && <span class={`absolute top-7 bottom-0 left-[13px] w-0.5 ${line}`} />}
+        <span class={`grid size-7 shrink-0 place-items-center rounded-full ${DOT[step.state]}`}>
+          {step.state === 'done' && (
+            <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} aria-hidden="true" />
+          )}
+          {step.state === 'current' && <span class="size-2.5 rounded-full bg-brand" />}
+        </span>
+        <span class="flex min-w-0 flex-col pt-0.5">
+          <span class="text-[16px] leading-6 font-bold text-ink">{step.label}</span>
+          {step.at !== null && step.when !== null && (
+            <time datetime={step.at} class="text-sf-small text-muted tabular-nums">
+              {step.when}
+            </time>
+          )}
+          {step.note !== undefined && step.note !== null && (
+            <span class="wrap-break-word text-sf-small text-body">{step.note}</span>
+          )}
+        </span>
+      </li>
+    );
+  })}
+</ol>
+```
+
+- **One list for an order's status and a parcel's news.** Which steps there are and which one is current is worked out
+  once for both designs (`lib/order-timeline.ts`, `lib/tracking-view.ts`). This file only draws them.
+- **The current dot's ring is a shadow,** so it takes no room and the line under it stays centered.
+- **The line to the next dot is `brand` while the next step is reached.** A parcel's news are all reached, so its line
+  is `brand` all the way, with no special case.
+
+`apps/shop/src/designs/bento/TrackingView.astro` (new):
+
+```
+---
+import { LinkSquare02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopTracking } from '@omnivo/contracts';
+import { formatDateTime, formatNumber } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+import { orderTimeline } from '../../lib/order-timeline';
+import { parcelViews, paymentLine } from '../../lib/tracking-view';
+import Steps from './Steps.astro';
+
+// Step 29c.7: Bento's tracking view (docs/step-29c-bento-pages.en.md § 4.5), for a tracking link and
+// for the order /track found. The same content as Classic's components/TrackingView.astro, from the
+// same rules (lib/tracking-view.ts), in Bento's look. The order's number and "Placed on …" are the
+// sheet's title and note, so the view starts with what to pay. It names no person (26e's decision
+// 12): no address, no phone.
+interface Props {
+  tracking: ShopTracking;
+  locale: ShopLocale;
+  // The shop's, so every time on the page is the time in Dhaka on any server
+  timeZone: string;
+}
+
+const { tracking, locale, timeZone } = Astro.props;
+const { t, money } = locale;
+const when = (iso: string) => formatDateTime(new Date(iso), locale.language, timeZone);
+
+const items = t('shop.track.items', {
+  count: tracking.itemCount,
+  replace: { count: formatNumber(tracking.itemCount, locale.language) },
+});
+const payment = paymentLine(tracking);
+const orderSteps = orderTimeline(tracking).map((step) => ({
+  label: t(`shop.order.statuses.${step.status}`),
+  at: step.at,
+  when: step.at === null ? null : when(step.at),
+  state: step.state,
+}));
+const parcels = parcelViews(tracking.shipments);
+const heading = 'text-[18px] leading-6 font-extrabold text-ink';
+---
+
+<div class="flex flex-col gap-8">
+  {/* What the person at the door needs: how many items come, and what to pay for them */}
+  <div class="flex flex-col gap-2 rounded-[20px] bg-soft p-5">
+    <p class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[16px] font-bold text-ink">
+      <span>{items}</span>
+      <span>
+        {`${t('shop.track.total')} `}
+        <span class="font-extrabold tabular-nums">{money(tracking.total)}</span>
+      </span>
+    </p>
+    {payment === 'payOnDelivery' && (
+      <p class="text-[15px] text-body">
+        {t('shop.track.payOnDelivery', { amount: money(tracking.total) })}
+      </p>
+    )}
+    {payment === 'paidOnline' && <p class="text-[15px] text-body">{t('shop.track.paidOnline')}</p>}
+  </div>
+
+  <section class="flex flex-col gap-4">
+    <h2 id="tracking-order" class={heading}>
+      {t('shop.order.timeline')}
+    </h2>
+    <Steps steps={orderSteps} labelledBy="tracking-order" />
+  </section>
+
+  {/* Before the shop books a courier, the parcel's section says so, as Classic's does */}
+  {parcels.length === 0 && (
+    <section class="flex flex-col gap-3">
+      <h2 class={heading}>{t('shop.track.parcel')}</h2>
+      <p class="text-[15px] text-body">{t('shop.track.noParcel')}</p>
+    </section>
+  )}
+
+  {parcels.map(({ shipment, events, current }, index) => {
+    const id = `tracking-parcel-${String(index)}`;
+    const courier = t(`shop.track.couriers.${shipment.courier}`);
+    const steps = events.map(({ event, state }) => ({
+      label: t(`shop.track.shipmentStatuses.${event.status}`),
+      at: event.at,
+      when: when(event.at),
+      state,
+      note: event.note,
+    }));
+    return (
+      <section class="flex flex-col gap-4" aria-labelledby={id}>
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div class="flex flex-col gap-1">
+            <h2 id={id} class={heading}>
+              {current ? t('shop.track.parcel') : t('shop.track.earlierParcel')}
+            </h2>
+            <p class="text-sf-small text-muted tabular-nums">
+              {t('shop.track.courierLine', { courier, code: shipment.trackingCode })}
+            </p>
+          </div>
+          {/* noreferrer: the address of a tracking link is its key (Classic's view says why) */}
+          {shipment.trackingUrl !== null && (
+            <a
+              href={shipment.trackingUrl}
+              rel="noopener noreferrer"
+              class="flex items-center gap-1 text-[15px] font-semibold text-brand underline-offset-3 hover:underline"
+            >
+              {t('shop.track.openCourier', { courier })}
+              <HugeiconsIcon
+                icon={LinkSquare02Icon}
+                size={16}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </a>
+          )}
+        </div>
+        <Steps steps={steps} labelledBy={id} />
+      </section>
+    );
+  })}
+
+  {/* The page's own end: the link's privacy line, or "Track another order" */}
+  <slot />
+</div>
+```
+
+The same content as Classic's view, from the same rules. It names no person: no address and no phone. The courier's
+link keeps `rel="noopener noreferrer"`, because the address of a tracking link is its key.
+
+`apps/shop/src/designs/bento/EmptyState.astro`:
+
+```diff
+@@ -9,9 +9,13 @@ interface Props {
+   title: string;
+   text: string;
+   action?: { href: string; label: string } | undefined;
++  // Step 29c.7: h1 when the empty state is the whole page (page not found, a tracking link that
++  // does not work), as Classic's EmptyState does; h2 under a page's own title (a list)
++  level?: 'h1' | 'h2';
+ }
+ 
+-const { icon, title, text, action } = Astro.props;
++const { icon, title, text, action, level = 'h2' } = Astro.props;
++const Heading = level;
+ ---
+ 
+ <div class="flex flex-col items-center rounded-[26px] bg-soft px-6 py-8 text-center md:p-12">
+@@ -19,7 +23,7 @@ const { icon, title, text, action } = Astro.props;
+     <HugeiconsIcon icon={icon} size={30} strokeWidth={1.5} aria-hidden="true" />
+   </span>
+   {/* A heading, so a screen reader's list of headings says why the page has no cards */}
+-  <h2 class="mt-5 text-[22px] leading-7 font-extrabold text-balance text-ink">{title}</h2>
++  <Heading class="mt-5 text-[22px] leading-7 font-extrabold text-balance text-ink">{title}</Heading>
+   <p class="mt-2 max-w-[420px] text-[15px] leading-6 text-body">{text}</p>
+   {action && (
+     <a
+```
+
+`level`: on page not found and a broken tracking link the empty state is the whole page, so its title is the `h1`.
+
+##### The order confirmed dialog
+
+`apps/shop/src/designs/bento/OrderConfirmedDialog.astro` (new):
+
+```
+---
+import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.7: Bento's "Order confirmed" dialog (docs/step-29c-bento-pages.en.md § 4.2). It opens over
+// the page that confirmed the order (the verify page, /checkout/paid, the checkout) when that page
+// sends the shop:order-confirmed event, like Classic's components/OrderConfirmedDialog.astro. The
+// element's code is shared with Classic's (lib/order-confirmed-element.ts); the markup and the way
+// home differ. A HugeIcons tick on an accent circle, not Classic's two-tone drawing.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { t } = Astro.props.locale;
+
+const button =
+  'flex h-[52px] items-center justify-center rounded-2xl text-[16px] font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+<bento-order-confirmed>
+  {/* 440px, the screen minus 32px on a phone; the browser centers a modal <dialog> */}
+  <dialog
+    aria-labelledby="order-confirmed-title"
+    aria-describedby="order-confirmed-text"
+    class="m-auto w-[calc(100%-32px)] max-w-[440px] rounded-[28px] border-0 bg-card px-9 pt-12 pb-9 text-center text-ink backdrop:bg-overlay"
+  >
+    <button
+      type="button"
+      data-close
+      aria-label={t('shop.confirmed.close')}
+      class="absolute top-4 right-4 grid size-9 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-soft hover:text-ink"
+    >
+      <HugeiconsIcon icon={Cancel01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+
+    {/* Decorative: the title says the same */}
+    <span class="bento-tick-in mx-auto grid size-24 place-items-center rounded-full bg-accent text-brand">
+      <HugeiconsIcon icon={Tick02Icon} size={48} strokeWidth={2} aria-hidden="true" />
+    </span>
+
+    <h2
+      id="order-confirmed-title"
+      class="mt-7 text-[28px] leading-tight font-extrabold tracking-[-0.8px] text-balance"
+    >
+      {t('shop.bento.flow.confirmedTitle')}
+    </h2>
+    {/* The shared script writes the sentence around the phone (see Classic's dialog) */}
+    <p
+      id="order-confirmed-text"
+      data-text
+      data-before={t('shop.bento.flow.confirmedBefore')}
+      data-after={t('shop.bento.flow.confirmedAfter')}
+      data-phone-class="font-bold whitespace-nowrap text-ink tabular-nums"
+      class="mt-3 text-[16px] leading-6 text-body"
+    ></p>
+
+    {/* "Continue shopping" first and with the focus: it is what most shoppers do next */}
+    <div class="mt-8 flex flex-col gap-3">
+      <a
+        data-continue
+        href="/"
+        class={`${button} bg-accent text-brand hover:bg-brand hover:text-accent`}
+      >
+        {t('shop.confirmed.continueShopping')}
+      </a>
+      {/* The script sets the order's address before the dialog opens */}
+      <a data-details href="/" class={`${button} bg-soft text-ink hover:bg-field`}>
+        {t('shop.bento.flow.details')}
+      </a>
+    </div>
+  </dialog>
+</bento-order-confirmed>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  import { defineOrderConfirmed } from '../../lib/order-confirmed-element';
+
+  // A Bento page has the router: closing the dialog swaps the home page in, with no page load
+  defineOrderConfirmed('bento-order-confirmed', (href) => {
+    void navigate(href);
+  });
+</script>
+```
+
+- **A HugeIcons tick on an `accent` circle,** not Classic's two-tone drawing. `brand` on `accent`, never white (2.8:1).
+- **"Continue shopping" comes first and has the focus:** it is what most shoppers do next.
+- **The script calls `navigate()`,** so closing the dialog any way swaps the home page in.
+
+`apps/shop/src/designs/bento/bento.css`:
+
+```diff
+@@ -294,3 +294,24 @@
+ :root[data-design='bento'] body:has(> bento-cart-bar:not([hidden])) {
+   padding-bottom: 96px;
+ }
++
++/* Step 29c.7: the order confirmed dialog's tick (OrderConfirmedDialog.astro, spec § 4.2) pops in
++   when the dialog opens: 0.6 → 1.08 → 1 over 400ms. A <dialog> that is shown again plays it again,
++   because the circle is display: none while the dialog is closed. The base layer's reduced-motion
++   rule turns it off */
++@keyframes bento-tick-in {
++  0% {
++    scale: 0.6;
++    opacity: 0;
++  }
++  60% {
++    scale: 1.08;
++    opacity: 1;
++  }
++  100% {
++    scale: 1;
++  }
++}
++:root[data-design='bento'] dialog[open] .bento-tick-in {
++  animation: bento-tick-in 400ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
++}
+```
+
+The tick pops in (0.6 → 1.08 → 1 over 400ms) only inside an open `<dialog>`, so it plays each time the dialog opens.
+The base layer's reduced-motion rule (`!important` in a layer) turns it off.
+
+`apps/shop/src/designs/CheckoutBody.astro`:
+
+```diff
+@@ -6,6 +6,7 @@ import CheckoutForm from '../islands/checkout/CheckoutForm';
+ import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
+ import BentoCheckoutForm from '../islands/checkout/bento/BentoCheckoutForm';
+ import { bentoCheckoutWords, bentoZoneRows } from '../islands/checkout/bento/words';
++import BentoOrderConfirmedDialog from './bento/OrderConfirmedDialog.astro';
+ import type { CheckoutBodyProps } from './types';
+ 
+ // Step 29c.6: /checkout's body in the shop's design. The page (src/pages/checkout.astro) loads the
+@@ -59,5 +60,9 @@ const choices = checkoutChoices(locale, settings);
+ )}
+ {/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is confirmed
+     here any more (Pay online confirms on /checkout/paid); the island keeps the event for the
+-    contract's `confirmed` answer. Bento's own dialog comes in 29c.7 */}
+-<OrderConfirmedDialog locale={locale} />
++    contract's `confirmed` answer. Step 29c.7: each design's own dialog */}
++{design === 'bento' ? (
++  <BentoOrderConfirmedDialog locale={locale} />
++) : (
++  <OrderConfirmedDialog locale={locale} />
++)}
+```
+
+##### Bento's bodies
+
+`apps/shop/src/designs/bento/VerifyBody.astro` (new):
+
+```
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_CODE_LENGTH } from '@omnivo/contracts';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { VerifyBodyProps } from '../types';
+import { waitText } from '../../lib/verify';
+import OrderConfirmedDialog from './OrderConfirmedDialog.astro';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: the phone code in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.1). Every rule is
+// the shared <verify-code> element's (lib/verify-code-element.ts): it finds this markup by the same
+// data-* hooks as Classic's (data-code-field, data-submit, data-error…), so only the look is Bento's.
+// The page found the order by its cookie and built the element's words; Bento says one of them in
+// its own words ("Confirm order")
+type Props = VerifyBodyProps;
+
+const { locale, wait, testCode } = Astro.props;
+const { t } = locale;
+const numbers = numberLocale(locale.language);
+const words = { ...Astro.props.words, confirm: t('shop.bento.flow.confirm') };
+
+const button =
+  'flex items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+<verify-code
+  data-length={SHOP_CODE_LENGTH}
+  data-number-locale={numbers}
+  data-listing-ids={JSON.stringify(wait.listingIds)}
+  data-resend-in={wait.resendInSeconds}
+  data-words={JSON.stringify(words)}
+>
+  <Sheet title={t('shop.bento.flow.verifyTitle')} width="form">
+    {/* noValidate: the browser's own bubbles would be in the browser's language */}
+    <form novalidate class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <p class="text-[16px] leading-6 text-body">
+          {t('shop.bento.flow.sent', { phone: wait.maskedPhone })}
+        </p>
+        {testCode !== null && (
+          <p class="rounded-2xl bg-soft px-4 py-3 text-sf-small font-medium text-body">
+            {t('shop.verify.mockCode', { code: testCode })}
+          </p>
+        )}
+      </div>
+
+      {/* The box and its error line in one block, so the empty line takes no gap */}
+      <div class="flex flex-col">
+        <div data-code-field class="flex flex-col gap-2">
+          <label for="verify-code" class="text-[15px] font-semibold text-ink">
+            {t('shop.verify.code')}
+          </label>
+          {/* text with inputmode numeric, not a number box (Classic's verify body says why). The
+              focus: a 2px brand edge (an inset shadow over the 1px border, so nothing moves) and a
+              4px accent ring at 30% */}
+          <input
+            id="verify-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            aria-describedby="verify-error"
+            class="h-14 w-full min-w-0 rounded-2xl border border-field bg-card px-4 text-center text-[24px] font-extrabold tracking-[0.3em] text-ink tabular-nums transition-[border-color,box-shadow] duration-150 outline-none focus:border-brand focus:shadow-[inset_0_0_0_1px_var(--brand),0_0_0_4px_color-mix(in_srgb,var(--accent)_30%,transparent)] aria-invalid:border-sale"
+          />
+        </div>
+        {/* role="alert", filled by the element; 10px under the box only while it shows */}
+        <div id="verify-error" role="alert" class="has-[>p:not([hidden])]:pt-2.5">
+          <p
+            data-error
+            hidden
+            class="flex items-start gap-1.5 text-sf-small font-semibold text-sale"
+          >
+            <HugeiconsIcon
+              icon={Alert02Icon}
+              size={16}
+              strokeWidth={1.5}
+              className="mt-1 shrink-0"
+              aria-hidden="true"
+            />
+            <span data-error-text></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-5">
+        {/* aria-disabled, not disabled, while it waits: a disabled button loses the focus */}
+        <button
+          type="submit"
+          data-submit
+          class={`${button} h-14 w-full bg-accent text-[16px] text-brand not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-soft aria-disabled:text-muted`}
+        >
+          {words.confirm}
+        </button>
+        <p data-resend-row class="text-center">
+          <button
+            type="button"
+            data-resend
+            aria-disabled={wait.resendInSeconds > 0 ? 'true' : undefined}
+            class="text-[15px] font-semibold text-brand underline-offset-3 transition-colors duration-150 not-aria-disabled:hover:underline aria-disabled:cursor-not-allowed"
+          >
+            {`${t('shop.verify.resend')} `}
+            <span
+              data-resend-wait
+              class="font-medium text-muted tabular-nums"
+              hidden={wait.resendInSeconds === 0}
+            >
+              {t('shop.verify.resendIn', { time: waitText(wait.resendInSeconds, numbers) })}
+            </span>
+          </button>
+        </p>
+        <p data-status role="status" class="text-center text-sf-small text-muted empty:hidden"></p>
+        {/* After five wrong codes, a dropped order or the third code: the way back to the checkout */}
+        <a
+          data-start-again
+          href="/checkout"
+          hidden
+          class={`${button} h-12 bg-soft text-[15px] text-ink hover:bg-field`}
+        >
+          {t('shop.verify.startAgain')}
+        </a>
+      </div>
+    </form>
+  </Sheet>
+</verify-code>
+
+<OrderConfirmedDialog locale={locale} />
+
+<script>
+  import '../../lib/verify-code-element';
+</script>
+```
+
+- **The same hooks as Classic's markup,** so the shared element runs it unchanged.
+- **The box's focus is a 2px `brand` edge** made of the 1px border and a 1px inset shadow, plus a 4px `accent` ring at
+  30%. A thicker border would move the digits by a pixel when the box takes the focus.
+
+`apps/shop/src/designs/bento/PaidBody.astro` (new):
+
+```
+---
+import { Alert02Icon, Clock01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { PaidBodyProps } from '../types';
+import { spacedPhone } from '../../lib/phone';
+import OrderConfirmedDialog from './OrderConfirmedDialog.astro';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: back from the payment, in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.3). The
+// same three states and words as Classic's; the shared <payment-wait> element
+// (lib/payment-wait-element.ts) finds this markup by the same hooks (data-retry, data-cod,
+// data-error). Its presses end in full loads on purpose: "Try again" goes to the gateway's site,
+// which the router cannot follow (spec § 1.4)
+type Props = PaidBodyProps;
+
+const { locale, wait, words } = Astro.props;
+const { t, money } = locale;
+const numbers = new Intl.NumberFormat(numberLocale(locale.language));
+
+const title =
+  wait.state === 'paid'
+    ? t('shop.bento.flow.confirmedTitle')
+    : wait.state === 'checking'
+      ? t('shop.paid.checkingTitle')
+      : t(`shop.paid.titles.${wait.problem}`);
+
+const button =
+  'flex w-full items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+const primary = `${button} h-14 bg-accent text-[16px] text-brand not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-soft aria-disabled:text-muted`;
+const secondary = `${button} h-12 bg-soft text-[15px] text-ink not-aria-disabled:hover:bg-field aria-disabled:text-muted`;
+---
+
+<payment-wait
+  data-state={wait.state}
+  data-words={JSON.stringify(words)}
+  data-listing-ids={wait.state === 'paid' ? JSON.stringify(wait.listingIds) : undefined}
+  data-order-no={wait.state === 'paid' ? wait.orderNo : undefined}
+  data-phone={wait.state === 'paid' ? wait.phone : undefined}
+>
+  <Sheet title={title} width="form">
+    <div class="flex flex-col gap-6">
+      {wait.state === 'paid' && (
+        // What the dialog says, for a page without its script; the dialog opens over it
+        <>
+          <p class="text-[16px] leading-6 text-body">
+            {t('shop.bento.flow.confirmedBefore')}
+            <span class="font-bold whitespace-nowrap text-ink tabular-nums">
+              {spacedPhone(wait.phone)}
+            </span>
+            {t('shop.bento.flow.confirmedAfter')}
+          </p>
+          <a href={`/order/${encodeURIComponent(wait.orderNo)}`} class={secondary}>
+            {t('shop.bento.flow.details')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'checking' && (
+        <>
+          {/* No spinner (spec § 4.3): a clock in a soft circle, and the line says why it waits */}
+          <div class="flex items-start gap-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-soft text-brand">
+              <HugeiconsIcon icon={Clock01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <p role="status" class="text-[16px] leading-6 text-body">
+              {t('shop.paid.checkingText')}
+            </p>
+          </div>
+          {/* A link to this page: it works without the script too, and the router swaps it in */}
+          <a
+            href="/checkout/paid"
+            class="text-center text-[15px] font-semibold text-brand underline-offset-3 hover:underline"
+          >
+            {t('shop.paid.checkAgain')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'unpaid' && (
+        <>
+          <div class="flex flex-col gap-2 text-[16px] leading-6 text-body">
+            <p>{t(`shop.paid.texts.${wait.problem}`)}</p>
+            <p>{t('shop.paid.kept', { total: money(wait.total) })}</p>
+            <p class="font-bold text-ink">
+              {wait.triesLeft > 0
+                ? t('shop.paid.triesLeft', {
+                    count: wait.triesLeft,
+                    replace: { count: numbers.format(wait.triesLeft) },
+                  })
+                : t('shop.paid.noTriesLeft')}
+            </p>
+          </div>
+
+          <div class="flex flex-col">
+            {/* role="alert" from the start, so a screen reader hears the line when it shows. The
+                block on `sale` at 8% (spec § 4.3), 20px above the buttons only then */}
+            <div role="alert" class="has-[>p:not([hidden])]:pb-5">
+              <p
+                data-error
+                hidden
+                class="flex items-start gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--sale)_8%,transparent)] px-4 py-3 text-sf-small font-semibold text-sale"
+              >
+                <HugeiconsIcon
+                  icon={Alert02Icon}
+                  size={16}
+                  strokeWidth={1.5}
+                  className="mt-1 shrink-0"
+                  aria-hidden="true"
+                />
+                <span data-error-text />
+              </p>
+            </div>
+            <div class="flex flex-col gap-4">
+              {wait.triesLeft > 0 && (
+                <button type="button" data-retry class={primary}>
+                  {words.tryAgain}
+                </button>
+              )}
+              {wait.payOnDelivery && (
+                <div class="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    data-cod
+                    aria-describedby="paid-cod-hint"
+                    class={wait.triesLeft > 0 ? secondary : primary}
+                  >
+                    {words.payOnDelivery}
+                  </button>
+                  <p id="paid-cod-hint" class="text-center text-sf-small text-muted">
+                    {t('shop.paid.payOnDeliveryHint')}
+                  </p>
+                </div>
+              )}
+              {wait.triesLeft === 0 && !wait.payOnDelivery && (
+                <a href="/checkout" class={secondary}>
+                  {t('shop.paid.startAgain')}
+                </a>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  </Sheet>
+</payment-wait>
+
+{wait.state === 'paid' && <OrderConfirmedDialog locale={locale} />}
+
+<script>
+  import '../../lib/payment-wait-element';
+</script>
+```
+
+"Checking" has a clock on a `soft` circle and no spinner (spec § 4.3). The error block is `sale` at 8%.
+
+`apps/shop/src/designs/bento/OrderBody.astro` (new):
+
+```
+---
+import { compareMoney } from '@omnivo/contracts';
+import { formatDateTime, formatNumber } from '@omnivo/i18n';
+
+import type { OrderBodyProps } from '../types';
+import { orderTimeline } from '../../lib/order-timeline';
+import { spacedPhone } from '../../lib/phone';
+import Sheet from './Sheet.astro';
+import Steps from './Steps.astro';
+
+// Step 29c.7: one order in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.4). The number is the
+// title, in Outfit with tabular-nums (open point D12); then the order's steps, the delivery details
+// and the lines with the totals, as they were ordered (26c's decision 13), not today's prices.
+type Props = OrderBodyProps;
+
+const { shop, locale, order } = Astro.props;
+const { t, money } = locale;
+const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
+
+const steps = orderTimeline(order).map((step) => ({
+  label: t(`shop.order.statuses.${step.status}`),
+  at: step.at,
+  when: step.at === null ? null : when(step.at),
+  state: step.state,
+}));
+const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
+const details = [
+  { label: t('shop.bento.checkout.name'), value: order.name },
+  { label: t('shop.bento.checkout.phone'), value: spacedPhone(order.phone) },
+  { label: t('shop.bento.checkout.address'), value: order.address },
+  { label: t('shop.bento.checkout.area'), value: order.zoneName },
+  { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+];
+const heading = 'text-[18px] leading-6 font-extrabold text-ink';
+---
+
+<Sheet title={order.orderNo} number note={t('shop.order.placedOn', { date: when(order.placedAt) })}>
+  <div class="flex flex-col gap-8">
+    <section class="flex flex-col gap-4">
+      <h2 id="order-timeline" class={heading}>
+        {t('shop.order.timeline')}
+      </h2>
+      <Steps steps={steps} labelledBy="order-timeline" />
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={heading}>{t('shop.order.delivery')}</h2>
+      {/* A soft box; two columns from md, so a short name and phone sit side by side. The address
+          keeps the shopper's line breaks */}
+      <dl class="grid gap-4 rounded-[20px] bg-soft p-5 md:grid-cols-2">
+        {details.map(({ label, value }) => (
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-sf-small font-medium text-muted">{label}</dt>
+            <dd class="text-[15px] leading-6 wrap-break-word whitespace-pre-line text-body">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 id="order-items" class={heading}>
+        {t('shop.order.items')}
+      </h2>
+      <ul aria-labelledby="order-items" class="flex flex-col divide-y divide-rule">
+        {order.lines.map((line) => (
+          <li class="flex items-center gap-4 py-3 first:pt-0">
+            {/* The order's line has no category, so the box is the plain tint (soft) */}
+            <span class="block size-[72px] shrink-0 overflow-hidden rounded-[18px] bg-tint">
+              <img
+                src={line.image.url}
+                alt=""
+                class="size-full object-contain p-1.5 mix-blend-multiply"
+              />
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <a
+                href={`/p/${encodeURIComponent(line.slug)}`}
+                class="line-clamp-2 text-[16px] leading-5 font-bold text-ink hover:underline"
+              >
+                {line.name}
+              </a>
+              <p class="text-[13px] text-muted tabular-nums">
+                {line.packSize !== '' && <span>{line.packSize} · </span>}
+                {t('shop.order.lineQuantity', {
+                  quantity: formatNumber(line.quantity, locale.language),
+                  price: money(line.unitPrice),
+                })}
+              </p>
+            </div>
+            <span class="shrink-0 text-[16px] font-extrabold text-ink tabular-nums">
+              {money(line.lineTotal)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {/* The totals in a soft box, like the checkout's */}
+      <div class="flex flex-col gap-3 rounded-[20px] bg-soft p-5 text-[15px] text-body">
+        <p class="flex items-center justify-between gap-4">
+          <span>{t('shop.order.subtotal')}</span>
+          <span class="font-semibold text-ink tabular-nums">{money(order.subtotal)}</span>
+        </p>
+        {order.couponCode !== null && (
+          <p class="flex items-center justify-between gap-4">
+            <span>{t('shop.checkout.discount', { code: order.couponCode })}</span>
+            {/* U+2212, the minus sign, as on the checkout */}
+            <span class="font-semibold text-ink tabular-nums">−{money(order.discount)}</span>
+          </p>
+        )}
+        <p class="flex items-center justify-between gap-4">
+          <span>{t('shop.bento.checkout.delivery')}</span>
+          <span class="font-semibold text-ink tabular-nums">
+            {freeDelivery ? t('shop.order.free') : money(order.deliveryCharge)}
+          </span>
+        </p>
+        <p class="flex items-center justify-between gap-4 border-t border-rule pt-3 text-[20px] font-extrabold text-ink">
+          <span>{t('shop.checkout.total')}</span>
+          <span class="tabular-nums">{money(order.total)}</span>
+        </p>
+      </div>
+    </section>
+  </div>
+</Sheet>
+```
+
+The delivery details keep the shopper's line breaks (`whitespace-pre-line`). The labels are the checkout sheet's
+own words, so the page says what the form asked.
+
+`apps/shop/src/designs/bento/TrackingLinkBody.astro` (new):
+
+```
+---
+import { Unlink04Icon } from '@hugeicons/core-free-icons';
+import { formatDateTime } from '@omnivo/i18n';
+
+import type { TrackingLinkBodyProps } from '../types';
+import EmptyState from './EmptyState.astro';
+import Sheet from './Sheet.astro';
+import TrackingView from './TrackingView.astro';
+
+// Step 29c.7: a tracking link in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.5). The page
+// (src/pages/t/[token].astro) read the token and set the headers (no-store, noindex, no-referrer);
+// a link that does not work gets its own empty state and the way to the form, with the 404 status
+type Props = TrackingLinkBodyProps;
+
+const { shop, locale, tracking } = Astro.props;
+const { t } = locale;
+---
+
+{tracking === null ? (
+  <div class="mt-4 md:mt-6">
+    <EmptyState
+      icon={Unlink04Icon}
+      level="h1"
+      title={t('shop.track.linkGoneTitle')}
+      text={t('shop.track.linkGoneText')}
+      action={{ href: '/track', label: t('shop.track.linkGoneAction') }}
+    />
+  </div>
+) : (
+  <Sheet
+    title={tracking.orderNo}
+    number
+    note={t('shop.order.placedOn', {
+      date: formatDateTime(new Date(tracking.placedAt), locale.language, shop.timeZone),
+    })}
+  >
+    <TrackingView tracking={tracking} locale={locale} timeZone={shop.timeZone}>
+      <p class="text-sf-small text-muted">{t('shop.track.linkPrivate')}</p>
+    </TrackingView>
+  </Sheet>
+)}
+```
+
+`apps/shop/src/designs/bento/TrackBody.astro` (new):
+
+```
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { formatDateTime } from '@omnivo/i18n';
+
+import type { TrackBodyProps } from '../types';
+import { spacedPhone } from '../../lib/phone';
+import Sheet from './Sheet.astro';
+import TrackingView from './TrackingView.astro';
+
+// Step 29c.7: /track in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.6). The page answers the
+// form (src/server/track.ts) and hands over each box with its value, error and focus. The form still
+// POSTs to the same page: with a script the router sends the post and swaps the answer in (no page
+// load), without one it is a normal post, so the phone never goes into the address either way.
+type Props = TrackBodyProps;
+
+const { shop, locale, found, fields, refusal, testTracking } = Astro.props;
+const { t } = locale;
+
+// Bento says the two labels in sentence case; everything else about a box is the page's
+const labels = { phone: t('shop.bento.flow.phone'), orderNo: t('shop.bento.flow.orderNo') };
+
+const button =
+  'flex w-full items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+{found !== null ? (
+  <Sheet
+    title={found.orderNo}
+    number
+    note={t('shop.order.placedOn', {
+      date: formatDateTime(new Date(found.placedAt), locale.language, shop.timeZone),
+    })}
+  >
+    <TrackingView tracking={found} locale={locale} timeZone={shop.timeZone}>
+      {/* A GET of this page: the empty form again */}
+      <a href="/track" class={`${button} h-12 bg-soft text-[15px] text-ink hover:bg-field`}>
+        {t('shop.track.another')}
+      </a>
+    </TrackingView>
+  </Sheet>
+) : (
+  <Sheet title={t('shop.bento.flow.trackTitle')} width="form">
+    {/* noValidate: the server checks the boxes and draws its own errors */}
+    <form method="post" action="/track" novalidate class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <p class="text-[16px] leading-6 text-body">{t('shop.track.intro')}</p>
+        {testTracking !== null && (
+          <div class="flex flex-col gap-2 rounded-2xl bg-soft px-4 py-3 text-sf-small font-medium text-body">
+            <p>{t('shop.track.mockOrders')}</p>
+            <ul class="flex flex-col gap-1">
+              {testTracking.map((demo) => (
+                <li class="flex flex-wrap gap-x-2 tabular-nums">
+                  <span>
+                    {t('shop.track.mockOrder', {
+                      orderNo: demo.orderNo,
+                      phone: spacedPhone(demo.phone),
+                    })}
+                  </span>
+                  <a
+                    href={`/t/${demo.token}`}
+                    class="font-semibold text-brand underline underline-offset-3"
+                  >
+                    {t('shop.track.mockLink', { orderNo: demo.orderNo })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {/* About both boxes, so above them. It takes the focus when the page opens (Classic's track
+          body says why autofocus on a tabindex="-1" element) */}
+      {refusal !== null && (
+        <p
+          role="alert"
+          tabindex="-1"
+          autofocus
+          class="flex items-start gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--sale)_8%,transparent)] px-4 py-3 text-sf-small font-semibold text-sale focus:outline-none"
+        >
+          <HugeiconsIcon
+            icon={Alert02Icon}
+            size={16}
+            strokeWidth={1.5}
+            className="mt-1 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{refusal}</span>
+        </p>
+      )}
+
+      {/* Side by side from 560px: in the 560px sheet that is from sm (640px) of the screen */}
+      <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+        {fields.map((field) => {
+          const id = `track-${field.name}`;
+          return (
+            <div class="flex flex-col gap-2">
+              <label for={id} class="text-[15px] font-semibold text-ink">
+                {labels[field.name]}
+              </label>
+              <input
+                id={id}
+                name={field.name}
+                value={field.value}
+                placeholder={field.placeholder}
+                {...field.attributes}
+                autofocus={field.autofocus}
+                aria-invalid={field.error === null ? undefined : 'true'}
+                aria-describedby={field.error === null ? undefined : `${id}-error`}
+                class="h-14 w-full min-w-0 rounded-2xl border border-field bg-card px-4 text-[16px] text-ink transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted focus:border-brand focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)] aria-invalid:border-sale"
+              />
+              {field.error !== null && (
+                <p
+                  id={`${id}-error`}
+                  class="flex items-start gap-1.5 text-sf-small font-semibold text-sale"
+                >
+                  <HugeiconsIcon
+                    icon={Alert02Icon}
+                    size={16}
+                    strokeWidth={1.5}
+                    className="mt-1 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{field.error}</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="submit"
+        class={`${button} h-14 bg-accent text-[16px] text-brand hover:bg-brand hover:text-accent`}
+      >
+        {t('shop.bento.flow.trackSubmit')}
+      </button>
+    </form>
+  </Sheet>
+)}
+```
+
+- **The form still posts to the same page.** With a script, Astro's router sends the post with `fetch()` and swaps
+  the answer in, whatever its status (a miss is 200, too many tries 429). Without one it is a normal post. Either way
+  the phone stays in the body, never in the address.
+- **The labels are Bento's sentence case;** everything else about a box (type, keyboard, autofill) is the page's.
+
+`apps/shop/src/designs/bento/TextPageBody.astro` and `NotFoundBody.astro` (new):
+
+```
+---
+import type { TextPageBodyProps } from '../types';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: a text page in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.7): the footer's word
+// as the title, "Last updated …" under it, then the tenant's sections in the product description's
+// prose style (bento-prose, 29c.5), each a block with a 1px rule between them
+type Props = TextPageBodyProps;
+
+const { page, title, updated } = Astro.props;
+---
+
+<Sheet title={title} note={updated}>
+  {/* set:html: the tenant's HTML, cleaned by the ERP when it was saved (26e.1), never a shopper's */}
+  <div class="bento-prose" set:html={page.html} />
+</Sheet>
+```
+
+```
+---
+import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
+
+import type { NotFoundBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import EmptyState from './EmptyState.astro';
+
+// Step 29c.7: page not found in Bento (docs/step-29c-bento-pages.en.md § 4.8): the category rail
+// first, so a shopper who followed an old link can go on at once, then the empty state 32px under
+// it. The status is 404 whatever draws it (src/pages/404.astro)
+type Props = NotFoundBodyProps;
+
+const { locale, categories } = Astro.props;
+const { t } = locale;
+---
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+<div class="mt-8">
+  <EmptyState
+    icon={FileNotFoundIcon}
+    level="h1"
+    title={t('shop.notFound.title')}
+    text={t('shop.bento.flow.notFoundText')}
+    action={{ href: '/', label: t('shop.notFound.action') }}
+  />
+</div>
+```
+
+Page not found draws the category rail first, so a shopper who followed an old link goes on at once.
+
+##### The checkout goes on without a page load
+
+`apps/shop/src/islands/checkout/use-checkout.ts`:
+
+```diff
+@@ -41,6 +41,16 @@ interface CheckoutOptions {
+   payments: CheckoutChoice<ShopPaymentMethod>[];
+   language: Language;
+   numberLocale: string;
++  // Step 29c.7: how the browser moves to another page of this shop once the order is placed (the
++  // phone code, or /checkout/paid when no payment page opened). Classic's pages have no router, so
++  // the default is a page load; Bento's island passes the router's navigate(), so the phone code
++  // swaps in. The gateway's own page is always a page load: the router cannot follow another site
++  go?: (href: string) => void;
++}
++
++// A page load to another page of the shop: Classic's way, and the default of `go`
++function loadPage(href: string): void {
++  window.location.assign(href);
+ }
+ 
+ // What stays on screen once the order is confirmed: the dialog opens over the checkout as it was
+@@ -50,7 +60,13 @@ interface Placed {
+   lines: CartLine[];
+ }
+ 
+-export function useCheckout({ words, payments, language, numberLocale }: CheckoutOptions) {
++export function useCheckout({
++  words,
++  payments,
++  language,
++  numberLocale,
++  go = loadPage,
++}: CheckoutOptions) {
+   const money = (value: string): string => shopMoney(value, language);
+   const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
+   const count = (value: number): string => numbers.format(value);
+@@ -206,7 +222,7 @@ export function useCheckout({ words, payments, language, numberLocale }: Checkou
+       // Cash on Delivery: the order waits for its code. The cart stays until the code is right,
+       // so a shopper who gives up on the code still has it
+       setLeaving('verify');
+-      window.location.assign('/checkout/verify');
++      go('/checkout/verify');
+       return;
+     }
+     if (answer.next === 'pay') {
+@@ -215,7 +231,8 @@ export function useCheckout({ words, payments, language, numberLocale }: Checkou
+       // arrives, for the same reason as above. The address came from the API through the shop's
+       // own route and was checked there (shopPaymentUrlSchema: http or https only)
+       setLeaving('pay');
+-      window.location.assign(answer.paymentUrl ?? '/checkout/paid');
++      if (answer.paymentUrl === null) go('/checkout/paid');
++      else window.location.assign(answer.paymentUrl);
+       return;
+     }
+     // Confirmed at once (only the mock did this, before step 27d): the screen stays as it is, the
+```
+
+`apps/shop/src/islands/checkout/bento/BentoCheckoutForm.tsx`:
+
+```diff
+@@ -15,6 +15,7 @@ import {
+ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+ import type { ShopCartQuote, ShopCouponResult, ShopPaymentMethod } from '@omnivo/contracts';
+ import type { Language } from '@omnivo/i18n';
++import { navigate } from 'astro:transitions/client';
+ import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+ import type { UseFormRegisterReturn } from 'react-hook-form';
+ 
+@@ -52,6 +53,12 @@ const SHEET =
+   'mx-auto mt-4 max-w-[848px] rounded-[28px] border border-rule bg-card p-5 shadow-bento md:mt-6 md:p-9';
+ const SECTION_TITLE = 'text-[18px] leading-6 font-extrabold text-ink';
+ 
++// Step 29c.7: the phone code (or /checkout/paid) swaps in with the router, like every other page of a
++// Bento shop. A function here, not inline, so useCheckout gets the same one on every render
++function goInShop(href: string): void {
++  void navigate(href);
++}
++
+ export default function BentoCheckoutForm({
+   words,
+   bento,
+@@ -86,7 +93,7 @@ export default function BentoCheckoutForm({
+     busy,
+     canOrder,
+     removedText,
+-  } = useCheckout({ words, payments, language, numberLocale });
++  } = useCheckout({ words, payments, language, numberLocale, go: goInShop });
+   const id = useId();
+ 
+   if (empty) return <EmptyBasket words={words} bento={bento} />;
+```
+
+- **`go` defaults to a page load,** so Classic's form is unchanged and its pages never load the router.
+- **Bento passes the router's `navigate()`.** The phone code's page reads the checkout cookie that the place-order
+  answer set, and a `fetch()` swap sends that cookie like a page load does.
+- **The gateway's address is still `window.location.assign`:** another site.
+- **`goInShop` is a module function,** so the hook gets the same function on every render.
+
+##### The words
+
+```diff
+@@ -492,6 +492,24 @@ export const shopEn = {
+       placeOrder: 'Place order {{amount}}',
+       placeOrderPlain: 'Place order',
+     },
++    // Step 29c.7: the flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4). Their rules,
++    // errors and the rest of their words are Classic's (verify.*, paid.*, order.*, track.*); these
++    // are the ones Bento says in sentence case or in other words
++    flow: {
++      verifyTitle: 'Check your phone',
++      sent: 'We sent a 6-digit code to {{phone}}.',
++      confirm: 'Confirm order',
++      confirmedTitle: 'Order confirmed',
++      // The phone sits between two parts, in bold
++      confirmedBefore: 'We’ve got your order. We’ll send updates by SMS to ',
++      confirmedAfter: '.',
++      details: 'View order details',
++      trackTitle: 'Track your order',
++      phone: 'Mobile number',
++      orderNo: 'Order number',
++      trackSubmit: 'Track order',
++      notFoundText: 'The link may have a typo, or the product is no longer sold.',
++    },
+   },
+   footer: {
+     pages: 'Shop pages',
+```
+
+```diff
+@@ -417,6 +417,20 @@ export const shopBn: ShopMessages = {
+       placeOrder: 'অর্ডার করুন {{amount}}',
+       placeOrderPlain: 'অর্ডার করুন',
+     },
++    flow: {
++      verifyTitle: 'ফোনে আসা কোড দিন',
++      sent: '{{phone}} নম্বরে ৬ অঙ্কের একটি কোড পাঠিয়েছি।',
++      confirm: 'অর্ডার নিশ্চিত করুন',
++      confirmedTitle: 'অর্ডার নিশ্চিত হয়েছে',
++      confirmedBefore: 'আপনার অর্ডার পেয়েছি। ',
++      confirmedAfter: ' নম্বরে SMS-এ অর্ডারের খবর পাঠাব।',
++      details: 'অর্ডারের বিস্তারিত দেখুন',
++      trackTitle: 'আপনার অর্ডার ট্র্যাক করুন',
++      phone: 'মোবাইল নম্বর',
++      orderNo: 'অর্ডার নম্বর',
++      trackSubmit: 'ট্র্যাক করুন',
++      notFoundText: 'লিংকে হয়তো ভুল আছে, অথবা পণ্যটি আর বিক্রি হয় না।',
++    },
+   },
+   footer: {
+     pages: 'দোকানের পেজ',
+```
+
+##### The tests
+
+`apps/shop/e2e/bento/flow.e2e.ts` (new), in the `bento` project:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll, newVisitor } from '../helpers.js';
+
+// Step 29c.7: Bento's flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4): the phone code,
+// the order confirmed dialog, back from the payment, the order's page, the tracking link, /track, a
+// text page and page not found. Their rules are Classic's and tested there (shopping, payments,
+// tracking, pages); these check Bento's markup with them, and that the shopper moves between them
+// without a page load, except where a load belongs (the gateway's pages).
+
+const SHAMPOO = {
+  path: '/p/himalaya-anti-dandruff-shampoo-180ml',
+  name: 'Himalaya Anti-Dandruff Soothing & Moisturizing Shampoo',
+};
+// The mock's code (data/mock/orders.ts → MOCK_CODE) and its demo orders (tracking.e2e.ts)
+const CODE = '123456';
+const ON_HOLD = { orderNo: 'W-000123', phone: '01786120356', token: 'C2etI9zQb8E5ZugpwzVWyA' };
+
+// A value on `window` that a full page load would wipe out. A swap keeps the same window
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+// The page's element (<verify-code>, <payment-wait>) has run its connectedCallback. Its module
+// script runs after the markup shows, and a press before that does nothing (on Classic too), so a
+// test that pressed at once would fail now and then on a busy machine
+async function ready(page: Page, tag: string): Promise<void> {
+  await expect(page.locator(`${tag}:defined`)).toBeAttached();
+}
+
+// Two shampoos (৳458, over the mock shop's ৳300 minimum) and the sheet filled in, up to its button
+async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Pay online', phone: string) {
+  await page.goto(SHAMPOO.path);
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  await page.getByRole('button', { name: /^One more/ }).click();
+  await page.locator('bento-cart-bar').getByRole('link', { name: 'Checkout' }).click();
+  const main = page.getByRole('main');
+  await expect(main.locator('form')).not.toHaveAttribute('inert');
+  await main.getByRole('textbox', { name: 'Your name' }).fill('Nusrat Jahan');
+  await main.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
+  await main.getByRole('textbox', { name: 'Delivery address' }).fill('House 12, Road 5, Dhanmondi');
+  await main.getByRole('radio', { name: /Inside Dhaka/ }).check();
+  await main.getByRole('radio', { name: new RegExp(payment) }).check();
+  await main
+    .getByRole('checkbox', { name: 'I agree with the Terms and Conditions' })
+    .press('Space');
+  return main.getByRole('button', { name: 'Place order ৳538' });
+}
+
+test('the phone code swaps in, a wrong code says so, and the right one opens the dialog', async ({
+  page,
+}) => {
+  const place = await fillCheckout(page, 'Cash on Delivery', '1786120356');
+  await markWindow(page);
+  await place.click();
+
+  await expect(page).toHaveURL('/checkout/verify');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: 'Check your phone' })).toBeVisible();
+  await expect(main).toContainText('We sent a 6-digit code to +880 17•• ••• 356.');
+  // The router swapped the page in: no page load between the checkout and the code
+  expect(await windowKept(page)).toBe(true);
+  // No cart bar on a flow page
+  await expect(page.locator('bento-cart-bar')).toBeHidden();
+  await ready(page, 'verify-code');
+
+  const box = main.getByRole('textbox', { name: '6-digit code' });
+  await box.fill('000000');
+  await main.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(main.getByRole('alert')).toContainText('4 tries left.');
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expectNoSideScroll(page);
+
+  // Bangla digits become ASCII as they are typed (the shared element's rule)
+  await box.pressSequentially('১২৩৪৫৬');
+  await expect(box).toHaveValue(CODE);
+  await main.getByRole('button', { name: 'Confirm order' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Order confirmed' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    'We’ve got your order. We’ll send updates by SMS to 01786 120356.',
+  );
+  const keepShopping = dialog.getByRole('link', { name: 'Continue shopping' });
+  await expect(keepShopping).toBeFocused();
+
+  // "View order details" swaps the order's page in, the number as its title
+  await dialog.getByRole('link', { name: 'View order details' }).click();
+  await expect(page).toHaveURL(/\/order\/W-\d{6}$/);
+  const orderNo = page.url().split('/').pop() ?? '';
+  await expect(page.getByRole('heading', { level: 1, name: orderNo })).toBeVisible();
+  expect(await windowKept(page)).toBe(true);
+  const order = page.getByRole('main');
+  await expect(order.getByRole('list', { name: 'Order status' })).toBeVisible();
+  await expect(order).toContainText('House 12, Road 5, Dhanmondi');
+  await expect(order).toContainText(SHAMPOO.name);
+  await expect(order).toContainText('Total৳538');
+  await expectNoSideScroll(page);
+});
+
+test('closing the dialog any way is "Continue shopping", with no page load', async ({ page }) => {
+  const place = await fillCheckout(page, 'Cash on Delivery', '1711284519');
+  await place.click();
+  await expect(page).toHaveURL('/checkout/verify');
+  await ready(page, 'verify-code');
+  await page.getByRole('textbox', { name: '6-digit code' }).fill(CODE);
+  await page.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(page.getByRole('dialog', { name: 'Order confirmed' })).toBeVisible();
+
+  await markWindow(page);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/');
+  expect(await windowKept(page)).toBe(true);
+  // The ordered lines left the basket, so the bar is gone too
+  await expect(page.locator('bento-cart-bar')).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Order confirmed' })).toHaveCount(0);
+});
+
+test('paying online: the gateway is a page load, and the payment opens the dialog', async ({
+  page,
+}) => {
+  const place = await fillCheckout(page, 'Pay online', '1911223344');
+  await place.click();
+  // The gateway's page is another site's in real life: a page load, never a swap
+  await expect(page).toHaveURL(/\/checkout\/fake-gateway\?tranId=[A-Z0-9]{20}&amount=538/);
+  await page.getByRole('button', { name: 'Fail the payment' }).click();
+
+  await expect(page).toHaveURL('/checkout/paid');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { level: 1, name: 'The payment did not go through' }),
+  ).toBeVisible();
+  await expect(main).toContainText('You can try 2 more times.');
+  await expectNoSideScroll(page);
+  await ready(page, 'payment-wait');
+
+  await markWindow(page);
+  await main.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(/\/checkout\/fake-gateway\?/);
+  // "Try again" left the window, as a press that goes to SSLCommerz must
+  expect(await windowKept(page)).toBe(false);
+  await page.getByRole('button', { name: 'Pay ৳538' }).click();
+
+  await expect(page).toHaveURL('/checkout/paid');
+  const dialog = page.getByRole('dialog', { name: 'Order confirmed' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('01911 223344');
+});
+
+test('a tracking link draws the order in the sheet; a broken one is its own 404', async ({
+  page,
+}) => {
+  const response = await page.goto(`/t/${ON_HOLD.token}`);
+  expect(response?.status()).toBe(200);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: ON_HOLD.orderNo })).toBeVisible();
+  await expect(main.getByRole('list', { name: 'Order status' })).toBeVisible();
+  await expect(main).toContainText('It shows no address and no phone number.');
+  // It names no person
+  await expect(main).not.toContainText('01786');
+  await expectNoSideScroll(page);
+
+  const gone = await page.goto(`/t/${ON_HOLD.token.slice(0, -1)}x`);
+  expect(gone?.status()).toBe(404);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This tracking link does not work' }),
+  ).toBeVisible();
+});
+
+test('/track answers in place: a miss, then the order, with no page load', async ({ page }) => {
+  await page.setExtraHTTPHeaders(newVisitor());
+  await page.goto('/track');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: 'Track your order' })).toBeVisible();
+  await markWindow(page);
+
+  await main.getByRole('textbox', { name: 'Mobile number' }).fill('01700000000');
+  await main.getByRole('textbox', { name: 'Order number' }).fill(ON_HOLD.orderNo);
+  await main.getByRole('button', { name: 'Track order' }).click();
+  // The router posted the form and swapped the answer in; the answer takes the focus
+  await expect(main.getByRole('alert')).toContainText('No order has this number and mobile number');
+  expect(await windowKept(page)).toBe(true);
+  // What was typed comes back
+  await expect(main.getByRole('textbox', { name: 'Order number' })).toHaveValue(ON_HOLD.orderNo);
+
+  await main.getByRole('textbox', { name: 'Mobile number' }).fill(ON_HOLD.phone);
+  await main.getByRole('button', { name: 'Track order' }).click();
+  await expect(main.getByRole('heading', { level: 1, name: ON_HOLD.orderNo })).toBeVisible();
+  expect(await windowKept(page)).toBe(true);
+  // The phone stayed in the post's body, never in the address
+  await expect(page).toHaveURL('/track');
+  await expectNoSideScroll(page);
+
+  await main.getByRole('link', { name: 'Track another order' }).click();
+  await expect(main.getByRole('heading', { level: 1, name: 'Track your order' })).toBeVisible();
+});
+
+test('a text page sits in the sheet, its title the footer’s word', async ({ page }) => {
+  await page.goto('/pages/terms');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: 'Terms & Condition' })).toBeVisible();
+  await expect(main).toContainText('Last updated');
+  await expectNoSideScroll(page);
+});
+
+test('page not found keeps the rail, with the 404 status', async ({ page }) => {
+  const response = await page.goto('/no-such-page');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  const rail = page.getByRole('navigation', { name: 'Categories' });
+  await expect(rail).toBeVisible();
+
+  // The rail goes on at once, with no page load
+  await markWindow(page);
+  await rail.getByRole('link', { name: /^All/ }).click();
+  await expect(page).toHaveURL('/c/all');
+  expect(await windowKept(page)).toBe(true);
+});
+```
+
+- **`windowKept()`** proves a swap: a value on `window` survives a swap and is lost in a page load. The online test
+  checks the opposite: "Try again" must leave the window.
+- **`ready()` waits until the page's element is defined.** Its module script runs after the markup shows, and a press
+  before that does nothing (on Classic too). Without it the online test failed about one run in five on a busy machine.
+- **Each test uses its own phone and, on `/track`, its own visitor** (`newVisitor()`), so the limits of one test never
+  reach another.
+
+##### 29c.7 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src apps/shop/e2e
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+<!-- PART 29c.8 -->
+
+#### 29c.8: Bento on a phone, the navigation tests, and a prefetch the click really uses
+
+> Built and checked on 2026-12-08 on top of 29c.7. Checked in the finish run, once each: install, dedupe, Prettier, the build, ESLint (all three
+> runs), the type check, every unit test, bundle size, OpenAPI, boundaries, the API's integration and tenant-leak
+> suites, the shop's e2e tests (159 passed, 9 skipped: the phone-only and desktop-only tests in the other project) and
+> the Classic guard (18 of 18). Not finished: the ERP app's e2e tests stopped twice at about 205 of 554 (none failed
+> before that) when the laptop's disk ran low, so the PWA, admin and website e2e tests did not run either. 29c changes
+> no file those apps use except the contracts' new feature key; CI runs them on the pull request. Broken on purpose,
+> one at a time, and each caught: the middleware not adding the header (the click went to the server again), and the
+> reduced-motion test run without reduced motion (it saw 6 animations).
+
+This part ends 29c. It adds what spec § 7 asks that the earlier parts did not test yet: every Bento test at 390px too,
+and the navigation tests that walk a shopper's whole way through the shop. Those tests found one real problem, which
+this part also fixes.
+
+**What the tests found.** Bento prefetches a page when the mouse rests on its link (29c.3), but a click then asked the
+server for the page again. Astro's `prefetch()` puts the page in the browser's HTTP cache with `<link rel="prefetch">`,
+and the router fetches the page with `fetch()` on the click. The shop's pages are sent with no `Cache-Control`, so
+the browser may not use the kept answer, and goes to the server a second time. On the mock server this costs nothing,
+so no earlier test saw it. On a real shop (0.2–0.45 seconds per page, as measured on nirvorshop) layer B saved
+nothing at all. Chrome's own record of the two answers (`fromPrefetchCache`) showed it.
+
+**The fix, agreed on 2026-12-08:** the shop lets the browser keep a browsing page for 10 seconds
+(`Cache-Control: private, max-age=10`, plus `Vary: Cookie`), only on a design with the new feature `fast_navigation`
+(Bento) and only on the pages a shopper browses. `max-age=0` was tried first and is not enough: Chrome uses a
+prefetched answer only while it is fresh. The trade-off: a change made in the ERP can now take up to 70 seconds to show
+on a Bento shop (the server's answers are at most 60 seconds old, plus the browser's 10), against "within a minute"
+before. A Classic shop gets no header, so nirvorshop sees no change.
+
+Differences from the spec:
+
+- **"Back keeps the list" checks 27 cards, not 40.** The mock's Bento shop has 27 products (one card per product), so
+  its second page has 7 cards. 29c.5's list test already checks the count and the scroll place after Back; this part
+  runs it at 390px too.
+- **"Instant after prefetch" is checked on the desktop only.** A phone has no hover: its prefetch starts at the touch
+  itself, which is the click, so there is nothing to wait for before it. The test also checks that the click's answer
+  came from the prefetch cache, which is what the 150 ms promise depends on.
+- **A new feature key, `fast_navigation`,** not in the spec. The middleware must not ask for a design's id ("features,
+  not ids"), and the "Fast navigation on Classic" item in Pending work then only adds the key to Classic's list.
+
+##### The feature key
+
+`packages/contracts/src/storefront-designs.ts`:
+
+```diff
+@@ -37,6 +37,10 @@ export const SHOP_DESIGN_FEATURES = [
+   'delivery_slots',
+   'language_switch',
+   'wishlist',
++  // Step 29c.8: the router's page changes with intent prefetch (docs/step-29c-bento-pages.en.md
++  // § 1). The shop then lets the browser keep a browsing page for a few seconds
++  // (apps/shop/src/server/browser-cache.ts), or the router fetches a prefetched page again
++  'fast_navigation',
+ ] as const;
+ export type ShopDesignFeature = (typeof SHOP_DESIGN_FEATURES)[number];
+ 
+@@ -161,6 +165,7 @@ export const SHOP_DESIGNS = {
+       'delivery_slots',
+       'language_switch',
+       'wishlist',
++      'fast_navigation',
+     ],
+     settings: bentoSettingsSchema,
+     limits: { tiles: 2 },
+```
+
+The key goes at the end of `SHOP_DESIGN_FEATURES` and into Bento's list. The contracts' own tests already walk every
+key (Classic has none, Bento has all), so they cover the new one with no change. No ERP screen shows this key: it is
+behavior, not data a member edits.
+
+##### The browser's cache
+
+`apps/shop/src/server/browser-cache.ts` (new):
+
+```ts
+import { designHas, type ShopDesignId } from '@omnivo/contracts';
+
+// Step 29c.8: how long the browser may keep a browsing page of a shop with fast navigation. Astro's
+// prefetch puts the page in the browser's HTTP cache, and the router's click asks for it again with
+// fetch(); with no Cache-Control the browser goes to the server a second time, so the prefetch
+// saved nothing. Chrome reuses the prefetched answer only while it is fresh (max-age=0 is not
+// enough), so it gets a few seconds. Ten: enough for a hover, a touch or Load more ahead to be
+// used, short enough that "changes show in the shop within a minute" stays close to true (the
+// server's answers are at most 60 seconds old, plus these 10).
+export const BROWSER_KEEP_SECONDS = 10;
+
+// The pages a shopper browses, and the partials Load more fetches. Never the checkout, an order, a
+// tracking link or /track: their answers are the shopper's own and must always be new. Page not
+// found is a 404 and is never kept (the status check below).
+const BROWSING = [
+  /^\/$/,
+  /^\/c\/[^/]+(\/more)?$/,
+  /^\/search(\/more)?$/,
+  /^\/p\/[^/]+$/,
+  /^\/pages\/[^/]+$/,
+];
+
+export function keepsInBrowser(design: ShopDesignId, method: string, pathname: string): boolean {
+  return (
+    designHas(design, 'fast_navigation') &&
+    method === 'GET' &&
+    BROWSING.some((pattern) => pattern.test(pathname))
+  );
+}
+
+// Adds the header to a page's answer when keepsInBrowser() says so. `private`: only this
+// browser, never Cloudflare or any shared cache (another shopper's cookies, another tenant's
+// host). `Vary: Cookie`: an answer is used again only with the same cookies, so the language
+// cookie (29d) or a placed order never brings back a page drawn for the old ones. A page that set
+// its own Cache-Control keeps it.
+export function addBrowserCache(
+  design: ShopDesignId,
+  request: Request,
+  pathname: string,
+  response: Response,
+): void {
+  if (!keepsInBrowser(design, request.method, pathname)) return;
+  if (response.status !== 200 || response.headers.has('Cache-Control')) return;
+  if (!(response.headers.get('Content-Type') ?? '').startsWith('text/html')) return;
+  response.headers.set('Cache-Control', `private, max-age=${String(BROWSER_KEEP_SECONDS)}`);
+  response.headers.append('Vary', 'Cookie');
+}
+```
+
+- **An allow-list of paths, not a deny-list.** A new page is then never kept by mistake: a page with the shopper's
+  own data (an order, a tracking link) must always come from the server. The two `/more` partials are on the list
+  because "Load more" prefetches the next page when its button comes near the screen.
+- **`private`** keeps every shared cache (Cloudflare, a proxy) out: the shop's HTML stays never cached on the server
+  side, as decided in 29's § 14.
+- **`Vary: Cookie`** makes the browser use a kept page only when the request carries the same cookies. A placed order
+  (its cookie) or, from 29d, a new language (its cookie) then never shows a page drawn for the old cookies. It costs
+  little: the cookies change rarely while a shopper browses.
+- **Only a 200 HTML answer without its own `Cache-Control`.** A redirect, page not found or problem JSON is never kept,
+  and a page that ever sets its own header keeps it. `append` (not `set`) for `Vary`, so a `Vary` already there stays.
+- **Ten seconds:** long enough for a hover (60 ms before the fetch), a touch or Load more ahead to be used by the
+  click, short enough that the "within a minute" promise moves only a little.
+
+`apps/shop/src/middleware.ts`:
+
+```diff
+@@ -1,7 +1,9 @@
++import type { ShopDesignId } from '@omnivo/contracts';
+ import { defineMiddleware } from 'astro:middleware';
+ 
+ import { ShopMissingError } from './data/api/shop-api';
+ import { sourceFor } from './data/source';
++import { addBrowserCache } from './server/browser-cache';
+ import { crossSiteForbidden, isForbiddenCrossSite } from './server/origin-check';
+ import { problemResponse } from './server/problem';
+ 
+@@ -21,10 +23,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
+   const source = sourceFor(context.url);
+   context.locals.source = source;
+ 
++  let design: ShopDesignId;
+   try {
+     // The page asks for the shop again; the API source's cache answers that one, and the mock
+     // answers at once, so the check costs one request per host every 30 seconds
+-    await source.shop();
++    design = (await source.shop()).design.id;
+     context.locals.shopMissing = false;
+   } catch (error) {
+     // Any other failure (the API down) is the page's normal 500: only "no such shop" is answered
+@@ -41,5 +44,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
+     // middleware again, so it cannot loop
+     return next('/404');
+   }
+-  return next();
++  // Step 29c.8: a browsing page of a shop with fast navigation may stay in the browser for a few
++  // seconds, so the router uses the page its prefetch fetched (server/browser-cache.ts)
++  const response = await next();
++  addBrowserCache(design, context.request, context.url.pathname, response);
++  return response;
+ });
+```
+
+The middleware already reads the shop (to answer a host with no shop), so it keeps the design from that answer. It
+calls `next()` and adds the header to the page's answer before it goes out. `let design: ShopDesignId` is assigned in
+the `try`; every way out of the `catch` returns or throws, so TypeScript knows it is set after the block.
+
+`apps/shop/src/boundaries.spec.ts` lets the middleware import the new module, next to the two server modules it
+already imports:
+
+```diff
+@@ -74,11 +74,14 @@ describe('shop imports', () => {
+     // the routes, so it may import server/problem.ts. It runs only on the server.
+     // Step 27d: the middleware runs the origin check (server/origin-check.ts), and the gateway's
+     // return path is a route outside pages/api/ (it is SHOP_PAYMENT_RETURN_PATH, on /checkout)
++    // Step 29c.8: the middleware adds the browser's Cache-Control to a fast-navigation shop's
++    // browsing pages (server/browser-cache.ts)
+     const pageMay = (path: string, name: string) =>
+       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
+       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
+       (path === './middleware.ts' && name.endsWith('/server/problem')) ||
+       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
++      (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
+       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
+     const offenders = Object.entries(files)
+       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))
+```
+
+`apps/shop/src/server/browser-cache.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { addBrowserCache, BROWSER_KEEP_SECONDS, keepsInBrowser } from './browser-cache';
+
+// Step 29c.8: the browser keeps a browsing page of a fast-navigation shop for a few seconds, so the
+// router uses what its prefetch fetched; nothing else is kept
+
+function page(init: ResponseInit = {}): Response {
+  return new Response('<!doctype html>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html' },
+    ...init,
+  });
+}
+
+function get(path: string): Request {
+  return new Request(`http://shop.test${path}`);
+}
+
+describe('keepsInBrowser', () => {
+  it('keeps the pages a shopper browses and the Load more partials', () => {
+    for (const path of [
+      '/',
+      '/c/all',
+      '/c/skin-care/more',
+      '/search',
+      '/search/more',
+      '/p/neem-face-wash-150ml',
+      '/pages/terms',
+    ]) {
+      expect(keepsInBrowser('bento', 'GET', path), path).toBe(true);
+    }
+  });
+
+  it('never keeps the shopper’s own pages or the API', () => {
+    for (const path of [
+      '/checkout',
+      '/checkout/verify',
+      '/checkout/paid',
+      '/order/W-000123',
+      '/t/C2etI9zQb8E5ZugpwzVWyA',
+      '/track',
+      '/api/cart/quote',
+      '/p/a/b',
+    ]) {
+      expect(keepsInBrowser('bento', 'GET', path), path).toBe(false);
+    }
+  });
+
+  it('keeps nothing of a post, or of a design without fast navigation', () => {
+    expect(keepsInBrowser('bento', 'POST', '/c/all')).toBe(false);
+    expect(keepsInBrowser('classic', 'GET', '/c/all')).toBe(false);
+  });
+});
+
+describe('addBrowserCache', () => {
+  it('lets only this browser keep the page, for the same cookies', () => {
+    const response = page();
+    addBrowserCache('bento', get('/c/all'), '/c/all', response);
+    expect(response.headers.get('Cache-Control')).toBe(
+      `private, max-age=${String(BROWSER_KEEP_SECONDS)}`,
+    );
+    expect(response.headers.get('Vary')).toBe('Cookie');
+  });
+
+  it('adds to a Vary that is there, and leaves a page’s own Cache-Control alone', () => {
+    const varied = page({ headers: { 'Content-Type': 'text/html', Vary: 'Accept-Encoding' } });
+    addBrowserCache('bento', get('/'), '/', varied);
+    expect(varied.headers.get('Vary')).toBe('Accept-Encoding, Cookie');
+
+    const own = page({ headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' } });
+    addBrowserCache('bento', get('/'), '/', own);
+    expect(own.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('keeps no page not found, redirect or JSON', () => {
+    for (const response of [
+      page({ status: 404 }),
+      new Response(null, { status: 303, headers: { Location: '/' } }),
+      Response.json({ cards: [] }),
+    ]) {
+      addBrowserCache('bento', get('/c/all'), '/c/all', response);
+      expect(response.headers.get('Cache-Control')).toBeNull();
+    }
+  });
+
+  it('changes nothing on a Classic shop', () => {
+    const response = page();
+    addBrowserCache('classic', get('/p/neem'), '/p/neem', response);
+    expect(response.headers.get('Cache-Control')).toBeNull();
+    expect(response.headers.get('Vary')).toBeNull();
+  });
+});
+```
+
+##### Every Bento test at 390px
+
+`apps/shop/e2e/playwright.config.ts` gets a second Bento project, `bento-phone`: the same tests on a Pixel 7 (390 ×
+844, touch, no hover):
+
+```diff
+@@ -35,8 +35,7 @@ export default defineConfig({
+       testIgnore: 'bento/**',
+       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
+     },
+-    // Step 29b.6: a mock shop in the Bento design, at the desktop width. 29c adds its phone width
+-    // when Bento draws its own pages
++    // Step 29b.6: a mock shop in the Bento design, at the desktop width
+     {
+       name: 'bento',
+       testDir: './bento',
+@@ -46,6 +45,17 @@ export default defineConfig({
+         baseURL: `http://127.0.0.1:${String(BENTO_PORT)}`,
+       },
+     },
++    // Step 29c.8: the same Bento tests on a phone (Pixel 7: touch, no hover), since Bento draws
++    // every page itself. A test that only makes sense at one width skips itself by `isMobile`
++    {
++      name: 'bento-phone',
++      testDir: './bento',
++      use: {
++        ...devices['Pixel 7'],
++        viewport: { width: 390, height: 844 },
++        baseURL: `http://127.0.0.1:${String(BENTO_PORT)}`,
++      },
++    },
+   ],
+   // The built server, as staging runs it (`node dist/server/entry.mjs`), not `astro dev`: the
+   // cookies are Secure only in a build (src/server/cookies.ts), and `astro dev` adds its own
+```
+
+All but two of the Bento tests passed on the phone as they were, which is what the spec asks: the same pages, the same
+rules, on both widths. The changes:
+
+- **The "on a phone" groups** (frame, list, product, basket) and "the home page fits a phone" set a phone's viewport
+  themselves before. Now the `bento-phone` project draws them, and the desktop project skips them
+  (`test.skip(({ isMobile }) => !isMobile, …)`), so they do not run twice.
+- **The header's search box** is behind a button on a phone, which "on a phone" in `frame.e2e.ts` tests, so the
+  desktop search test skips itself there.
+- **The filter row's place after a swap** was checked against the desktop header's 76px. It now checks the row's top
+  against the header's own bottom, which is right at both widths. Whole pixels, because the phone header's height has a
+  fraction (75.8px).
+
+```diff
+@@ -55,7 +55,9 @@ test('the mouse resting on a link fetches its page ahead', async ({ page }) => {
+   await fetched;
+ });
+ 
+-test('the header searches through the router and keeps the words', async ({ page }) => {
++test('the header searches through the router and keeps the words', async ({ page, isMobile }) => {
++  // A phone's search box is behind its button: "on a phone" below
++  test.skip(isMobile, 'the phone opens its search with a button');
+   await page.goto('/');
+   await markWindow(page);
+   const box = page.getByRole('searchbox', { name: 'Search the shop' });
+@@ -116,7 +118,8 @@ test('a Classic shop has no router and loads every page', async ({ page }) => {
+ });
+ 
+ test.describe('on a phone', () => {
+-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
++  // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
++  test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+ 
+   test('the search button opens a row under the header, and a search closes it', async ({
+     page,
+```
+
+```diff
+@@ -81,9 +81,12 @@ test('a filter chip swaps the list, keeps the row in view and the focus on the c
+   // The chip that is on says so, and has the focus again after the swap
+   const offer = filters.getByRole('link', { name: 'Offer, on' });
+   await expect(offer).toBeFocused();
+-  // The row is at the top of the screen, under the sticky header, not scrolled away
++  // The row is at the top of the screen, under the sticky header (shorter on a phone), not
++  // scrolled away. Whole pixels: the header's height has a fraction on a phone
+   const box = await filters.boundingBox();
+-  expect(box?.y).toBeGreaterThanOrEqual(76);
++  const header = await page.locator('bento-header').boundingBox();
++  const headerEnd = Math.floor((header?.y ?? 0) + (header?.height ?? 0));
++  expect(Math.ceil(box?.y ?? 0)).toBeGreaterThanOrEqual(headerEnd);
+   expect(box?.y).toBeLessThan(200);
+   // Every card on the list has a sale
+   for (const card of await cards(page).all()) await expect(card).toContainText('off');
+@@ -176,7 +179,8 @@ test('a Classic shop’s list has none of it', async ({ page }) => {
+ });
+ 
+ test.describe('on a phone', () => {
+-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
++  // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
++  test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+ 
+   test('the list has two cards a row and never scrolls sideways', async ({ page }) => {
+     await page.goto('/c/all');
+```
+
+```diff
+@@ -166,8 +166,9 @@ test('Shop everything has the filter chips as links, and the promise strip says
+   await expect(promises).toContainText('On orders from ৳1,000');
+ });
+ 
+-test('the home page fits a phone', async ({ page }) => {
+-  await page.setViewportSize({ width: 390, height: 844 });
++test('the home page fits a phone', async ({ page, isMobile }) => {
++  // Step 29c.8: drawn by the bento-phone project (Pixel 7 at 390px)
++  test.skip(!isMobile, 'drawn by the bento-phone project');
+   await page.goto('/');
+   await expect(page.getByRole('region', { name: 'Offers and picks' })).toBeVisible();
+   await expectNoSideScroll(page);
+```
+
+```diff
+@@ -148,7 +148,8 @@ test('a Classic shop’s product page has none of it', async ({ page }) => {
+ });
+ 
+ test.describe('on a phone', () => {
+-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
++  // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
++  test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+ 
+   test('the price and Add are in the first screen, and nothing scrolls sideways', async ({
+     page,
+```
+
+```diff
+@@ -192,7 +192,8 @@ test('the checkout’s stepper changes the basket, and the last line empties it'
+ });
+ 
+ test.describe('on a phone', () => {
+-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
++  // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
++  test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+ 
+   test('the bar, the drawer and the checkout fit the screen', async ({ page }) => {
+     await addShampoo(page);
+```
+
+##### The navigation tests
+
+`apps/shop/e2e/bento/navigation.e2e.ts` (new), in both Bento projects:
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+// Step 29c.8: fast navigation as a whole (docs/step-29c-bento-pages.en.md § 7). The other Bento
+// files check one page each; this one walks a shopper's way through the shop and checks what the
+// router promises: no page load anywhere on the way (Back and Forward too), a prefetched page that
+// paints at once, a cart bar that never redraws, and no view-transition motion under reduced
+// motion. It runs in both Bento projects (1440px and 390px), except where it says why not.
+
+const SPRITE_250 = '/p/sprite-cold-drink-250ml';
+const SPRITE_500 = '/p/sprite-cold-drink-500ml';
+
+// A value on `window` that a full page load would wipe out. A swap keeps the same window
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+function cards(page: Page) {
+  return page.getByRole('main').getByRole('article');
+}
+
+function rail(page: Page) {
+  return page.getByRole('navigation', { name: 'Categories' });
+}
+
+// The most view-transition animations running at once, from now until `ms` later. The browser
+// names them by their pseudo-element (::view-transition-group(photo-…), …-old(root), …). A loop of
+// animation frames sees every one, however short; the result is read with `seenTransitions()`
+async function watchTransitions(page: Page, ms: number): Promise<void> {
+  await page.evaluate((span) => {
+    const until = performance.now() + span;
+    const state = { most: 0 };
+    Object.assign(window, { bentoTransitions: state });
+    const tick = (): void => {
+      const running = document.getAnimations().filter((animation) => {
+        const effect = animation.effect;
+        return (
+          effect instanceof KeyframeEffect &&
+          (effect.pseudoElement ?? '').startsWith('::view-transition')
+        );
+      }).length;
+      state.most = Math.max(state.most, running);
+      if (performance.now() < until) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, ms);
+}
+
+async function seenTransitions(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const state: unknown = Reflect.get(window, 'bentoTransitions');
+    return typeof state === 'object' && state !== null && 'most' in state ? Number(state.most) : -1;
+  });
+}
+
+test('a shopper’s way through the shop never loads a page, Back and Forward included', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await markWindow(page);
+
+  // A rail chip
+  await rail(page)
+    .getByRole('link', { name: /^Beverages/ })
+    .click();
+  await expect(page).toHaveURL('/c/beverages');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Beverages');
+
+  // A filter chip
+  const filters = page.getByRole('navigation', { name: 'Filter the products' });
+  await filters.getByRole('link', { name: 'In stock' }).click();
+  await expect(page).toHaveURL(/\/c\/beverages\?stock=1#bento-filters$/);
+  await expect(filters.getByRole('link', { name: 'In stock, on' })).toBeVisible();
+
+  // A card. Sprite's card opens the size its chips have chosen, so the test reads where it goes
+  const sprite = cards(page).filter({ hasText: 'Sprite' }).first().locator('[data-card-link]');
+  const opened = (await sprite.getAttribute('href')) ?? '';
+  await sprite.click();
+  await expect(page).toHaveURL(opened);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sprite');
+
+  // A size chip, the other size (it replaces the card's entry in the history)
+  const [other, otherSize] = opened === SPRITE_500 ? [SPRITE_250, '250ml'] : [SPRITE_500, '500ml'];
+  const sizes = page.getByRole('navigation', { name: 'Size' });
+  await sizes.getByRole('link', { name: otherSize }).click();
+  await expect(page).toHaveURL(other);
+  await expect(sizes.getByRole('link', { name: otherSize })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(await windowKept(page)).toBe(true);
+
+  // Back: the filtered list, then the category; Forward: the list again, then the product
+  await page.goBack();
+  await expect(page).toHaveURL(/\/c\/beverages\?stock=1#bento-filters$/);
+  await expect(filters.getByRole('link', { name: 'In stock, on' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/c/beverages');
+  await expect(filters.getByRole('link', { name: 'In stock', exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/c\/beverages\?stock=1#bento-filters$/);
+  await page.goForward();
+  await expect(page).toHaveURL(other);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sprite');
+  // The same window all the way: not one page load since the home page
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('a page fetched ahead is used by the click and paints at once', async ({ page, isMobile }) => {
+  // Fetching ahead on a phone starts at the touch itself (no hover), so there is nothing to wait for
+  // before the click; the desktop project checks the swap
+  test.skip(isMobile, 'hover prefetch is for a mouse');
+  await page.goto('/c/all');
+  const link = cards(page).first().locator('[data-card-link]');
+  const href = (await link.getAttribute('href')) ?? '';
+  // Chrome's own record of every answer for the product's address: whether the network gave it or
+  // the prefetch cache did (Playwright's events do not say)
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  const answers: boolean[] = [];
+  cdp.on('Network.responseReceived', (event) => {
+    if (new URL(event.response.url).pathname === href) {
+      answers.push(event.response.fromPrefetchCache ?? false);
+    }
+  });
+  const fetched = page.waitForResponse((response) => new URL(response.url()).pathname === href);
+  await link.hover();
+  await (await fetched).finished();
+
+  // Timed inside the page, from the click to the router's swap (the new page is in the document),
+  // so Playwright's own steps between the click and the check do not count. Not astro:page-load:
+  // that waits for the photo's 250ms move to end
+  await page.evaluate(() => {
+    const times = { click: 0, loaded: 0 };
+    Object.assign(window, { bentoTimes: times });
+    document.addEventListener(
+      'click',
+      () => {
+        times.click = performance.now();
+      },
+      { capture: true, once: true },
+    );
+    document.addEventListener(
+      'astro:after-swap',
+      () => {
+        times.loaded = performance.now();
+      },
+      { once: true },
+    );
+  });
+  await link.click();
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('bento-gallery')).toBeVisible();
+  const took = await page.evaluate(() => {
+    const times: unknown = Reflect.get(window, 'bentoTimes');
+    return typeof times === 'object' && times !== null && 'click' in times && 'loaded' in times
+      ? Number(times.loaded) - Number(times.click)
+      : Number.NaN;
+  });
+  // Two answers for the address: the prefetch's from the server, then the click's from the
+  // prefetch cache (server/browser-cache.ts). Without the shop's Cache-Control both came from the
+  // server, and the prefetch saved nothing
+  expect(answers).toEqual([false, true]);
+  expect(took).toBeGreaterThan(0);
+  expect(took).toBeLessThan(150);
+});
+
+test('the cart bar is never drawn again, and its count never flashes', async ({ page }) => {
+  await page.goto(SPRITE_250);
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  const bar = page.locator('bento-cart-bar');
+  const line = bar.locator('[data-bar-items]');
+  await expect(line).toHaveText('1 item');
+  const before = await bar.elementHandle();
+
+  // Every text the count shows from now on, kept on the element itself
+  await line.evaluate((element) => {
+    const seen: string[] = [];
+    Object.assign(window, { bentoCounts: seen });
+    new MutationObserver(() => {
+      seen.push(element.textContent);
+    }).observe(element, { childList: true, characterData: true, subtree: true });
+  });
+
+  await rail(page).getByRole('link', { name: /^All/ }).click();
+  await expect(page).toHaveURL('/c/all');
+  await cards(page).nth(1).locator('[data-card-link]').click();
+  await expect(page.locator('bento-gallery')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/c/all');
+
+  expect(
+    await page.evaluate((old) => old === document.querySelector('bento-cart-bar'), before),
+  ).toBe(true);
+  await expect(line).toHaveText('1 item');
+  // Whatever the count wrote on the way, it never showed anything but one item (no "0", no blank)
+  const counts = await page.evaluate(() => {
+    const seen: unknown = Reflect.get(window, 'bentoCounts');
+    return Array.isArray(seen) ? seen.map(String) : ['(not watched)'];
+  });
+  for (const text of counts) expect(text).toBe('1 item');
+});
+
+test('the card’s photo moves into the gallery', async ({ page }) => {
+  // The other side of the next test: without reduced motion the move runs, so the watcher sees it
+  await page.goto('/c/cosmetics');
+  await watchTransitions(page, 800);
+  await cards(page).first().locator('[data-card-link]').click();
+  await expect(page.locator('bento-gallery')).toBeVisible();
+  await expect.poll(() => seenTransitions(page)).toBeGreaterThan(0);
+});
+
+test.describe('with reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('no view-transition animation runs', async ({ page }) => {
+    await page.goto('/c/cosmetics');
+    await markWindow(page);
+    await watchTransitions(page, 800);
+    await cards(page).first().locator('[data-card-link]').click();
+    await expect(page.locator('bento-gallery')).toBeVisible();
+    // Still a swap, only without the motion
+    expect(await windowKept(page)).toBe(true);
+    // Wait out the watcher, then nothing was seen
+    await page.waitForTimeout(900);
+    expect(await seenTransitions(page)).toBe(0);
+  });
+});
+```
+
+- **One shopper's way, not one test per kind of link.** A rail chip, a filter chip, a card and a size chip, then Back
+  twice and Forward twice, all with one mark on `window`. A page load anywhere on the way wipes the mark, so one check
+  at the end covers every step. The card opens the size its chips chose, so the test reads the card's address and
+  then picks the other size.
+- **The prefetch test times the swap inside the page,** from the click (a capture listener, before the router's own)
+  to `astro:after-swap`, when the new page is in the document. Playwright's steps between the click and its check are
+  not in the number. Not `astro:page-load`: that waits for the photo's 250 ms move to end. With 4 workers on a busy
+  laptop the swap alone took up to 300 ms twice in three runs; alone it takes 50–85 ms. The CI runner runs it beside
+  fewer tests; if it ever fails there for time, the cache check (`answers`) is the part that matters.
+- **Chrome's record of the answers** comes from a CDP session (`Network.responseReceived` and its
+  `fromPrefetchCache`). Playwright's own events report a cached answer like a network one, so they cannot tell the two
+  apart. The test needs Chromium, which every shop project uses.
+- **The count never flashing** is checked with a `MutationObserver` on the bar's count: every text it writes on the
+  way must be "1 item". A bar drawn again would also fail the element check before it.
+- **Reduced motion is checked both ways.** A loop of animation frames counts the running `::view-transition`
+  animations. Without reduced motion the card's photo moves, so the count is above 0: that proves the counter sees
+  them. With `reducedMotion: 'reduce'` it stays 0, and the page change is still a swap.
+
+##### 29c.8 checks
+
+```sh
+pnpm --filter @omnivo/contracts build
+pnpm --filter @omnivo/contracts test
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src apps/shop/e2e packages/contracts/src
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+pnpm format
+```
+
+
 ### 9.1 Tokens
 
 `apps/shop/src/designs/bento/bento.css`, imported by Bento's `Layout.astro`:
@@ -13171,7 +29111,7 @@ Fonts are self-hosted (`@fontsource-variable/outfit`, `@fontsource/hind-siliguri
 | `CartDrawer.astro` | quote | Opened by the bar's basket button; Classic's logic (`src/lib/quote.ts`) with Bento markup |
 | `Sheet.astro` | children | The white 28px-radius card of every flow page (checkout, verify, paid, order, track, text pages, 404) |
 | `PromiseStrip.astro` | design settings, checkout settings | Four cards; with no settings, the shop's own facts |
-| `checkout/BentoCheckoutForm.tsx` | the checkout island's hooks | Same hooks as Classic (`islands/checkout/hooks.ts`, `checkout.ts`, `api.ts`); only the markup differs |
+| `islands/checkout/bento/BentoCheckoutForm.tsx` | the checkout island's hooks | Same hook as Classic (`islands/checkout/use-checkout.ts`); only the markup differs. It sits under `src/islands`, because the shop's import rule keeps React there (`src/boundaries.spec.ts`) |
 
 The inline stepper on a card: `src/lib/cart.ts` gets `setQuantity(listingId, quantity)` (0 removes the line) next to
 `addLine`. The card's script is one listener in Bento's layout (like Classic's add-to-cart listener in
@@ -13200,9 +29140,10 @@ prefetch, stale answers on the shop's server). Build 29c from that file.
 
 - The Playwright project `bento` already exists (29b.6): the same built server started with
   `SHOP_MOCK_DESIGN=bento` on port 4332, desktop width only, tests in `apps/shop/e2e/bento/` (29b.6's
-  `shared-data.e2e.ts`). 29c adds the phone width (390px) and Bento's own tests there: chips change the price and
-  what is added; stepper; cart bar progress; filters by badge; the bento grid with and without hero, spotlight and
-  tiles; checkout to phone code to confirmed; no sideways scroll at 390px.
+  `shared-data.e2e.ts`). 29c adds Bento's own tests there: chips change the price and what is added; stepper; cart
+  bar progress; filters by badge; the bento grid with and without hero, spotlight and tiles; checkout to phone code
+  to confirmed; no sideways scroll at 390px. As built (29c.8): a second project `bento-phone` (Pixel 7, 390px) runs
+  every Bento test at the phone width, and `navigation.e2e.ts` checks fast navigation as a whole.
 - CI: no new step. `pnpm --filter @omnivo/shop test:e2e` already runs every project of the config, `bento` included.
 - The Classic project and the Classic guard pass.
 
@@ -13427,7 +29368,7 @@ the work stands, what to check first, how to set the machine up, and what went w
 | --- | --- |
 | 29a foundation | Built and checked on Windows (section 7). Committed and pushed by the owner; check that it is on `dev` |
 | 29b shared data | Built on the Mac on 2026-12-06 (section 8, parts 29b.0–29b.6), in the repo's working tree on 2026-12-07 for the owner to commit. Migrations `0101`–`0103` |
-| 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.0 and 29c.1 (the stale-answer cache, every shop) built and in the repo's working tree on 2026-12-07, for the owner to commit as their own pull request; 29c.2–29c.8 not started |
+| 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.1 (the stale-answer cache, every shop) committed by the owner. 29c.2–29c.8 built on the Mac on 2026-12-07 and 2026-12-08 (section 9) and in the repo's working tree on 2026-12-08 for the owner to commit. No migration. The ERP app's, PWA, admin and website e2e tests did not finish on the Mac (low disk): CI runs them |
 | 29d, 29e, 29f | Not started. 29f (own domain) must be done before Sunan Mart opens |
 
 Files 29a added or changed, so you know what is new when you read the code:

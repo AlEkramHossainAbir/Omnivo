@@ -1,0 +1,156 @@
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { PaidBodyProps } from '../../designs/types';
+import { spacedPhone } from '../../lib/phone';
+import OrderConfirmedDialog from '../OrderConfirmedDialog.astro';
+
+// Step 27d: where an online order's payment is (CLAUDE.md → Back from the payment).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/checkout/paid.astro, which still
+// finds the order by its cookie and sets the cookies; it now draws the shop's design
+// (src/designs/PaidBody.astro). The <payment-wait> element's script is lib/payment-wait-element.ts
+type Props = PaidBodyProps;
+
+const { locale, wait, words } = Astro.props;
+const { t, money } = locale;
+const numbers = new Intl.NumberFormat(numberLocale(locale.language));
+
+const title =
+  wait.state === 'paid'
+    ? t('shop.confirmed.title')
+    : wait.state === 'checking'
+      ? t('shop.paid.checkingTitle')
+      : t(`shop.paid.titles.${wait.problem}`);
+
+const button =
+  'flex items-center justify-center rounded-lg font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+const primary = `${button} h-16 w-full bg-accent text-[18px] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted`;
+const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-accent aria-disabled:text-muted`;
+---
+
+<payment-wait
+  data-state={wait.state}
+  data-words={JSON.stringify(words)}
+  data-listing-ids={wait.state === 'paid' ? JSON.stringify(wait.listingIds) : undefined}
+  data-order-no={wait.state === 'paid' ? wait.orderNo : undefined}
+  data-phone={wait.state === 'paid' ? wait.phone : undefined}
+>
+  {/* The verify page's card: 560px, the checkout's 4px glass frame and its 160px to the footer */}
+  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+    <div class="rounded-t-xl bg-cream p-6 text-center">
+      <h1 class="trim-text text-sf-title font-semibold">{title}</h1>
+    </div>
+    <div class="flex flex-col gap-8 p-5 md:p-9">
+      {wait.state === 'paid' && (
+        // What the dialog says, for a page without its script and for after the dialog is
+        // closed by "View Order Details" in another tab. The dialog opens over it
+        <>
+          <p class="text-body">
+            {t('shop.confirmed.textBefore')}
+            <span class="font-medium whitespace-nowrap tabular-nums">
+              {spacedPhone(wait.phone)}
+            </span>
+            {t('shop.confirmed.textAfter')}
+          </p>
+          <a href={`/order/${encodeURIComponent(wait.orderNo)}`} class={secondary}>
+            {t('shop.confirmed.details')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'checking' && (
+        <>
+          {/* role="status": the script reloads the page by itself; this says why it waits */}
+          <p role="status" class="text-body">
+            {t('shop.paid.checkingText')}
+          </p>
+          {/* A link to this page: it works without the script too */}
+          <a href="/checkout/paid" class={secondary}>
+            {t('shop.paid.checkAgain')}
+          </a>
+        </>
+      )}
+
+      {wait.state === 'unpaid' && (
+        <>
+          <div class="flex flex-col gap-3">
+            <p class="text-body">{t(`shop.paid.texts.${wait.problem}`)}</p>
+            <p class="text-body">{t('shop.paid.kept', { total: money(wait.total) })}</p>
+            {/* The count in the shop's digits ("১ বার" in Bangla): `replace` writes the
+                  formatted number where {{count}} goes, `count` still picks _one or _other */}
+            <p class="font-semibold">
+              {wait.triesLeft > 0
+                ? t('shop.paid.triesLeft', {
+                    count: wait.triesLeft,
+                    replace: { count: numbers.format(wait.triesLeft) },
+                  })
+                : t('shop.paid.noTriesLeft')}
+            </p>
+          </div>
+
+          <div class="flex flex-col">
+            {/* role="alert": the shopper pressed a button and waits. In the page from the
+                  start, so a screen reader hears the line when it shows; 24px above the buttons
+                  only then, like the verify page's error line */}
+            <div role="alert" class="has-[>p:not([hidden])]:pb-6">
+              <p
+                data-error
+                hidden
+                class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+              >
+                <HugeiconsIcon
+                  icon={Alert02Icon}
+                  size={16}
+                  strokeWidth={1.5}
+                  className="mt-1 shrink-0"
+                  aria-hidden="true"
+                />
+                <span data-error-text />
+              </p>
+            </div>
+            <div class="flex flex-col gap-6">
+              {/* aria-disabled while a press waits, not disabled: a disabled button loses the
+                  focus. The first button the shopper can press is the one to press: a new try */}
+              {wait.triesLeft > 0 && (
+                <button type="button" data-retry class={primary}>
+                  {words.tryAgain}
+                </button>
+              )}
+              {wait.payOnDelivery && (
+                <div class="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    data-cod
+                    aria-describedby="paid-cod-hint"
+                    class={wait.triesLeft > 0 ? secondary : primary}
+                  >
+                    {words.payOnDelivery}
+                  </button>
+                  <p id="paid-cod-hint" class="text-center text-sf-small text-muted">
+                    {t('shop.paid.payOnDeliveryHint')}
+                  </p>
+                </div>
+              )}
+              {/* Nothing left to press: the cart is still in this browser, so a new order is a
+                  tap away. The order here is dropped after its hour, with its stock */}
+              {wait.triesLeft === 0 && !wait.payOnDelivery && (
+                <a href="/checkout" class={secondary}>
+                  {t('shop.paid.startAgain')}
+                </a>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+</payment-wait>
+
+{wait.state === 'paid' && <OrderConfirmedDialog locale={locale} />}
+
+<script>
+  // Step 29c.7: the element's code, shared with Bento's paid body
+  import '../../lib/payment-wait-element';
+</script>

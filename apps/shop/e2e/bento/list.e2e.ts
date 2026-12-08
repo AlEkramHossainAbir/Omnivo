@@ -1,0 +1,194 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29c.5: Bento's list page (docs/step-29c-bento-pages.en.md § 3.1 and § 1.8): the rail, the
+// title and its trail, the sub-categories, the filter chips that keep the place and the focus,
+// "Load more" in place (fetched ahead), Back that finds the cards "Load more" added, and the empty
+// states. The mock's Bento shop groups by product: /c/all has 27 cards, 20 then 7.
+
+const ALL_CARDS = 27;
+const PAGE_SIZE = 20;
+
+// A value on `window` that a full page load would wipe out. A swap keeps the same window
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, { bentoMarker: 1 });
+  });
+}
+
+async function windowKept(page: Page): Promise<boolean> {
+  return page.evaluate(() => 'bentoMarker' in window);
+}
+
+function cards(page: Page) {
+  return page.getByRole('main').getByRole('article');
+}
+
+function loadMore(page: Page) {
+  return page.getByRole('main').getByRole('link', { name: 'Load more' });
+}
+
+test('a sub-category marks its top category on the rail and has a trail', async ({ page }) => {
+  await page.goto('/c/skin-care');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Skin care');
+  const rail = page.getByRole('navigation', { name: 'Categories' });
+  await expect(rail.getByRole('link', { name: /Cosmetics/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const trail = page.getByRole('navigation', { name: 'Where you are' });
+  await expect(trail.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/c/all');
+  await expect(trail.getByRole('link', { name: 'Cosmetics' })).toHaveAttribute(
+    'href',
+    '/c/cosmetics',
+  );
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Skin care');
+  // A leaf has no kinds of its own
+  await expect(page.getByRole('navigation', { name: /^Kinds of/ })).toHaveCount(0);
+});
+
+test('a top category shows its second name and its kinds, and a kind opens without a load', async ({
+  page,
+}) => {
+  await page.goto('/c/cosmetics');
+  // The second name after the name, in Bangla (data/mock/bento.ts)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('প্রসাধনী');
+  // A top category's way up is the rail: no trail
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveCount(0);
+  const kinds = page.getByRole('navigation', { name: 'Kinds of Cosmetics' });
+  await expect(kinds.getByRole('link', { name: 'All of Cosmetics' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await markWindow(page);
+  await kinds.getByRole('link', { name: 'Hair care' }).click();
+  await expect(page).toHaveURL('/c/hair-care');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hair care');
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('a filter chip swaps the list, keeps the row in view and the focus on the chip', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  await markWindow(page);
+  const filters = page.getByRole('navigation', { name: 'Filter the products' });
+  await filters.getByRole('link', { name: 'Offer' }).click();
+
+  await expect(page).toHaveURL('/c/all?offer=1#bento-filters');
+  expect(await windowKept(page)).toBe(true);
+  // The chip that is on says so, and has the focus again after the swap
+  const offer = filters.getByRole('link', { name: 'Offer, on' });
+  await expect(offer).toBeFocused();
+  // The row is at the top of the screen, under the sticky header (shorter on a phone), not
+  // scrolled away. Whole pixels: the header's height has a fraction on a phone
+  const box = await filters.boundingBox();
+  const header = await page.locator('bento-header').boundingBox();
+  const headerEnd = Math.floor((header?.y ?? 0) + (header?.height ?? 0));
+  expect(Math.ceil(box?.y ?? 0)).toBeGreaterThanOrEqual(headerEnd);
+  expect(box?.y).toBeLessThan(200);
+  // Every card on the list has a sale
+  for (const card of await cards(page).all()) await expect(card).toContainText('off');
+
+  // Sort is a menu; the focus goes back to its button
+  await filters.getByRole('button', { name: 'Sort', exact: true }).click();
+  await page.getByRole('link', { name: 'Price: low to high' }).click();
+  await expect(page).toHaveURL('/c/all?sort=price_asc&offer=1#bento-filters');
+  await expect(filters.getByRole('button', { name: 'Sort', exact: true })).toBeFocused();
+  expect(await windowKept(page)).toBe(true);
+});
+
+test('"Load more" is fetched ahead and adds the cards in place', async ({ page }) => {
+  await page.goto('/c/all');
+  await expect(cards(page)).toHaveCount(PAGE_SIZE);
+  await markWindow(page);
+
+  // Coming near the screen fetches the next cards before any click (spec § 1.5, D11)
+  const ahead = page.waitForRequest((request) => request.url().includes('/c/all/more?cursor='));
+  await loadMore(page).scrollIntoViewIfNeeded();
+  await ahead;
+
+  await loadMore(page).click();
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  expect(await windowKept(page)).toBe(true);
+  await expect(page).toHaveURL('/c/all');
+  // The last page: the button goes, the focus moves to the first new card, the count is said
+  await expect(loadMore(page)).toHaveCount(0);
+  await expect(cards(page).nth(PAGE_SIZE).locator('[data-card-link]')).toBeFocused();
+  await expect(page.locator('[data-listing-status]')).toHaveText(
+    `${String(ALL_CARDS - PAGE_SIZE)} more products`,
+  );
+});
+
+test('Back from a product finds the cards "Load more" added, at the same place', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  await loadMore(page).click();
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  await markWindow(page);
+
+  const card = cards(page).nth(ALL_CARDS - 2);
+  await card.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await card.locator('[data-card-link]').click();
+  await expect(page).toHaveURL(/\/p\//);
+
+  await page.goBack();
+  await expect(page).toHaveURL('/c/all');
+  await expect(cards(page)).toHaveCount(ALL_CARDS);
+  expect(await windowKept(page)).toBe(true);
+  // The router put the scroll place back, which it can only do on a page that is long enough
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(4);
+
+  // A new visit to the list (not Back) starts from its first page
+  await page
+    .getByRole('navigation', { name: 'Categories' })
+    .getByRole('link', { name: 'All' })
+    .click();
+  await expect(cards(page)).toHaveCount(PAGE_SIZE);
+});
+
+test('the empty states say why and offer the way out', async ({ page }) => {
+  await page.goto('/c/all?min=999999');
+  await expect(page.getByRole('heading', { name: 'Nothing matches these filters' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Clear the filters' })).toHaveAttribute(
+    'href',
+    '/c/all',
+  );
+
+  await page.goto('/search?q=zzqx');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results for “zzqx”');
+  await expect(page.getByRole('heading', { name: 'Nothing found for “zzqx”' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See all products' })).toHaveAttribute(
+    'href',
+    '/c/all',
+  );
+  // A search across every category marks no chip on the rail
+  await expect(
+    page.getByRole('navigation', { name: 'Categories' }).locator('[aria-current="page"]'),
+  ).toHaveCount(0);
+});
+
+test('a Classic shop’s list has none of it', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4331/c/all');
+  await expect(page.getByRole('navigation', { name: 'Categories' })).toHaveCount(0);
+  await expect(page.locator('a[data-bento-more]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Load More' })).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
+  test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+
+  test('the list has two cards a row and never scrolls sideways', async ({ page }) => {
+    await page.goto('/c/all');
+    const first = await cards(page).nth(0).boundingBox();
+    const second = await cards(page).nth(1).boundingBox();
+    expect(first?.y).toBe(second?.y);
+    await expectNoSideScroll(page);
+    await page.goto('/c/cosmetics');
+    await expectNoSideScroll(page);
+  });
+});

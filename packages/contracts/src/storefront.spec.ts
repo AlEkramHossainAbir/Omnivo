@@ -179,7 +179,8 @@ describe('cart quote request', () => {
   });
 });
 
-// Step 26c: a quote with nothing in it, for the tests that change one field
+// Step 26c: a quote with nothing in it, for the tests that change one field. It has no
+// freeDeliveryFrom or freeDeliveryLeft (step 29c), so it is also an answer from an API before 29c
 const EMPTY_QUOTE = {
   lines: [],
   itemCount: 0,
@@ -228,8 +229,25 @@ describe('cart quote', () => {
       freeDelivery: false,
       total: '458.0000',
       belowMinimum: false,
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '542.0000',
     };
     expect(shopCartQuoteSchema.parse(quote)).toEqual(quote);
+  });
+
+  // Step 29c: a shop server can be newer than its API for a moment during a deploy. An answer
+  // without the free-delivery amounts must still parse (the cart bar then shows no bar), or one
+  // older answer would break every cart on that server
+  it('reads an answer without the free-delivery amounts as no free delivery', () => {
+    expect(shopCartQuoteSchema.parse(EMPTY_QUOTE)).toMatchObject({
+      freeDeliveryFrom: null,
+      freeDeliveryLeft: null,
+    });
+  });
+
+  it('refuses a free-delivery amount written for people', () => {
+    const result = shopCartQuoteSchema.safeParse({ ...EMPTY_QUOTE, freeDeliveryLeft: '৳260' });
+    expect(result.success).toBe(false);
   });
 
   it('never has a price on a line that is out of stock', () => {

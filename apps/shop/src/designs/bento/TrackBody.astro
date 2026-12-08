@@ -1,0 +1,141 @@
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { formatDateTime } from '@omnivo/i18n';
+
+import type { TrackBodyProps } from '../types';
+import { spacedPhone } from '../../lib/phone';
+import Sheet from './Sheet.astro';
+import TrackingView from './TrackingView.astro';
+
+// Step 29c.7: /track in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.6). The page answers the
+// form (src/server/track.ts) and hands over each box with its value, error and focus. The form still
+// POSTs to the same page: with a script the router sends the post and swaps the answer in (no page
+// load), without one it is a normal post, so the phone never goes into the address either way.
+type Props = TrackBodyProps;
+
+const { shop, locale, found, fields, refusal, testTracking } = Astro.props;
+const { t } = locale;
+
+// Bento says the two labels in sentence case; everything else about a box is the page's
+const labels = { phone: t('shop.bento.flow.phone'), orderNo: t('shop.bento.flow.orderNo') };
+
+const button =
+  'flex w-full items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+{found !== null ? (
+  <Sheet
+    title={found.orderNo}
+    number
+    note={t('shop.order.placedOn', {
+      date: formatDateTime(new Date(found.placedAt), locale.language, shop.timeZone),
+    })}
+  >
+    <TrackingView tracking={found} locale={locale} timeZone={shop.timeZone}>
+      {/* A GET of this page: the empty form again */}
+      <a href="/track" class={`${button} h-12 bg-soft text-[15px] text-ink hover:bg-field`}>
+        {t('shop.track.another')}
+      </a>
+    </TrackingView>
+  </Sheet>
+) : (
+  <Sheet title={t('shop.bento.flow.trackTitle')} width="form">
+    {/* noValidate: the server checks the boxes and draws its own errors */}
+    <form method="post" action="/track" novalidate class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <p class="text-[16px] leading-6 text-body">{t('shop.track.intro')}</p>
+        {testTracking !== null && (
+          <div class="flex flex-col gap-2 rounded-2xl bg-soft px-4 py-3 text-sf-small font-medium text-body">
+            <p>{t('shop.track.mockOrders')}</p>
+            <ul class="flex flex-col gap-1">
+              {testTracking.map((demo) => (
+                <li class="flex flex-wrap gap-x-2 tabular-nums">
+                  <span>
+                    {t('shop.track.mockOrder', {
+                      orderNo: demo.orderNo,
+                      phone: spacedPhone(demo.phone),
+                    })}
+                  </span>
+                  <a
+                    href={`/t/${demo.token}`}
+                    class="font-semibold text-brand underline underline-offset-3"
+                  >
+                    {t('shop.track.mockLink', { orderNo: demo.orderNo })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {/* About both boxes, so above them. It takes the focus when the page opens (Classic's track
+          body says why autofocus on a tabindex="-1" element) */}
+      {refusal !== null && (
+        <p
+          role="alert"
+          tabindex="-1"
+          autofocus
+          class="flex items-start gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--sale)_8%,transparent)] px-4 py-3 text-sf-small font-semibold text-sale focus:outline-none"
+        >
+          <HugeiconsIcon
+            icon={Alert02Icon}
+            size={16}
+            strokeWidth={1.5}
+            className="mt-1 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{refusal}</span>
+        </p>
+      )}
+
+      {/* Side by side from 560px: in the 560px sheet that is from sm (640px) of the screen */}
+      <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+        {fields.map((field) => {
+          const id = `track-${field.name}`;
+          return (
+            <div class="flex flex-col gap-2">
+              <label for={id} class="text-[15px] font-semibold text-ink">
+                {labels[field.name]}
+              </label>
+              <input
+                id={id}
+                name={field.name}
+                value={field.value}
+                placeholder={field.placeholder}
+                {...field.attributes}
+                autofocus={field.autofocus}
+                aria-invalid={field.error === null ? undefined : 'true'}
+                aria-describedby={field.error === null ? undefined : `${id}-error`}
+                class="h-14 w-full min-w-0 rounded-2xl border border-field bg-card px-4 text-[16px] text-ink transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted focus:border-brand focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)] aria-invalid:border-sale"
+              />
+              {field.error !== null && (
+                <p
+                  id={`${id}-error`}
+                  class="flex items-start gap-1.5 text-sf-small font-semibold text-sale"
+                >
+                  <HugeiconsIcon
+                    icon={Alert02Icon}
+                    size={16}
+                    strokeWidth={1.5}
+                    className="mt-1 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{field.error}</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="submit"
+        class={`${button} h-14 bg-accent text-[16px] text-brand hover:bg-brand hover:text-accent`}
+      >
+        {t('shop.bento.flow.trackSubmit')}
+      </button>
+    </form>
+  </Sheet>
+)}
