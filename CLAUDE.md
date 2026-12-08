@@ -425,17 +425,24 @@ it from this list once it is done.
   shop host); guest checkout stays; the rate limits per phone and per address; the tables and grants for the
   `omnivo_shop` role; deleting an account; and the screens, which Figma does not have yet (they go into "Storefront
   screens not in Figma" first).
-- **Delete unused workspaces after 3 months (added 2026-11-29):** a scheduled worker job that finds workspaces
-  nobody has used for 3 months and deletes them. Points to decide: what "unused" means (no sign-in, no posted
-  document, no sync, no shop order), whether a paying or launched-shop workspace is ever deleted, warning emails
-  to the owner before it happens (for example at 2 months and 1 week before), a grace period where the workspace
-  is suspended first and can be restored, freeing its subdomain and shop address, deleting its files in MinIO,
-  and that books (journal entries, VAT records) may have a legal keep period. It runs on production's real data,
-  so it needs a dry-run mode, an audit record per deletion and a backup before the first real run.
+- **Delete unused workspaces after 3 months (added 2026-11-29, timing agreed 2026-12-08):** a scheduled worker
+  job that finds workspaces nobody has signed in to for 3 months. **Agreed flow (2026-12-08):** after 3 months with
+  no sign-in, one warning email goes to every owner: the workspace is deleted in 7 days. A sign-in by any member
+  in those 7 days keeps it (the clock starts again). With no sign-in by the date, the job deletes the workspace,
+  then every person whose only workspace it was (their `users` row, sessions, devices). A person who is also in
+  another workspace keeps their account and only loses this membership. Points to decide: whether "used" also
+  counts a POS sync or a shop order (a shop that sells while nobody signs in must not vanish), that a paying
+  workspace (an active or waiting paid period) or a launched shop is never deleted by the job, freeing its
+  subdomain and shop address, deleting its files in MinIO, that books (journal entries, VAT records) may have a
+  legal keep period, and whether an account that never confirmed its email goes sooner (for example 7 days after
+  sign-up, with no warning, since the address may not be real). It runs on production's real data, so it needs a
+  dry-run mode (a list of what would go, in the console), an audit record per deletion (`platformAudit()`) and a
+  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff manage
+  people's accounts").
   **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
   `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
-  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace, at 30 days, 7 days and
-  1 day before the date. Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
+  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace once, 7 days before the
+  date (agreed 2026-12-08; the old draft said 30, 7 and 1 days). Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
   Bangla digits, `৩০ নভে, ২০২৬`). The layout has no eyebrow or title yet, so `EmailBody` gets an optional
   `title` (and `eyebrow`) for this email.
   - English. Subject: "nirvorshop will be deleted on 30 Nov 2026". Eyebrow: "Action required". Title: "Your
@@ -517,7 +524,11 @@ it from this list once it is done.
   - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
     only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
     deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
-    not built in step 24d).
+    not built in step 24d). **Agreed 2026-12-08: from now on fake accounts are removed here, not with SQL on the
+    server** (on 2026-12-08 `xyz@gmail.com` and its workspace `xyz` were deleted by hand with SQL). The button is on
+    the workspace's page and the person's page; the dialog first shows what goes (the person, the workspace, row
+    counts), asks for the email typed again and a reason, and the API checks every rule again inside the delete's
+    transaction. One delete function for this and the 3-month job, never two.
   - Every action goes to `platformAudit()` with its reason. Never on a person who is on the Omnivo team
     (`platform_staff`). The last owner of a workspace with data can be deactivated, but not deleted.
   - Points to decide: who may do it (super admin only, or Support too), whether the person gets an email when
