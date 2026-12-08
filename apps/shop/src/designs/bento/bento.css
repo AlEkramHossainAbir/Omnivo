@@ -121,15 +121,6 @@
   --tint-icon: var(--tint-walnut-icon);
 }
 
-/* Fast navigation (spec § 1.2): a page change swaps at once. The browser's own cross-fade of the
-   whole page lasts 250ms, so it is turned off; a part with its own transition:name (the product
-   photo, D7) still moves. Astro's own CSS already turns every view transition off under
-   prefers-reduced-motion (astro/components/viewtransitions.css), so that needs no rule here */
-:root[data-design='bento']::view-transition-old(root),
-:root[data-design='bento']::view-transition-new(root) {
-  animation: none;
-}
-
 /* Step 29c.4: the stepper's count pops when it changes (card-controls.ts adds the class), with a
    short overshoot (Option C's motion). The base layer's reduced-motion rule turns it off. A
    keyframes name cannot be scoped; nothing on a Classic page uses this one */

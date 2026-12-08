@@ -150,7 +150,9 @@ export function startLocalData(input: { tenantId: string; userId: string }): () 
     revokedHere: () => revoke(session),
     pinDialog: null,
     savePin: (save) => savePin(session, save),
-    closePin,
+    closePin: () => {
+      closePin(session);
+    },
     lockNow: () => {
       lockNow(session);
     },
@@ -346,7 +348,12 @@ async function register(session: Session, branchId: string): Promise<Device> {
   if (session.stopped) return device;
   // The server's branch, not the one asked for: registering an existing device again changes
   // nothing (decision 37)
-  remember(session, { id: device.id, branchId: device.branchId, later: false });
+  remember(session, {
+    ...session.identity,
+    id: device.id,
+    branchId: device.branchId,
+    later: false,
+  });
   if (device.revokedAt === null) {
     // Step 19a: the copy is about to be pulled, so the browser is asked to keep it. Not awaited:
     // Firefox shows a question, and the pull must not wait for the answer.
@@ -481,7 +488,11 @@ async function showLock(
       // Decision 35: the PIN goes (a PIN nobody remembers only helps someone guessing it). The
       // lock screen then ends the sign-in: session.ts imports this module (logout), so this one
       // does not import it back (found by the 19b.5 boundaries check).
-      forgetPin: () => forgetPin(db),
+      // The "Not now" goes too, so the dialog asks for the new PIN after the sign-in
+      forgetPin: () => {
+        remember(session, { ...session.identity, pinLater: false });
+        return forgetPin(db);
+      },
     },
     asking: false,
     pinDialog: null,
@@ -639,8 +650,16 @@ async function start(
       copy.close();
     },
   );
+  // The first set-up is skipped once the person said "Not now" on this browser (pinLater, which
+  // outlives a sign-out); a PIN turned off by five wrong ones ('new') is always asked
   const pinDialog =
-    status && !status.hasPin && !status.pinAsked ? (status.pinBlocked ? 'new' : 'set-up') : null;
+    !status || status.hasPin || status.pinAsked
+      ? null
+      : status.pinBlocked
+        ? 'new'
+        : session.identity.pinLater
+          ? null
+          : 'set-up';
   set({ device: { kind: 'ready', copy, engine, watch }, asking: false, pinDialog });
   engine.start();
 }
@@ -702,14 +721,22 @@ async function savePin(session: Session, save: PinSave): Promise<{ kind: 'set' }
   if (device.kind !== 'ready') throw new Error('No copy is open on this device');
   const unlock: Unlock =
     save.current === '' ? { serverKey: await fetchServerKey(session) } : { pin: save.current };
-  return setPin(device.copy.db, unlock, save.pin);
+  const answer = await setPin(device.copy.db, unlock, save.pin);
+  // A PIN set: the person wants one, so the next copy (after a sign-out) asks again
+  if (answer.kind === 'set' && session.identity.pinLater) {
+    remember(session, { ...session.identity, pinLater: false });
+  }
+  return answer;
 }
 
 // After set-up, closing the dialog any way is "Not now": not asked again on this copy. The Sync
 // page's card still sets one. The dialog closes once the answer is saved: a reload right after the
 // click would otherwise cut the write off, and ask again (found by the 19b.5 e2e test). Only this
 // dialog: the fifth wrong current PIN may have put the "new PIN" dialog in its place meanwhile.
-function closePin(): void {
+// The set-up dialog closed with no PIN set is "Not now" on this browser too (pinLater), so the next
+// copy, after a sign-out, does not ask again. The dialog also closes after a PIN is set, so the key's
+// row says which it was.
+function closePin(session: Session): void {
   const { device, pinDialog } = localDataStore.getState();
   const close = () => {
     if (localDataStore.getState().pinDialog === pinDialog) set({ pinDialog: null });
@@ -718,7 +745,14 @@ function closePin(): void {
     close();
     return;
   }
-  void markPinAsked(device.copy.db).finally(close);
+  const { db } = device.copy;
+  void markPinAsked(db)
+    .then(async () => {
+      if (pinDialog !== 'set-up' || hasEnded(session)) return;
+      const { hasPin } = await keyStatus(db);
+      if (!hasPin && !hasEnded(session)) remember(session, { ...session.identity, pinLater: true });
+    })
+    .finally(close);
 }
 
 // A revoked device keeps nothing (decision 7), and step 18c (decisions 3 and 4) adds two things.
@@ -795,7 +829,7 @@ async function moveHere(session: Session, input: MoveDeviceInput): Promise<MoveR
   set({ device: { kind: 'starting' } });
   await deleteLocalDatabase(session.tenantId, session.userId);
   // Saved after the delete: another tab follows the new branch only once the old copy is gone
-  remember(session, { id: moved.id, branchId: moved.branchId, later: false });
+  remember(session, { ...session.identity, id: moved.id, branchId: moved.branchId, later: false });
   if (!hasEnded(session)) await open(session, keep);
   return moved;
 }

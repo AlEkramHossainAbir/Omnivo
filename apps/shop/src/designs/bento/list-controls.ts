@@ -1,5 +1,6 @@
 import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 
+import { markArrived } from '../../lib/arrive';
 import { $cart } from '../../lib/cart';
 import { syncCards } from './card-controls';
 import { forgetList, keepMore, keptList, type NextPage } from './list-memory';
@@ -116,6 +117,8 @@ async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void>
       next,
     );
   }
+  // After keepMore: the kept HTML must not carry the marks, or Back would play the fade again
+  markArrived(items);
 
   pointAt(link, next);
   if (next === null) {

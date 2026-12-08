@@ -50,6 +50,8 @@ const loaded = (count: number) =>
 </div>
 
 <script>
+  import { markArrived } from '../lib/arrive';
+
   // Load More (decision 3): ask the partial for the next cards and add them to the grid. Whatever
   // goes wrong (offline, a server error, a list that changed and a partial that says so), the
   // script follows the link instead, so the shopper still gets the next cards, on a new page
@@ -110,6 +112,7 @@ const loaded = (count: number) =>
     }
     const items = [...cards.children];
     grid.append(...items);
+    markArrived(items);
 
     // The partial's own Load More: the page after these cards. getAttribute, not .href: a link in
     // a template belongs to a document with no address, so .href would not be this site's

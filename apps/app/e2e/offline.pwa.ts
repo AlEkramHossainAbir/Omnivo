@@ -143,7 +143,7 @@ test.describe('a device set up for Farhana Rahman', () => {
       { getItem: () => null, setItem: (key, value) => saved.set(key, value) },
       garments.tenantId,
       OWNER.id,
-      { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false },
+      { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false, pinLater: false },
     );
     const me = meIn(garments, 'Rahman Garments Ltd.', { language: null, theme: 'system' }, 'ready');
     saved.set('omnivo.me', JSON.stringify(me));

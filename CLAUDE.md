@@ -533,6 +533,21 @@ it from this list once it is done.
     (`platform_staff`). The last owner of a workspace with data can be deactivated, but not deleted.
   - Points to decide: who may do it (super admin only, or Support too), whether the person gets an email when
     deactivated, and how the app shows "This account is turned off" at sign-in.
+- **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
+  different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
+  to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
+  product (not the shop listing, so purchase, stock and the POS can use it too) gets an optional country of origin,
+  an ISO 3166-1 alpha-2 code (`IN`, `TH`, `BD`), never free text. The shop's product card, product page, cart and
+  checkout show it as a small badge ("India", in Bangla "ভারত") next to or under the name, so the name can stay
+  "Pond's Bright Beauty". Empty = no badge, so a shop that sets nothing looks the same as today. It is shared data
+  for every design (Classic and Bento), so the column has a default and the contract field a default (rule:
+  "Shared data for every design"). Points to decide: whether it lives on the product or on each variant (one product
+  with an Indian and a Thai variant, or two products); the country names come from `Intl.DisplayNames` in the
+  shopper's language, so no list of names is kept in `en.ts`/`bn.ts`; the badge's look on Classic's card (where the
+  ribbon and badges already sit on the image box) and on Bento's; no flag emoji (no emoji in the shop) and no flag
+  pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
+  form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
+  nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
 
 ## App UI design system (approved 2026-09-24)
 
@@ -2027,6 +2042,13 @@ sticky header, tighter spacing; see "Storefront elevation and motion").
   lifts 4px over 200ms with `shadow-lift`, its photo zooms to 105% over 300ms and its name underlines; banners'
   pictures zoom to 102–104% over 500ms; buttons and chips sink to 97–98% while pressed (`active:`). Nothing
   else moves, no bounce. The base layer's `prefers-reduced-motion` rule turns all of it off.
+- **Entrances (2026-12-08, both designs, `shop.css`):** a drawer comes 24px in from its edge with a fade
+  (`motion-drawer-end` / `motion-drawer-start`), a dialog rises 8px (`motion-dialog`), a chip's menu drops 4px
+  (`chip-menu`), 220ms (menus 160ms), and the backdrop fades with them; only `translate` and `opacity`, through
+  `@starting-style`, never a full-width slide. A page change cross-fades over 160ms (Classic by the browser's
+  cross-document `@view-transition`, Bento by its router). Cards Load More adds rise 4px and fade in, 30ms apart
+  for the first 8 (`markArrived()`, `src/lib/arrive.ts`). Guide and Mac checks:
+  [docs/step-shop-motion.en.md](docs/step-shop-motion.en.md).
 - "Add to cart" answers on the button: for 1.4s it is `brand` with a `Tick02` and "Added to cart"
   (`data-added`, set by `ShopLayout`'s one listener; the accessible name does not change), and the cart badge
   pops once (`cart-bump`, 400ms).
@@ -2391,7 +2413,7 @@ These follow the same tokens and components. Use them exactly as written here un
   always open.
 - **Cart drawer:** opens from the cart button, from the right, 420px wide (full width on phones), `card`, with
   `overlay` behind it and no blur. A native `<dialog>` (`showModal()`), so the focus stays inside, Escape and a
-  click on the backdrop close it, and the focus goes back to the cart button. It does not slide in. The header:
+  click on the backdrop close it, and the focus goes back to the cart button. It comes 24px in from the right with a fade (see "Entrances"). The header:
   "Your Cart" `sf-title` `brand` and a close icon button, a 1px `rule` line under it. The lines are the checkout's
   at drawer size, 1px `rule` lines between them: the image box 96×80 (`canvas`, radius 8), 16px gap, the name
   16px/600 `brand` (two lines, then an ellipsis) with the line total 16px/600 `price` to its right, the pack size

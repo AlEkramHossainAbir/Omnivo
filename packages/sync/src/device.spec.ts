@@ -45,6 +45,29 @@ describe('readDevice / saveDevice', () => {
     expect(theirs.id).not.toBe(mine.id);
   });
 
+  it('keeps the id of an identity saved before pinLater existed, with pinLater false', () => {
+    const storage = memoryStorage();
+    const id = '01928c4e-5555-7000-8000-000000000001';
+    storage.items.set(
+      `omnivo.device.${TENANT}.${USER}`,
+      JSON.stringify({ id, branchId: BRANCH, later: false }),
+    );
+    expect(readDevice(storage, TENANT, USER)).toEqual({
+      id,
+      branchId: BRANCH,
+      later: false,
+      pinLater: false,
+    });
+  });
+
+  it('remembers "Not now" for the PIN across reads (it outlives the copy)', () => {
+    const storage = memoryStorage();
+    const fresh = readDevice(storage, TENANT, USER);
+    expect(fresh.pinLater).toBe(false);
+    saveDevice(storage, TENANT, USER, { ...fresh, pinLater: true });
+    expect(readDevice(storage, TENANT, USER).pinLater).toBe(true);
+  });
+
   it('does not trust what it finds: a broken value gives a new identity', () => {
     const storage = memoryStorage();
     storage.items.set(`omnivo.device.${TENANT}.${USER}`, '{"id":"not-a-uuid","branchId":null}');

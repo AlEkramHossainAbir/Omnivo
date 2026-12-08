@@ -122,6 +122,106 @@
   }
 }
 
+/* Drawers, dialogs and menus (2026-12-08): they used to appear in one frame. Now a drawer comes
+   24px in from its own edge, a dialog rises 8px and a chip's menu drops 4px, each with a fade,
+   and the dim backdrop fades with them. Only translate and opacity move, so a slow phone keeps up;
+   never the whole width (a full slide feels heavy and stutters). @starting-style is the open
+   state's first frame; `overlay` and `display` with allow-discrete keep a closing dialog drawn
+   until its fade ends. A browser without @starting-style opens them at once, as before. The base
+   layer's reduced-motion rule turns all of it off (the backdrop has its own line there) */
+.motion-drawer-end,
+.motion-drawer-start,
+.motion-dialog,
+.chip-menu,
+.motion-drawer-end::backdrop,
+.motion-drawer-start::backdrop,
+.motion-dialog::backdrop {
+  opacity: 0;
+  transition:
+    translate 220ms var(--ease-shop),
+    opacity 220ms var(--ease-shop),
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+.motion-drawer-end {
+  translate: 24px 0;
+}
+.motion-drawer-start {
+  translate: -24px 0;
+}
+.motion-dialog {
+  translate: 0 8px;
+}
+.chip-menu {
+  translate: 0 -4px;
+  transition-duration: 160ms;
+}
+.motion-drawer-end[open],
+.motion-drawer-start[open],
+.motion-dialog[open],
+.chip-menu:popover-open {
+  translate: 0 0;
+  opacity: 1;
+}
+.motion-drawer-end[open]::backdrop,
+.motion-drawer-start[open]::backdrop,
+.motion-dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .motion-drawer-end[open] {
+    translate: 24px 0;
+    opacity: 0;
+  }
+  .motion-drawer-start[open] {
+    translate: -24px 0;
+    opacity: 0;
+  }
+  .motion-dialog[open] {
+    translate: 0 8px;
+    opacity: 0;
+  }
+  .chip-menu:popover-open {
+    translate: 0 -4px;
+    opacity: 0;
+  }
+  .motion-drawer-end[open]::backdrop,
+  .motion-drawer-start[open]::backdrop,
+  .motion-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* A page change cross-fades over 160ms instead of a hard cut. Classic loads a whole new page, so
+   it opts in to the browser's cross-document view transition (Chrome and Safari keep the old page
+   on screen until the new one paints, then fade; other browsers load as before). Bento's router
+   uses the same ::view-transition pseudo-elements, so the duration rule serves both designs.
+   Only without reduced motion: Astro's own CSS also turns the animations off then */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+:root::view-transition-old(root),
+:root::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Cards that Load More adds (lib/arrive.ts sets data-arrived and --arrive-step): each rises 4px
+   and fades in over 220ms, 30ms after the one before it, for the first 8 at most. `backwards`, not
+   `both`: once it ends the card's own translate (the hover lift) works again */
+@keyframes card-arrive {
+  from {
+    translate: 0 4px;
+    opacity: 0;
+  }
+}
+[data-arrived] {
+  animation: card-arrive 220ms var(--ease-shop) backwards;
+  animation-delay: calc(var(--arrive-step, 0) * 30ms);
+}
+
 /* The discount ribbon's zigzag bottom: Figma's "Rectangle 3" (30×40, four teeth 5px deep), as a
    clip-path so the color stays a token and no image file is needed */
 @utility ribbon-shape {
@@ -345,7 +445,8 @@
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
-    *::after {
+    *::after,
+    ::backdrop {
       transition: none !important;
       animation: none !important;
       scroll-behavior: auto !important;

@@ -123,7 +123,7 @@ export const test = base.extend<{
         { getItem: () => null, setItem: (key, value) => saved.set(key, value) },
         garments.tenantId,
         OWNER.id,
-        { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false },
+        { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false, pinLater: false },
       );
       // Only when nothing is there: a reload keeps what the app saved since
       await page.addInitScript(
