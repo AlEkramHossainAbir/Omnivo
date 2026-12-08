@@ -503,6 +503,25 @@ it from this list once it is done.
   `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
   shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
   `og:image` in the HTML.
+- **Staff manage people's accounts (added 2026-12-08):** today the console can't help a person who is stuck. On
+  2026-12-08 Sunan Mart's owner signed up, did not open the email link in time and could not get in; the only fix
+  was SQL on the server. Build, in the console (super admin first, maybe Support later, with new staff keys such as
+  `platform.accounts.read` and `platform.accounts.manage`):
+  - **Find a person** by email: their workspaces, roles, whether the email is confirmed, last sign-in, devices.
+  - **Send the confirmation link again** (the same `account.verification_requested` event and limits as the app's
+    "Send the link again"), and **mark the email confirmed** by hand (with a required reason), for when the mail
+    never arrives.
+  - **Deactivate a person** (they can't sign in; every session, refresh token and device ends at once; nothing is
+    deleted) and **reactivate** them. Needs a new column on `users` (for example `disabled_at`), checked at
+    sign-in and at every refresh.
+  - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
+    only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
+    deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
+    not built in step 24d).
+  - Every action goes to `platformAudit()` with its reason. Never on a person who is on the Omnivo team
+    (`platform_staff`). The last owner of a workspace with data can be deactivated, but not deleted.
+  - Points to decide: who may do it (super admin only, or Support too), whether the person gets an email when
+    deactivated, and how the app shows "This account is turned off" at sign-in.
 
 ## App UI design system (approved 2026-09-24)
 
