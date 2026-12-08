@@ -1,5 +1,6 @@
 import {
   listingQueryFromParams,
+  publicHomeParamsSchema,
   publicListingParamsSchema,
   SHOP_CLIENT_ADDRESS_HEADER,
   SHOP_HOST_HEADER,
@@ -96,7 +97,11 @@ function fakeApi(data: ShopSource = createMockSource()) {
     }
     if (path === '/shop') return Response.json(await data.shop());
     if (path === '/categories') return Response.json(await data.categories());
-    if (path === '/home') return Response.json(await data.home());
+    // Step 29b.6: the home page's one query, read with the route's own schema like /listings
+    if (path === '/home') {
+      const params = publicHomeParamsSchema.parse(Object.fromEntries(url.searchParams));
+      return Response.json(await data.home({ group: params.group === 'product' }));
+    }
     if (path === '/checkout-settings') return Response.json(await data.checkoutSettings());
     if (path === '/listings') {
       const params = publicListingParamsSchema.parse(Object.fromEntries(url.searchParams));
@@ -187,7 +192,7 @@ function fakeApi(data: ShopSource = createMockSource()) {
 
 // A shop source on the fake API, with its own cache, as data/source.ts makes one
 function setup({ host = HOST, api = fakeApi(), key = KEY } = {}) {
-  const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
+  const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
   const source = createApiSource(
     createShopApi({ apiUrl: API, host, key, cache, fetch: api.fetch }),
   );
@@ -199,7 +204,7 @@ describe('the API source', () => {
     const { source, api } = setup();
     expect(await source.shop()).toEqual(mockShop);
     expect(await source.categories()).toEqual(mockCategories);
-    expect(await source.home()).toEqual(mockHome);
+    expect(await source.home({ group: false })).toEqual(mockHome);
     expect(api.paths()).toEqual(['/public/v1/shop', '/public/v1/categories', '/public/v1/home']);
     expect(api.requests.every((request) => request.headers.get(SHOP_HOST_HEADER) === HOST)).toBe(
       true,
@@ -216,6 +221,8 @@ describe('the API source', () => {
       maxPrice: null,
       inStock: false,
       offer: false,
+      badge: null,
+      group: false,
       cursor: null,
     });
     expect(first?.items).toHaveLength(20);
@@ -227,12 +234,40 @@ describe('the API source', () => {
       maxPrice: null,
       inStock: true,
       offer: false,
+      badge: null,
+      group: false,
       cursor: null,
     });
     expect(api.paths()).toEqual([
       // The first page of /c/all is the plain address, one cache entry for every shopper
       '/public/v1/listings',
       `/public/v1/listings?category=cosmetics&q=${encodeURIComponent('নিম')}&sort=price_asc&minPrice=100&inStock=1`,
+    ]);
+  });
+
+  // Step 29b.6: what a design with variant_chips (or the badge chips) sends. A plain home page and
+  // a plain list keep their plain addresses (the tests above), so a Classic shop's cache entries
+  // are the ones it always had
+  it('asks for grouped cards and a badge only when the query says so', async () => {
+    const { source, api } = setup();
+    const home = await source.home({ group: true });
+    // The grid's cards came back with their sizes
+    expect(home.featured.some((card) => card.options.length > 1)).toBe(true);
+    await source.listings({
+      category: null,
+      q: null,
+      sort: 'newest',
+      minPrice: null,
+      maxPrice: null,
+      inStock: false,
+      offer: false,
+      badge: 'most_picked',
+      group: true,
+      cursor: null,
+    });
+    expect(api.paths()).toEqual([
+      '/public/v1/home?group=product',
+      '/public/v1/listings?badge=most_picked&group=product',
     ]);
   });
 
@@ -246,6 +281,8 @@ describe('the API source', () => {
       maxPrice: null,
       inStock: false,
       offer: false,
+      badge: null,
+      group: false,
       cursor: 'not-a-cursor',
     });
     expect(page).toBeNull();
@@ -270,7 +307,7 @@ describe('the API source', () => {
 
   it('keeps answers per host for 30 seconds, and never a quote', async () => {
     const api = fakeApi();
-    const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 100 });
+    const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
     const sourceOf = (host: string) =>
       createApiSource(createShopApi({ apiUrl: API, host, key: KEY, cache, fetch: api.fetch }));
     await sourceOf(HOST).shop();
@@ -318,7 +355,7 @@ describe('the API source', () => {
       apiUrl: API,
       host: HOST,
       key: KEY,
-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
+      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
       fetch: () => Promise.reject(new TypeError('fetch failed')),
     });
     await expect(createApiSource(down).shop()).rejects.toMatchObject({
@@ -331,7 +368,7 @@ describe('the API source', () => {
       apiUrl: API,
       host: HOST,
       key: KEY,
-      cache: createAnswerCache({ ttlMs: 30_000, maxEntries: 10 }),
+      cache: createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 10 }),
       timeoutMs: 20,
       fetch: (_input, init) =>
         new Promise((_resolve, reject) => {
@@ -340,7 +377,7 @@ describe('the API source', () => {
           });
         }),
     });
-    await expect(createApiSource(hung).home()).rejects.toBeInstanceOf(ShopApiError);
+    await expect(createApiSource(hung).home({ group: false })).rejects.toBeInstanceOf(ShopApiError);
   });
 });
 

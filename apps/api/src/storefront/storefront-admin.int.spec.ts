@@ -130,6 +130,8 @@ function editorOf(listing: StorefrontListing): StorefrontListingFormValues {
     name: listing.name,
     slug: listing.slug,
     packSize: listing.packSize,
+    // Step 29b: the editor sends the saved second name back, whatever the design shows
+    altName: listing.altName ?? '',
     categoryId: listing.categoryId,
     priceOverride: listing.priceOverride ?? '',
     sale: listing.sale,
@@ -490,6 +492,53 @@ describe('the categories', () => {
     );
     expect(problem.code).toBe('category_has_children');
   });
+
+  // Step 29b: what Bento shows on its category rail. Taken for any design (shared data)
+  it('keeps a second name, an icon and a tint, and empties them with empty boxes', async () => {
+    const wrong = await refused(
+      send('POST', '/storefront/categories', {
+        name: 'Honey',
+        slug: '',
+        parentId: '',
+        icon: 'rocket',
+        tint: 'purple',
+        altName: 'ম'.repeat(81),
+      }),
+      400,
+    );
+    expect(Object.keys(wrong.fieldErrors ?? {}).sort()).toEqual(['altName', 'icon', 'tint']);
+    // "মধু" typed as decomposed letters is kept as one form (NFC), so a search finds it
+    const res = await send('POST', '/storefront/categories', {
+      name: 'Honey',
+      slug: '',
+      parentId: '',
+      altName: ' মধু '.normalize('NFD'),
+      icon: 'honey',
+      tint: 'honey',
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const honey = storefrontCategorySchema.parse(res.json());
+    expect(honey).toMatchObject({ altName: 'মধু'.normalize('NFC'), icon: 'honey', tint: 'honey' });
+    expect(await categoryNow(honey.id)).toMatchObject({ altName: 'মধু', icon: 'honey' });
+    const emptied = await send('PUT', `/storefront/categories/${honey.id}`, {
+      name: 'Honey',
+      slug: honey.slug,
+      parentId: '',
+      altName: '',
+      icon: '',
+      tint: '',
+      version: honey.version,
+    });
+    expect(emptied.statusCode, emptied.body).toBe(200);
+    const plain = storefrontCategorySchema.parse(emptied.json());
+    expect(plain).toMatchObject({ altName: null, icon: null, tint: null });
+    // Gone again, so the describes after this one count the categories they made
+    const gone = await send(
+      'DELETE',
+      `/storefront/categories/${honey.id}?version=${String(plain.version)}`,
+    );
+    expect(gone.statusCode, gone.body).toBe(204);
+  });
 });
 
 describe('the photos', () => {
@@ -774,6 +823,19 @@ describe('the listings', () => {
     expect(again.version).toBe(neem.version + 1);
     expect({ ...again, version: 0, updatedAt: '' }).toEqual({ ...neem, version: 0, updatedAt: '' });
     neem = again;
+  });
+
+  // Step 29b: a second name, and the badges only some designs draw, in the shop's order too
+  it('saves a second name and the extra badges, and an empty box clears the name', async () => {
+    const named = await saveListing(neem, {
+      altName: 'নিম ফেস ওয়াশ',
+      badges: ['seasonal', 'new', 'organic', 'most_picked'],
+    });
+    expect(named.altName).toBe('নিম ফেস ওয়াশ');
+    expect(named.badges).toEqual(['most_picked', 'new', 'organic', 'seasonal']);
+    const cleared = await saveListing(named, { altName: '', badges: ['most_picked', 'new'] });
+    expect(cleared).toMatchObject({ altName: null, badges: ['most_picked', 'new'] });
+    neem = cleared;
   });
 
   it('publishes a listing only with a photo and a price', async () => {

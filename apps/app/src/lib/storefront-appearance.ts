@@ -1,6 +1,14 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  contractErrorMap,
+  type CreateStorefrontTileInput,
+  createStorefrontTileInputSchema,
   routes,
+  type SaveStorefrontHeroInput,
+  saveStorefrontHeroInputSchema,
   STOREFRONT_HERO_DEFAULT_COLORS,
+  STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+  STOREFRONT_TILE_DEFAULT_COLORS,
   type StorefrontBanner,
   type StorefrontBannerFormValues,
   type StorefrontCollection,
@@ -9,12 +17,20 @@ import {
   type StorefrontHomeBlock,
   type StorefrontPage,
   type StorefrontPageFormValues,
+  type StorefrontAppearance,
+  type StorefrontSpotlight,
+  type StorefrontSpotlightFormValues,
   type StorefrontTheme,
   type StorefrontThemeFormValues,
+  type StorefrontTile,
+  type StorefrontTileFormValues,
 } from '@omnivo/contracts';
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import type { Resolver } from 'react-hook-form';
 
 import { call } from './api';
+import { useTenantId } from './workspace';
 
 // Step 26h: the reads and the form values of Shop appearance, a collection, and the text pages.
 // Its own file, like storefront.ts: only these pages load it. The keys start with
@@ -23,6 +39,24 @@ import { call } from './api';
 
 // ---------------------------------------------------------------------------------------------
 // Reads
+
+// The page's read in the cache, changed in place after a save so the page does not wait for a
+// second read; useStorefrontRefresh() still reads the menu again in the background. Step 29b: here,
+// not in the page, because the design cards and the tile dialog (lazy chunks of their own) use it too
+export function useAppearanceCache(): (
+  change: (current: StorefrontAppearance) => StorefrontAppearance,
+) => void {
+  const tenantId = useTenantId();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (change) => {
+      queryClient.setQueryData(storefrontAppearanceQuery(tenantId).queryKey, (current) =>
+        current === undefined ? current : change(current),
+      );
+    },
+    [queryClient, tenantId],
+  );
+}
 
 export function storefrontAppearanceQuery(tenantId: string) {
   return queryOptions({
@@ -99,6 +133,17 @@ export function themeFormValues(theme: StorefrontTheme): StorefrontThemeFormValu
 // then refuses it (an id is a uuid), and the box says "Upload a picture" (PictureField)
 const NO_PICTURE = { id: '', alt: '' };
 
+// Step 29b: a picture box that may stay empty (the hero's tile picture, a tile's picture). The box
+// registers its alt text input on `<picture>.alt`, which needs an object to write into, so the form
+// keeps NO_PICTURE while the box is empty, as a required picture does. The contract wants null for
+// "no picture": the form's resolver turns an empty box into null before the schema reads it. An
+// alt text typed with no picture is dropped with the box
+function pictureOrNull(
+  picture: { id: string; alt: string } | null | undefined,
+): { id: string; alt: string } | null {
+  return picture === undefined || picture === null || picture.id === '' ? null : picture;
+}
+
 // A new hero starts from the Figma hero's colors (they pass both checks) and empty words.
 // version null = "there is no hero yet" (decision 13)
 export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormValues {
@@ -113,6 +158,11 @@ export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormV
       desktopImage: NO_PICTURE,
       phoneImage: NO_PICTURE,
       ...STOREFRONT_HERO_DEFAULT_COLORS,
+      headlineHighlight: '',
+      // Step 29b: the highlight's box starts with a color that keeps 3:1 on the default panel, so
+      // typing the words is enough. With no words the schema saves no color
+      highlightColor: STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+      tileImage: NO_PICTURE,
     };
   }
   return {
@@ -129,6 +179,71 @@ export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormV
     panelColor: hero.panelColor,
     buttonColor: hero.buttonColor,
     buttonTextColor: hero.buttonTextColor,
+    // Step 29b: what only a tile layout shows goes back with every save, so a shop whose design
+    // has no box for it (Classic) never wipes it
+    headlineHighlight: hero.headlineHighlight ?? '',
+    highlightColor: hero.highlightColor ?? STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+    tileImage:
+      hero.tileImage === null ? NO_PICTURE : { id: hero.tileImage.id, alt: hero.tileImage.alt },
+  };
+}
+
+// What the hero's schema reads: the form's values with an empty tile picture as null
+export function heroFormInput(values: StorefrontHeroFormValues): StorefrontHeroFormValues {
+  return { ...values, tileImage: pictureOrNull(values.tileImage) };
+}
+
+const resolveHero = zodResolver(saveStorefrontHeroInputSchema, { error: contractErrorMap });
+
+// The hero form's resolver: zod's, after heroFormInput. A wrapper, not a second schema: the
+// contract stays the one place that checks a hero, and its errors keep their paths
+// (tileImage.alt), so they land on the boxes as before
+export const heroResolver: Resolver<StorefrontHeroFormValues, unknown, SaveStorefrontHeroInput> = (
+  values,
+  context,
+  options,
+) => resolveHero(heroFormInput(values), context, options);
+
+// Step 29b (tiles): a new tile starts from honey on cream (8.4:1) and empty words
+export function tileFormValues(tile: StorefrontTile | null): StorefrontTileFormValues {
+  if (tile === null) {
+    return {
+      href: '',
+      eyebrow: '',
+      headline: '',
+      ...STOREFRONT_TILE_DEFAULT_COLORS,
+      image: NO_PICTURE,
+    };
+  }
+  return {
+    href: tile.href,
+    eyebrow: tile.eyebrow ?? '',
+    headline: tile.headline,
+    backgroundColor: tile.backgroundColor,
+    textColor: tile.textColor,
+    image: tile.image === null ? NO_PICTURE : { id: tile.image.id, alt: tile.image.alt },
+  };
+}
+
+export function tileFormInput(values: StorefrontTileFormValues): StorefrontTileFormValues {
+  return { ...values, image: pictureOrNull(values.image) };
+}
+
+const resolveTile = zodResolver(createStorefrontTileInputSchema, { error: contractErrorMap });
+
+// The create schema for both: an edit adds the tile's version to the body, like a picture banner
+export const tileResolver: Resolver<
+  StorefrontTileFormValues,
+  unknown,
+  CreateStorefrontTileInput
+> = (values, context, options) => resolveTile(tileFormInput(values), context, options);
+
+// Step 29b (spotlight): the product box's "None" is '', the word's empty box is the design's own
+export function spotlightFormValues(spotlight: StorefrontSpotlight): StorefrontSpotlightFormValues {
+  return {
+    version: spotlight.version,
+    listingId: spotlight.listing?.id ?? '',
+    eyebrow: spotlight.eyebrow ?? '',
   };
 }
 
@@ -146,6 +261,8 @@ export function bannerFormValues(banner: StorefrontBanner | null): StorefrontBan
 export interface CollectionFormValues {
   version: number;
   title: string;
+  // Step 29b: '' = none, as the schema reads it; kept even where the design shows no box for it
+  subtitle: string;
   icon: 'fire' | null;
   listingIds: string[];
 }
@@ -153,10 +270,13 @@ export interface CollectionFormValues {
 export function collectionFormValues(
   collection: StorefrontCollection | null,
 ): CollectionFormValues {
-  if (collection === null) return { version: 1, title: '', icon: null, listingIds: [] };
+  if (collection === null) {
+    return { version: 1, title: '', subtitle: '', icon: null, listingIds: [] };
+  }
   return {
     version: collection.version,
     title: collection.title,
+    subtitle: collection.subtitle ?? '',
     icon: collection.icon,
     listingIds: collection.listings.map((listing) => listing.id),
   };

@@ -1,5 +1,6 @@
 import type { ShopListing, ShopProduct, ShopProductPage } from '@omnivo/contracts';
 
+import { createGrouping, mockProductSizes, optionsOf } from './groups';
 import {
   diabeticListings,
   featuredListings,
@@ -135,6 +136,9 @@ export const mockCatalog: ShopListing[] = [
 // shows it), so the mock keeps them beside the catalog; only the design's product has one
 export const mockSkus: ReadonlyMap<string, string> = new Map([[neemListing.id, NEEM_SKU]]);
 
+// Step 29b.6: the catalog's sizes, for the grouped answers and the product page's chips
+export const mockGrouping = createGrouping(mockCatalog, mockProductSizes);
+
 const RELATED_MAX = 12;
 
 // `now` is a parameter so a test can fix the clock. The mock's sale always ends 1 day 12 hours
@@ -146,6 +150,9 @@ export function mockProductPage(slug: string, now: Date): ShopProductPage | null
       product: {
         ...neemProduct,
         saleUntil: new Date(now.getTime() + SALE_LEFT_MS).toISOString(),
+        // Step 29b.6: a product page always has its sizes, whatever the design, as the API's
+        // (29b.4). Classic does not draw them
+        options: optionsOf(neemListing, mockGrouping),
       },
       // The design's "Related Products" row is the Himalaya shelf of the home page, then the rest
       // of the category: Figma's row has more than its five cards (the right arrow is on), and
@@ -173,6 +180,8 @@ export function mockProductPage(slug: string, now: Date): ShopProductPage | null
       unitName: 'Piece',
       descriptionHtml: '',
       seo: { title: found.name, description: '' },
+      // Step 29b.6: its sizes, as on the design's product page above
+      options: optionsOf(found, mockGrouping),
     },
     // The same category, as the real API will choose them, without the product itself
     related: mockCatalog

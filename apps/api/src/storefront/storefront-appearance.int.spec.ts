@@ -12,6 +12,7 @@ import {
   storefrontBannerSchema,
   type StorefrontCollection,
   storefrontCollectionSchema,
+  storefrontDesignSettingsSchema,
   type StorefrontHeroFormValues,
   storefrontHeroSchema,
   type StorefrontHomeBlock,
@@ -22,7 +23,9 @@ import {
   storefrontPageSchema,
   type StorefrontSettings,
   storefrontSetupSchema,
+  storefrontSpotlightSchema,
   storefrontThemeSchema,
+  storefrontTileSchema,
   storefrontUploadTicketSchema,
   unitListSchema,
   warehouseListSchema,
@@ -181,6 +184,18 @@ function heroForm(version: number | null): StorefrontHeroFormValues {
   };
 }
 
+// Step 29b: a tile as its dialog sends it. Honey on a light honey fill: 8.4:1
+function tileForm(headline: string, image: { id: string; alt: string } | null = null) {
+  return {
+    href: '/c/all',
+    eyebrow: 'This week',
+    headline,
+    backgroundColor: '#f6e7c8',
+    textColor: '#5a3a0a',
+    image,
+  };
+}
+
 // A listing of a new product, saved with a photo and published, or left a draft
 async function listed(
   name: string,
@@ -283,7 +298,8 @@ afterAll(async () => {
   await Promise.all([pg.container.stop(), redis.container.stop(), storage.container.stop()]);
 });
 
-// Every one of the 16 routes, with a body that passes the contract where it has one
+// Every one of the 21 routes (16 of 26h, 5 of step 29b), with a body that passes the contract
+// where it has one
 function everyRoute(): [method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: object][] {
   return [
     ['GET', '/storefront/appearance'],
@@ -318,13 +334,19 @@ function everyRoute(): [method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, 
       { version: null, sections: [{ heading: 'Delivery', body: 'Inside Dhaka in 2 days.' }] },
     ],
     ['DELETE', '/storefront/pages/terms?version=1'],
+    // Step 29b
+    ['PUT', '/storefront/appearance/spotlight', { version: 1, listingId: '', eyebrow: '' }],
+    ['POST', '/storefront/appearance/tiles', tileForm('Raw honey')],
+    ['PUT', `/storefront/appearance/tiles/${UNKNOWN}`, { ...tileForm('Raw honey'), version: 1 }],
+    ['DELETE', `/storefront/appearance/tiles/${UNKNOWN}?version=1`],
+    ['PUT', '/storefront/design-settings', { design: 'bento', version: null, settings: {} }],
   ];
 }
 
 describe('who may change the look', () => {
-  it('refuses all 16 routes to a member without storefront.manage', async () => {
+  it('refuses all 21 routes to a member without storefront.manage', async () => {
     const routes = everyRoute();
-    expect(routes).toHaveLength(16);
+    expect(routes).toHaveLength(21);
     for (const [method, url, body] of routes) {
       const res = await send(method, url, body, viewer);
       expect(res.statusCode, `${method} ${url}`).toBe(403);
@@ -359,9 +381,9 @@ describe('before the shop is set up', () => {
       ([method, url]) =>
         method === 'DELETE' ||
         url.endsWith('/move') ||
-        (method === 'PUT' && url.includes('/banners/')),
+        (method === 'PUT' && (url.includes('/banners/') || url.includes('/tiles/'))),
     );
-    expect(changes).toHaveLength(6);
+    expect(changes).toHaveLength(8);
     for (const [method, url, body] of changes) {
       expect((await send(method, url, body)).statusCode, `${method} ${url}`).toBe(404);
     }
@@ -714,6 +736,8 @@ describe('the home page’s blocks', () => {
       collection: {
         id: hot.id,
         title: 'Hot & Trending Right Now',
+        // Step 29b: none sent, none kept
+        subtitle: null,
         icon: 'fire',
         listingCount: 3,
         publishedCount: 2,
@@ -1025,6 +1049,318 @@ describe('the text pages', () => {
   });
 });
 
+// Step 29b: what only some designs draw. The routes take it for any design (shared data), the
+// shop's own answer carries it, and Classic's screens simply show no box for it
+describe('the tiles, the spotlight and the other design data', () => {
+  let tiles: z.infer<typeof storefrontTileSchema>[] = [];
+
+  it('saves a hero with a highlight in the headline and a tile picture', async () => {
+    const outside = await refused(
+      send('PUT', '/storefront/appearance/hero', {
+        ...heroForm(null),
+        headlineHighlight: 'this summer',
+        highlightColor: null,
+      }),
+      400,
+    );
+    expect(outside.fieldErrors).toEqual({
+      headlineHighlight: ['storefront_highlight_not_in_headline'],
+      highlightColor: ['required'],
+    });
+    // The highlight is large text on the panel: 3:1, and the panel's own color has 1:1
+    const faint = await refused(
+      send('PUT', '/storefront/appearance/hero', {
+        ...heroForm(null),
+        headlineHighlight: 'this winter',
+        highlightColor: STOREFRONT_HERO_DEFAULT_COLORS.panelColor,
+      }),
+      400,
+    );
+    expect(faint.fieldErrors).toEqual({ highlightColor: ['storefront_highlight_contrast'] });
+    const notReady = await refused(
+      send('PUT', '/storefront/appearance/hero', {
+        ...heroForm(null),
+        tileImage: { id: pending, alt: 'Not there yet' },
+      }),
+      409,
+    );
+    expect(notReady.fieldErrors).toEqual({ tileImage: ['storefront_image_not_ready'] });
+
+    const res = await send('PUT', '/storefront/appearance/hero', {
+      ...heroForm(null),
+      headlineHighlight: 'this winter',
+      highlightColor: '#f2b35a',
+      tileImage: { id: wide, alt: 'Neem face wash, square' },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const hero = storefrontHeroSchema.parse(res.json());
+    expect(hero).toMatchObject({ headlineHighlight: 'this winter', highlightColor: '#f2b35a' });
+    expect(hero.tileImage?.id).toBe(wide);
+    const home = shopHomeSchema.parse((await shop('/public/v1/home')).json());
+    expect(home.hero).toMatchObject({
+      headlineHighlight: 'this winter',
+      highlightColor: '#f2b35a',
+    });
+    expect(home.hero?.tileImage).not.toBeNull();
+
+    // No highlight: the color the box still holds is not saved
+    const plain = await send('PUT', '/storefront/appearance/hero', {
+      ...heroForm(hero.version),
+      headlineHighlight: '',
+      highlightColor: '#f2b35a',
+      tileImage: { id: wide, alt: 'Neem face wash, square' },
+    });
+    expect(plain.statusCode, plain.body).toBe(200);
+    expect(storefrontHeroSchema.parse(plain.json())).toMatchObject({
+      headlineHighlight: null,
+      highlightColor: null,
+    });
+  });
+
+  it('refuses a tile a shopper could not read, or with a picture that is not ready', async () => {
+    const faint = await refused(
+      send('POST', '/storefront/appearance/tiles', {
+        ...tileForm('Raw honey'),
+        textColor: '#f6e7c8',
+      }),
+      400,
+    );
+    expect(faint.fieldErrors).toEqual({ textColor: ['storefront_tile_contrast'] });
+    const notReady = await refused(
+      send(
+        'POST',
+        '/storefront/appearance/tiles',
+        tileForm('Raw honey', { id: pending, alt: 'x' }),
+      ),
+      409,
+    );
+    expect(notReady.fieldErrors).toEqual({ image: ['storefront_image_not_ready'] });
+  });
+
+  it('keeps 4 tiles, oldest first, outside the home page’s blocks', async () => {
+    const blocksBefore = idsOf((await appearance()).blocks);
+    for (const [n, headline] of ['Raw honey', 'Mustard oil', 'Dates', 'Spices'].entries()) {
+      const res = await send(
+        'POST',
+        '/storefront/appearance/tiles',
+        tileForm(headline, n === 0 ? { id: photo, alt: 'Honey jars' } : null),
+      );
+      expect(res.statusCode, res.body).toBe(201);
+      tiles.push(storefrontTileSchema.parse(res.json()));
+    }
+    const fifth = await refused(
+      send('POST', '/storefront/appearance/tiles', tileForm('Rice')),
+      409,
+    );
+    expect(fifth.code).toBe('storefront_tiles_full');
+
+    const look = await appearance();
+    expect(look.tiles.map((tile) => tile.headline)).toEqual([
+      'Raw honey',
+      'Mustard oil',
+      'Dates',
+      'Spices',
+    ]);
+    expect(look.tiles[0]?.image?.id).toBe(photo);
+    // A tile is not a block: the page's order and its 12 places are untouched
+    expect(idsOf(look.blocks)).toEqual(blocksBefore);
+    const home = shopHomeSchema.parse((await shop('/public/v1/home')).json());
+    expect(home.tiles.map((tile) => tile.headline)).toEqual([
+      'Raw honey',
+      'Mustard oil',
+      'Dates',
+      'Spices',
+    ]);
+  });
+
+  it('changes and deletes a tile once per version, and only through the tiles’ routes', async () => {
+    const [first, , , last] = tiles;
+    if (first === undefined || last === undefined) throw new Error('No tiles');
+    const res = await send('PUT', `/storefront/appearance/tiles/${first.id}`, {
+      ...tileForm('Pure honey', { id: photo, alt: 'Honey jars' }),
+      eyebrow: '',
+      version: first.version,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const saved = storefrontTileSchema.parse(res.json());
+    expect(saved).toMatchObject({ headline: 'Pure honey', eyebrow: null, version: 2 });
+    const stale = await refused(
+      send('PUT', `/storefront/appearance/tiles/${first.id}`, {
+        ...tileForm('Old tab'),
+        version: first.version,
+      }),
+      409,
+    );
+    expect(stale.code).toBe('version_conflict');
+
+    // A tile is a banner row, but a hero or a picture banner is never one, nor the other way
+    const hero = (await appearance()).hero;
+    if (hero === null) throw new Error('No hero');
+    const asTile = await send('PUT', `/storefront/appearance/tiles/${hero.id}`, {
+      ...tileForm('Hero'),
+      version: hero.version,
+    });
+    expect(asTile.statusCode).toBe(404);
+    const asBanner = await send('PUT', `/storefront/appearance/banners/${saved.id}`, {
+      ...bannerForm('Tile'),
+      version: saved.version,
+    });
+    expect(asBanner.statusCode).toBe(404);
+
+    const gone = await send('DELETE', `/storefront/appearance/tiles/${last.id}?version=1`);
+    expect(gone.statusCode, gone.body).toBe(204);
+    expect((await appearance()).tiles.map((tile) => tile.id)).toEqual(
+      [saved, ...tiles.slice(1, 3)].map((tile) => tile.id),
+    );
+    tiles = (await appearance()).tiles;
+  });
+
+  it('sets the spotlight on the settings row’s version, drafts too', async () => {
+    let version = (await settingsNow()).version;
+    const unknown = await refused(
+      send('PUT', '/storefront/appearance/spotlight', { version, listingId: UNKNOWN, eyebrow: '' }),
+      409,
+    );
+    expect(unknown.fieldErrors).toEqual({ listingId: ['storefront_listing_invalid'] });
+
+    // A draft may wait in the spotlight; the shop shows none until it is published
+    let res = await send('PUT', '/storefront/appearance/spotlight', {
+      version,
+      listingId: rose.id,
+      eyebrow: 'Best seller',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    let spotlight = storefrontSpotlightSchema.parse(res.json());
+    expect(spotlight).toMatchObject({ eyebrow: 'Best seller', version: version + 1 });
+    expect(spotlight.listing?.id).toBe(rose.id);
+    expect(shopHomeSchema.parse((await shop('/public/v1/home')).json()).spotlight).toBeNull();
+    const stale = await refused(
+      send('PUT', '/storefront/appearance/spotlight', { version, listingId: '', eyebrow: '' }),
+      409,
+    );
+    expect(stale.code).toBe('version_conflict');
+
+    version = spotlight.version;
+    res = await send('PUT', '/storefront/appearance/spotlight', {
+      version,
+      listingId: neem.id,
+      eyebrow: '',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    spotlight = storefrontSpotlightSchema.parse(res.json());
+    expect(spotlight).toMatchObject({ eyebrow: null });
+    expect((await appearance()).spotlight).toEqual(spotlight);
+    const home = shopHomeSchema.parse((await shop('/public/v1/home')).json());
+    expect(home.spotlight?.listing.slug).toBe(neem.slug);
+    expect(home.spotlight?.eyebrow).toBeNull();
+  });
+
+  it('gives a collection a subtitle, and the shop shows it', async () => {
+    // One the shop shows: a collection with nothing published is hidden from the home page
+    const block = (await appearance()).blocks.find(
+      (item) => item.kind === 'collection' && item.collection.publishedCount > 0,
+    );
+    if (block?.kind !== 'collection') throw new Error('No collection');
+    const before = storefrontCollectionSchema.parse(
+      (await send('GET', `/storefront/appearance/collections/${block.collection.id}`)).json(),
+    );
+    const body = {
+      title: before.title,
+      icon: before.icon,
+      listingIds: before.listings.map((listing) => listing.id),
+      version: before.version,
+    };
+    const long = await refused(
+      send('PUT', `/storefront/appearance/collections/${before.id}`, {
+        ...body,
+        subtitle: 'x'.repeat(61),
+      }),
+      400,
+    );
+    expect(long.fieldErrors).toEqual({ subtitle: ['too_long'] });
+    const res = await send('PUT', `/storefront/appearance/collections/${before.id}`, {
+      ...body,
+      subtitle: 'Most loved this week',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(storefrontCollectionSchema.parse(res.json()).subtitle).toBe('Most loved this week');
+    const home = shopHomeSchema.parse((await shop('/public/v1/home')).json());
+    const shown = home.blocks.find(
+      (item) => item.kind === 'collection' && item.collection.id === before.id,
+    );
+    expect(shown?.kind === 'collection' && shown.collection.subtitle).toBe('Most loved this week');
+  });
+
+  it('keeps each design’s own options, read through its schema', async () => {
+    const promise = {
+      icon: 'delivery',
+      title: 'Delivery in Dhaka',
+      line: 'Inside Dhaka in 24 hours',
+    };
+    // No row yet: version null makes it, a number is a conflict
+    const early = await refused(
+      send('PUT', '/storefront/design-settings', {
+        design: 'bento',
+        version: 1,
+        settings: { promises: [promise] },
+      }),
+      409,
+    );
+    expect(early.code).toBe('version_conflict');
+    const wrong = await send('PUT', '/storefront/design-settings', {
+      design: 'bento',
+      version: null,
+      settings: { promises: [{ ...promise, icon: 'rocket' }] },
+    });
+    expect(wrong.statusCode, wrong.body).toBe(400);
+    const res = await send('PUT', '/storefront/design-settings', {
+      design: 'bento',
+      version: null,
+      settings: { promises: [promise] },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(storefrontDesignSettingsSchema.parse(res.json())).toMatchObject({
+      design: 'bento',
+      settings: { promises: [promise] },
+      version: 1,
+    });
+    const second = await refused(
+      send('PUT', '/storefront/design-settings', {
+        design: 'bento',
+        version: null,
+        settings: { promises: [] },
+      }),
+      409,
+    );
+    expect(second.code).toBe('version_conflict');
+
+    // The page shows the options of the shop's own design: Classic's (none) while it draws Classic
+    expect((await appearance()).designSettings).toEqual({
+      design: 'classic',
+      settings: {},
+      version: null,
+      updatedAt: null,
+    });
+    await sql`UPDATE storefront_settings SET design = 'bento' WHERE tenant_id = ${tenantId}`;
+    try {
+      expect((await appearance()).designSettings).toMatchObject({
+        design: 'bento',
+        settings: { promises: [promise] },
+        version: 1,
+      });
+      // A shape another version wrote reads as the design's defaults, never a failed page
+      await sql`UPDATE storefront_design_settings SET settings = '{"promises":"four"}'::jsonb
+                 WHERE tenant_id = ${tenantId} AND design = 'bento'`;
+      expect((await appearance()).designSettings).toMatchObject({
+        design: 'bento',
+        settings: { promises: [] },
+      });
+    } finally {
+      await sql`UPDATE storefront_settings SET design = 'classic' WHERE tenant_id = ${tenantId}`;
+    }
+  });
+});
+
 describe('the audit log', () => {
   const changesSchema = z.record(z.string(), z.object({ from: z.unknown(), to: z.unknown() }));
 
@@ -1044,10 +1380,12 @@ describe('the audit log', () => {
          AND action NOT LIKE 'storefront_listing.%' AND action NOT LIKE 'storefront_category.%'`;
     expect(rows.map((row) => String(row.action)).sort()).toEqual([
       'storefront.created',
+      'storefront.design_settings_saved',
       'storefront.home_moved',
       'storefront.launched',
       'storefront.page_deleted',
       'storefront.page_saved',
+      'storefront.spotlight_updated',
       'storefront.theme_updated',
       'storefront_banner.created',
       'storefront_banner.deleted',
@@ -1092,6 +1430,32 @@ describe('the audit log', () => {
     expect(heroGone?.changes).toMatchObject({
       kind: { from: 'hero', to: null },
       headline: { from: 'Winter skin care', to: null },
+    });
+    // Step 29b: a tile is a banner (kind tile), the spotlight names its listing, and a design's
+    // options say only that they changed
+    const tileMade = (await entries('storefront_banner.created')).find(
+      (entry) => entry.changes.kind?.to === 'tile',
+    );
+    expect(tileMade?.changes).toMatchObject({
+      kind: { from: null, to: 'tile' },
+      headline: { from: null, to: 'Raw honey' },
+      textColor: { from: null, to: '#5a3a0a' },
+    });
+    const spotlights = await entries('storefront.spotlight_updated');
+    expect(spotlights.map((entry) => entry.changes)).toEqual([
+      {
+        spotlightListingId: { from: null, to: rose.id },
+        spotlightEyebrow: { from: null, to: 'Best seller' },
+      },
+      {
+        spotlightListingId: { from: rose.id, to: neem.id },
+        spotlightEyebrow: { from: 'Best seller', to: null },
+      },
+    ]);
+    const [designSaved] = await entries('storefront.design_settings_saved');
+    expect(designSaved?.changes).toEqual({
+      design: { from: null, to: 'bento' },
+      settings: { from: null, to: 'changed' },
     });
   });
 });

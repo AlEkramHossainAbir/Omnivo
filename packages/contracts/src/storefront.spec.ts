@@ -54,6 +54,7 @@ const NEEM_PRODUCT = {
   id: NEEM,
   slug: 'himalaya-purifying-neem-face-wash-150ml',
   name: 'Himalaya Purifying Neem Face Wash 150ml',
+  altName: null,
   packSize: '150ml',
   images: [{ url: '/mock/products/neem.png', alt: 'Himalaya Purifying Neem Face Wash 150ml' }],
   price: '229',
@@ -63,6 +64,7 @@ const NEEM_PRODUCT = {
   badges: ['most_picked'],
   inStock: true,
   categoryId: 'cat-cosmetics',
+  options: [],
   sku: 'MD2346',
   unitName: 'Piece',
   descriptionHtml: '<section><h2>Key Benefits</h2><ul><li>Controls excess oil</li></ul></section>',
@@ -80,7 +82,7 @@ describe('public shop', () => {
     address: 'Zindabazar, Sylhet 3100',
     social: { facebook: null, instagram: null, x: null, linkedin: null },
     pages: ['terms', 'contact'],
-    design: { id: 'classic' },
+    design: { id: 'classic', settings: {} },
   };
 
   it('takes the workspace time zone', () => {
@@ -475,6 +477,8 @@ describe('listing query', () => {
     maxPrice: '500',
     inStock: true,
     offer: false,
+    badge: null,
+    group: false,
     cursor: null,
   };
 
@@ -688,6 +692,8 @@ describe('public API', () => {
     maxPrice: null,
     inStock: false,
     offer: false,
+    badge: null,
+    group: false,
     cursor: null,
   } as const;
 
@@ -704,10 +710,12 @@ describe('public API', () => {
       maxPrice: '500',
       inStock: true,
       offer: true,
+      badge: 'organic',
+      group: true,
       cursor: 'eyJwIjoiMjI5In0',
     } as const;
     const params = publicListingParamsSchema.parse(listingParamsFromQuery(query));
-    expect(params).toMatchObject({ inStock: '1', offer: '1' });
+    expect(params).toMatchObject({ inStock: '1', offer: '1', badge: 'organic', group: 'product' });
     expect(listingQueryFromParams(params)).toEqual(query);
   });
 

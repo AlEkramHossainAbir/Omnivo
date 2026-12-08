@@ -47,6 +47,8 @@ const rowSchema = z.object({
   slug: z.string(),
   name: z.string(),
   pack_size: z.string(),
+  // Step 29b (alt_names)
+  alt_name: z.string().nullable(),
   category_id: z.uuid(),
   category_name: z.string(),
   price_override: z.string().nullable(),
@@ -126,7 +128,8 @@ function listingsSql(
               WHERE b.tenant_id = l.tenant_id AND b.variant_id = l.variant_id
                 AND b.warehouse_id = ${warehouseId}::uuid) > 0`;
   return sql`
-    SELECT l.id::text, l.slug, l.name, l.pack_size, l.category_id::text, c.name AS category_name,
+    SELECT l.id::text, l.slug, l.name, l.pack_size, l.alt_name, l.category_id::text,
+           c.name AS category_name,
            l.price_override::text, l.sale_kind, l.sale_value::text,
            ${isoText(sql`l.sale_starts_at`)} AS sale_starts_at,
            ${isoText(sql`l.sale_ends_at`)} AS sale_ends_at,
@@ -181,6 +184,7 @@ function snapshot(row: {
   name: string;
   slug: string;
   packSize: string;
+  altName: string | null;
   categoryId: string;
   priceOverride: string | null;
   sale: StorefrontSale | null;
@@ -195,6 +199,7 @@ function snapshot(row: {
     name: row.name,
     slug: row.slug,
     packSize: row.packSize,
+    altName: row.altName,
     categoryId: row.categoryId,
     // Like the table: "229" and "229.0000" are one price (addMoney writes 4 decimals)
     priceOverride: row.priceOverride === null ? null : addMoney(row.priceOverride, '0'),
@@ -220,6 +225,7 @@ function snapshotOf(row: Row) {
     name: row.name,
     slug: row.slug,
     packSize: row.pack_size,
+    altName: row.alt_name,
     categoryId: row.category_id,
     priceOverride: row.price_override,
     sale: saleOf(row),
@@ -428,6 +434,7 @@ export class StorefrontListingsService {
             name: input.name.normalize('NFC'),
             slug: input.slug,
             packSize: input.packSize,
+            altName: input.altName,
             categoryId: input.categoryId,
             priceOverride: input.priceOverride,
             saleKind: input.sale?.kind ?? null,
@@ -711,6 +718,7 @@ export class StorefrontListingsService {
       slug: row.slug,
       name: row.name,
       packSize: row.pack_size,
+      altName: row.alt_name,
       priceOverride: row.price_override,
       sale: saleOf(row),
       badges: row.badges,

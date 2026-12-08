@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  CreateStorefrontCategoryInput,
-  StorefrontCategory,
-  UpdateStorefrontCategoryInput,
+import {
+  type CreateStorefrontCategoryInput,
+  shopCategorySchema,
+  type StorefrontCategory,
+  type UpdateStorefrontCategoryInput,
 } from '@omnivo/contracts';
 import { storefrontCategories, storefrontListings } from '@omnivo/db';
 import { and, asc, count, eq, isNull, max, sql } from 'drizzle-orm';
@@ -28,8 +29,29 @@ function toCategory(row: CategoryRow, listingCount: number): StorefrontCategory 
     name: row.name,
     position: row.position,
     listingCount,
+    // Step 29b: the shop's own reading of the two keys (.catch(null)), so a key a newer version
+    // saved, then rolled back, is "none" on this screen too, never a failed answer
+    altName: row.altName,
+    icon: shopCategorySchema.shape.icon.parse(row.icon),
+    tint: shopCategorySchema.shape.tint.parse(row.tint),
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+// The audit's view of a category. Step 29b: its second name, icon and tint too, so the log shows
+// "icon: none → honey"
+function snapshot(
+  row: Pick<CategoryRow, 'name' | 'slug' | 'altName' | 'icon' | 'tint'>,
+  parent: string | null,
+) {
+  return {
+    name: row.name,
+    slug: row.slug,
+    parent,
+    altName: row.altName,
+    icon: row.icon,
+    tint: row.tint,
   };
 }
 
@@ -113,6 +135,9 @@ export class StorefrontCategoriesService {
             // NFC, like every name the shop searches (26f, decision 34)
             name: input.name.normalize('NFC'),
             position: await this.endOf(tx, input.parentId),
+            altName: input.altName,
+            icon: input.icon,
+            tint: input.tint,
             updatedBy: currentPrincipal().userId,
           })
           .returning();
@@ -121,7 +146,7 @@ export class StorefrontCategoriesService {
           action: 'storefront_category.created',
           entityType: 'storefront_category',
           entityId: row.id,
-          changes: created({ name: row.name, slug: row.slug, parent: parent?.name ?? null }),
+          changes: created(snapshot(row, parent?.name ?? null)),
         });
         return toCategory(row, 0);
       });
@@ -149,6 +174,9 @@ export class StorefrontCategoriesService {
             // A new parent: the end of its list, with everything under it coming along (the
             // children point at this row, not at a place)
             ...(moved && { position: await this.endOf(tx, input.parentId) }),
+            altName: input.altName,
+            icon: input.icon,
+            tint: input.tint,
             version: sql`${storefrontCategories.version} + 1`,
             updatedBy: currentPrincipal().userId,
           })
@@ -162,8 +190,8 @@ export class StorefrontCategoriesService {
           entityType: 'storefront_category',
           entityId: id,
           changes: diff(
-            { name: before.name, slug: before.slug, parent: parentBefore?.name ?? null },
-            { name: after.name, slug: after.slug, parent: parentAfter?.name ?? null },
+            snapshot(before, parentBefore?.name ?? null),
+            snapshot(after, parentAfter?.name ?? null),
           ),
         });
         return toCategory(after, await this.listingCount(tx, id));

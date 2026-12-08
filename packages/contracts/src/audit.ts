@@ -281,6 +281,10 @@ export const AUDIT_ACTIONS = [
   'storefront.home_moved',
   'storefront.page_saved',
   'storefront.page_deleted',
+  // Step 29b: the spotlight is two columns of the settings row, and a design's own options belong
+  // to the shop too (the design is in the changes). A tile is a banner (kind: tile)
+  'storefront.spotlight_updated',
+  'storefront.design_settings_saved',
   'storefront_banner.created',
   'storefront_banner.updated',
   'storefront_banner.deleted',

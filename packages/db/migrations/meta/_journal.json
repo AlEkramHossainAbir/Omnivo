@@ -708,6 +708,27 @@
       "when": 1796388638402,
       "tag": "0100_console-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796537739917,
+      "tag": "0101_storefront-design-data",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796537764677,
+      "tag": "0102_storefront-design-data-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796545201690,
+      "tag": "0103_storefront-variant-chips",
+      "breakpoints": true
     }
   ]
 }

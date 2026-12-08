@@ -55,9 +55,9 @@ import {
   PageHeader,
   toast,
 } from '@omnivo/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { PlanLockedNotice } from '../components/plan-parts';
@@ -90,31 +90,22 @@ import {
   storefrontAppearanceQuery,
   storefrontPreviewListingsQuery,
   themeFormValues,
+  useAppearanceCache,
 } from '../lib/storefront-appearance';
+import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
+
+// Step 29b: the cards only some designs use (tiles, spotlight, a design's own options), a lazy
+// chunk of their own: a Classic shop's page never downloads them
+const DesignCards = lazy(async () => ({
+  default: (await import('../components/storefront-design-cards')).DesignCards,
+}));
 
 // Step 26h: Shop appearance (decision 2). Three cards on one page: the logo and the two colors
 // (their own form and Save, decision approved with the mockup), the hero (a picture of it and a
 // link to its own page), and the home page's blocks under the product grid. Every picture banner
 // and collection is on the home page: Add puts one at the end, Delete deletes it.
-
-// The page's read in the cache, changed in place after a save so the page does not wait for a
-// second read; useStorefrontRefresh() still reads the menu again in the background
-function useAppearanceCache(): (
-  change: (current: StorefrontAppearance) => StorefrontAppearance,
-) => void {
-  const tenantId = useTenantId();
-  const queryClient = useQueryClient();
-  return useCallback(
-    (change) => {
-      queryClient.setQueryData(storefrontAppearanceQuery(tenantId).queryKey, (current) =>
-        current === undefined ? current : change(current),
-      );
-    },
-    [queryClient, tenantId],
-  );
-}
 
 // ---------------------------------------------------------------------------------------------
 // Logo and colors
@@ -261,8 +252,16 @@ function ThemeCard({ theme }: { theme: StorefrontTheme }) {
 
   const onSubmit = handleSubmit(async (values: UpdateStorefrontThemeInput) => {
     try {
-      const next = await call(routes.storefrontAppearance.updateTheme, { body: values });
-      updateCache((current) => ({ ...current, theme: next }));
+      // Step 29b: the settings row's version as the page knows it now. The spotlight saves on the
+      // same version and moves it, and this form keeps the one it started with
+      const next = await call(routes.storefrontAppearance.updateTheme, {
+        body: { ...values, version: theme.version },
+      });
+      updateCache((current) => ({
+        ...current,
+        theme: next,
+        spotlight: { ...current.spotlight, version: next.version },
+      }));
       reset(themeFormValues(next));
       toast(t('storefront.appearance.theme.saved'));
       await refresh();
@@ -1002,10 +1001,22 @@ function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
   // The banner dialog: a banner to change, 'new', or closed
   const [editing, setEditing] = useState<StorefrontBanner | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
+  // Step 29b: the design's cards come after the hero, beside which a tile layout draws them. A
+  // design has options of its own when its settings have a key (Classic's object is empty), so the
+  // page asks the data, never the design's id
+  const showTiles = useDesignHas('tiles');
+  const showSpotlight = useDesignHas('spotlight');
+  const designCards =
+    showTiles || showSpotlight || Object.keys(appearance.designSettings.settings).length > 0;
   return (
     <>
       <ThemeCard theme={appearance.theme} />
       <HeroCard hero={appearance.hero} theme={appearance.theme} />
+      {designCards && (
+        <Suspense fallback={null}>
+          <DesignCards appearance={appearance} />
+        </Suspense>
+      )}
       <HomeCard
         blocks={appearance.blocks}
         onEditBanner={setEditing}

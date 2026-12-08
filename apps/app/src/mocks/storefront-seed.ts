@@ -8,6 +8,7 @@ import {
   type PayoutCsvMap,
   type ShipmentStatus,
   type ShopCourier,
+  type ShopDesignId,
   type ShopCouponRule,
   type ShopPaymentMethod,
   type ShopPaymentStatus,
@@ -16,6 +17,8 @@ import {
   slugFromName,
   STOREFRONT_DEFAULT_THEME,
   STOREFRONT_HERO_DEFAULT_COLORS,
+  STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+  STOREFRONT_TILE_DEFAULT_COLORS,
   type StorefrontBanner,
   type StorefrontCategory,
   type StorefrontCollectionSummary,
@@ -26,9 +29,11 @@ import {
   type StorefrontSale,
   type StorefrontSection,
   type StorefrontSettings,
+  type StorefrontTile,
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
+import { mockShopDesign } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
 import type { WorkspaceData } from './workspace-data';
@@ -69,6 +74,8 @@ export interface MockListing {
   slug: string;
   name: string;
   packSize: string;
+  // Step 29b (alt_names): the second name, null = none
+  altName: string | null;
   // 4 decimals, as Postgres keeps money ("299.0000"); null = the variant's sale price
   priceOverride: string | null;
   sale: StorefrontSale | null;
@@ -105,7 +112,26 @@ interface KeptPictures {
   phoneImage: StorefrontImage;
 }
 export type MockBanner = Omit<StorefrontBanner, 'desktopImage' | 'phoneImage'> & KeptPictures;
-export type MockHero = Omit<StorefrontHero, 'desktopImage' | 'phoneImage'> & KeptPictures;
+// Step 29b: the hero's tile picture is kept the same way, and may be empty
+export type MockHero = Omit<StorefrontHero, 'desktopImage' | 'phoneImage' | 'tileImage'> &
+  KeptPictures & { tileImage: StorefrontImage | null };
+
+// Step 29b: a tile (storefront_banners, kind tile), its picture kept the same way
+export type MockTile = Omit<StorefrontTile, 'image'> & { image: StorefrontImage | null };
+
+// Step 29b: the spotlight's two columns of storefront_settings
+export interface MockSpotlight {
+  listingId: string | null;
+  eyebrow: string | null;
+}
+
+// Step 29b: one design's row of storefront_design_settings as it is stored; it is read through
+// the design's schema on the way out, like the API
+export interface MockDesignSettings {
+  settings: unknown;
+  version: number;
+  updatedAt: string;
+}
 
 // A collection with its listings in their order (storefront_collection_items); the counts are
 // worked out on read
@@ -296,6 +322,10 @@ export interface MockStorefront {
   collections: MockCollection[];
   home: MockHomeBlock[];
   pages: Map<ShopTextPageSlug, MockPage>;
+  // Step 29b: the tiles oldest first, the spotlight, and each design's own options
+  tiles: MockTile[];
+  spotlight: MockSpotlight;
+  designSettings: Map<ShopDesignId, MockDesignSettings>;
   // Step 27b: the shop's confirmed orders, newest first (storefront-order-data.ts)
   orders: MockShopOrder[];
   // Step 27c: the shop's coupons, archived ones too, in the order they were made
@@ -321,6 +351,9 @@ export function emptyStorefront(): MockStorefront {
     collections: [],
     home: [],
     pages: new Map(),
+    tiles: [],
+    spotlight: { listingId: null, eyebrow: null },
+    designSettings: new Map(),
     orders: [],
     coupons: [],
     gateway: null,
@@ -432,8 +465,9 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     paymentMethods: payments,
     deliveryVariantId: null,
     launchedAt: daysAgo(12),
-    // Step 29a: the demo shop draws Classic, like every shop until it picks another design
-    design: 'classic',
+    // Step 29a: the demo shop draws Classic, like every shop until it picks another design.
+    // Step 29b: a test of the design editors asks for Bento (fixtures.ts → MOCK_SHOP_DESIGN_KEY)
+    design: mockShopDesign(),
     version: 4,
     updatedAt: daysAgo(3),
   };
@@ -451,6 +485,9 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       slug,
       name,
       position,
+      altName: null,
+      icon: null,
+      tint: null,
       version: 1,
       updatedAt: daysAgo(12),
     };
@@ -464,6 +501,12 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
   const tees = category('T-shirts', 't-shirts', 2, men.id);
   category('Women', 'women', 2);
   const kids = category('Kids', 'kids', 3);
+  // Step 29b: one of each design-only value, whatever the shop's design. Classic shows no box for
+  // them, so its tests see nothing new, and a save there must send them back unchanged (the
+  // design e2e test checks the bodies); Bento's editors start from them
+  kids.altName = 'বাচ্চাদের';
+  kids.icon = 'clothes';
+  kids.tint = 'mint';
 
   const byCode = (code: string) => data.catalog.products.find((product) => product.code === code);
   const polo = byCode('ST-118');
@@ -480,6 +523,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       productId: found.product.id,
       variantId: found.variant.id,
       packSize: '',
+      altName: null,
       priceOverride: null,
       sale: null,
       badges: [],
@@ -546,7 +590,9 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       categoryId: tees.id,
       packSize: '160 GSM cotton',
       priceOverride: '299.0000',
-      badges: ['new'],
+      // Step 29b: a second name and an extra badge, both Bento's only
+      altName: 'বেসিক টি-শার্ট',
+      badges: ['new', 'seasonal'],
       images: [seedPhoto(data, 'Crew-neck T-shirt', '#8A94A6', 'Grey crew-neck T-shirt')],
     },
     90,
@@ -599,6 +645,10 @@ function seedAppearance(data: WorkspaceData, place: { polos: string; kids: strin
       'A navy pique polo shirt, folded',
     ),
     ...STOREFRONT_HERO_DEFAULT_COLORS,
+    // Step 29b: what a tile layout draws (seeded on every design, see the categories)
+    headlineHighlight: '20% off',
+    highlightColor: STOREFRONT_HIGHLIGHT_DEFAULT_COLOR,
+    tileImage: null,
     version: 2,
     updatedAt: daysAgo(5),
   };
@@ -636,6 +686,7 @@ function seedAppearance(data: WorkspaceData, place: { polos: string; kids: strin
     const item: MockCollection = {
       id: crypto.randomUUID(),
       title,
+      subtitle: null,
       icon,
       listingIds,
       version: 1,
@@ -657,6 +708,19 @@ function seedAppearance(data: WorkspaceData, place: { polos: string; kids: strin
     kids.map((listing) => listing.id),
   );
   const coming = collection('Coming soon', null, ids('pique-polo-white-m'));
+  // Step 29b: a subtitle, one tile and the spotlight (seeded on every design, see the categories)
+  forKids.subtitle = 'Ready for Eid';
+  store.tiles.push({
+    id: crypto.randomUUID(),
+    href: '/c/all?offer=1',
+    eyebrow: 'This week',
+    headline: 'Winter week',
+    ...STOREFRONT_TILE_DEFAULT_COLORS,
+    image: null,
+    version: 1,
+    updatedAt: daysAgo(4),
+  });
+  store.spotlight = { listingId: ids('pique-polo-navy-m')[0] ?? null, eyebrow: 'Eid pick' };
   store.home = [
     { kind: 'collection', id: trending.id },
     { kind: 'banner', id: sale.id },

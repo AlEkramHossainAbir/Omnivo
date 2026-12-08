@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { decodeCursor, encodeCursor, listListings } from './browse';
+import { createGrouping, mockProductSizes } from './groups';
 import { mockHome } from './home';
 import { mockBrowseContext } from './mock-source';
 import { mockCatalog } from './products';
@@ -21,6 +22,8 @@ const ALL: ShopListingQuery = {
   maxPrice: null,
   inStock: false,
   offer: false,
+  badge: null,
+  group: false,
   cursor: null,
 };
 
@@ -174,5 +177,98 @@ describe('the mock cursor', () => {
   it('answers null for a cursor it did not make, and an empty page past the end', () => {
     expect(listListings({ ...ALL, cursor: 'not-ours' }, mockBrowseContext)).toBeNull();
     expect(page({ cursor: encodeCursor(1000) })).toEqual({ items: [], nextCursor: null });
+  });
+});
+
+// Step 29b.6: the badge chip and the second name, as the API answers them since 29b.3
+describe('the mock badge filter and second names', () => {
+  it('keeps only the cards with the badge', () => {
+    const picked = everything({ badge: 'most_picked' });
+    expect(picked.length).toBeGreaterThan(0);
+    expect(picked.length).toBeLessThan(mockCatalog.length);
+    expect(picked.every((card) => card.badges.includes('most_picked'))).toBe(true);
+    // No mock card is organic yet: an empty list, not an error
+    expect(everything({ badge: 'organic' })).toEqual([]);
+  });
+
+  it('finds a word in the second name', () => {
+    // A context of its own: the mock's cards have no second names (29c gives Bento's mock some)
+    const named = mockCatalog.map((card) =>
+      card.slug === 'aci-pure-turmeric-200gm' ? { ...card, altName: 'হলুদ গুঁড়া' } : card,
+    );
+    const answer = listListings({ ...ALL, q: 'হলুদ' }, { ...mockBrowseContext, catalog: named });
+    // The 50gm has হলুদ in its own name; the 200gm only in its second name
+    expect(slugs(answer?.items ?? [])).toEqual([
+      'aci-pure-turmeric-200gm',
+      'aci-pure-holud-gura-50gm',
+    ]);
+  });
+});
+
+// Step 29b.6: group=product, the rules of the API's 29b.4
+describe('the mock grouped cards', () => {
+  const sprites = new Set(mockProductSizes[0]);
+
+  it('shows each product once, with every size as a chip', () => {
+    const cards = everything({ group: true });
+    const spriteCards = cards.filter((card) => sprites.has(card.slug));
+    expect(spriteCards).toHaveLength(1);
+    expect(spriteCards[0]?.options.map((option) => option.label)).toEqual([
+      '250ml',
+      '500ml',
+      '1.25ltr',
+      '2.25ltr',
+    ]);
+    // One card per product: the sizes of every group are gone but one, the rest are untouched
+    const grouped = mockProductSizes.reduce((sum, slugs) => sum + slugs.length - 1, 0);
+    expect(cards).toHaveLength(mockCatalog.length - grouped);
+    expect(new Set(cards.map((card) => card.id)).size).toBe(cards.length);
+    // A product with one size has no chips
+    expect(cards.find((card) => card.slug === 'davidoff-espresso-coffee')?.options).toEqual([]);
+  });
+
+  it('picks the face in stock, then on sale, then the first size', () => {
+    // Sprite 500ml is the only size with a ribbon (the home page's card), so it is the face,
+    // though 250ml comes first
+    const face = everything({ group: true }).find((card) => sprites.has(card.slug));
+    expect(face?.slug).toBe('sprite-cold-drink-500ml');
+    // Stock comes before the sale: with the 500ml sold out, the face is the first size in stock
+    const soldOut = mockCatalog.map((card) =>
+      card.slug === 'sprite-cold-drink-500ml' ? { ...card, inStock: false } : card,
+    );
+    const context = {
+      ...mockBrowseContext,
+      catalog: soldOut,
+      grouping: createGrouping(soldOut, mockProductSizes),
+    };
+    const items = listListings({ ...ALL, group: true, q: 'sprite' }, context)?.items ?? [];
+    expect(slugs(items)).toEqual(['sprite-cold-drink-250ml']);
+  });
+
+  it('filters on the sizes, and still offers every size', () => {
+    // Only the 2.25ltr costs ৳100 or more, so it is the face, out of stock as it is; the chips
+    // still name all four, so the shopper can pick a bottle that is in stock
+    const cards = everything({ group: true, minPrice: '100' }).filter((card) =>
+      sprites.has(card.slug),
+    );
+    expect(cards.map((card) => card.slug)).toEqual(['sprite-cold-drink-2-25ltr']);
+    expect(cards[0]?.options).toHaveLength(4);
+  });
+
+  it('sorts by the price the card shows, and pages over products', () => {
+    const cards = everything({ group: true, sort: 'price_asc' });
+    for (let index = 1; index < cards.length; index += 1) {
+      const [before, after] = [cards[index - 1], cards[index]];
+      if (before !== undefined && after !== undefined) {
+        expect(compareMoney(before.price, after.price)).toBeLessThanOrEqual(0);
+      }
+    }
+    expect(page({ group: true }).items).toHaveLength(SHOP_PAGE_SIZE);
+  });
+
+  it('leaves a plain list as it was', () => {
+    // The catalog's own objects, no chips: a Classic shop's answers do not change
+    expect(page().items.every((card) => card.options.length === 0)).toBe(true);
+    expect(page().items[0]).toBe(mockCatalog[0]);
   });
 });

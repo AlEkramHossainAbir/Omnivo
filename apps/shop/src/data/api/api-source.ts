@@ -51,7 +51,10 @@ export function createApiSource(api: ShopApi): ShopSource {
   return {
     shop: async () => must(await api.get(routes.shop), 'shop'),
     categories: async () => must(await api.get(routes.categories), 'categories'),
-    home: async () => must(await api.get(routes.home), 'home'),
+    // Step 29b.6: group=product only when asked. A Classic shop sends the plain address, so its
+    // home page stays one cache entry with the answer it always had (decision 13)
+    home: async ({ group }) =>
+      must(await api.get(routes.home, { query: group ? { group: 'product' } : {} }), 'home'),
 
     async product(slug) {
       // An address the ERP could never have made ("Neem", "a b") is not asked for: it can only be

@@ -1,6 +1,10 @@
 import {
+  designHas,
+  SHOP_BADGES,
   SHOP_SEARCH_MAX_LENGTH,
   SHOP_SORTS,
+  type ShopBadge,
+  type ShopDesignId,
   type ShopListingQuery,
   type ShopSort,
 } from '@omnivo/contracts';
@@ -18,10 +22,13 @@ export const ALL_SLUG = 'all';
 // The address is typed by people and kept in old links, so it is read leniently: a value that
 // makes no sense is dropped (or put right), never an error page. The query that comes out always
 // passes shopListingQuerySchema. `category` is the slug from the path, already checked by the page
-// against the shop's categories; null for /c/all and /search
+// against the shop's categories; null for /c/all and /search.
+// Step 29b.6: `design` is the shop's. Required, not a default: a page that forgot it would quietly
+// read every shop as Classic, and a Bento shop would lose its chips with no error anywhere
 export function readListingQuery(
   category: string | null,
   params: URLSearchParams,
+  design: ShopDesignId,
 ): ShopListingQuery {
   let minPrice = readPrice(params.get('min'));
   let maxPrice = readPrice(params.get('max'));
@@ -39,6 +46,13 @@ export function readListingQuery(
     // has one way to write it
     inStock: params.get('stock') === '1',
     offer: params.get('offer') === '1',
+    // Step 29b.6: ?badge=organic only for a design with the badge chips (extra_badges). A Classic
+    // shop has no such chip, so a typed ?badge= must not filter its list: its answers stay exactly
+    // what they were before step 29
+    badge: designHas(design, 'extra_badges') ? readBadge(params.get('badge')) : null,
+    // Grouping is the design's choice, never the address's: a Classic shop must never get grouped
+    // cards from a hand-made link, and a Bento shop always groups
+    group: designHas(design, 'variant_chips'),
     cursor: readCursor(params.get('cursor')),
   };
 }
@@ -46,6 +60,12 @@ export function readListingQuery(
 // An unknown sort ("popular", an old link) is the default, not an error
 function readSort(value: string | null): ShopSort {
   return SHOP_SORTS.find((sort) => sort === value) ?? 'newest';
+}
+
+// Step 29b.6: an unknown badge ("organik", or one a newer API knows) is no filter, like an unknown
+// sort. find(), not `includes` and a cast: it narrows the string to ShopBadge by itself
+function readBadge(value: string | null): ShopBadge | null {
+  return SHOP_BADGES.find((badge) => badge === value) ?? null;
 }
 
 // A Bangla keyboard types ০–৯ (the same rule as the cart and the phone code), and a shopper may
@@ -105,6 +125,9 @@ export function listingHref(
   if (next.maxPrice !== null) params.set('max', next.maxPrice);
   if (next.inStock) params.set('stock', '1');
   if (next.offer) params.set('offer', '1');
+  // Step 29b.6: the badge chip's choice. `group` is never written: the page works it out from the
+  // shop's design every time, so one list keeps one address
+  if (next.badge !== null) params.set('badge', next.badge);
   if (next.cursor !== null) params.set('cursor', next.cursor);
   const search = params.toString();
   return `${listingPath(next.category, next.q)}${search === '' ? '' : `?${search}`}`;

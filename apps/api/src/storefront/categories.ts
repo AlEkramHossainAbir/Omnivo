@@ -44,7 +44,7 @@ export function searchWords(q: string | null): string[] {
 
 // The categories a word finds: those whose name, or the name of a category above them, has the
 // word in it. A search for "beverages" then finds the teas under "Beverages > Tea". `seen` stops a
-// loop in the data
+// loop in the data. Step 29b: the second name counts like the name ("পানীয়" finds the teas too)
 export function categoriesMatching(word: string, categories: readonly ShopCategory[]): string[] {
   const byId = new Map(categories.map((category) => [category.id, category]));
   return categories
@@ -53,6 +53,7 @@ export function categoriesMatching(word: string, categories: readonly ShopCatego
       let current: ShopCategory | undefined = category;
       while (current !== undefined && !seen.has(current.id)) {
         if (fold(current.name).includes(word)) return true;
+        if (current.altName !== null && fold(current.altName).includes(word)) return true;
         seen.add(current.id);
         current = current.parentId === null ? undefined : byId.get(current.parentId);
       }

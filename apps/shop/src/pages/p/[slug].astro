@@ -1,4 +1,6 @@
 ---
+import { designHas } from '@omnivo/contracts';
+
 import ProductBody from '../../designs/ProductBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
@@ -30,6 +32,18 @@ const saleEnd = product.saleUntil === null ? null : new Date(product.saleUntil);
 const saleUntil = saleEnd !== null && saleEnd.getTime() > Date.now() ? saleEnd : null;
 
 const category = categories.find((candidate) => candidate.id === product.categoryId);
+
+// Step 29b.6 (decision 2): with size chips, each size keeps its own page, and every one of them
+// names the product's first published listing as the page to keep, so a search engine does not
+// list "250 g" and "1 kg" as two products. options[0] is that listing: the API keeps the variants'
+// order and never drops the first. No options = one listing, no canonical (as before). A whole
+// address from Astro.url: behind Caddy it is the shopper's own https host (astro.config.ts trusts
+// the proxy's X-Forwarded-Host and -Proto)
+const first = product.options[0];
+const canonical =
+  designHas(shop.design.id, 'variant_chips') && first !== undefined
+    ? new URL(`/p/${first.slug}`, Astro.url).href
+    : undefined;
 ---
 
 <ShopLayout
@@ -37,6 +51,7 @@ const category = categories.find((candidate) => candidate.id === product.categor
   locale={locale}
   title={t('shop.product.title', { name: product.seo.title, shop: shop.name })}
   description={product.seo.description}
+  canonical={canonical}
   categories={categories}
 >
   <ProductBody

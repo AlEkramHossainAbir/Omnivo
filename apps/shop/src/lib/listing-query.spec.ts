@@ -1,4 +1,8 @@
-import { shopListingQuerySchema, type ShopListingQuery } from '@omnivo/contracts';
+import {
+  shopListingQuerySchema,
+  type ShopDesignId,
+  type ShopListingQuery,
+} from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,8 +13,13 @@ import {
   readListingQuery,
 } from './listing-query';
 
-function read(search: string, category: string | null = 'cosmetics'): ShopListingQuery {
-  return readListingQuery(category, new URLSearchParams(search));
+// Classic unless a test says otherwise: most rules here are the same for every design
+function read(
+  search: string,
+  category: string | null = 'cosmetics',
+  design: ShopDesignId = 'classic',
+): ShopListingQuery {
+  return readListingQuery(category, new URLSearchParams(search), design);
 }
 
 const PLAIN: ShopListingQuery = {
@@ -21,6 +30,8 @@ const PLAIN: ShopListingQuery = {
   maxPrice: null,
   inStock: false,
   offer: false,
+  badge: null,
+  group: false,
   cursor: null,
 };
 
@@ -38,6 +49,8 @@ describe('readListingQuery', () => {
       maxPrice: '500',
       inStock: true,
       offer: true,
+      badge: null,
+      group: false,
       cursor: 'abc',
     });
   });
@@ -132,7 +145,38 @@ describe('listingHref', () => {
     const query = read('q=হলুদ গুঁড়া&sort=price_asc&min=10&stock=1');
     const href = listingHref(query);
     const url = new URL(href, 'https://shop.example');
-    expect(readListingQuery('cosmetics', url.searchParams)).toEqual(query);
+    expect(readListingQuery('cosmetics', url.searchParams, 'classic')).toEqual(query);
+  });
+});
+
+// Step 29b.6: what the shop's design changes in the query
+describe('readListingQuery by design', () => {
+  it('keeps a Classic shop on the plain list, whatever the address says', () => {
+    // No badge chip and no size chips in Classic: a typed ?badge= or ?group= changes nothing, so
+    // its answers stay those of before step 29
+    expect(read('badge=most_picked&group=product')).toEqual(PLAIN);
+  });
+
+  it('groups a Bento shop and reads its badge chip', () => {
+    expect(read('badge=organic', 'cosmetics', 'bento')).toEqual({
+      ...PLAIN,
+      badge: 'organic',
+      group: true,
+    });
+    // A badge this shop does not know is no filter, like an unknown sort
+    expect(read('badge=organik', 'cosmetics', 'bento').badge).toBeNull();
+  });
+
+  it('writes the badge into the address, never the grouping', () => {
+    const query = read('badge=seasonal&sort=name', 'cosmetics', 'bento');
+    const href = listingHref(query, { cursor: 'bW9jazoyMA' });
+    expect(href).toBe('/c/cosmetics?sort=name&badge=seasonal&cursor=bW9jazoyMA');
+    // And the link reads back as the same query, chips and all
+    const url = new URL(href, 'https://shop.example');
+    expect(readListingQuery('cosmetics', url.searchParams, 'bento')).toEqual({
+      ...query,
+      cursor: 'bW9jazoyMA',
+    });
   });
 });
 

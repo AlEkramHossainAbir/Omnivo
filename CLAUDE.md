@@ -376,9 +376,10 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, the rest not yet):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
-  Classic guard; nothing visible changed) → 29b (shared data) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
+  Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
+  editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
   grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
   [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
   "Bento design" below. **Continuing on another machine:** start with the guide's § 16 (what to check on the demo,
@@ -474,6 +475,33 @@ it from this list once it is done.
   stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
   work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
   the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
+- **Fast navigation on Classic (added 2026-12-07, agreed: after Bento's 29c has run on the demo):** nirvorshop's
+  shoppers see a full page load (the browser's loading bar, a blank screen) on every click; 29c fixes it for Bento only
+  ([docs/step-29c-bento-pages.en.md](docs/step-29c-bento-pages.en.md) § 1). The stale-answer cache (layer C) already
+  ships with 29c for every shop. This item gives Classic layers A, B and D: `<ClientRouter fallback="swap" />` in
+  `ClassicLayout.astro`, the header, cart drawer and category drawer persisted, intent prefetch, the gallery's small
+  photo under the large one. Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
+  `setInterval` cleared in `disconnectedCallback`, `CartDrawer`'s and `CategoryDrawer`'s `document` listeners removed
+  there, `LoadMore`'s focus and Back keeping the loaded cards, Place Order's `window.location.assign`, and
+  `data-astro-reload` on the forms that end at the gateway. The Classic guard and Classic's e2e tests must pass
+  unchanged (the look must not change).
+- **Share a product on Facebook (added 2026-12-06, agreed: after 29b):** for every design, Classic too. (1) Link
+  previews: the product page gives the layout a `share` prop (`LayoutProps` in `apps/shop/src/designs/types.ts`), and
+  the layout's `<head>` gets `og:type` `product`, `og:site_name`, `og:title` and `og:description` (from `product.seo`),
+  `og:image` (the first photo's `large`, 1200px) with `og:image:alt`, `og:url`, `product:price:amount` and
+  `product:price:currency` `BDT`, and `twitter:card` `summary_large_image`. Every address is absolute `https://` on
+  the host the middleware names, never `Astro.url` (behind Caddy it can be the inner `http` address). `og:url` is the
+  page's own address, never the canonical: with variant chips the canonical is the first size, and Facebook draws the
+  preview from `og:url`. (2) `/p/<slug>?add=1`: the page's script calls `ensureInCart()` (once, never a second piece)
+  when the listing is in stock, shows "Added to cart" and bumps the badge, then drops `add` with
+  `history.replaceState` so a reload after removing it does not add it again. Out of stock adds nothing; a draft is
+  404 as today; `fbclid` is ignored; Facebook's crawler runs no script, so it never adds anything. (3) The listing
+  editor's "In the shop now" column gets a "Share link" box with Copy. Points to check: Facebook's Sharing
+  Debugger with our WebP photos, and whether a square photo cut to 1.91:1 looks bad (then the image job adds a
+  1200 × 630 `share.jpg`, the photo on white, plus a one-time job for old photos); Cloudflare's bot rules must let
+  `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
+  shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
+  `og:image` in the HTML.
 
 ## App UI design system (approved 2026-09-24)
 
@@ -2445,11 +2473,11 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a built, 29b–29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a and 29b built, 29c–29f not yet)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
-[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29e).
+[docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29f).
 
 - **Clients:** nirvorshop sells on Classic in production and must never notice step 29 (no visible change, no break,
   no slowdown). Sunan Mart opens directly on **Bento** (below) with all of its features, after 29e; it never starts on
@@ -2498,13 +2526,28 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   1440 and 390px, `maxDiffPixels: 100` for Chromium's photo noise, pictures gitignored and never in CI because fonts
   render differently per OS) is run before and after every sub-step. Each sub-step goes to the demo first, and nirvorshop's shop is
   checked after each production deploy.
+- **Shared data as built (29b, 2026-12-07):** migrations `0101`–`0103`. Second names (`alt_name` on categories and
+  listings, searched by the shop), a category's `icon` and `tint` (keys, no DB list), the `organic` and `seasonal`
+  badges, tiles (`storefront_banners.kind = 'tile'`, no pictures, at most 4, ordered by `created_at, id`, no reorder),
+  the spotlight (`storefront_settings.spotlight_listing_id`, `SET NULL` when the listing goes), the hero's
+  `headline_highlight` and tile picture, a collection's `subtitle`, and `storefront_design_settings` (one JSON per shop
+  and design, `omnivo_public` reads a launched shop's). Admin routes: `POST`/`PUT`/`DELETE
+  /storefront/appearance/tiles…`, `PUT /storefront/appearance/spotlight`, `PUT /storefront/design-settings` (`design`
+  in the body); the Appearance answer carries only the current design's settings. ERP editors show through
+  `useDesignHas()` (`apps/app/src/lib/storefront-design.ts`, `false` while loading), and every form sends the saved 29b
+  values back, so a save from a Classic screen never wipes Bento data. `group=product` (one card per product, sizes as
+  `options`) is asked only by a design with `variant_chips`, never written in the address; `?badge=` is read only with
+  `extra_badges`; with `variant_chips` a size's page has a canonical to `options[0]`. The `bento` Playwright project
+  (`apps/shop/e2e/bento/`, port 4332, desktop only for now) runs in the same `test:e2e`. The Appearance route's chunk is
+  at 164.5 of its 165 KB budget: anything new on that page is a lazy chunk (the design cards and the tile dialog are).
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 
 A `granted` design (Sunan Mart only, until it is made `public`). The second storefront design, from Option C ("Bento Market") on the design canvas
 `https://claude.ai/artifact/987ce282-079a-4bb1-8a5f-9256b1bbd3ca`, adapted to Omnivo's data at
 `https://claude.ai/artifact/2kwzxhmYAeLZcWnE6PXcpG`. Option C draws only the home page and the checkout; Bento's list,
-product, cart drawer and flow pages are drawn on the canvas and agreed before they are built. The Classic rules that
+product, cart drawer and flow pages are specified (and agreed 2026-12-07, D1–D12 all R) in
+[docs/step-29c-bento-pages.en.md](docs/step-29c-bento-pages.en.md), a Markdown spec in place of canvas pictures. The Classic rules that
 still apply: HugeIcons Stroke Rounded only, no emoji, every string through `t()` (`shop.*`), money as decimal strings,
 text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns every animation off.
 
@@ -2516,7 +2559,10 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   `#0B3B24`: dark fills, selected chips, Add, the footer and the cart bar) and `accent` (default `#2BB24C`: the
   stepper, Checkout, Place order, the progress bar), with Classic's contrast rules. Category **tints** are fixed pairs
   (`green`, `honey`, `amber`, `clay`, `olive`, `date`, `spice`, `mint`, `walnut`, from Option C), used only as the
-  rail icon's circle and a card's image box, never behind text; the icon on its tint keeps 3:1.
+  rail icon's circle and a card's image box, never behind text; the icon on its tint keeps 3:1 (the proposed pairs,
+  all 4.5:1 or more, are in the spec's § 2, to check against Option C's before the tokens are written). A category
+  with no tint gets `SHOP_TINTS[index % 9]` by its position. Text on `accent` is always `brand`, never white (white on
+  `#2BB24C` is 2.8:1).
 - **Type:** `Outfit Variable` (400–900) with `Hind Siliguri` (500, 600) for Bangla, self-hosted; `Caveat` 700 only
   for a collection's subtitle, at 24px or more. Section titles 38px/800, `-1.2px`; the hero tile's headline 64px/900
   (44px on a phone); card name 18px/700 with the second name 14px/500 Hind Siliguri `muted` under it; card price
@@ -2544,6 +2590,25 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   shop has slots), Payment (Cash on Delivery, then bKash, Nagad, Card buttons when the shop shows them, else "Pay
   online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
   "We'll call to confirm" is not used.
+- **Fast navigation (agreed 2026-12-07, spec § 1):** a click inside a Bento shop never loads a new page. Bento's
+  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar, the
+  cart drawer and the category drawer are `transition:persist`. Bento's script `prefetch-intent.ts` prefetches a link
+  after the mouse rests on it 60 ms, on `touchstart`, a card on a touch screen after 400 ms on screen (at most 6, never
+  with Save-Data or 2G), and the next list page when Load More nears the screen; `astro.config.ts` has `prefetch` on
+  with `prefetchAll: false`. No spinner for a page change: the old page stays, and only after 400 ms a 2px `accent`
+  line grows at the top. Scripts in Bento: a module script runs once per visit, so it only adds delegated listeners on
+  `document`; anything per element is a custom element that cleans up in `disconnectedCallback`; per-page work listens
+  to `astro:page-load`; no `is:inline` page logic. Full loads (`data-astro-reload`) only for forms that end on another
+  site (the gateway, "Try again", the fake gateway) and the language switch (29d). A size chip swaps with
+  `data-astro-history="replace"`. The gallery shows the card's cached `small.webp` under `large.webp`, and the photo
+  moves from the card to the gallery (`transition:name="photo-<listing id>"`, 250 ms, none under reduced motion). Back
+  to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
+  cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
+  the background, so "within a minute" still holds.
+- **Pages (spec § 2–5):** the cart bar is the only way to the cart (no header cart button); its amount and its
+  free-delivery bar come from the quote, which gets `freeDeliveryFrom` and `freeDeliveryLeft` (additive, defaults).
+  The phone grid is 2 columns. Order numbers use Outfit `tabular-nums`, not Geist Mono. Flow pages sit in the sheet
+  (560px forms, 848px orders and text pages) with no rail and no cart bar; the no-shop page stays the shared one.
 
 ## Website / Landing page
 

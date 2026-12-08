@@ -14,6 +14,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
   routes,
+  SHOP_CATEGORY_ICONS,
+  SHOP_TINTS,
   slugFromName,
   type StorefrontCategory,
   updateStorefrontCategoryInputSchema,
@@ -44,6 +46,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { PlanLockedNotice } from '../components/plan-parts';
+import { CATEGORY_ICON_GLYPHS } from '../components/storefront-design-parts';
 import {
   ShopLine,
   StorefrontOffline,
@@ -60,6 +63,7 @@ import {
   storefrontCategoryTree,
   storefrontSetupQuery,
 } from '../lib/storefront';
+import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
 
@@ -83,6 +87,9 @@ function CategoryForm({
 }) {
   const { t } = useLocale();
   const refresh = useStorefrontRefresh();
+  // Step 29b: the boxes only some designs show; hidden, their saved values still go back
+  const showAltName = useDesignHas('alt_names');
+  const showIcons = useDesignHas('category_icons');
   const parents = useMemo(
     () => [
       { value: '', label: t('storefront.categories.topLevel') },
@@ -102,6 +109,11 @@ function CategoryForm({
       parentId: category ? (category.parentId ?? '') : parentId,
       name: category?.name ?? '',
       slug: category?.slug ?? '',
+      // Step 29b: the saved second name, icon and tint go back with every save, so a shop whose
+      // design shows no box for them (Classic) never wipes them ('' = none, as the schema reads it)
+      altName: category?.altName ?? '',
+      icon: category?.icon ?? '',
+      tint: category?.tint ?? '',
       // A new category has no version; 1 passes the schema, and the create route never reads it
       version: category?.version ?? 1,
     },
@@ -112,6 +124,26 @@ function CategoryForm({
   const slug = watch('slug');
   const madeSlug = slugFromName(name);
   const shownSlug = slug.trim() === '' ? madeSlug : slug.trim().toLowerCase();
+  // The icon box's own icon is the one picked, so the select shows what the key draws: a native
+  // select can't draw an icon beside each choice
+  const icon = watch('icon');
+  const iconOptions = useMemo(
+    () => [
+      { value: '', label: t('storefront.categories.iconNone') },
+      ...SHOP_CATEGORY_ICONS.map((key) => ({
+        value: key,
+        label: t(`storefront.categories.icons.${key}`),
+      })),
+    ],
+    [t],
+  );
+  const tintOptions = useMemo(
+    () => [
+      { value: '', label: t('storefront.categories.tintAuto') },
+      ...SHOP_TINTS.map((key) => ({ value: key, label: t(`storefront.categories.tints.${key}`) })),
+    ],
+    [t],
+  );
 
   const onSubmit = handleSubmit(async ({ version, ...fields }) => {
     try {
@@ -192,6 +224,37 @@ function CategoryForm({
           {...register('slug')}
           error={errors.slug?.message}
         />
+        {showAltName && (
+          <TextField
+            label={t('storefront.categories.altName')}
+            optional
+            placeholder={t('storefront.categories.altNamePlaceholder')}
+            hint={t('storefront.categories.altNameHint')}
+            {...register('altName')}
+            error={errors.altName?.message}
+          />
+        )}
+        {showIcons && (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+            <SelectField
+              label={t('storefront.categories.icon')}
+              optional
+              icon={icon ? CATEGORY_ICON_GLYPHS[icon] : undefined}
+              options={iconOptions}
+              hint={t('storefront.categories.iconHint')}
+              {...register('icon')}
+              error={errors.icon?.message}
+            />
+            <SelectField
+              label={t('storefront.categories.tint')}
+              optional
+              options={tintOptions}
+              hint={t('storefront.categories.tintHint')}
+              {...register('tint')}
+              error={errors.tint?.message}
+            />
+          </div>
+        )}
       </form>
     </DialogContent>
   );

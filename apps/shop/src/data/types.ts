@@ -94,7 +94,10 @@ export interface ShopTestTracking {
 export interface ShopSource {
   shop(): Promise<PublicShop>;
   categories(): Promise<ShopCategory[]>;
-  home(): Promise<ShopHome>;
+  // Step 29b.6: `group` is true for a design with variant_chips: the grid's and the collections'
+  // cards come one per product, with their sizes in `options`. false gives the answer of before
+  // step 29, so a Classic shop's home page does not change
+  home(params: { group: boolean }): Promise<ShopHome>;
   // Step 26b: one product's page. null: no published listing has this slug, so the page answers
   // 404. Not an error: an old link or a typo is normal traffic
   product(slug: string): Promise<ShopProductPage | null>;

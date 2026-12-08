@@ -198,18 +198,23 @@ import {
   collectionOf,
   createBanner,
   createCollection,
+  createTile,
   deleteBanner,
   deleteCollection,
   deleteHero,
   deletePage,
+  deleteTile,
   moveBlock,
   pageList,
+  saveDesignSettings,
   saveHero,
   savePage,
+  saveSpotlight,
   textPageOf,
   updateBanner,
   updateCollection,
   updateTheme,
+  updateTile,
 } from './storefront-appearance-data';
 import {
   couponOf,
@@ -6206,6 +6211,61 @@ export const handlers = [
       const { version } = readQuery(routes.storefrontAppearance.deleteBanner.query, request);
       deleteBanner(data, id, version);
       return reply(routes.storefrontAppearance.deleteBanner, undefined);
+    }),
+  ),
+
+  // Step 29b: the tiles, the spotlight and the design's own options
+  mock(
+    routes.storefrontAppearance.createTile,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontAppearance.createTile.body, request);
+      return reply(routes.storefrontAppearance.createTile, createTile(data, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontAppearance.updateTile,
+    guarded(async ({ request, params }) => {
+      const data = shopData();
+      const { id } = routes.storefrontAppearance.updateTile.params.parse(params);
+      const body = await readBody(routes.storefrontAppearance.updateTile.body, request);
+      return reply(routes.storefrontAppearance.updateTile, updateTile(data, id, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontAppearance.deleteTile,
+    guarded(({ request, params }) => {
+      const data = shopData();
+      const { id } = routes.storefrontAppearance.deleteTile.params.parse(params);
+      const { version } = readQuery(routes.storefrontAppearance.deleteTile.query, request);
+      deleteTile(data, id, version);
+      return reply(routes.storefrontAppearance.deleteTile, undefined);
+    }),
+  ),
+
+  mock(
+    routes.storefrontAppearance.saveSpotlight,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontAppearance.saveSpotlight.body, request);
+      return reply(
+        routes.storefrontAppearance.saveSpotlight,
+        saveSpotlight(data, workspace.tenantId, body),
+      );
+    }),
+  ),
+
+  mock(
+    routes.storefrontAppearance.saveDesignSettings,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontAppearance.saveDesignSettings.body, request);
+      return reply(
+        routes.storefrontAppearance.saveDesignSettings,
+        saveDesignSettings(data, workspace.tenantId, body),
+      );
     }),
   ),
 

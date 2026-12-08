@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 // Step 26e: the storefront's own Playwright tests, on the built server (decision 8). Its own port:
 // the shop's `pnpm dev` (4321) and the ERP app's tests (4173, 4174) can run at the same time.
 const PORT = 4331;
+// Step 29b.6: the same build started again with SHOP_MOCK_DESIGN=bento, for the tests in e2e/bento/
+// (docs/step-29-storefront-designs.en.md, 9.5, moved here from 29c)
+const BENTO_PORT = 4332;
 
 export default defineConfig({
   testDir: '.',
@@ -20,24 +23,55 @@ export default defineConfig({
   },
   // The two widths the storefront is drawn for (CLAUDE.md → Storefront shape and layout): Figma's
   // 1440px desktop, and a 390px phone, below `md`, where the phone layout applies
+  // Step 29b.6: the Classic projects leave e2e/bento/ out, so the Classic suite stays what it was
   projects: [
     {
       name: 'desktop',
+      testIgnore: 'bento/**',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
-    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+    {
+      name: 'phone',
+      testIgnore: 'bento/**',
+      use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
+    },
+    // Step 29b.6: a mock shop in the Bento design, at the desktop width. 29c adds its phone width
+    // when Bento draws its own pages
+    {
+      name: 'bento',
+      testDir: './bento',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: `http://127.0.0.1:${String(BENTO_PORT)}`,
+      },
+    },
   ],
   // The built server, as staging runs it (`node dist/server/entry.mjs`), not `astro dev`: the
   // cookies are Secure only in a build (src/server/cookies.ts), and `astro dev` adds its own
   // toolbar and scripts to every page. `astro build` without `astro check`: the type check is its
   // own CI step. The mock source answers, so no API, database or Docker is needed
-  webServer: {
-    command: 'pnpm exec astro build && node dist/server/entry.mjs',
-    cwd: '..',
-    env: { HOST: '127.0.0.1', PORT: String(PORT) },
-    url: `http://127.0.0.1:${String(PORT)}`,
-    // Room for the build on a slow CI runner: it takes a few seconds on a laptop
-    timeout: 180_000,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'pnpm exec astro build && node dist/server/entry.mjs',
+      cwd: '..',
+      env: { HOST: '127.0.0.1', PORT: String(PORT) },
+      url: `http://127.0.0.1:${String(PORT)}`,
+      // Room for the build on a slow CI runner: it takes a few seconds on a laptop
+      timeout: 180_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    // Step 29b.6: no build here. Playwright starts the servers one after the other, each once the
+    // one before answers, so the build above is done; a second `astro build` at the same time
+    // would write the same dist/ folder twice. SHOP_MOCK_DESIGN is read when the server starts
+    // (astro.config.ts), so one build serves both designs
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: { HOST: '127.0.0.1', PORT: String(BENTO_PORT), SHOP_MOCK_DESIGN: 'bento' },
+      url: `http://127.0.0.1:${String(BENTO_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

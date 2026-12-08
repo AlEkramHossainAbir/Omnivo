@@ -8,7 +8,8 @@ import {
   storefrontListingSummarySchema,
 } from './storefront-admin.js';
 import { storefrontImageSchema, storefrontSectionsSchema } from './storefront-content.js';
-import { SHOP_TEXT_PAGES } from './storefront.js';
+import { SHOP_TEXT_PAGES, SHOP_TILES_MAX } from './storefront.js';
+import { bentoSettingsSchema, classicSettingsSchema } from './storefront-designs.js';
 import { versionSchema } from './fields.js';
 
 // Step 26h: the second half of the ERP's Storefront menu. Appearance (the logo and the two colors,
@@ -228,6 +229,10 @@ const optionalWords = (max: number) =>
     .max(max, errorCode('too_long'))
     .transform((value) => (value === '' ? null : value));
 
+// Step 29b (spotlight): the color a new highlight starts with, a warm yellow that keeps 6.8:1 on the
+// default panel (#54260a)
+export const STOREFRONT_HIGHLIGHT_DEFAULT_COLOR = '#f2b35a';
+
 const heroFieldsSchema = z.object({
   href: storefrontLinkSchema,
   headline: requiredText(STOREFRONT_HEADLINE_MAX),
@@ -240,6 +245,16 @@ const heroFieldsSchema = z.object({
   panelColor: hexColorInputSchema,
   buttonColor: hexColorInputSchema,
   buttonTextColor: hexColorInputSchema,
+  // Step 29b (spotlight): what only a design that draws the hero as a tile shows (Bento); Classic
+  // ignores all three. The defaults make a request without them (a script, an ERP tab opened
+  // before 29b) a hero with none of them, and the form always sends them.
+  // A part of the headline drawn in highlightColor ("straight from the hive"). '' or null = none:
+  // null too, so a form can send back what the answer gave it (the answer says null)
+  headlineHighlight: optionalWords(STOREFRONT_HEADLINE_MAX).nullable().default(null),
+  // The form keeps a color in its box even with no highlight; the schema drops it then (below)
+  highlightColor: hexColorInputSchema.nullable().default(null),
+  // The hero's square picture in a tile layout. null = none: the design draws the hero without one
+  tileImage: storefrontImageSchema.nullable().default(null),
 });
 
 // The hero's two checks (decision 3). The button's label is 16px: 4.5:1. The headline is white on
@@ -265,12 +280,50 @@ function checkHeroContrast(
   }
 }
 
+// Step 29b: the highlight's checks, on its two boxes. It must be a part of the headline as typed
+// (case and all), or the design has nothing to color: "Honey" is not in "Pure honey". Its color is
+// then required, and keeps 3:1 on the panel: the hero's headline is large text (36px), like the
+// white words beside it. No highlight, no check: the color is dropped by the transform below
+function checkHeroHighlight(
+  value: {
+    headline: string;
+    headlineHighlight: string | null;
+    highlightColor: string | null;
+    panelColor: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.headlineHighlight === null) return;
+  if (!value.headline.includes(value.headlineHighlight)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['headlineHighlight'],
+      message: errorCode('storefront_highlight_not_in_headline'),
+    });
+  }
+  if (value.highlightColor === null) {
+    ctx.addIssue({ code: 'custom', path: ['highlightColor'], message: errorCode('required') });
+  } else if (contrastRatio(value.highlightColor, value.panelColor) < CONTRAST_LARGE_TEXT) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['highlightColor'],
+      message: errorCode('storefront_highlight_contrast'),
+    });
+  }
+}
+
 // One PUT makes the hero or changes it. version null = "there is no hero yet": if another tab made
 // one meanwhile, the API answers version_conflict instead of making a second (the table allows
-// one hero per shop, storefront_banners_hero_idx)
+// one hero per shop, storefront_banners_hero_idx). Step 29b: with no highlight the color is saved
+// as NULL, because the table keeps the two together (storefront_banners_kind_check)
 export const saveStorefrontHeroInputSchema = heroFieldsSchema
   .extend({ version: versionSchema.nullable() })
-  .superRefine(checkHeroContrast);
+  .superRefine(checkHeroContrast)
+  .superRefine(checkHeroHighlight)
+  .transform((value) => ({
+    ...value,
+    highlightColor: value.headlineHighlight === null ? null : value.highlightColor,
+  }));
 export type SaveStorefrontHeroInput = z.infer<typeof saveStorefrontHeroInputSchema>;
 export type StorefrontHeroFormValues = z.input<typeof saveStorefrontHeroInputSchema>;
 
@@ -287,6 +340,10 @@ export const storefrontHeroSchema = z.object({
   panelColor: z.string(),
   buttonColor: z.string(),
   buttonTextColor: z.string(),
+  // Step 29b (spotlight)
+  headlineHighlight: z.string().nullable(),
+  highlightColor: z.string().nullable(),
+  tileImage: storefrontImageViewSchema.nullable(),
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
@@ -329,12 +386,154 @@ export const storefrontBannerSchema = z.object({
 export type StorefrontBanner = z.infer<typeof storefrontBannerSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Tiles (step 29b, `tiles`)
+
+// A tile is a small bento block beside the hero (Bento's "Honey week"): words on a color, an
+// optional picture and a link. Never a home block: a tile has no place in Classic's list, so
+// adding one can never change a Classic page, and it does not count toward the twelve blocks. A
+// shop keeps up to four (the public answer's SHOP_TILES_MAX); a design draws only its first
+// `limits.tiles` of them, oldest first (SHOP_DESIGNS)
+export const STOREFRONT_TILES_MAX = SHOP_TILES_MAX;
+// Two short lines in a 1 × 1 tile at the design's large size
+export const STOREFRONT_TILE_HEADLINE_MAX = 40;
+
+// The colors a new tile starts with: honey on cream, 8.4:1
+export const STOREFRONT_TILE_DEFAULT_COLORS = {
+  backgroundColor: '#f6e7c8',
+  textColor: '#5a3a0a',
+} as const;
+
+const tileFieldsSchema = z.object({
+  href: storefrontLinkSchema,
+  // The small word above the headline ("This week"); '' = none
+  eyebrow: optionalWords(STOREFRONT_EYEBROW_MAX),
+  headline: requiredText(STOREFRONT_TILE_HEADLINE_MAX),
+  backgroundColor: hexColorInputSchema,
+  textColor: hexColorInputSchema,
+  // null = words only
+  image: storefrontImageSchema.nullable(),
+});
+
+// The eyebrow is small text, so both words keep 4.5:1, not the large text's 3:1
+function checkTileContrast(
+  value: { backgroundColor: string; textColor: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (contrastRatio(value.backgroundColor, value.textColor) < CONTRAST_TEXT) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['textColor'],
+      message: errorCode('storefront_tile_contrast'),
+    });
+  }
+}
+
+export const createStorefrontTileInputSchema = tileFieldsSchema.superRefine(checkTileContrast);
+export const updateStorefrontTileInputSchema = tileFieldsSchema
+  .extend({ version: versionSchema })
+  .superRefine(checkTileContrast);
+export type CreateStorefrontTileInput = z.infer<typeof createStorefrontTileInputSchema>;
+export type UpdateStorefrontTileInput = z.infer<typeof updateStorefrontTileInputSchema>;
+export type StorefrontTileFormValues = z.input<typeof createStorefrontTileInputSchema>;
+
+export const storefrontTileSchema = z.object({
+  id: z.uuid(),
+  href: z.string(),
+  eyebrow: z.string().nullable(),
+  headline: z.string(),
+  backgroundColor: z.string(),
+  textColor: z.string(),
+  image: storefrontImageViewSchema.nullable(),
+  version: z.number().int(),
+  updatedAt: z.iso.datetime(),
+});
+export type StorefrontTile = z.infer<typeof storefrontTileSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// The spotlight (step 29b, `spotlight`)
+
+// The listing a design shows large on the home page (Bento's 1 × 2 card), and the word above it.
+// Two columns of storefront_settings, so the save takes the settings row's version, like the logo
+// and the colors: the three cards cannot overwrite each other unseen
+export const STOREFRONT_SPOTLIGHT_EYEBROW_MAX = 30;
+
+export const saveStorefrontSpotlightInputSchema = z.object({
+  version: versionSchema,
+  // The product box's "None" sends '': the design then picks its own (Bento: the first listing of
+  // the first collection)
+  listingId: z
+    .union([z.uuid(errorCode('storefront_listing_invalid')), z.literal('')])
+    .transform((value) => (value === '' ? null : value))
+    .nullable(),
+  // '' = the design's own word ("Best seller")
+  eyebrow: optionalWords(STOREFRONT_SPOTLIGHT_EYEBROW_MAX),
+});
+export type SaveStorefrontSpotlightInput = z.infer<typeof saveStorefrontSpotlightInputSchema>;
+export type StorefrontSpotlightFormValues = z.input<typeof saveStorefrontSpotlightInputSchema>;
+
+export const storefrontSpotlightSchema = z.object({
+  // As the catalog shows it, drafts too: the card says when the shop does not show it now
+  listing: storefrontListingSummarySchema.nullable(),
+  eyebrow: z.string().nullable(),
+  // The settings row's version after the save, for the logo's form too
+  version: z.number().int(),
+});
+export type StorefrontSpotlight = z.infer<typeof storefrontSpotlightSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Design settings (step 29b, 8.8)
+
+// One design's own options for this shop (Bento: its four promise cards). One member per design,
+// with that design's schema (SHOP_DESIGNS[id].settings), so the route checks a save with the right
+// one and the form gets typed settings. A new design adds its member here, as in
+// storefront-designs.ts's designAnswerSchema. The design is in the body, not the address: the
+// discriminated union then picks the schema, and the contract's own check (the route's pipe)
+// gives every box its error. version null = this shop has no row for the design yet
+export const saveStorefrontDesignSettingsInputSchema = z.discriminatedUnion('design', [
+  z.object({
+    design: z.literal('classic'),
+    version: versionSchema.nullable(),
+    settings: classicSettingsSchema,
+  }),
+  z.object({
+    design: z.literal('bento'),
+    version: versionSchema.nullable(),
+    settings: bentoSettingsSchema,
+  }),
+]);
+export type SaveStorefrontDesignSettingsInput = z.infer<
+  typeof saveStorefrontDesignSettingsInputSchema
+>;
+
+// What is saved, read through the design's schema with .catch, like the public answer
+// (shopDesignSchema): a shape another version wrote is the design's defaults, never a failed read
+const designSettingsView = {
+  version: z.number().int().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+};
+export const storefrontDesignSettingsSchema = z.discriminatedUnion('design', [
+  z.object({
+    design: z.literal('classic'),
+    settings: classicSettingsSchema.catch(() => classicSettingsSchema.parse({})),
+    ...designSettingsView,
+  }),
+  z.object({
+    design: z.literal('bento'),
+    settings: bentoSettingsSchema.catch(() => bentoSettingsSchema.parse({})),
+    ...designSettingsView,
+  }),
+]);
+export type StorefrontDesignSettings = z.infer<typeof storefrontDesignSettingsSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // Collections
 
 // The shop shows at most 24 cards in a row (COLLECTION_MAX in public-storefront.service.ts); more
 // would never show
 export const STOREFRONT_COLLECTION_ITEMS_MAX = 24;
 export const STOREFRONT_COLLECTION_TITLE_MAX = 60;
+// Step 29b (collection_subtitles): one line under the title, as the table's subtitle check
+export const STOREFRONT_COLLECTION_SUBTITLE_MAX = 60;
 export const STOREFRONT_COLLECTION_ICONS = ['fire'] as const;
 
 // The listings in their order, each once. At least one: a row with nothing in it is not drawn, and
@@ -359,6 +558,9 @@ const listingIdsSchema = z
 
 const collectionFieldsSchema = z.object({
   title: requiredText(STOREFRONT_COLLECTION_TITLE_MAX),
+  // Step 29b: "Most loved this week"; '' or null = none. Default for a request without it, and null
+  // so a form can send back what the answer gave it, as the hero's highlight
+  subtitle: optionalWords(STOREFRONT_COLLECTION_SUBTITLE_MAX).nullable().default(null),
   // 'fire' = the flame after the title ("Hot & Trending Right Now"); null = no icon
   icon: z.enum(STOREFRONT_COLLECTION_ICONS).nullable(),
   listingIds: listingIdsSchema,
@@ -377,6 +579,8 @@ export type StorefrontCollectionFormValues = z.input<typeof createStorefrontColl
 export const storefrontCollectionSummarySchema = z.object({
   id: z.uuid(),
   title: z.string(),
+  // Step 29b
+  subtitle: z.string().nullable(),
   icon: z.enum(STOREFRONT_COLLECTION_ICONS).nullable(),
   listingCount: z.number().int(),
   publishedCount: z.number().int(),
@@ -410,6 +614,12 @@ export const storefrontAppearanceSchema = z.object({
   theme: storefrontThemeSchema,
   hero: storefrontHeroSchema.nullable(),
   blocks: z.array(storefrontHomeBlockSchema),
+  // Step 29b: oldest first, the order the shop draws them in. Every shop gets them; the page shows
+  // their cards only when the design draws them (designHas)
+  tiles: z.array(storefrontTileSchema),
+  spotlight: storefrontSpotlightSchema,
+  // The settings of the shop's current design
+  designSettings: storefrontDesignSettingsSchema,
 });
 export type StorefrontAppearance = z.infer<typeof storefrontAppearanceSchema>;
 
@@ -580,6 +790,58 @@ export const storefrontAppearanceRoutes = {
     params: idParamsSchema,
     query: deleteStorefrontVersionQuerySchema,
     response: z.void(),
+  }),
+  saveSpotlight: defineRoute({
+    method: 'PUT',
+    path: '/storefront/appearance/spotlight',
+    summary: 'Pick the listing a design shows large on the home page, and the word above it',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    body: saveStorefrontSpotlightInputSchema,
+    response: storefrontSpotlightSchema,
+  }),
+  createTile: defineRoute({
+    method: 'POST',
+    path: '/storefront/appearance/tiles',
+    summary: 'Add a tile (words on a color, a picture, a link) that some designs draw by the hero',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 201,
+    body: createStorefrontTileInputSchema,
+    response: storefrontTileSchema,
+  }),
+  updateTile: defineRoute({
+    method: 'PUT',
+    path: '/storefront/appearance/tiles/:id',
+    summary: "Change a tile's words, colors, picture or link",
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    params: idParamsSchema,
+    body: updateStorefrontTileInputSchema,
+    response: storefrontTileSchema,
+  }),
+  deleteTile: defineRoute({
+    method: 'DELETE',
+    path: '/storefront/appearance/tiles/:id',
+    summary: 'Delete a tile',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 204,
+    params: idParamsSchema,
+    query: deleteStorefrontVersionQuerySchema,
+    response: z.void(),
+  }),
+  saveDesignSettings: defineRoute({
+    method: 'PUT',
+    path: '/storefront/design-settings',
+    summary: "Save a design's own options for this shop (Bento: its promise cards)",
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    body: saveStorefrontDesignSettingsInputSchema,
+    response: storefrontDesignSettingsSchema,
   }),
   moveHomeBlock: defineRoute({
     method: 'POST',

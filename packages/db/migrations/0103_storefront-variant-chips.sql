@@ -1,0 +1,11 @@
+-- Custom SQL migration file, put your code below! --
+-- Step 29b.4 (variant_chips): a grouped card lists the product's sizes as chips. The public API
+-- puts them in the variants' own order (position), picks the card's face by it, and names a chip
+-- by its variant's option values ("Red / XL") when the listing has no pack size. 0064 gave
+-- omnivo_public only the columns a card needed then; these two are added here.
+--
+-- Neither tells a shopper anything the shop does not show: the order is the order the chips are
+-- drawn in, and the option values are the chip's words. The other columns stay closed (the
+-- timestamps; the barcodes are in their own table, which is closed whole). A column grant adds to
+-- 0064's list; it never replaces it. omnivo_shop inherits it (0071)
+GRANT SELECT (position, option_values) ON product_variants TO omnivo_public;

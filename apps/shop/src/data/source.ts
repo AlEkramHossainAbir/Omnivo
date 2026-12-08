@@ -18,8 +18,9 @@ import type { ShopSource } from './types';
 const config = shopConfigOf(SHOP_SOURCE, SHOP_API_URL, SHOP_API_KEY);
 
 // One cache for the whole server, every shop's answers in it, keyed by host (decision 24):
-// 30 seconds, so a price changed in the ERP shows within half a minute, and at most 1,000 answers
-const cache = createAnswerCache({ ttlMs: 30_000, maxEntries: 1_000 });
+// fresh for 30 seconds, then (step 29c.1) used while a new one is fetched for 30 more, so a price
+// changed in the ERP shows within a minute, as the ERP's pages promise; at most 1,000 answers
+const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1_000 });
 
 // Step 27a: no mock order books here any more (26f.5's decision b kept one per host). The API keeps
 // every shop's orders in its own tables, numbered per shop

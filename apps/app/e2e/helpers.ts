@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib';
 
-import { syncPullSchema } from '@omnivo/contracts';
+import { type ShopDesignId, syncPullSchema } from '@omnivo/contracts';
 import { newDeviceId, saveDevice } from '@omnivo/sync';
 import { test as base, expect, type Locator, type Page, type Response } from '@playwright/test';
 
@@ -12,6 +12,7 @@ import {
   MOCK_NO_VAT_MONTH_KEY,
   MOCK_PLAN_KEY,
   MOCK_ROLE_KEY,
+  MOCK_SHOP_DESIGN_KEY,
   type MockPlan,
   type MockRole,
   OWNER,
@@ -370,6 +371,17 @@ export async function withPlan(page: Page, plan: MockPlan): Promise<void> {
       localStorage.setItem(key, value);
     },
     [MOCK_PLAN_KEY, JSON.stringify(plan)] as const,
+  );
+}
+
+// Step 29b: the demo shop's design for this test (fixtures.ts → MOCK_SHOP_DESIGN_KEY), left before
+// the app starts like the plan. Without it the shop is Classic
+export async function withShopDesign(page: Page, design: ShopDesignId): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [MOCK_SHOP_DESIGN_KEY, design] as const,
   );
 }
 

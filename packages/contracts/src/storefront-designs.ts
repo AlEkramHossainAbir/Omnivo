@@ -8,7 +8,11 @@ import { z } from 'zod';
 // The designs this code can draw, in the order the ERP's Design card lists them. Adding one: its id
 // here, its entry in SHOP_DESIGNS, its folder in apps/shop/src/designs/ and its case in each
 // dispatcher there (the type check names every dispatcher that misses it).
-export const SHOP_DESIGN_IDS = ['classic'] as const;
+// Step 29b (way A): 'bento' is here before its own pages exist (29c). Until then every dispatcher in
+// apps/shop draws Classic's parts for it, so the ERP's editors and the grouped answer can be tested
+// on a Bento mock. No real shop can be Bento yet: no route writes storefront_settings.design
+// before 29e.
+export const SHOP_DESIGN_IDS = ['classic', 'bento'] as const;
 export type ShopDesignId = (typeof SHOP_DESIGN_IDS)[number];
 
 export const SHOP_DESIGN_DEFAULT: ShopDesignId = 'classic';
@@ -36,19 +40,135 @@ export const SHOP_DESIGN_FEATURES = [
 ] as const;
 export type ShopDesignFeature = (typeof SHOP_DESIGN_FEATURES)[number];
 
+// Step 29b (category_icons): what a category may show as its icon. Keys, not HugeIcons names: each
+// design maps a key to its own icon (Bento: apps/shop/src/designs/bento/category-icons.ts), and an
+// icon's name can change between HugeIcons versions while a key in the DB never does. 'all' is for
+// the "All products" chip. The DB does not check the list (decision 7): the API refuses an unknown
+// key when the ERP saves one, and a read turns a key this code does not know into null
+export const SHOP_CATEGORY_ICONS = [
+  'honey',
+  'oil',
+  'rice',
+  'spice',
+  'tea',
+  'nut',
+  'fruit',
+  'milk',
+  'bakery',
+  'meat',
+  'fish',
+  'baby',
+  'beauty',
+  'medicine',
+  'cleaning',
+  'phone',
+  'clothes',
+  'shoes',
+  'books',
+  'toys',
+  'gifts',
+  'leaf',
+  'jar',
+  'bottle',
+  'sack',
+  'all',
+] as const;
+export type ShopCategoryIcon = (typeof SHOP_CATEGORY_ICONS)[number];
+
+// Step 29b: the soft color behind a category's icon (and a card's photo, in Bento). Names only:
+// each design keeps the colors in its own tokens, so a design can change a shade without touching
+// any shop's data, and the DB never holds a color a tenant could not have picked
+export const SHOP_TINTS = [
+  'green',
+  'honey',
+  'amber',
+  'clay',
+  'olive',
+  'date',
+  'spice',
+  'mint',
+  'walnut',
+] as const;
+export type ShopTint = (typeof SHOP_TINTS)[number];
+
+// Step 29b (8.8): Bento's own options, the four promise cards above its footer. The icons are keys
+// for the same reason as the category icons
+export const SHOP_PROMISE_ICONS = [
+  'origin',
+  'delivery',
+  'payment',
+  'returns',
+  'quality',
+  'support',
+] as const;
+export type ShopPromiseIcon = (typeof SHOP_PROMISE_ICONS)[number];
+// Step 29b.5b: the most promise cards Bento draws, for the schema and the ERP's "Add card"
+export const SHOP_PROMISES_MAX = 4;
+
+// Classic has no options of its own. An object (not "no schema"), so every design is read the same
+// way, and z.object strips any key a newer version may have written
+export const classicSettingsSchema = z.object({});
+
+export const bentoSettingsSchema = z.object({
+  // [] = Bento draws the shop's own facts (its zones, free delivery, payment, tracking), so a new
+  // shop never shows four empty cards
+  promises: z
+    .array(
+      z.object({
+        icon: z.enum(SHOP_PROMISE_ICONS),
+        title: z.string().trim().min(1).max(40),
+        line: z.string().trim().max(90),
+      }),
+    )
+    .max(SHOP_PROMISES_MAX)
+    .default([]),
+});
+
 export interface ShopDesignDef {
   // public: any shop may pick it. granted: only a shop the Omnivo team granted it to (29e)
   availability: 'public' | 'granted';
   features: readonly ShopDesignFeature[];
-  // The most of each block the design draws (29b's tiles)
+  // Step 29b: the design's own options. A Zod schema, not a TypeScript type: the API checks what
+  // the ERP saves with it, and the public answer reads a stored value through it with .catch, so a
+  // shape an older or a newer version wrote never breaks a shop
+  settings: z.ZodType<Record<string, unknown>>;
+  // The most of each block the design draws: a shop may keep 4 tiles (8.5), and a design draws
+  // only its first `tiles` of them
   limits: { tiles: number };
 }
 
 // `satisfies` fails the type check when an id has no entry; `as const` keeps each entry's literal
-// types. Each design's own settings schema joins its entry in step 29b.
+// types, so SHOP_DESIGNS.bento.settings stays Bento's own schema and not the wide ZodType above.
 export const SHOP_DESIGNS = {
-  classic: { availability: 'public', features: [], limits: { tiles: 0 } },
+  classic: {
+    availability: 'public',
+    features: [],
+    settings: classicSettingsSchema,
+    limits: { tiles: 0 },
+  },
+  bento: {
+    // Decision 1: Sunan Mart's for now; 'public' later lets every shop pick it, with no migration
+    availability: 'granted',
+    features: [
+      'variant_chips',
+      'alt_names',
+      'category_icons',
+      'extra_badges',
+      'tiles',
+      'spotlight',
+      'collection_subtitles',
+      'online_channels',
+      'delivery_slots',
+      'language_switch',
+      'wishlist',
+    ],
+    settings: bentoSettingsSchema,
+    limits: { tiles: 2 },
+  },
 } as const satisfies Record<ShopDesignId, ShopDesignDef>;
+
+export type ClassicSettings = z.infer<typeof classicSettingsSchema>;
+export type BentoSettings = z.infer<typeof bentoSettingsSchema>;
 
 export function isShopDesignId(value: string): value is ShopDesignId {
   return (SHOP_DESIGN_IDS as readonly string[]).includes(value);
@@ -67,11 +187,35 @@ export function designHas(design: ShopDesignId, feature: ShopDesignFeature): boo
   return features.includes(feature);
 }
 
-// The design part of the public shop answer. An answer without it (an older API) is Classic, and
-// an id this shop app does not know (a newer API) is Classic too. Without these two, one unknown
+// Step 29b: the design part of the public shop answer, one member per design with its own settings
+// type, so a design's components get typed settings without a cast (`shop.design.id === 'bento'`
+// narrows `settings` to BentoSettings). Each member reads its settings with .catch: a settings
+// object this version cannot read (an older shape, or a newer one) is the design's defaults, never
+// a failed answer.
+const designAnswerSchema = z.discriminatedUnion('id', [
+  z.object({
+    id: z.literal('classic'),
+    settings: classicSettingsSchema.catch(() => classicSettingsSchema.parse({})),
+  }),
+  z.object({
+    id: z.literal('bento'),
+    settings: bentoSettingsSchema.catch(() => bentoSettingsSchema.parse({})),
+  }),
+]);
+
+const CLASSIC_ANSWER = { id: 'classic', settings: {} } as const;
+
+// An answer without a design (an API from before 29a) is Classic, and so is an id this shop app does
+// not know (a newer API): .catch takes both, because both fail the union. Without it, one unknown
 // value would fail the shop's parse of the answer (shop-api.ts → readAnswer) for every shopper.
-export const shopDesignSchema = z
-  .object({ id: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT) })
-  .default({ id: SHOP_DESIGN_DEFAULT });
+// 29a's answer, { id } with no settings, still reads: the member's settings catch the missing value.
+export const shopDesignSchema = designAnswerSchema.catch(CLASSIC_ANSWER);
 
 export type ShopDesign = z.infer<typeof shopDesignSchema>;
+
+// The design part as the API and the mock build it: the design, and whatever its settings row holds
+// (or {} when the shop has none). The same parse as the shop's, so the API never sends settings
+// that the shop would read differently
+export function shopDesignOf(id: ShopDesignId, settings: unknown): ShopDesign {
+  return shopDesignSchema.parse({ id, settings });
+}

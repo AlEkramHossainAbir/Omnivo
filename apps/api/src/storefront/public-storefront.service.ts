@@ -6,8 +6,12 @@ import {
   sectionsSummary,
   SHOP_GALLERY_MAX,
   SHOP_TEXT_PAGES,
+  SHOP_TILES_MAX,
+  shopCategorySchema,
   shopDeliveryZoneSchema,
   shopDesignIdOf,
+  shopDesignOf,
+  type PublicHomeParams,
   type PublicListingParams,
   type PublicShop,
   type ShopCartQuote,
@@ -18,11 +22,14 @@ import {
   type HeroBanner,
   type ShopHome,
   type ShopHomeBlock,
+  type ShopImage,
+  type ShopListing,
   type ShopListingPage,
   type ShopPaymentMethod,
   type ShopProductPage,
   type ShopTextPage,
   type ShopTextPageSlug,
+  type ShopTile,
   type StorefrontImage,
   storefrontImageSchema,
 } from '@omnivo/contracts';
@@ -31,6 +38,7 @@ import {
   storefrontCategories,
   storefrontCollectionItems,
   storefrontCollections,
+  storefrontDesignSettings,
   storefrontHomeBlocks,
   storefrontPages,
   storefrontSettings,
@@ -49,10 +57,12 @@ import {
   listingPage,
   type ListingRow,
   listingWith,
+  optionsFor,
   selectListings,
+  siblingsOf,
 } from './listing-sql.js';
 import { quotedCoupon } from './coupon-sql.js';
-import { shopImage, type StorefrontImageSize } from './media.js';
+import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js';
 import { onlineReady } from './online-ready.js';
 import { quoteCart, type QuotedListing } from './quote.js';
 import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
@@ -99,6 +109,20 @@ export class PublicStorefrontService {
         .from(storefrontPages)
         .where(eq(storefrontPages.tenantId, shop.tenantId));
       const slugs = new Set(written.map((page) => page.slug));
+      // Step 29a: an id this code does not know (written by a newer version, then rolled back) is
+      // Classic here, so it never reaches the shop. The shop's own parse is the second net
+      const designId = shopDesignIdOf(settings.design);
+      // Step 29b: the options of the design the shop draws now. A shop keeps a row per design it
+      // has set up, so going back to Classic and later to Bento finds its Bento settings again
+      const [designRow] = await tx
+        .select({ settings: storefrontDesignSettings.settings })
+        .from(storefrontDesignSettings)
+        .where(
+          and(
+            eq(storefrontDesignSettings.tenantId, shop.tenantId),
+            eq(storefrontDesignSettings.design, designId),
+          ),
+        );
       return {
         name: settings.name,
         // The logo's alt text is the shop's name: it is what the logo says
@@ -120,9 +144,10 @@ export class PublicStorefrontService {
         },
         // In the footer's order (SHOP_TEXT_PAGES), not the table's: rows come back in any order
         pages: SHOP_TEXT_PAGES.filter((slug) => slugs.has(slug)),
-        // Step 29a: an id this code does not know (written by a newer version, then rolled back) is
-        // Classic here, so it never reaches the shop. The shop's own parse is the second net
-        design: { id: shopDesignIdOf(settings.design) },
+        // No row (a shop that never saved them, every Classic shop) is the design's defaults.
+        // shopDesignOf parses the row with the design's schema and its .catch, so a shape an older
+        // or a newer version wrote is the defaults too, never a failed answer for every page
+        design: shopDesignOf(designId, designRow?.settings ?? {}),
       };
     });
   }
@@ -143,12 +168,18 @@ export class PublicStorefrontService {
     );
   }
 
-  home(host: string | undefined): Promise<ShopHome> {
+  // Step 29b.4: `params.group` ('product') groups the grid, the collections and the spotlight, for
+  // a design with variant_chips. Without it the answer is the one from before 29b.4
+  home(host: string | undefined, params: PublicHomeParams): Promise<ShopHome> {
+    const group = params.group === 'product';
     return this.shopDb.read(host, async (tx, shop) => {
       const banners = await tx
         .select()
         .from(storefrontBanners)
-        .where(eq(storefrontBanners.tenantId, shop.tenantId));
+        .where(eq(storefrontBanners.tenantId, shop.tenantId))
+        // Step 29b: a tile has no place in the home blocks, so the order it was added in is its
+        // order (oldest first). The id breaks a tie, so the answer never changes between two calls
+        .orderBy(asc(storefrontBanners.createdAt), asc(storefrontBanners.id));
       const hero = banners.find((banner) => banner.kind === 'hero');
 
       // Decision 18: the grid is the first page of /c/all, so "Load More" under it continues
@@ -156,7 +187,7 @@ export class PublicStorefrontService {
       const featured = await listingPage(
         tx,
         shop,
-        listingQueryFromParams({}),
+        listingQueryFromParams({ group: params.group }),
         await categoriesOf(tx, shop),
         this.mediaUrl,
       );
@@ -166,7 +197,17 @@ export class PublicStorefrontService {
         hero: hero === undefined ? null : this.heroOf(hero),
         featured: featured.items,
         hasMoreFeatured: featured.nextCursor !== null,
-        blocks: await this.blocks(tx, shop, banners),
+        blocks: await this.blocks(tx, shop, banners, group),
+        // Step 29b: never in `blocks` above (which takes only image banners), so Classic's list is
+        // the same with or without tiles. A broken row is left out before the cap, so it never
+        // takes the place of a good tile
+        tiles: banners
+          .flatMap((banner) => {
+            const tile = banner.kind === 'tile' ? this.tileOf(banner) : null;
+            return tile === null ? [] : [tile];
+          })
+          .slice(0, SHOP_TILES_MAX),
+        spotlight: await this.spotlight(tx, shop, group),
       };
     });
   }
@@ -175,6 +216,10 @@ export class PublicStorefrontService {
     return this.shopDb.read(host, async (tx, shop) => {
       const [row] = await selectListings(tx, shop, sql`WHERE shown.slug = ${slug}`);
       if (row === undefined) throw notFound('Product');
+      // Step 29b.4: always, with no query: the page is one product, and its chips are links to the
+      // other sizes' own pages (decision 2). A design without chips ignores them. Related cards
+      // stay plain: they are other products, and the row draws no chips
+      const siblings = await siblingsOf(tx, shop, [row.product_id]);
       const related = await selectListings(
         tx,
         shop,
@@ -190,6 +235,7 @@ export class PublicStorefrontService {
             shop,
             row.images.slice(0, SHOP_GALLERY_MAX).map((image) => this.image(image, 'large')),
           ),
+          options: optionsFor(row, siblings.get(row.product_id), shop),
           sku: row.sku === null || row.sku === '' ? null : row.sku,
           unitName: row.unit_name,
           descriptionHtml: renderSections(row.description_sections),
@@ -239,18 +285,53 @@ export class PublicStorefrontService {
     });
   }
 
+  // Step 29b (spotlight): the listing the tenant picked, if the shop shows it now. It is read
+  // through `shown` like every card, so a draft, an archived product or a listing with no price is
+  // null (the design draws its own fallback), and so is another workspace's listing (the FK refuses
+  // it anyway). Out of stock still shows: the listing is in the shop, and its card says so
+  // Step 29b.4: with chips when grouped, like every other card on that home page
+  private async spotlight(
+    tx: Transaction,
+    shop: ShopScope,
+    group: boolean,
+  ): Promise<ShopHome['spotlight']> {
+    const [settings] = await tx
+      .select({
+        listingId: storefrontSettings.spotlightListingId,
+        eyebrow: storefrontSettings.spotlightEyebrow,
+      })
+      .from(storefrontSettings)
+      .where(eq(storefrontSettings.tenantId, shop.tenantId));
+    // The row is there (ShopDb found the shop by it); `?.` is only for TypeScript
+    const listingId = settings?.listingId ?? null;
+    if (listingId === null) return null;
+    const [row] = await selectListings(tx, shop, sql`WHERE shown.id = ${listingId}::uuid`);
+    if (row === undefined) return null;
+    // Only the first photo, but large: the spotlight is drawn big (Bento: a tile two rows high),
+    // and a 480px card photo would look soft there. One photo keeps the home answer light
+    const [first] = row.images;
+    const listing = listingWith(row, shop, first === undefined ? [] : [this.image(first, 'large')]);
+    if (!group) return { eyebrow: settings?.eyebrow ?? null, listing };
+    const siblings = await siblingsOf(tx, shop, [row.product_id]);
+    return {
+      eyebrow: settings?.eyebrow ?? null,
+      listing: { ...listing, options: optionsFor(row, siblings.get(row.product_id), shop) },
+    };
+  }
+
   // The banners and collections under the grid, in the tenant's order (shopHomeSchema.blocks)
   private async blocks(
     tx: Transaction,
     shop: ShopScope,
     banners: BannerRow[],
+    group: boolean,
   ): Promise<ShopHomeBlock[]> {
     const blocks = await tx
       .select()
       .from(storefrontHomeBlocks)
       .where(eq(storefrontHomeBlocks.tenantId, shop.tenantId))
       .orderBy(asc(storefrontHomeBlocks.position));
-    const collections = await this.collections(tx, shop);
+    const collections = await this.collections(tx, shop, group);
     const bannerById = new Map(banners.map((banner) => [banner.id, banner]));
 
     return blocks.flatMap((block): ShopHomeBlock[] => {
@@ -259,13 +340,17 @@ export class PublicStorefrontService {
         // Decision 21: the hero has its own place at the top. A hero put in the blocks as well
         // (the database cannot refuse it) is left out here, so it never shows twice
         if (banner?.kind !== 'image') return [];
+        // Step 29b: an image banner has both pictures (storefront_banners_images_check). A row
+        // that broke it is left out, like a hero missing its words: the page still draws
+        const pictures = bannerPictures(banner);
+        if (pictures === null) return [];
         return [
           {
             id: banner.id,
             kind: 'image',
             href: banner.href,
-            desktopImage: this.image(banner.desktopImage, 'wide'),
-            phoneImage: this.image(banner.phoneImage, 'large'),
+            desktopImage: this.image(pictures.desktopImage, 'wide'),
+            phoneImage: this.image(pictures.phoneImage, 'large'),
           },
         ];
       }
@@ -278,10 +363,14 @@ export class PublicStorefrontService {
   }
 
   // Every collection with the cards it shows now, in its order. A listing the shop does not show
-  // is simply not in `shown`, so the join leaves it out of its row (0064's comment)
+  // is simply not in `shown`, so the join leaves it out of its row (0064's comment).
+  // Step 29b.4, grouped: the tenant's picks stay the faces (a collection is the tenant's choice,
+  // never re-ranked), a second pick of a product already in the row is dropped (its size is one of
+  // the first card's chips), and every card gets its chips
   private async collections(
     tx: Transaction,
     shop: ShopScope,
+    group: boolean,
   ): Promise<Map<string, ShopCollection>> {
     const heads = await tx
       .select()
@@ -300,30 +389,56 @@ export class PublicStorefrontService {
       );
     const ids = [...new Set(items.map((item) => item.listingId))];
     const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
-    const cards = new Map(rows.map((row) => [row.id, listingOf(row, shop, this.mediaUrl)]));
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    // One sibling query for every row of the home page, and none when not grouped
+    const siblings = group
+      ? await siblingsOf(
+          tx,
+          shop,
+          rows.map((row) => row.product_id),
+        )
+      : null;
 
     const result = new Map<string, ShopCollection>();
     for (const head of heads) {
+      // Per row: the same product may be the face of two different rows
+      const products = new Set<string>();
       const listings = items
         .filter((item) => item.collectionId === head.id)
-        .flatMap((item) => {
-          const card = cards.get(item.listingId);
-          return card === undefined ? [] : [card];
+        .flatMap((item): ShopListing[] => {
+          const row = rowById.get(item.listingId);
+          if (row === undefined) return [];
+          const card = listingOf(row, shop, this.mediaUrl);
+          if (!group) return [card];
+          if (products.has(row.product_id)) return [];
+          products.add(row.product_id);
+          return [{ ...card, options: optionsFor(row, siblings?.get(row.product_id), shop) }];
         })
+        // After the drop, so a dropped second size never takes one of the 24 places
         .slice(0, COLLECTION_MAX);
       if (listings.length > 0) {
-        result.set(head.id, { id: head.id, title: head.title, icon: head.icon, listings });
+        // Step 29b: the subtitle goes to every design; only one with collection_subtitles draws it
+        result.set(head.id, {
+          id: head.id,
+          title: head.title,
+          subtitle: head.subtitle,
+          icon: head.icon,
+          listings,
+        });
       }
     }
     return result;
   }
 
-  // The hero's words and colours are there whenever kind is 'hero' (storefront_banners_hero_check);
-  // the checks below are what lets TypeScript know it. A row that breaks it shows no hero
+  // The hero's words, colours and pictures are there whenever kind is 'hero'
+  // (storefront_banners_kind_check and _images_check); the checks below are what lets TypeScript
+  // know it. A row that breaks them shows no hero
   private heroOf(banner: BannerRow): HeroBanner | null {
     const { headline, buttonLabel, backgroundColor, panelColor, buttonColor, buttonTextColor } =
       banner;
+    const pictures = bannerPictures(banner);
     if (
+      pictures === null ||
       headline === null ||
       buttonLabel === null ||
       backgroundColor === null ||
@@ -341,14 +456,45 @@ export class PublicStorefrontService {
       line: banner.line,
       eyebrow: banner.eyebrow,
       buttonLabel,
-      desktopImage: this.image(banner.desktopImage, 'wide'),
-      phoneImage: this.image(banner.phoneImage, 'large'),
+      desktopImage: this.image(pictures.desktopImage, 'wide'),
+      phoneImage: this.image(pictures.phoneImage, 'large'),
       colors: {
         background: backgroundColor,
         panel: panelColor,
         button: buttonColor,
         buttonText: buttonTextColor,
       },
+      // Step 29b (spotlight). The two come together (storefront_banners_kind_check), and the API
+      // checks on save that the highlight is a part of the headline. A headline changed by hand in
+      // the database could lose that part, so it is checked again here: a design that looks for
+      // the part and does not find it would draw nothing special, but sending neither is clearer
+      ...(banner.headlineHighlight !== null &&
+      banner.highlightColor !== null &&
+      headline.includes(banner.headlineHighlight)
+        ? { headlineHighlight: banner.headlineHighlight, highlightColor: banner.highlightColor }
+        : { headlineHighlight: null, highlightColor: null }),
+      // Large: a design that draws the hero as a tile draws it two columns wide (Bento: about
+      // 650px), so it needs the 1200px file for a sharp screen
+      tileImage: this.optionalImage(banner.tileImage, 'large'),
+    };
+  }
+
+  // Step 29b (tiles): a tile's headline and its two colours are there whenever kind is 'tile'
+  // (storefront_banners_kind_check); the checks below are what lets TypeScript know it. A row that
+  // breaks them is left out, like a hero missing its words
+  private tileOf(banner: BannerRow): ShopTile | null {
+    const { headline, backgroundColor, textColor } = banner;
+    if (headline === null || backgroundColor === null || textColor === null) return null;
+    return {
+      id: banner.id,
+      kind: 'tile',
+      href: banner.href,
+      eyebrow: banner.eyebrow,
+      headline,
+      colors: { background: backgroundColor, text: textColor },
+      // Small (480px): a tile is one column of the bento grid (about 315px), and its picture only
+      // part of it
+      image: this.optionalImage(banner.tileImage, 'small'),
     };
   }
 
@@ -358,16 +504,31 @@ export class PublicStorefrontService {
   private image(value: StorefrontImage, size: StorefrontImageSize) {
     return shopImage(this.mediaUrl, storefrontImageSchema.parse(value), size);
   }
+
+  // Step 29b: a picture the answer may leave out (a tile's, the hero's square one). A broken one is
+  // left out (null) instead of failing the whole home page: null is already a picture "not set",
+  // and the design draws without it. A required picture keeps image()'s parse, which fails
+  private optionalImage(
+    value: StorefrontImage | null,
+    size: StorefrontImageSize,
+  ): ShopImage | null {
+    if (value === null) return null;
+    const parsed = storefrontImageSchema.safeParse(value);
+    return parsed.success ? shopImage(this.mediaUrl, parsed.data, size) : null;
+  }
 }
 
 // Every category of the shop, in the tenant's order: siblings by position, then by name
 async function categoriesOf(tx: Transaction, shop: ShopScope): Promise<ShopCategory[]> {
-  return tx
+  const rows = await tx
     .select({
       id: storefrontCategories.id,
       slug: storefrontCategories.slug,
       name: storefrontCategories.name,
       parentId: storefrontCategories.parentId,
+      altName: storefrontCategories.altName,
+      icon: storefrontCategories.icon,
+      tint: storefrontCategories.tint,
     })
     .from(storefrontCategories)
     .where(eq(storefrontCategories.tenantId, shop.tenantId))
@@ -376,6 +537,14 @@ async function categoriesOf(tx: Transaction, shop: ShopScope): Promise<ShopCateg
       asc(sql`lower(${storefrontCategories.name})`),
       asc(storefrontCategories.id),
     );
+  // Step 29b: the icon and the tint are keys with no DB check (decision 7), so a key this code does
+  // not know (written by a newer version, then rolled back) is null here, with the contract's own
+  // .catch: one rule for the API and the shop. Their parse also narrows text to the key types
+  return rows.map((row) => ({
+    ...row,
+    icon: shopCategorySchema.shape.icon.parse(row.icon),
+    tint: shopCategorySchema.shape.tint.parse(row.tint),
+  }));
 }
 
 // The cart's listings as the quote needs them, by id. Step 27a: shared with placing an order

@@ -28,6 +28,18 @@ export function shopImageKey(id: string, size: StorefrontImageSize): string {
   return `storefront/${id}/${size}.webp`;
 }
 
+// Step 29b: a hero's or an image banner's two pictures, or null. The columns are NULL on a tile
+// (storefront_banners_images_check), so TypeScript sees StorefrontImage | null on every banner row;
+// this narrows both at once, with no `!`. A hero or an image banner always has both, so null there
+// means a row that broke the check, and each caller says what that does
+export function bannerPictures(row: {
+  desktopImage: StorefrontImage | null;
+  phoneImage: StorefrontImage | null;
+}): { desktopImage: StorefrontImage; phoneImage: StorefrontImage } | null {
+  const { desktopImage, phoneImage } = row;
+  return desktopImage === null || phoneImage === null ? null : { desktopImage, phoneImage };
+}
+
 // mediaUrl is the config's storefront.mediaUrl, with no "/" at its end
 export function shopImage(
   mediaUrl: string,

@@ -264,8 +264,11 @@ describe('the omnivo_public role', () => {
       drizzleSql`SELECT count(*) FROM parties`,
       drizzleSql`SELECT count(*) FROM invoices`,
       drizzleSql`SELECT count(*) FROM journal_entries`,
-      // product_variants: the SKU and price are granted, the barcode and options are not
-      drizzleSql`SELECT option_values FROM product_variants`,
+      // product_variants: the SKU, the price, and since 29b.4 the position and the option values
+      // (a size chip's order and words) are granted; nothing else is. The barcodes have their own
+      // table, closed whole
+      drizzleSql`SELECT updated_at FROM product_variants`,
+      drizzleSql`SELECT count(*) FROM product_barcodes`,
       drizzleSql`SELECT * FROM products`,
       // stock_balances: only whether there is any, never what it is worth
       drizzleSql`SELECT batch_id FROM stock_balances`,
@@ -381,5 +384,58 @@ describe('the omnivo_public role', () => {
         .items.map((item) => item.name)
         .sort(),
     ).toEqual(['Nirvor Green Tea', 'Nirvor Office Paper']);
+  });
+});
+
+// Step 29b: the design settings are a new table the public role reads, and the spotlight points at
+// a listing by id. Neither may ever show one shop another's
+describe('the design data', () => {
+  const promises = [{ icon: 'delivery', title: 'Acme delivers', line: 'Next day in Dhaka' }];
+
+  // As the superuser becomes the role, without the API: the walls alone
+  async function settingsRowsSeen(tenant: string): Promise<number | undefined> {
+    const rows = await sql.begin(async (tx) => {
+      await tx`SET LOCAL ROLE omnivo_public`;
+      await tx`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+      return tx`SELECT count(*)::int AS n FROM storefront_design_settings`;
+    });
+    return z.array(z.object({ n: z.number() })).parse(rows)[0]?.n;
+  }
+
+  it('answers each shop its own design settings, and none while it is closed', async () => {
+    await sql`
+      INSERT INTO storefront_design_settings (tenant_id, design, settings)
+      VALUES (${acmeId}, 'bento', ${sql.json({ promises })})`;
+    try {
+      await sql`UPDATE storefront_settings SET design = 'bento'`;
+      const [mine, theirs] = await Promise.all(
+        [NIRVOR, ACME].map(async (host) =>
+          publicShopSchema.parse((await get(host, '/public/v1/shop')).json()),
+        ),
+      );
+      // Nirvor saved no Bento settings: the defaults, never Acme's cards
+      expect(mine?.design).toEqual({ id: 'bento', settings: { promises: [] } });
+      expect(theirs?.design).toEqual({ id: 'bento', settings: { promises } });
+      expect(await settingsRowsSeen(nirvorId)).toBe(0);
+      expect(await settingsRowsSeen(acmeId)).toBe(1);
+      await sql`UPDATE storefront_settings SET launched_at = NULL WHERE tenant_id = ${acmeId}`;
+      // A bug that set Acme's workspace still reads nothing while Acme's shop is closed
+      expect(await settingsRowsSeen(acmeId)).toBe(0);
+    } finally {
+      await sql`UPDATE storefront_settings SET launched_at = now() WHERE tenant_id = ${acmeId}`;
+      await sql`UPDATE storefront_settings SET design = 'classic'`;
+      await sql`DELETE FROM storefront_design_settings WHERE tenant_id = ${acmeId}`;
+    }
+  });
+
+  it('never points a spotlight at the other shop listing', async () => {
+    // The key is (tenant_id, spotlight_listing_id): Acme's listing is not a listing of Nirvor's
+    const error = await sql`
+      UPDATE storefront_settings SET spotlight_listing_id = ${acmeTeaId}
+       WHERE tenant_id = ${nirvorId}`.catch((caught: unknown) => caught);
+    // 23503 = foreign_key_violation
+    expect(pgCodeOf(error)).toBe('23503');
+    const home = shopHomeSchema.parse((await get(NIRVOR, '/public/v1/home')).json());
+    expect(home.spotlight).toBeNull();
   });
 });

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { categoriesMatching, searchWords, subtreeIds } from './categories.js';
 
 function category(id: string, name: string, parentId: string | null = null): ShopCategory {
-  return { id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, parentId };
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return { id, slug, name, parentId, altName: null, icon: null, tint: null };
 }
 
 const TREE = [
@@ -39,6 +40,18 @@ describe('search words', () => {
     expect(categoriesMatching('beverages', TREE).sort()).toEqual(['c4', 'c5', 'c6']);
     expect(categoriesMatching('চা', TREE)).toEqual(['c6']);
     expect(categoriesMatching('toys', TREE)).toEqual([]);
+  });
+
+  // Step 29b: a second name finds the category and everything under it, like its name
+  it('finds the categories under a matching second name', () => {
+    const tree = [
+      { ...category('h1', 'Honey'), altName: 'মধু' },
+      category('h2', 'Sundarban honey', 'h1'),
+      category('h3', 'Oil'),
+    ];
+    expect(categoriesMatching('মধু', tree).sort()).toEqual(['h1', 'h2']);
+    // A category with no second name is still found by its name alone
+    expect(categoriesMatching('oil', tree)).toEqual(['h3']);
   });
 
   it('matches a Bangla word typed in its other form', () => {

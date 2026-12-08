@@ -6,7 +6,7 @@ import { isMoneyAmount } from './money.js';
 import { pageOf } from './pagination.js';
 import { LANGUAGE_CODES } from './preferences.js';
 import { isTimeZone } from './settings.js';
-import { shopDesignSchema } from './storefront-designs.js';
+import { SHOP_CATEGORY_ICONS, SHOP_TINTS, shopDesignSchema } from './storefront-designs.js';
 
 // Step 26a: what the public shop reads. Today the shop's mock data has this shape; from step 26b on,
 // the public API (/public/v1) sends exactly this, so the pages never change when the data goes live.
@@ -81,12 +81,36 @@ export const shopCategorySchema = z.object({
   name: z.string().min(1),
   // null for a top category; the filter row shows the top ones and opens their children
   parentId: z.string().min(1).nullable(),
+  // Step 29b (alt_names): a second name under the name, for example in Bangla. Every new field
+  // here has a default, so an answer from an API without it (a deploy in progress) still reads
+  altName: z.string().min(1).nullable().default(null),
+  // Step 29b (category_icons): keys, drawn by each design in its own way. A key this shop app does
+  // not know (a newer API) is null, never a failed answer: .catch, like the badges below. null =
+  // the design's own choice (Bento picks a tint by the category's position)
+  icon: z.enum(SHOP_CATEGORY_ICONS).nullable().catch(null).default(null),
+  tint: z.enum(SHOP_TINTS).nullable().catch(null).default(null),
 });
 
-export const SHOP_BADGES = ['most_picked', 'new', 'buy_one_get_one'] as const;
+// Step 29b (extra_badges): 'organic' and 'seasonal' joined. A shop app from before 29b drops them
+// (29a's tolerant parse below), and the ERP offers them only to a design that draws them
+export const SHOP_BADGES = [
+  'most_picked',
+  'new',
+  'buy_one_get_one',
+  'organic',
+  'seasonal',
+] as const;
 
 function isShopBadge(value: unknown): boolean {
   return typeof value === 'string' && (SHOP_BADGES as readonly string[]).includes(value);
+}
+
+// Step 29b: the badges only a design with `extra_badges` draws. The ERP's listing editor offers
+// them only to such a shop, so a Classic shop's staff never tick a badge their shop never shows
+const SHOP_EXTRA_BADGES: readonly string[] = ['organic', 'seasonal'];
+
+export function isExtraBadge(badge: (typeof SHOP_BADGES)[number]): boolean {
+  return SHOP_EXTRA_BADGES.includes(badge);
 }
 
 export const shopDiscountSchema = z.discriminatedUnion('kind', [
@@ -94,10 +118,31 @@ export const shopDiscountSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('percent'), value: z.number().int().min(1).max(99) }),
 ]);
 
+// Step 29b (variant_chips): one size of a product on a grouped card. It is a listing (its own id,
+// page and price), so the cart, the quote and the order never learn about groups: picking a chip
+// only changes which listing id "Add" sends
+export const shopListingOptionSchema = z.object({
+  listingId: z.string().min(1),
+  slug: z.string().min(1),
+  // The listing's pack size, else its variant's option values ("Red / XL"); never empty, because
+  // an empty chip cannot be read or clicked
+  label: z.string().min(1),
+  price: shopMoneySchema,
+  compareAtPrice: shopMoneySchema.nullable(),
+  discount: shopDiscountSchema.nullable(),
+  inStock: z.boolean(),
+});
+
+// Step 29b: a card shows at most this many sizes. More would not fit on a card's two chip rows,
+// and a product with more variants than that is not sold by size
+export const SHOP_LISTING_OPTIONS_MAX = 8;
+
 export const shopListingSchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
   name: z.string().min(1),
+  // Step 29b (alt_names): the second name under the name. null = none
+  altName: z.string().min(1).nullable().default(null),
   // The pack size printed under the name ("500ml", "90(±)10gm"): words for people, not a quantity
   packSize: z.string(),
   images: z.array(shopImageSchema).min(1),
@@ -115,6 +160,10 @@ export const shopListingSchema = z.object({
   ),
   inStock: z.boolean(),
   categoryId: z.string().min(1),
+  // Step 29b (variant_chips): the product's published listings in its variants' order, this one
+  // included. [] when the product has one listing, or the request did not ask for groups
+  // (group=product), so a Classic shop's answer stays what it was
+  options: z.array(shopListingOptionSchema).max(SHOP_LISTING_OPTIONS_MAX).default([]),
 });
 
 // The big banner at the top of the home page. Desktop and phone draw it differently (CLAUDE.md →
@@ -135,6 +184,13 @@ export const heroBannerSchema = z.object({
     button: hexColorSchema,
     buttonText: hexColorSchema,
   }),
+  // Step 29b (spotlight): a part of the headline drawn in highlightColor ("Pure honey, straight
+  // from the hive"). The two come together or not at all (a DB check), and the API checks that the
+  // part is in the headline. Classic ignores both, and tileImage
+  headlineHighlight: z.string().min(1).nullable().default(null),
+  highlightColor: hexColorSchema.nullable().default(null),
+  // The hero's square picture, for a design that draws the hero as a tile (Bento). null = none
+  tileImage: shopImageSchema.nullable().default(null),
 });
 
 // A banner that is only a picture ("Mega Sale"): its words are part of the image
@@ -146,9 +202,32 @@ export const imageBannerSchema = z.object({
   phoneImage: shopImageSchema,
 });
 
+// Step 29b (tiles): a small bento block beside the hero ("Honey week"): words on a color, an
+// optional picture and a link. Never one of the home blocks below, so Classic's block list cannot
+// change. The text color keeps 4.5:1 on the background (the API checks it with contrastRatio when
+// the ERP saves the tile)
+export const shopTileSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal('tile'),
+  href: linkSchema,
+  eyebrow: z.string().min(1).nullable(),
+  headline: z.string().min(1),
+  colors: z.object({
+    background: hexColorSchema,
+    text: hexColorSchema,
+  }),
+  image: shopImageSchema.nullable(),
+});
+
+// Step 29b: a shop keeps at most this many tiles; a design draws only its own limit of them
+// (SHOP_DESIGNS[id].limits.tiles, Bento 2), so a later design can draw more with no migration
+export const SHOP_TILES_MAX = 4;
+
 export const shopCollectionSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
+  // Step 29b (collection_subtitles): a line under the title ("Most loved this week"). null = none
+  subtitle: z.string().min(1).nullable().default(null),
   // 'fire': the flame icon after the title, in place of the 🔥 the design used
   icon: z.enum(['fire']).nullable(),
   listings: z.array(shopListingSchema).min(1),
@@ -167,6 +246,20 @@ export const shopHomeSchema = z.object({
       z.object({ kind: z.literal('collection'), collection: shopCollectionSchema }),
     ]),
   ),
+  // Step 29b (tiles): in the tenant's order. [] for a shop with none, and in every answer of an API
+  // from before 29b
+  tiles: z.array(shopTileSchema).max(SHOP_TILES_MAX).default([]),
+  // Step 29b (spotlight): the one listing a design shows large, with the words above it. null when
+  // the tenant picked none, or picked a listing that is a draft or out of the shop now: the design
+  // then draws its own fallback (Bento: the first listing of the first collection)
+  spotlight: z
+    .object({
+      // null = the design's own word ("Best seller")
+      eyebrow: z.string().min(1).max(30).nullable(),
+      listing: shopListingSchema,
+    })
+    .nullable()
+    .default(null),
 });
 
 export type ShopImage = z.infer<typeof shopImageSchema>;
@@ -176,6 +269,8 @@ export type ShopCategory = z.infer<typeof shopCategorySchema>;
 export type ShopBadge = (typeof SHOP_BADGES)[number];
 export type ShopDiscount = z.infer<typeof shopDiscountSchema>;
 export type ShopListing = z.infer<typeof shopListingSchema>;
+export type ShopListingOption = z.infer<typeof shopListingOptionSchema>;
+export type ShopTile = z.infer<typeof shopTileSchema>;
 export type HeroBanner = z.infer<typeof heroBannerSchema>;
 export type ImageBanner = z.infer<typeof imageBannerSchema>;
 export type ShopCollection = z.infer<typeof shopCollectionSchema>;
@@ -813,6 +908,12 @@ export const shopListingQuerySchema = z
     inStock: z.boolean(),
     // Only listings on sale: with a discount ribbon or a struck-out price (the "Offer" chip)
     offer: z.boolean(),
+    // Step 29b (extra_badges): only listings with this badge (a design's "Organic" chip). null: any
+    badge: z.enum(SHOP_BADGES).nullable(),
+    // Step 29b (variant_chips): one card per product, with its sizes in `options`. Not from the
+    // address: the page sets it when the shop's design draws chips, so a Classic shop never asks.
+    // Part of the query because a grouped page and an ungrouped one have different cursors
+    group: z.boolean(),
     // Where the previous answer stopped (pagination.ts: opaque, only the source reads it). null:
     // the first page
     cursor: z.string().min(1).max(512).nullable(),
@@ -1036,6 +1137,13 @@ export const publicListingParamsSchema = z
     maxPrice: shopPriceFilterSchema.optional(),
     inStock: z.literal('1').optional(),
     offer: z.literal('1').optional(),
+    // Step 29b. An unknown badge is a 400 here, unlike in the shop's address: only the shop's server
+    // calls this route, and it sends only the badges it read with SHOP_BADGES
+    badge: z.enum(SHOP_BADGES).optional(),
+    // 'product', not '1': it says what the cards are grouped by, so a later grouping (a pack,
+    // "Sell a pack in the shop") can be another value. Taken from 29b.2 on; the API groups from
+    // 29b.4, and until then answers as without it (nothing sends it before 29b.6)
+    group: z.literal('product').optional(),
     cursor: z.string().min(1).max(512).optional(),
   })
   // The same rule as shopListingQuerySchema, so a wrong pair is a 400 at the door, not a ZodError
@@ -1050,6 +1158,15 @@ export const publicListingParamsSchema = z
 
 export type PublicListingParams = z.input<typeof publicListingParamsSchema>;
 
+// Step 29b.4: the home page's querystring. Only the grouping: the grid is always the first page of
+// /c/all (decision 18), and a collection's cards are the tenant's. A design with variant_chips
+// sends group=product, so the grid's cards and the collections' come grouped like its other pages
+export const publicHomeParamsSchema = z.object({
+  group: publicListingParamsSchema.shape.group,
+});
+
+export type PublicHomeParams = z.input<typeof publicHomeParamsSchema>;
+
 // The API's side: the querystring (parsed) as the clean query the listing search takes. A search
 // of only spaces is no search, as on the shop's pages
 export function listingQueryFromParams(
@@ -1063,6 +1180,8 @@ export function listingQueryFromParams(
     maxPrice: params.maxPrice ?? null,
     inStock: params.inStock === '1',
     offer: params.offer === '1',
+    badge: params.badge ?? null,
+    group: params.group === 'product',
     cursor: params.cursor ?? null,
   };
 }
@@ -1078,6 +1197,8 @@ export function listingParamsFromQuery(query: ShopListingQuery): PublicListingPa
   if (query.maxPrice !== null) params.maxPrice = query.maxPrice;
   if (query.inStock) params.inStock = '1';
   if (query.offer) params.offer = '1';
+  if (query.badge !== null) params.badge = query.badge;
+  if (query.group) params.group = 'product';
   if (query.cursor !== null) params.cursor = query.cursor;
   return params;
 }
@@ -1139,6 +1260,7 @@ export const publicStorefrontRoutes = {
       "The shop's home page: hero banner, featured listings, banners and collections (no login)",
     auth: 'public',
     status: 200,
+    query: publicHomeParamsSchema,
     response: shopHomeSchema,
   }),
   listings: defineRoute({

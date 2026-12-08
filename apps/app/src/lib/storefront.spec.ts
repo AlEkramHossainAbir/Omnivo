@@ -146,6 +146,15 @@ describe('listingFormSchema', () => {
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['sale.endsAt']);
   });
+
+  // Step 29b: the form has a box for the second name only where the design shows it, but it always
+  // sends the saved one back, so a save from a Classic shop keeps it
+  it('sends the second name back, and an empty box as none', () => {
+    const kept = listingFormSchema(DHAKA).safeParse({ ...values, altName: 'নিম ফেস ওয়াশ' });
+    expect(kept.success && kept.data.altName).toBe('নিম ফেস ওয়াশ');
+    const empty = listingFormSchema(DHAKA).safeParse({ ...values, altName: '' });
+    expect(empty.success && empty.data.altName).toBeNull();
+  });
 });
 
 describe('categories', () => {
@@ -157,6 +166,9 @@ describe('categories', () => {
       name,
       slug: name.toLowerCase(),
       listingCount: 0,
+      altName: null,
+      icon: null,
+      tint: null,
       version: 1,
       updatedAt: '2026-11-16T00:00:00.000Z',
     }) satisfies StorefrontCategory;

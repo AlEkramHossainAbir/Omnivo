@@ -703,10 +703,17 @@ export const ERROR_CODES = [
   'storefront_accent_contrast',
   'storefront_button_contrast',
   'storefront_panel_contrast',
-  // The limits (decision 6): six picture banners, eight collections, twelve blocks on the page
+  // Step 29b: a tile's words on its color (4.5:1), the hero's highlight on its panel (3:1, large
+  // text), and a highlight that is not a part of the headline it colors
+  'storefront_tile_contrast',
+  'storefront_highlight_contrast',
+  'storefront_highlight_not_in_headline',
+  // The limits (decision 6): six picture banners, eight collections, twelve blocks on the page.
+  // Step 29b: four tiles
   'storefront_banners_full',
   'storefront_collections_full',
   'storefront_home_full',
+  'storefront_tiles_full',
   // A collection with no listing, one listing twice in it, or one that is not this workspace's
   'storefront_collection_empty',
   'storefront_listing_twice',

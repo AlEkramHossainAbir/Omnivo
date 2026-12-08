@@ -6,6 +6,7 @@ import { NumberingModule } from '../numbering/numbering.module.js';
 import { ProductsModule } from '../products/products.module.js';
 import { SalesModule } from '../sales/sales.module.js';
 import { StorefrontAppearanceService } from './admin/appearance.service.js';
+import { StorefrontDesignSettingsService } from './admin/design-settings.service.js';
 import { StorefrontCategoriesService } from './admin/categories.service.js';
 import { StorefrontCollectionsService } from './admin/collections.service.js';
 import { StorefrontCouponsService } from './admin/coupons.service.js';
@@ -86,6 +87,8 @@ import { ShopDb } from './shop-db.js';
     StorefrontListingsService,
     StorefrontCollectionsService,
     StorefrontAppearanceService,
+    // Step 29b: a design's own options (the Appearance page reads them through it)
+    StorefrontDesignSettingsService,
     StorefrontPagesService,
     ShopSalesOrderMaker,
     StorefrontOrdersService,

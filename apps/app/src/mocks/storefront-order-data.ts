@@ -1593,6 +1593,9 @@ function seedAccessories(data: WorkspaceData, warehouseId: string): MockListing[
     slug: 'accessories',
     name: 'Accessories',
     position: 4,
+    altName: null,
+    icon: null,
+    tint: null,
     version: 1,
     updatedAt: minutesAgo(60 * 24 * 12),
   };
@@ -1611,6 +1614,7 @@ function seedAccessories(data: WorkspaceData, warehouseId: string): MockListing[
       slug: product.code.toLowerCase(),
       name: product.name,
       packSize,
+      altName: null,
       priceOverride: null,
       sale: null,
       badges: [],

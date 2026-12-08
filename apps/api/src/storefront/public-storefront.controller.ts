@@ -29,8 +29,11 @@ export class PublicStorefrontController {
 
   @Endpoint(routes.publicStorefront.home)
   @Header('Cache-Control', 'no-store')
-  home(@ShopHost() host: string | undefined): Promise<RouteResponse<Routes['home']>> {
-    return this.storefront.home(host);
+  home(
+    { query }: RouteInput<Routes['home']>,
+    @ShopHost() host: string | undefined,
+  ): Promise<RouteResponse<Routes['home']>> {
+    return this.storefront.home(host, query);
   }
 
   @Endpoint(routes.publicStorefront.listings)

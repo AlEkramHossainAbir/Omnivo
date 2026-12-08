@@ -130,6 +130,12 @@ export const storefrontSettings = pgTable(
     // below is the lines' own)
     deliveryProductId: uuid('delivery_product_id'),
     deliveryVariantId: uuid('delivery_variant_id'),
+    // Step 29b (spotlight): the listing a design shows large on the home page. NULL = the design's
+    // own choice. Its FK, (tenant_id, spotlight_listing_id) with ON DELETE SET NULL of this one
+    // column, is in migration 0102: drizzle cannot write a column list after SET NULL
+    spotlightListingId: uuid('spotlight_listing_id'),
+    // The words above it ("Best seller"). NULL = the design's own word
+    spotlightEyebrow: text('spotlight_eyebrow'),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,
@@ -196,6 +202,11 @@ export const storefrontSettings = pgTable(
       'storefront_settings_delivery_check',
       sql`(${table.deliveryProductId} IS NULL) = (${table.deliveryVariantId} IS NULL)`,
     ),
+    // Step 29b: NULL passes (char_length(NULL) is NULL); '' is not a word, so the API saves NULL
+    check(
+      'storefront_settings_spotlight_eyebrow_check',
+      sql`char_length(${table.spotlightEyebrow}) BETWEEN 1 AND 30`,
+    ),
     foreignKey({
       name: 'storefront_settings_logo_fk',
       columns: [table.tenantId, table.logoImageId],
@@ -226,6 +237,13 @@ export const storefrontCategories = pgTable(
     // The order among siblings, smallest first; ties by name. Not unique: a reorder then writes
     // only the rows that moved
     position: smallint('position').notNull().default(0),
+    // Step 29b (alt_names): a second name under the name, for example in Bangla. NULL = none
+    altName: text('alt_name'),
+    // Step 29b (category_icons): keys of SHOP_CATEGORY_ICONS and SHOP_TINTS (contracts). No CHECK
+    // on the lists: the API refuses an unknown key on save and a read maps one to null, so a key
+    // added later needs no migration and a key removed later never makes an old row fail
+    icon: text('icon'),
+    tint: text('tint'),
   },
   (table) => [
     uniqueIndex('storefront_categories_slug_idx').on(table.tenantId, table.slug),
@@ -254,6 +272,12 @@ export const storefrontCategories = pgTable(
     // be opened, and a banner's "Links to: a category" could not tell the two apart. Its own check,
     // not one more AND in the one above, so the API can answer storefront_slug_reserved by name
     check('storefront_categories_slug_reserved_check', sql`${table.slug} <> 'all'`),
+    // Step 29b: 1 to 80 characters. '' is not a name (the contract's .min(1)), so "no second name"
+    // is NULL, which passes: char_length(NULL) is NULL, and a CHECK lets NULL through
+    check(
+      'storefront_categories_alt_name_check',
+      sql`char_length(${table.altName}) BETWEEN 1 AND 80`,
+    ),
   ],
 );
 
@@ -282,6 +306,8 @@ export const storefrontListings = pgTable(
     name: text('name').notNull(),
     // Words under the name ("150ml"); '' = none
     packSize: text('pack_size').notNull().default(''),
+    // Step 29b (alt_names): a second name under the name, as on a category. NULL = none
+    altName: text('alt_name'),
     // NULL = the variant's sale_price (decision 2)
     priceOverride: numeric('price_override', { precision: 19, scale: 4 }),
     // The sale as the tenant typed it (StorefrontSale): all NULL = no sale. listingPricing() turns
@@ -381,12 +407,18 @@ export const storefrontListings = pgTable(
       'storefront_listings_seo_check',
       sql`coalesce(char_length(${table.seoTitle}), 1) BETWEEN 1 AND 120 AND coalesce(char_length(${table.seoDescription}), 0) <= 300`,
     ),
+    // Step 29b: the same rule as the category's second name
+    check(
+      'storefront_listings_alt_name_check',
+      sql`char_length(${table.altName}) BETWEEN 1 AND 80`,
+    ),
   ],
 );
 
-// The home page's pictures: the one hero at the top (kind 'hero') and the picture-only banners
-// between the rows (kind 'image'). One table for both: they share the link and the two pictures,
-// and the hero's extra words are columns the checks below keep on the hero only.
+// The home page's pictures: the one hero at the top (kind 'hero'), the picture-only banners
+// between the rows (kind 'image') and, from step 29b, the small bento tiles some designs draw beside
+// the hero (kind 'tile'). One table for all three: they share the link, and the words and pictures
+// each kind has are columns the checks below keep on that kind only.
 export const storefrontBanners = pgTable(
   'storefront_banners',
   {
@@ -398,14 +430,16 @@ export const storefrontBanners = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id),
-    kind: text('kind', { enum: ['hero', 'image'] }).notNull(),
+    // Drizzle's enum is only a TypeScript type here, not a DB enum: adding 'tile' changes no SQL
+    kind: text('kind', { enum: ['hero', 'image', 'tile'] }).notNull(),
     href: text('href').notNull(),
     // Desktop and phone draw a banner differently (CLAUDE.md → Hero banner), so each has its own
-    // picture. StorefrontImage objects
-    desktopImage: jsonb('desktop_image').$type<StorefrontImage>().notNull(),
-    phoneImage: jsonb('phone_image').$type<StorefrontImage>().notNull(),
-    // The hero's words and colours (heroBannerSchema); NULL on an image banner, whose words are
-    // part of its picture
+    // picture. StorefrontImage objects. Step 29b: NULL on a tile (it has one tile_image, or none);
+    // the images check below still requires both on a hero and an image banner
+    desktopImage: jsonb('desktop_image').$type<StorefrontImage>(),
+    phoneImage: jsonb('phone_image').$type<StorefrontImage>(),
+    // The hero's and the tile's words and colours (heroBannerSchema); NULL on an image banner,
+    // whose words are part of its picture
     headline: text('headline'),
     line: text('line'),
     eyebrow: text('eyebrow'),
@@ -414,6 +448,16 @@ export const storefrontBanners = pgTable(
     panelColor: text('panel_color'),
     buttonColor: text('button_color'),
     buttonTextColor: text('button_text_color'),
+    // Step 29b (tiles): the tile's words on its background_color. That they keep 4.5:1 is the
+    // API's check (contrastRatio), like the hero's colours
+    textColor: text('text_color'),
+    // Step 29b: a tile's picture, and the hero's square picture in a design that draws the hero as
+    // a tile (Bento). StorefrontImage; NULL = none
+    tileImage: jsonb('tile_image').$type<StorefrontImage>(),
+    // Step 29b (spotlight): a part of the hero's headline drawn in highlight_color. The API checks
+    // that it is a part of the headline, and that the colour keeps 3:1 on the panel
+    headlineHighlight: text('headline_highlight'),
+    highlightColor: text('highlight_color'),
   },
   (table) => [
     // The home blocks' FK
@@ -423,25 +467,44 @@ export const storefrontBanners = pgTable(
       .on(table.tenantId)
       .where(sql`${table.kind} = 'hero'`),
     check('storefront_banners_href_check', matches(table.href, LINK_PATTERN)),
+    // Step 29b: a tile has neither picture; a hero and an image banner have both, as objects. IS
+    // NOT NULL is needed: jsonb_typeof(NULL) is NULL, and a CHECK lets NULL through, so without it
+    // a hero with no picture would pass. Migration 0101 writes it as drizzle generates it
     check(
       'storefront_banners_images_check',
-      sql`jsonb_typeof(${table.desktopImage}) = 'object' AND jsonb_typeof(${table.phoneImage}) = 'object'`,
+      sql`(${table.kind} = 'tile' AND ${table.desktopImage} IS NULL AND ${table.phoneImage} IS NULL)
+        OR (${table.kind} <> 'tile' AND ${table.desktopImage} IS NOT NULL AND ${table.phoneImage} IS NOT NULL
+          AND jsonb_typeof(${table.desktopImage}) = 'object' AND jsonb_typeof(${table.phoneImage}) = 'object')`,
     ),
-    // Two exact cases. A hero has its headline, its button and all four colours (line and eyebrow
-    // are optional on it). An image banner has none of the hero's eight fields: a stray headline on
-    // one would never show, and step 26g's form would offer to edit words nobody sees. Not
-    // "(kind = 'hero') = (all six are there)": that lets an image banner keep a headline, since
-    // "not all six" is still true
     check(
-      'storefront_banners_hero_check',
-      sql`(${table.kind} = 'hero' AND num_nonnulls(${table.headline}, ${table.buttonLabel}, ${table.backgroundColor}, ${table.panelColor}, ${table.buttonColor}, ${table.buttonTextColor}) = 6)
-        OR (${table.kind} = 'image' AND num_nonnulls(${table.headline}, ${table.line}, ${table.eyebrow}, ${table.buttonLabel}, ${table.backgroundColor}, ${table.panelColor}, ${table.buttonColor}, ${table.buttonTextColor}) = 0)`,
+      'storefront_banners_tile_image_check',
+      sql`${table.tileImage} IS NULL OR jsonb_typeof(${table.tileImage}) = 'object'`,
+    ),
+    // Three exact cases, one per kind: what the kind has and what it must not have. A stray value
+    // on the wrong kind would never show, and the ERP's form would offer to edit words nobody sees.
+    // A hero has its headline, its button and all four colours (line, eyebrow, the tile picture and
+    // the highlight are optional), never a tile's text colour, and the highlight and its colour
+    // come together: a highlight with no colour cannot be drawn. An image banner has none of the
+    // words. A tile has its headline and its two colours (eyebrow and tile_image are optional),
+    // none of the hero's button, panel or highlight. href is NOT NULL for every kind already.
+    // Step 29b renamed it from storefront_banners_hero_check: it covers three kinds now
+    check(
+      'storefront_banners_kind_check',
+      sql`(${table.kind} = 'hero'
+            AND num_nonnulls(${table.headline}, ${table.buttonLabel}, ${table.backgroundColor}, ${table.panelColor}, ${table.buttonColor}, ${table.buttonTextColor}) = 6
+            AND ${table.textColor} IS NULL
+            AND (${table.headlineHighlight} IS NULL) = (${table.highlightColor} IS NULL))
+        OR (${table.kind} = 'image'
+            AND num_nonnulls(${table.headline}, ${table.line}, ${table.eyebrow}, ${table.buttonLabel}, ${table.backgroundColor}, ${table.panelColor}, ${table.buttonColor}, ${table.buttonTextColor}, ${table.textColor}, ${table.tileImage}, ${table.headlineHighlight}, ${table.highlightColor}) = 0)
+        OR (${table.kind} = 'tile'
+            AND num_nonnulls(${table.headline}, ${table.backgroundColor}, ${table.textColor}) = 3
+            AND num_nonnulls(${table.line}, ${table.buttonLabel}, ${table.panelColor}, ${table.buttonColor}, ${table.buttonTextColor}, ${table.headlineHighlight}, ${table.highlightColor}) = 0)`,
     ),
     check(
       'storefront_banners_colors_check',
-      // NULL passes (a regex on NULL is NULL, which a CHECK lets through): the hero check above says
+      // NULL passes (a regex on NULL is NULL, which a CHECK lets through): the kind check above says
       // which ones must be there
-      sql`${matches(table.backgroundColor, HEX_PATTERN)} AND ${matches(table.panelColor, HEX_PATTERN)} AND ${matches(table.buttonColor, HEX_PATTERN)} AND ${matches(table.buttonTextColor, HEX_PATTERN)}`,
+      sql`${matches(table.backgroundColor, HEX_PATTERN)} AND ${matches(table.panelColor, HEX_PATTERN)} AND ${matches(table.buttonColor, HEX_PATTERN)} AND ${matches(table.buttonTextColor, HEX_PATTERN)} AND ${matches(table.textColor, HEX_PATTERN)} AND ${matches(table.highlightColor, HEX_PATTERN)}`,
     ),
   ],
 );
@@ -459,10 +522,19 @@ export const storefrontCollections = pgTable(
       .notNull()
       .references(() => tenants.id),
     title: text('title').notNull(),
+    // Step 29b (collection_subtitles): a line under the title ("Most loved this week"). NULL = none
+    subtitle: text('subtitle'),
     // 'fire': the flame after "Hot & Trending Right Now"; NULL = no icon
     icon: text('icon', { enum: ['fire'] }),
   },
-  (table) => [uniqueIndex('storefront_collections_tenant_id_idx').on(table.tenantId, table.id)],
+  (table) => [
+    uniqueIndex('storefront_collections_tenant_id_idx').on(table.tenantId, table.id),
+    // Step 29b: NULL passes; '' is not a subtitle, so the API saves NULL
+    check(
+      'storefront_collections_subtitle_check',
+      sql`char_length(${table.subtitle}) BETWEEN 1 AND 60`,
+    ),
+  ],
 );
 
 // The listings of a collection, in their order. A save replaces all of a collection's rows (like
@@ -583,6 +655,44 @@ export const storefrontPages = pgTable(
     check(
       'storefront_pages_sections_check',
       sql`jsonb_typeof(${table.sections}) = 'array' AND ${arrayLength(table.sections)} BETWEEN 1 AND 12`,
+    ),
+  ],
+);
+
+// Step 29b (8.8): a design's own options for one shop (Bento's promise cards), as one JSON object
+// per shop and design. One row per pair, not a column on storefront_settings: a shop that tries
+// Bento and goes back to Classic keeps its Bento settings for the next time. Only options that make
+// sense for one design go here; shared data gets its own columns, and a reference to a row gets a
+// column with a foreign key, never an id inside this JSON.
+export const storefrontDesignSettings = pgTable(
+  'storefront_design_settings',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    // A design id (SHOP_DESIGN_IDS). Like storefront_settings.design, only its shape is checked
+    design: text('design').notNull(),
+    // unknown, not a design's type: the row may hold a shape an older or a newer version wrote,
+    // and only the design's Zod schema (SHOP_DESIGNS[id].settings, with .catch) may say what it is
+    settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: baseColumns().createdAt,
+    updatedAt: baseColumns().updatedAt,
+    updatedBy: baseColumns().updatedBy,
+    // The save's version check, as on every row the ERP edits
+    version: baseColumns().version,
+  },
+  (table) => [
+    // No id column: the pair is the key, and the save writes by it (ON CONFLICT)
+    primaryKey({
+      name: 'storefront_design_settings_pkey',
+      columns: [table.tenantId, table.design],
+    }),
+    // The same pattern as storefront_settings_design_check, from the one constant, so the two can
+    // never differ
+    check('storefront_design_settings_design_check', matches(table.design, DESIGN_ID_PATTERN)),
+    check(
+      'storefront_design_settings_settings_check',
+      sql`jsonb_typeof(${table.settings}) = 'object'`,
     ),
   ],
 );

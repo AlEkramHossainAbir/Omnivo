@@ -25,6 +25,12 @@ export interface LayoutProps {
   // An empty one is left out: it would say nothing, and without the tag a search engine writes its
   // own line from the page's text
   description?: string;
+  // Step 29b.6: the whole address (https://…) search engines should keep for this page. Only the
+  // product page of a design with size chips sends one: each size has its own page, and they point
+  // to the product's first one (decision 2). Left out, the page has no canonical link, as before.
+  // `| undefined` because exactOptionalPropertyTypes is on: the product page passes the value it
+  // worked out, which is undefined for a Classic shop, rather than leaving the attribute out
+  canonical?: string | undefined;
   // Step 26d.3: the words of the search on screen, which the header's box shows again
   search?: string | null;
   // Step 26d.4: every category, for the category drawer. Required, not fetched here: the layout

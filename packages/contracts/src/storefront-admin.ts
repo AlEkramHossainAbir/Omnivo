@@ -14,7 +14,12 @@ import {
   storefrontSectionsSchema,
 } from './storefront-content.js';
 import { SHOP_BADGES, SHOP_PAYMENT_METHODS, shopDeliveryZoneSchema } from './storefront.js';
-import { SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
+import {
+  SHOP_CATEGORY_ICONS,
+  SHOP_DESIGN_DEFAULT,
+  SHOP_DESIGN_IDS,
+  SHOP_TINTS,
+} from './storefront-designs.js';
 
 // Step 26g: the ERP's Storefront screens. storefront.ts is what the shop reads, storefront-content.ts
 // the raw material both sides share (the sale, the sections, the photo {id, alt}); this file is what
@@ -129,6 +134,19 @@ function withSlug<T extends z.ZodType<{ name: string; slug: string }>>(schema: T
 
 const nameSchema = (max: number) =>
   z.string().trim().min(1, errorCode('required')).max(max, errorCode('too_long'));
+
+// Step 29b (alt_names): a second name under the name, for example in Bangla ("মধু" under "Honey").
+// 80 like the tables' alt_name checks. '' = none (NULL); NFC like every name the shop searches.
+// .default(null): a request without it (a script, or an ERP tab opened before 29b) is a save with
+// no second name, and the form always sends it
+export const STOREFRONT_ALT_NAME_MAX = 80;
+const altNameSchema = z
+  .string()
+  .trim()
+  .max(STOREFRONT_ALT_NAME_MAX, errorCode('too_long'))
+  .transform((value) => (value === '' ? null : value.normalize('NFC')))
+  .nullable()
+  .default(null);
 
 // A social link ends up in an <a href> on every page of the shop: https only, never javascript: or
 // plain http (the table's storefront_settings_social_check says the same). '' = no link
@@ -315,6 +333,11 @@ export const storefrontCategorySchema = z.object({
   position: z.number().int(),
   // Listings directly in it, drafts too: a category with any cannot be deleted
   listingCount: z.number().int(),
+  // Step 29b: the second name, the icon and the tint (alt_names, category_icons). A key this code
+  // does not know reads as null (the API maps it), never as a failed answer
+  altName: z.string().nullable(),
+  icon: z.enum(SHOP_CATEGORY_ICONS).nullable(),
+  tint: z.enum(SHOP_TINTS).nullable(),
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
@@ -326,10 +349,28 @@ const parentIdSchema = z
   .transform((value) => (value === '' ? null : value))
   .nullable();
 
+// The icon and tint selects send '' for "None"; a key not in the list is refused here (decision 7:
+// the DB does not check the lists, so this is the only door)
+const categoryIconSchema = z
+  .union([z.enum(SHOP_CATEGORY_ICONS), z.literal('')])
+  .transform((value) => (value === '' ? null : value))
+  .nullable()
+  .default(null);
+const categoryTintSchema = z
+  .union([z.enum(SHOP_TINTS), z.literal('')])
+  .transform((value) => (value === '' ? null : value))
+  .nullable()
+  .default(null);
+
 const categoryFieldsSchema = z.object({
   parentId: parentIdSchema,
   name: nameSchema(80),
   slug: slugInputSchema,
+  // Step 29b: shared data. Every shop may keep them; the ERP shows the boxes only when the shop's
+  // design draws them (designHas), and sends the saved values back unchanged when it does not
+  altName: altNameSchema,
+  icon: categoryIconSchema,
+  tint: categoryTintSchema,
 });
 
 // Step 26h: /c/all is the shop's "All Products" page, which the shop answers before it looks for a
@@ -508,6 +549,8 @@ export const storefrontListingSchema = z.object({
   slug: z.string(),
   name: z.string(),
   packSize: z.string(),
+  // Step 29b (alt_names): null = none
+  altName: z.string().nullable(),
   priceOverride: z.string().nullable(),
   sale: storefrontSaleSchema.nullable(),
   badges: z.array(z.enum(SHOP_BADGES)),
@@ -565,10 +608,13 @@ export const updateStorefrontListingInputSchema = withSlug(
     name: nameSchema(120),
     slug: slugInputSchema,
     packSize: z.string().trim().max(40, errorCode('too_long')),
+    // Step 29b (alt_names)
+    altName: altNameSchema,
     categoryId: z.uuid(errorCode('required')),
     priceOverride: priceOverrideSchema,
     sale: storefrontSaleSchema.nullable(),
-    // Each badge once, in the order the shop lists them
+    // Each badge once, in the order the shop lists them. Step 29b: Organic and Seasonal too, on any
+    // shop (shared data); the editor offers them only when the design draws them (extra_badges)
     badges: z
       .array(z.enum(SHOP_BADGES))
       .transform((badges) => SHOP_BADGES.filter((badge) => badges.includes(badge))),
