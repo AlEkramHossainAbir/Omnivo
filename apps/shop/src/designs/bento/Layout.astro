@@ -5,6 +5,7 @@ import './bento.css';
 import { designHas } from '@omnivo/contracts';
 import { ClientRouter } from 'astro:transitions';
 
+import PreviewBar from '../../components/PreviewBar.astro';
 import { zoneOf } from '../../lib/delivery-zone';
 import type { LayoutProps } from '../types';
 import CartBar from './CartBar.astro';
@@ -57,6 +58,9 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
     >
       {t('shop.skipToContent')}
     </a>
+    {/* Step 29e: only in a design preview. Not persisted like the header: each page draws it
+        again, so its "Leave preview" always comes back to the page on screen */}
+    <PreviewBar shop={shop} locale={locale} />
     <Header shop={shop} locale={locale} search={search} zones={checkout.zones} zoneId={zoneId} />
     <main id="main" class="bento-container">
       <slot />

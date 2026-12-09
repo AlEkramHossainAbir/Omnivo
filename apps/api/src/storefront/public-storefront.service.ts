@@ -11,7 +11,6 @@ import {
   shopCategorySchema,
   shopDeliverySlotSchema,
   shopDeliveryZoneSchema,
-  shopDesignIdOf,
   shopDesignOf,
   type PublicHomeParams,
   type PublicListingParams,
@@ -22,6 +21,7 @@ import {
   type ShopCheckoutSettings,
   type ShopCollection,
   type ShopDeliverySlot,
+  type ShopDesignPreview,
   type HeroBanner,
   type ShopHome,
   type ShopHomeBlock,
@@ -70,10 +70,12 @@ import {
   siblingsOf,
 } from './listing-sql.js';
 import { quotedCoupon } from './coupon-sql.js';
+import { previewInvalid } from './design-previews.js';
 import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js';
 import { onlineReady } from './online-ready.js';
 import { quoteCart, type QuotedListing } from './quote.js';
 import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
+import type { ShopVisit } from './shop-visit.decorator.js';
 import { slotTaken } from './slots.js';
 
 type BannerRow = typeof storefrontBanners.$inferSelect;
@@ -101,8 +103,8 @@ export class PublicStorefrontService {
     this.mediaUrl = config.storefront.mediaUrl;
   }
 
-  shop(host: string | undefined): Promise<PublicShop> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  shop(visit: ShopVisit): Promise<PublicShop> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const [settings] = await tx
         .select()
         .from(storefrontSettings)
@@ -119,8 +121,10 @@ export class PublicStorefrontService {
         .where(eq(storefrontPages.tenantId, shop.tenantId));
       const slugs = new Set(written.map((page) => page.slug));
       // Step 29a: an id this code does not know (written by a newer version, then rolled back) is
-      // Classic here, so it never reaches the shop. The shop's own parse is the second net
-      const designId = shopDesignIdOf(settings.design);
+      // Classic here, so it never reaches the shop. The shop's own parse is the second net.
+      // Step 29e: ShopDb works that out, and puts the previewed design in its place during a
+      // preview, so the page, its design settings and the language switch all follow it
+      const designId = shop.design;
       // Step 29b: the options of the design the shop draws now. A shop keeps a row per design it
       // has set up, so going back to Classic and later to Bento finds its Bento settings again
       const [designRow] = await tx
@@ -161,16 +165,32 @@ export class PublicStorefrontService {
         // turned it on under Bento and went back to Classic keeps the setting, and Classic never
         // reads a language cookie
         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
+        // Step 29e: the shop draws the preview bar and keeps the page out of every cache
+        preview: shop.preview !== null,
       };
     });
   }
 
-  categories(host: string | undefined): Promise<ShopCategory[]> {
-    return this.shopDb.read(host, (tx, shop) => categoriesOf(tx, shop));
+  // Step 29e (11.2): the shop's server asks this once, when a preview link is opened, and sets its
+  // cookie to end when the token does. ShopDb.read does the whole check (the token, the shop the
+  // host names, the two being the same shop); a token that opens nothing never gets here
+  // (shop_preview_invalid). A visit without a token is not a preview, so it is the same 404
+  openPreview(visit: ShopVisit): Promise<ShopDesignPreview> {
+    return this.shopDb.read(visit, (_tx, shop) => {
+      if (shop.preview === null) throw previewInvalid();
+      return Promise.resolve({
+        design: shop.design,
+        expiresAt: shop.preview.expiresAt.toISOString(),
+      });
+    });
   }
 
-  listings(host: string | undefined, params: PublicListingParams): Promise<ShopListingPage> {
-    return this.shopDb.read(host, async (tx, shop) =>
+  categories(visit: ShopVisit): Promise<ShopCategory[]> {
+    return this.shopDb.read(visit, (tx, shop) => categoriesOf(tx, shop));
+  }
+
+  listings(visit: ShopVisit, params: PublicListingParams): Promise<ShopListingPage> {
+    return this.shopDb.read(visit, async (tx, shop) =>
       listingPage(
         tx,
         shop,
@@ -183,9 +203,9 @@ export class PublicStorefrontService {
 
   // Step 29b.4: `params.group` ('product') groups the grid, the collections and the spotlight, for
   // a design with variant_chips. Without it the answer is the one from before 29b.4
-  home(host: string | undefined, params: PublicHomeParams): Promise<ShopHome> {
+  home(visit: ShopVisit, params: PublicHomeParams): Promise<ShopHome> {
     const group = params.group === 'product';
-    return this.shopDb.read(host, async (tx, shop) => {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const banners = await tx
         .select()
         .from(storefrontBanners)
@@ -225,8 +245,8 @@ export class PublicStorefrontService {
     });
   }
 
-  product(host: string | undefined, slug: string): Promise<ShopProductPage> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  product(visit: ShopVisit, slug: string): Promise<ShopProductPage> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const [row] = await selectListings(tx, shop, sql`WHERE shown.slug = ${slug}`);
       if (row === undefined) throw notFound('Product');
       // Step 29b.4: always, with no query: the page is one product, and its chips are links to the
@@ -264,8 +284,8 @@ export class PublicStorefrontService {
     });
   }
 
-  quote(host: string | undefined, request: ShopCartQuoteRequest): Promise<ShopCartQuote> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  quote(visit: ShopVisit, request: ShopCartQuoteRequest): Promise<ShopCartQuote> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const listings = await quotedListings(tx, shop, request.lines, this.mediaUrl);
       // Step 27c: the coupon the code names, with its uses now. No lock: a quote promises nothing,
       // and placing the order judges the code again under the coupon's lock
@@ -282,8 +302,8 @@ export class PublicStorefrontService {
   // the shop's prices and stock now), so a draft or a deleted listing is simply not found and the
   // page drops its id. Plain cards: the page draws no size chips. The answer keeps the order asked
   // (the device's order, newest saved first), never the database's
-  lookup(host: string | undefined, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  lookup(visit: ShopVisit, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       // Any id that is not a uuid can't be a listing, and must not reach a ::uuid cast (a 500)
       const ids = request.ids.filter((id) => uuidSchema.safeParse(id).success);
       const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
@@ -299,8 +319,8 @@ export class PublicStorefrontService {
 
   // Step 29d.3: the rules plus the slots a shopper may still pick, which only this answer needs:
   // the quote and the payment routes read the rules alone, so they never count orders
-  checkoutSettings(host: string | undefined): Promise<ShopCheckoutSettings> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  checkoutSettings(visit: ShopVisit): Promise<ShopCheckoutSettings> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const { deliverySlots, slotDays, timeZone, ...rules } = await checkoutSettingsOf(tx, shop);
       const open = openSlots(deliverySlots, slotDays, timeZone, shop.now);
       const first = open[0];
@@ -316,8 +336,8 @@ export class PublicStorefrontService {
     });
   }
 
-  textPage(host: string | undefined, slug: ShopTextPageSlug): Promise<ShopTextPage> {
-    return this.shopDb.read(host, async (tx, shop) => {
+  textPage(visit: ShopVisit, slug: ShopTextPageSlug): Promise<ShopTextPage> {
+    return this.shopDb.read(visit, async (tx, shop) => {
       const [page] = await tx
         .select({ sections: storefrontPages.sections, updatedAt: storefrontPages.updatedAt })
         .from(storefrontPages)
@@ -648,7 +668,6 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
       paymentMethods: storefrontSettings.paymentMethods,
       freeDeliveryFrom: storefrontSettings.freeDeliveryFrom,
       minimumOrder: storefrontSettings.minimumOrder,
-      design: storefrontSettings.design,
       onlineChannels: storefrontSettings.onlineChannels,
       deliverySlots: storefrontSettings.deliverySlots,
       slotDays: storefrontSettings.slotDays,
@@ -662,7 +681,10 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
   // zone's shape is checked here, because jsonb holds whatever was written
   const zones = z.array(shopDeliveryZoneSchema).parse(settings.zones);
   const paymentMethods = offeredMethods(settings.paymentMethods, await onlineReady(tx));
-  const design = shopDesignIdOf(settings.design);
+  // Step 29e: the scope's design, which is the previewed one during a preview, so a preview of
+  // Bento shows Bento's checkout. Placing an order (ShopDb.orders) never previews: there it is
+  // always the saved design, read as before
+  const design = shop.design;
   // The buttons only while Pay online is offered: they are Pay online, split
   const onlineChannels: ShopOnlineChannel[] =
     designHas(design, 'online_channels') && paymentMethods.includes('online')

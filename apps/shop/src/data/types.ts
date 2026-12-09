@@ -7,6 +7,7 @@ import type {
   ShopCheckoutSettings,
   ShopCodeResent,
   ShopCodeWait,
+  ShopDesignPreview,
   ShopHome,
   ShopListing,
   ShopListingPage,
@@ -179,4 +180,9 @@ export interface ShopSource {
   textPage(slug: ShopTextPageSlug): Promise<ShopTextPage | null>;
   // A test shop's demo orders (ShopTestTracking); null for a real shop
   readonly testTracking: readonly ShopTestTracking[] | null;
+  // Step 29e (11.2): a design preview link's token, checked once when the link is opened. The
+  // design it shows and when it ends, or null when it is not one this shop takes (ended, wrong, or
+  // made for another shop). A source made for a preview (sourceFor's second argument) answers
+  // every read in that design
+  openPreview(token: string): Promise<ShopDesignPreview | null>;
 }

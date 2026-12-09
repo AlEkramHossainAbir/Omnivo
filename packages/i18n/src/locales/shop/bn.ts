@@ -3,6 +3,16 @@ import type { ShopMessages } from './messages.js';
 // ShopMessages: a key missing here, or one en.ts does not have, is a compile error, as for bn.ts
 export const shopBn: ShopMessages = {
   skipToContent: 'মূল অংশে যান',
+  preview: {
+    label: 'ডিজাইনের প্রিভিউ',
+    bar: '{{design}} ডিজাইনের প্রিভিউ। শুধু আপনি এটা দেখছেন।',
+    leave: 'প্রিভিউ থেকে বের হন',
+    ordersOff: 'প্রিভিউতে অর্ডার বন্ধ। ক্রেতারা দোকানের নিজের ঠিকানায় অর্ডার করেন।',
+    designs: {
+      classic: 'Classic',
+      bento: 'Bento',
+    },
+  },
   header: {
     home: '{{shop}} হোম',
     search: 'খুঁজুন',

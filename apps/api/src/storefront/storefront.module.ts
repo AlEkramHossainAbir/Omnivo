@@ -6,6 +6,7 @@ import { NumberingModule } from '../numbering/numbering.module.js';
 import { ProductsModule } from '../products/products.module.js';
 import { SalesModule } from '../sales/sales.module.js';
 import { StorefrontAppearanceService } from './admin/appearance.service.js';
+import { StorefrontDesignService } from './admin/design.service.js';
 import { StorefrontDesignSettingsService } from './admin/design-settings.service.js';
 import { StorefrontCategoriesService } from './admin/categories.service.js';
 import { StorefrontCollectionsService } from './admin/collections.service.js';
@@ -16,6 +17,7 @@ import { StorefrontPagesService } from './admin/pages.service.js';
 import { StorefrontSettingsService } from './admin/settings.service.js';
 import { StorefrontAdminController } from './admin/storefront-admin.controller.js';
 import { StorefrontAppearanceController } from './admin/storefront-appearance.controller.js';
+import { StorefrontDesignController } from './admin/storefront-design.controller.js';
 import { StorefrontCouponsController } from './admin/storefront-coupons.controller.js';
 import { StorefrontPaymentGatewayService } from './admin/payment-gateway.service.js';
 import { StorefrontPaymentsController } from './admin/storefront-payments.controller.js';
@@ -41,6 +43,7 @@ import { ShipmentNews } from './shipping/shipment-news.js';
 import { PayoutBooks } from './payouts/payout-books.js';
 import { PayoutsController } from './payouts/payouts.controller.js';
 import { PayoutsService } from './payouts/payouts.service.js';
+import { DesignPreviews } from './design-previews.js';
 import { ShopDb } from './shop-db.js';
 
 // Step 26f: the online shop's side of the API: the public reads (/public/v1). Step 26g adds the
@@ -61,7 +64,9 @@ import { ShopDb } from './shop-db.js';
 // shipments.ts, used by the order moves), and the courier's news, which moves an order with the
 // buttons' own code (orders/order-moves.ts). The adapters come from InfraModule (COURIERS); the
 // booking job and the poll run in the worker. Step 28c adds the courier's payout (payouts/), a
-// document of its own with its number and its entry, so it imports the journal and the numbering
+// document of its own with its number and its entry, so it imports the journal and the numbering.
+// Step 29e adds the Design card (admin/design.service.ts, its own controller) and the preview links
+// (design-previews.ts, in Redis), which ShopDb checks before a public read
 @Module({
   imports: [AttachmentsModule, SalesModule, ProductsModule, JournalModule, NumberingModule],
   controllers: [
@@ -69,6 +74,7 @@ import { ShopDb } from './shop-db.js';
     ShopOrdersController,
     StorefrontAdminController,
     StorefrontAppearanceController,
+    StorefrontDesignController,
     StorefrontOrdersController,
     StorefrontCouponsController,
     StorefrontPaymentsController,
@@ -89,6 +95,9 @@ import { ShopDb } from './shop-db.js';
     StorefrontAppearanceService,
     // Step 29b: a design's own options (the Appearance page reads them through it)
     StorefrontDesignSettingsService,
+    // Step 29e: the Design card, and the preview links that ShopDb checks
+    StorefrontDesignService,
+    DesignPreviews,
     StorefrontPagesService,
     ShopSalesOrderMaker,
     StorefrontOrdersService,

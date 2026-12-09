@@ -8,7 +8,12 @@ import { auditRoutes } from './audit.js';
 import { authRoutes } from './auth.js';
 import { billingRoutes } from './billing.js';
 import { billingPaymentRoutes } from './billing-payments.js';
-import { consoleCouponRoutes, consolePaymentRoutes, consoleWorkspaceRoutes } from './console.js';
+import {
+  consoleCouponRoutes,
+  consoleDesignRoutes,
+  consolePaymentRoutes,
+  consoleWorkspaceRoutes,
+} from './console.js';
 import { billRoutes } from './bills.js';
 import { branchRoutes } from './branches.js';
 import { defineRoute } from './http.js';
@@ -27,6 +32,7 @@ import { stockMovementReportRoutes } from './stock-movement-report.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
+import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
 import { storefrontOrderDeliveryRoutes, storefrontOrderRoutes } from './storefront-orders.js';
 import { shippingRoutes } from './shipping.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
@@ -179,6 +185,9 @@ type Routes = Readonly<{
   storefrontCoupons: typeof storefrontCouponRoutes;
   storefrontPayments: typeof storefrontPaymentRoutes;
   storefrontPayouts: typeof storefrontPayoutRoutes;
+  // Step 29e: the Design card, and the shop server's check of a preview link
+  storefrontDesign: typeof storefrontDesignRoutes;
+  publicDesignPreview: typeof publicDesignPreviewRoutes;
   shipping: typeof shippingRoutes;
   // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
   adminPlans: typeof adminPlanRoutes;
@@ -196,6 +205,8 @@ type Routes = Readonly<{
   consoleWorkspaces: typeof consoleWorkspaceRoutes;
   consolePayments: typeof consolePaymentRoutes;
   consoleCoupons: typeof consoleCouponRoutes;
+  // Step 29e (F1): a workspace's granted shop designs
+  consoleDesigns: typeof consoleDesignRoutes;
 }>;
 
 // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
@@ -283,6 +294,8 @@ export const routes: Routes = {
   storefrontCoupons: storefrontCouponRoutes,
   storefrontPayments: storefrontPaymentRoutes,
   storefrontPayouts: storefrontPayoutRoutes,
+  storefrontDesign: storefrontDesignRoutes,
+  publicDesignPreview: publicDesignPreviewRoutes,
   shipping: shippingRoutes,
   adminPlans: adminPlanRoutes,
   adminPlanReleases: adminPlanReleaseRoutes,
@@ -296,4 +309,5 @@ export const routes: Routes = {
   consoleWorkspaces: consoleWorkspaceRoutes,
   consolePayments: consolePaymentRoutes,
   consoleCoupons: consoleCouponRoutes,
+  consoleDesigns: consoleDesignRoutes,
 };

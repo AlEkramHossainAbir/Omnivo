@@ -5778,6 +5778,33 @@ export const bn: Messages = {
       notSetUpBody: 'শপের ঠিকানা, যোগাযোগ আর ডেলিভারির তথ্য সেভ করুন, তারপর এর চেহারা ঠিক করুন।',
       goToSettings: 'শপের সেটিংসে যান',
       loadFailed: 'শপের চেহারা আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+      design: {
+        title: 'ডিজাইন',
+        description: 'শপটা দেখতে কেমন। আপনার পণ্য, ক্যাটাগরি আর সেটিংস একই থাকে।',
+        legend: 'শপের ডিজাইন',
+        names: { classic: 'Classic', bento: 'Bento' },
+        lines: {
+          classic: 'টিল রঙের হেডার, পণ্যের সারি আর ছবির ব্যানার।',
+          bento: 'বড় টাইল, ক্যাটাগরির সারি আর নিচে কার্টের বার।',
+        },
+        current: 'চালু আছে',
+        onlyOne: 'আরও ডিজাইন আসে Omnivo টিমের কাছ থেকে।',
+        preview: 'প্রিভিউ',
+        previewHint: 'প্রিভিউ শপটাকে এই ডিজাইনে নতুন ট্যাবে ৩০ মিনিটের জন্য খোলে। শুধু আপনি দেখেন।',
+        previewOpened: 'প্রিভিউ নতুন ট্যাবে খুলেছে',
+        previewBlocked:
+          'ব্রাউজার নতুন ট্যাবটা আটকে দিয়েছে। Omnivo-র জন্য pop-up চালু করে আবার চেষ্টা করুন।',
+        use: 'এই ডিজাইন ব্যবহার করুন',
+        loadFailed: 'শপের ডিজাইনগুলো আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+        confirmTitle: '{{name}} ডিজাইন ব্যবহার করবেন?',
+        confirmBody:
+          'ক্রেতারা এক মিনিটের মধ্যে {{name}} ডিজাইন দেখবেন। আপনার লিস্টিং, ক্যাটাগরি আর সেটিংস যেমন আছে তেমনই থাকবে।',
+        useColors: '{{name}}-এর রংও ব্যবহার করুন',
+        useColorsHint:
+          'ব্র্যান্ড আর অ্যাকসেন্ট রং {{name}}-এর নিজের রং হয়ে যাবে। নিজের রং রাখতে টিক তুলে দিন।',
+        confirm: '{{name}} ব্যবহার করুন',
+        switched: 'শপ এখন {{name}}-এ চলছে',
+      },
       theme: {
         title: 'লোগো আর রং',
         description: 'শপের প্রতিটা পেজে',
@@ -7503,6 +7530,9 @@ export const bn: Messages = {
         // Step 29b
         spotlight_updated: 'শপের স্পটলাইট প্রোডাক্ট বদলেছেন',
         design_settings_saved: 'শপের ডিজাইনের অপশন বদলেছেন',
+        // Step 29e
+        design_changed: 'শপের ডিজাইন বদলেছেন',
+        design_previewed: 'শপটা একটা ডিজাইনে দেখার লিংক বানিয়েছেন',
       },
       storefront_banner: {
         created: 'শপের ব্যানার যোগ করেছেন',
@@ -8959,6 +8989,12 @@ export const bn: Messages = {
     storefront_collections_full: 'হোম পেজে আগে থেকেই ৮টা কালেকশন আছে। আগে একটা সরান।',
     storefront_home_full: 'হোম পেজে আগে থেকেই ১২টা ব্লক আছে। আগে একটা সরান।',
     storefront_tiles_full: 'শপে আগে থেকেই ৪টা টাইল আছে। আগে একটা সরান।',
+    // Step 29e: ডিজাইন বাছাই
+    storefront_design_unknown: 'এই ডিজাইনটা এখানে চেনা নেই। ডিজাইনগুলো দেখতে পেজটা রিলোড করুন।',
+    storefront_design_not_granted:
+      'এই ডিজাইনটা আপনার শপের জন্য খোলা নেই। ব্যবহার করতে চাইলে Omnivo টিমকে বলুন।',
+    shop_preview_invalid: 'এই প্রিভিউ লিংকের মেয়াদ শেষ। Shop appearance থেকে নতুন একটা খুলুন।',
+    shop_preview_no_orders: 'প্রিভিউতে অর্ডার নেওয়া বন্ধ। অর্ডার দিতে শপের নিজের ঠিকানা খুলুন।',
     storefront_collection_empty: 'কালেকশনে অন্তত একটা প্রোডাক্ট দিন।',
     storefront_listing_twice: 'এই প্রোডাক্ট কালেকশনে দুইবার আছে। একটা সরান।',
     storefront_listing_invalid: 'শপের ক্যাটালগ থেকে একটা প্রোডাক্ট বাছুন।',
@@ -9160,6 +9196,9 @@ export const bn: Messages = {
     console_bank_transfer_zero:
       'এই পছন্দের দাম ৳০, তাই bank transfer লাগবে না। মালিক app থেকেই এটা নিতে পারেন।',
     console_dates_order: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
+    console_design_public: 'এই ডিজাইনটা সব শপ আগে থেকেই ব্যবহার করতে পারে, তাই grant লাগে না।',
+    console_design_in_use:
+      'শপটা এখন এই ডিজাইনটাই ব্যবহার করছে। আগে owner-কে অন্য ডিজাইনে যেতে বলুন।',
     plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
     plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
     plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',

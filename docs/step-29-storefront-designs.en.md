@@ -40485,6 +40485,7685 @@ Where they disagree, this list wins.
   launched one. The gateway's return and notice stay open, because a payment started before the preview is real
   money.
 
+<!-- PART 29e.0 -->
+
+#### 29e.0: the Classic guard's pictures
+
+> Done on 2026-12-09 in a copy of the repo on `6a4af37` (29d). The pictures taken in 29b.0 still matched all 18
+> pages, so they were kept. No code changed.
+
+Run `pnpm --filter @omnivo/shop test:guard` before any 29e change. All 18 pictures must pass. If they are missing (a
+new machine), take them with `--update-snapshots` on the commit before 29e, never after a 29e change.
+
+<!-- PART 29e.1 -->
+
+#### 29e.1: the contracts
+
+> Built and checked on 2026-12-09 on top of `6a4af37`. Checked: the type check of contracts, i18n, db, shop, app,
+> admin and api; ESLint and Prettier on every changed file; the unit tests of contracts (909), shop (397), i18n (21),
+> admin (42), app (314) and api (344; `pdf.spec.ts` timed out once under load and passed alone). Broken on purpose, one
+> at a time, and each caught by a test: Bento's accent made darker (`#1a7a30`, under 4.5:1 next to its brand); the
+> console's `designs` without its default; the grant body without its "granted designs only" check.
+
+This part writes the shapes that the rest of 29e uses: the Design card's read and its two actions, the preview link,
+the console's grants, a new staff key, four audit actions and six error codes. Nothing a shopper or a staff member sees
+changes yet.
+
+Three choices shape this part:
+
+- **The new routes are written, not served.** `storefrontDesignRoutes`, `publicDesignPreviewRoutes` and
+  `consoleDesignRoutes` are exported, but they go into the registry (`routes.ts`) only in 29e.3, with their handlers.
+  The API's `contract.spec.ts` checks that the API serves exactly the routes in the registry, so a route there with no
+  handler fails it. 29d did the same with the saved items lookup.
+- **The Design card has its own read and its own file.** The Appearance page's chunk is at 164.8 of its 165 KB, and a
+  contracts file's top-level zod calls are never tree-shaken. So the card's shapes live in
+  `storefront-design-choice.ts`, which only the card (a lazy chunk, decision F5) will import, and the card asks
+  `GET /storefront/design` instead of making the Appearance answer bigger.
+- **An answer gets a default; the code that builds it fills it later.** The shop answer's `preview` defaults to
+  `false`, and the console's `designs` to "no shop, nothing granted". The API and the mocks send exactly those values
+  until 29e.3 and 29e.7 fill them in, so every package still type-checks after this part.
+
+##### Each design's own colors, and which designs a shop may use
+
+`packages/contracts/src/storefront-designs.ts`:
+
+```diff
+@@ -10,8 +10,8 @@ import { z } from 'zod';
+ // dispatcher there (the type check names every dispatcher that misses it).
+ // Step 29b (way A): 'bento' is here before its own pages exist (29c). Until then every dispatcher in
+ // apps/shop draws Classic's parts for it, so the ERP's editors and the grouped answer can be tested
+-// on a Bento mock. No real shop can be Bento yet: no route writes storefront_settings.design
+-// before 29e.
++// on a Bento mock. No real shop could be Bento before 29e: PUT /storefront/design
++// (storefront-design-choice.ts) is the only route that writes storefront_settings.design.
+ export const SHOP_DESIGN_IDS = ['classic', 'bento'] as const;
+ export type ShopDesignId = (typeof SHOP_DESIGN_IDS)[number];
+ 
+@@ -142,6 +142,11 @@ export interface ShopDesignDef {
+   // The most of each block the design draws: a shop may keep 4 tiles (8.5), and a design draws
+   // only its first `tiles` of them
+   limits: { tiles: number };
++  // Step 29e (F4): the design's own pair of colors, which "Use this design" can save as the shop's
++  // two colors. Lower case, like every saved color (hexColorInputSchema), so a plain === compares
++  // them. Each pair passes checkThemeContrast (storefront-designs.spec.ts checks it), so saving
++  // it never needs the form's contrast list
++  colors: { brandColor: string; accentColor: string };
+ }
+ 
+ // `satisfies` fails the type check when an id has no entry; `as const` keeps each entry's literal
+@@ -152,6 +157,8 @@ export const SHOP_DESIGNS = {
+     features: [],
+     settings: classicSettingsSchema,
+     limits: { tiles: 0 },
++    // Figma's Dark Teal and Lime Green: the database's defaults, so a new shop has them already
++    colors: { brandColor: '#005859', accentColor: '#b8ef69' },
+   },
+   bento: {
+     // Decision 1: Sunan Mart's for now; 'public' later lets every shop pick it, with no migration
+@@ -173,6 +180,8 @@ export const SHOP_DESIGNS = {
+     ],
+     settings: bentoSettingsSchema,
+     limits: { tiles: 2 },
++    // Option C's forest green and leaf green (CLAUDE.md → Bento design)
++    colors: { brandColor: '#0b3b24', accentColor: '#2bb24c' },
+   },
+ } as const satisfies Record<ShopDesignId, ShopDesignDef>;
+ 
+@@ -196,6 +205,39 @@ export function designHas(design: ShopDesignId, feature: ShopDesignFeature): boo
+   return features.includes(feature);
+ }
+ 
++// Step 29e: the designs a shop may pick, in SHOP_DESIGN_IDS' order (the Design card's order). A
++// public design for every shop, a granted one only with its grant (storefront_design_grants).
++// `granted` is what the grants table holds: plain strings, because a row may name a design this
++// version of the code does not know (written by a newer one), and such a row gives nothing
++export function usableDesigns(granted: readonly string[]): ShopDesignId[] {
++  return SHOP_DESIGN_IDS.filter((id) => canUseDesign(id, granted));
++}
++
++export function canUseDesign(design: ShopDesignId, granted: readonly string[]): boolean {
++  return SHOP_DESIGNS[design].availability === 'public' || granted.includes(design);
++}
++
++// Step 29e (F1): only a granted design is given to one workspace. Granting a public one would add
++// a row that changes nothing, and revoking it later would look like it took something away
++export function isGrantedDesign(design: ShopDesignId): boolean {
++  return SHOP_DESIGNS[design].availability === 'granted';
++}
++
++// Step 29e (F4): whether the shop still has its design's own colors, which is how "Use Bento's
++// colors too" starts: ticked when the tenant never chose colors of their own (they would lose
++// nothing), unticked when they did. Lower case on both sides: the API keeps colors lower case, but
++// a color typed into a mock or a test may not be
++export function hasDesignColors(
++  design: ShopDesignId,
++  theme: { brandColor: string; accentColor: string },
++): boolean {
++  const own = SHOP_DESIGNS[design].colors;
++  return (
++    theme.brandColor.toLowerCase() === own.brandColor &&
++    theme.accentColor.toLowerCase() === own.accentColor
++  );
++}
++
+ // Step 29b: the design part of the public shop answer, one member per design with its own settings
+ // type, so a design's components get typed settings without a cast (`shop.design.id === 'bento'`
+ // narrows `settings` to BentoSettings). Each member reads its settings with .catch: a settings
+```
+
+Every design now carries its own pair of colors. Decision F4's checkbox, "Use Bento's colors too", saves that pair, so
+the pair lives where the design is defined. Nobody can then add a design and forget its colors: `satisfies
+Record<ShopDesignId, ShopDesignDef>` refuses an entry without them. The colors are written in lower case because the
+API keeps every saved color lower case (`hexColorInputSchema`); `hasDesignColors()` can then compare with `===`, and it
+lower-cases the shop's side only for colors that came from a mock or a test.
+
+`usableDesigns()` takes the grants as plain strings, not `ShopDesignId`. A grants row can name a design this version
+of the code does not know (written by a newer version, then rolled back). Such a row must give nothing, and the
+filter over `SHOP_DESIGN_IDS` makes sure of it: it only ever returns ids this code can draw.
+
+`isGrantedDesign()` exists for the console. Granting a public design would add a row that changes nothing, and
+revoking it later would look as if it took something away.
+
+`packages/contracts/src/storefront-appearance.ts`:
+
+```diff
+@@ -9,7 +9,7 @@ import {
+ } from './storefront-admin.js';
+ import { storefrontImageSchema, storefrontSectionsSchema } from './storefront-content.js';
+ import { SHOP_TEXT_PAGES, SHOP_TILES_MAX } from './storefront.js';
+-import { bentoSettingsSchema, classicSettingsSchema } from './storefront-designs.js';
++import { bentoSettingsSchema, classicSettingsSchema, SHOP_DESIGNS } from './storefront-designs.js';
+ import { versionSchema } from './fields.js';
+ 
+ // Step 26h: the second half of the ERP's Storefront menu. Appearance (the logo and the two colors,
+@@ -35,8 +35,9 @@ export const SHOP_WHITE = '#ffffff';
+ export const SHOP_CREAM = '#f4f5ec';
+ 
+ // The Figma colors a new shop starts with, and what "Use the default colors" puts back. The same
+-// as the table's defaults (storefront_settings.brand_color / accent_color)
+-export const STOREFRONT_DEFAULT_THEME = { brandColor: '#005859', accentColor: '#b8ef69' } as const;
++// as the table's defaults (storefront_settings.brand_color / accent_color). Step 29e: Classic's
++// own pair in the design registry, so the two can never differ
++export const STOREFRONT_DEFAULT_THEME = SHOP_DESIGNS.classic.colors;
+ 
+ // WCAG 2's minimums: 4.5:1 for normal text, 3:1 for large text (24px, or 18.66px bold, and up)
+ export const CONTRAST_TEXT = 4.5;
+```
+
+`STOREFRONT_DEFAULT_THEME` was a second copy of Classic's colors. It now points at the registry's pair, so the two
+can never differ. Its type is the same as before (the literal strings), because `SHOP_DESIGNS` is `as const`.
+
+##### The Design card and the preview
+
+`packages/contracts/src/storefront-design-choice.ts` (new):
+
+```ts
+import { z } from 'zod';
+
+import { errorCode } from './errors.js';
+import { versionSchema } from './fields.js';
+import { defineRoute } from './http.js';
+import { isShopDesignId, SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
+
+// Step 29e: choosing a shop's design (docs/step-29-storefront-designs.en.md § 11). The ERP's
+// Design card reads which designs the shop may use, previews one, and switches to it; the shop's
+// server turns a preview link into a cookie.
+//
+// Its own file, not storefront-appearance.ts: a contracts file's top-level zod calls are never
+// tree-shaken (24a.5's lesson), and the Appearance page's chunk is at 164.8 of its 165 KB. Only
+// the Design card, a lazy chunk of its own (decision F5), imports this file.
+
+// ---------------------------------------------------------------------------------------------
+// The preview (decisions F2, F3)
+
+// How long a preview link and its cookie work. Long enough to show the client and talk it over,
+// short enough that a link pasted into a chat stops working the same day
+export const SHOP_DESIGN_PREVIEW_MINUTES = 30;
+
+// The link the ERP opens: the shop's own address with ?design-preview=<token>. The shop's server
+// takes the token out of the address at once (a redirect), so it never stays in the address bar,
+// the browser's history or a Referer header
+export const SHOP_DESIGN_PREVIEW_PARAM = 'design-preview';
+
+// While the preview cookie is there, the shop's server sends the token to the API in this header on
+// every call. A header, not a query parameter, for the same reason as SHOP_HOST_HEADER: an address
+// ends up in logs. The API answers in the previewed design only when the token matches the shop
+// that the host header names
+export const SHOP_DESIGN_PREVIEW_HEADER = 'x-shop-design-preview';
+
+// 128 random bits as base64url, like an order's token: 22 characters. Only its hash is kept (in
+// Redis, with the tenant and the design), so a leaked Redis dump opens no shop
+export const shopDesignPreviewTokenSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{22}$/, errorCode('shop_preview_invalid'));
+
+// What the shop's server posts once, when the link is opened. In the body, never in the API's
+// address (the API's address would land in its own logs)
+export const shopDesignPreviewInputSchema = z.object({ token: shopDesignPreviewTokenSchema });
+export type ShopDesignPreviewInput = z.infer<typeof shopDesignPreviewInputSchema>;
+
+// The API's answer: which design the token shows, and until when. The shop sets its cookie to end
+// at the same moment. A design this shop app does not know (a newer API) is Classic, the same
+// tolerant read as shopDesignSchema: one bad parse must never break a shop
+export const shopDesignPreviewSchema = z.object({
+  design: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT),
+  expiresAt: z.iso.datetime(),
+});
+export type ShopDesignPreview = z.infer<typeof shopDesignPreviewSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// The ERP's Design card (decisions F4, F6)
+
+// A design id from the card. An id that is not in SHOP_DESIGN_IDS is its own code, not the plain
+// invalid_value: it means the tab is older or newer than the API, and the words say to reload
+const designIdInputSchema = z.enum(SHOP_DESIGN_IDS, {
+  error: errorCode('storefront_design_unknown'),
+});
+
+// The ids in an answer that this app knows, in their order. An open tab is older than a deploy
+// for a while, and an API that adds a design must not break the card's parse. A preprocess, not a
+// transform, so openapi.json still lists the ids
+const knownDesignIdsSchema = z.preprocess(
+  (value) =>
+    Array.isArray(value)
+      ? value.filter((id): id is string => typeof id === 'string' && isShopDesignId(id))
+      : value,
+  z.array(z.enum(SHOP_DESIGN_IDS)),
+);
+
+// The card's one read
+export const storefrontDesignChoiceSchema = z.object({
+  // The shop's design now. Unknown = Classic, as everywhere (shopDesignIdOf)
+  design: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT),
+  // What this shop may pick: every public design, and the granted ones it has a grant for
+  // (usableDesigns). Always holds `design`: a shop keeps its design even if the grant went (a
+  // revoke of a design in use is refused, so only a newer version could leave it out)
+  designs: knownDesignIdsSchema,
+  // The shop's two colors now, for "Use Bento's colors too": the box starts ticked when they are
+  // still the current design's own pair (hasDesignColors)
+  brandColor: z.string(),
+  accentColor: z.string(),
+  // The settings row's version. The design and the colors are columns of storefront_settings, so a
+  // switch and a save on Shop settings or Logo and colors can't overwrite each other unseen
+  version: z.number().int(),
+  updatedAt: z.iso.datetime(),
+});
+export type StorefrontDesignChoice = z.infer<typeof storefrontDesignChoiceSchema>;
+
+// "Use this design"
+export const setStorefrontDesignInputSchema = z.object({
+  design: designIdInputSchema,
+  version: versionSchema,
+  // Decision F4: true = save the design's own colors (SHOP_DESIGNS[design].colors) in the same
+  // change. Each pair passes the contrast checks already, so no box can be wrong. Required, not
+  // defaulted: the card always says which, and a request that forgot it must not change colors
+  useDesignColors: z.boolean(),
+});
+export type SetStorefrontDesignInput = z.infer<typeof setStorefrontDesignInputSchema>;
+
+// "Preview": the design to show. The shop's current one may be previewed too (to see an unlaunched
+// shop before it opens)
+export const previewStorefrontDesignInputSchema = z.object({ design: designIdInputSchema });
+export type PreviewStorefrontDesignInput = z.infer<typeof previewStorefrontDesignInputSchema>;
+
+// The link the card opens in a new tab, and when it stops working
+export const storefrontDesignPreviewLinkSchema = z.object({
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+export type StorefrontDesignPreviewLink = z.infer<typeof storefrontDesignPreviewLinkSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// The routes. Added to the registry (routes.ts) with their handlers in 29e.3: the API's
+// contract.spec fails for a route in the registry that the API does not serve
+
+export const storefrontDesignRoutes = {
+  getDesign: defineRoute({
+    method: 'GET',
+    path: '/storefront/design',
+    summary: "The shop's design, and the designs it may pick",
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    response: storefrontDesignChoiceSchema,
+  }),
+  // A settings change, not a route that starts work: it stays open when the plan's storefront flag
+  // is off, like saving Logo and colors (gating.spec only asks about create… and restore… routes)
+  setDesign: defineRoute({
+    method: 'PUT',
+    path: '/storefront/design',
+    summary: "Switch the shop to another design, and maybe to that design's colors",
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    body: setStorefrontDesignInputSchema,
+    response: storefrontDesignChoiceSchema,
+  }),
+  previewDesign: defineRoute({
+    method: 'POST',
+    path: '/storefront/design/preview',
+    summary: 'A 30-minute link that opens the shop in a design, for this browser only',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 201,
+    body: previewStorefrontDesignInputSchema,
+    response: storefrontDesignPreviewLinkSchema,
+  }),
+};
+
+// The shop's server calls it when a preview link is opened. Public, like the shop's other reads:
+// the token is the secret, and all it opens is the shop's own pages in another look
+export const publicDesignPreviewRoutes = {
+  openPreview: defineRoute({
+    method: 'POST',
+    path: '/public/v1/design-preview',
+    summary: 'Check a design preview token for the shop the X-Shop-Host header names (no login)',
+    auth: 'public',
+    status: 200,
+    body: shopDesignPreviewInputSchema,
+    response: shopDesignPreviewSchema,
+  }),
+};
+```
+
+Notes on this file:
+
+- **The preview token** is 128 random bits written as 22 base64url characters, like an order's token. The API keeps
+  only its hash (29e.3), so a copy of Redis opens no shop. It travels in a POST body once (`/public/v1/design-preview`)
+  and then in the `x-shop-design-preview` header, never in an API address, because addresses end up in logs. The
+  shop's own address carries it only until the shop's server redirects (29e.5).
+- **`useDesignColors` has no default.** The card always says which. If a request forgot it, a default of `true` would
+  overwrite the tenant's colors, and a default of `false` would hide a bug in the card. Required makes a forgotten
+  value a 400 that a test sees.
+- **`designIdInputSchema` gives its own error code**, `storefront_design_unknown`, instead of the plain
+  `invalid_value`. An unknown id here means the tab is older or newer than the API, and its words say to reload.
+- **`knownDesignIdsSchema` drops ids it does not know**, so an open tab keeps working after a deploy adds a design.
+  It is a `preprocess`, not a `transform`, so `openapi.json` still lists the ids (29d's channels did the same).
+- **`version` is the settings row's version.** The design and the colors are columns of `storefront_settings`, so a
+  switch here and a save on Shop settings or Logo and colors meet `version_conflict` instead of overwriting each
+  other.
+- **`setDesign` is not plan-gated.** It is a settings change, not a route that starts work, so it stays open when the
+  plan's storefront flag is off. `gating.spec.ts` only asks about routes whose names start with `create` or
+  `restore`, so it needs no entry.
+- **`/public/v1/design-preview` is `public`, not `shop`.** The token is the secret, and all it opens is the shop's
+  own pages in another look. The order routes stay `shop` and refuse any request that carries the header (29e.3,
+  decision F3).
+
+`packages/contracts/src/storefront.ts`:
+
+```diff
+@@ -78,6 +78,11 @@ export const publicShopSchema = z.object({
+   // feature, so a design without the button never reads a language cookie. Default false: an API
+   // from before 29d (a deploy in progress) means no switch
+   languageSwitch: z.boolean().default(false),
++  // Step 29e: true while the shop's server sent a design preview token the API accepted
++  // (SHOP_DESIGN_PREVIEW_HEADER, storefront-design-choice.ts). `design` is then the previewed
++  // design, and the shop draws the preview bar, keeps the page out of every cache and takes no
++  // order (decision F3). Default false: an API from before 29e never previews
++  preview: z.boolean().default(false),
+ });
+ 
+ export const shopCategorySchema = z.object({
+```
+
+The shop answer gets `preview`. While it is true, `design` is already the previewed design (the API answers in it),
+so the shop needs nothing more than the flag to draw the bar, skip its caches and turn the checkout off. The default
+`false` lets the new shop read an old API's answer during a deploy.
+
+`packages/contracts/src/index.ts`:
+
+```diff
+@@ -71,6 +71,7 @@ export * from './stock-revaluations.js';
+ export * from './stock-transfers.js';
+ export * from './storefront.js';
+ export * from './storefront-designs.js';
++export * from './storefront-design-choice.js';
+ export * from './storefront-content.js';
+ export * from './storefront-coupons.js';
+ export * from './storefront-admin.js';
+```
+
+##### The console's grants
+
+`packages/contracts/src/console.ts`:
+
+```diff
+@@ -31,6 +31,7 @@ import { planCodeSchema } from './plan-code.js';
+ import { localizedTextSchema, PLAN_INTERVALS } from './plans.js';
+ import { platformAuditPageSchema } from './staff.js';
+ import { optionalDateSchema } from './stock.js';
++import { isGrantedDesign, SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
+ 
+ // Step 24d: the Admin console's Workspaces, Payments and Coupons pages. The Omnivo team looks at
+ // every workspace's plan from here, gives a workspace more trial or grace days, types in a bank
+@@ -276,6 +277,31 @@ export type ConsoleWorkspaceRow = z.infer<typeof consoleWorkspaceRowSchema>;
+ export const consoleWorkspacePageSchema = pageOf(consoleWorkspaceRowSchema);
+ export type ConsoleWorkspacePage = z.infer<typeof consoleWorkspacePageSchema>;
+ 
++// Step 29e (F1): the shop designs granted to the workspace, and the one its shop draws. The design
++// is one column of storefront_settings, read through a SECURITY DEFINER function like the usage
++// (29e.2), so the console still reads nothing else of the shop
++const consoleDesignGrantSchema = z.object({
++  // A grant row of a design this console does not know (written by a newer version) is left out
++  // by the API; the enum stays strict, so the card never shows an id it has no words for
++  design: z.enum(SHOP_DESIGN_IDS),
++  grantedAt: z.iso.datetime(),
++  // null = the person left the team, or a migration wrote the row
++  grantedBy: personRefSchema.nullable(),
++});
++
++export const consoleWorkspaceDesignsSchema = z
++  .object({
++    // null = the workspace has not set its shop up yet, so it draws nothing. Unknown = Classic, as
++    // the shop itself reads it (shopDesignIdOf). .catch inside .nullable: null is kept as null
++    shop: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT).nullable(),
++    // Oldest first
++    granted: z.array(consoleDesignGrantSchema),
++  })
++  // An API from before 29e answers without it: no shop known, nothing granted. The card then
++  // offers to grant, and the API of the same deploy answers the grant
++  .default({ shop: null, granted: [] });
++export type ConsoleWorkspaceDesigns = z.output<typeof consoleWorkspaceDesignsSchema>;
++
+ export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
+   createdAt: z.iso.datetime(),
+   // The workspace's own day: when the reminders go, and how its invoice limit counts a month
+@@ -320,6 +346,8 @@ export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
+     version: z.number().int(),
+   }),
+   usage: billingUsageSchema,
++  // Step 29e (F1): the "Shop designs" card
++  designs: consoleWorkspaceDesignsSchema,
+   serverTime: z.iso.datetime(),
+ });
+ export type ConsoleWorkspace = z.infer<typeof consoleWorkspaceSchema>;
+@@ -660,6 +688,15 @@ export function planCouponLockedChange(saved: PlanCouponTerms, input: PlanCoupon
+ 
+ const couponParamsSchema = z.object({ id: z.uuid() });
+ 
++// Step 29e (F1): grant or revoke one design. Only a granted design: a public one is every shop's
++// already (console_design_public)
++export const consoleDesignInputSchema = z.object({
++  design: z
++    .enum(SHOP_DESIGN_IDS)
++    .refine((design) => isGrantedDesign(design), errorCode('console_design_public')),
++});
++export type ConsoleDesignInput = z.infer<typeof consoleDesignInputSchema>;
++
+ // ---------------------------------------------------------------------------------------------
+ // The routes. All staff routes: the StaffGuard checks the staffPermission of each
+ 
+@@ -855,3 +892,32 @@ export const consoleCouponRoutes = {
+     response: planCouponSchema,
+   }),
+ };
++
++// Step 29e (F1). Both answer the workspace's page again, like the extend routes. Granting a design
++// the workspace has, or revoking one it does not have, changes nothing and writes no audit row: a
++// second click (or a second tab) is not an error. Revoking the design the shop draws is 409
++// console_design_in_use. Added to the registry (routes.ts) with their handlers in 29e.3
++export const consoleDesignRoutes = {
++  grantDesign: defineRoute({
++    method: 'POST',
++    path: '/admin/workspaces/:tenantId/designs/grant',
++    summary: "Let a workspace's shop use a granted design",
++    auth: 'staff',
++    staffPermission: 'platform.designs.manage',
++    status: 200,
++    params: workspaceParamsSchema,
++    body: consoleDesignInputSchema,
++    response: consoleWorkspaceSchema,
++  }),
++  revokeDesign: defineRoute({
++    method: 'POST',
++    path: '/admin/workspaces/:tenantId/designs/revoke',
++    summary: "Take a granted design back; refused while the workspace's shop draws it",
++    auth: 'staff',
++    staffPermission: 'platform.designs.manage',
++    status: 200,
++    params: workspaceParamsSchema,
++    body: consoleDesignInputSchema,
++    response: consoleWorkspaceSchema,
++  }),
++};
+```
+
+- **`designs.shop`** is the design the workspace's shop draws, or `null` when it has no shop yet. The console still
+  reads nothing else of the shop: 29e.2 gives `omnivo_platform` this one value through a `SECURITY DEFINER` function,
+  like the usage counts. `.catch` sits inside `.nullable()`, so `null` stays `null` and only an unknown id becomes
+  Classic.
+- **`granted[].design` is a strict enum.** The API leaves out a grant of a design it does not know, so the card never
+  has to show an id it has no words for.
+- **The default** lets a console of this version read an API from before 29e during a deploy.
+- **Grant and revoke answer the whole workspace**, like the extend routes, so the page redraws from one answer. Both
+  are idempotent: a second click or a second tab changes nothing and is not an error, and the API writes no audit row
+  when nothing changed. No reason box: F1 asks for none, and the audit row already says who and when.
+- **Only a granted design** passes the body (`console_design_public`); revoking the design the shop draws now is
+  `409 console_design_in_use` (29e.3), so a shop never loses its look without its owner knowing.
+
+##### The staff key, the audit actions and the error codes
+
+`packages/contracts/src/platform.ts`:
+
+```diff
+@@ -40,6 +40,9 @@ export const STAFF_PERMISSIONS = [
+   // Step 24d: the platform's coupons; reading them, and making, changing and archiving them
+   'platform.coupons.read',
+   'platform.coupons.manage',
++  // Step 29e (F1): give a workspace's shop a granted design (Bento), or take it back. Reading the
++  // grants needs only platform.workspaces.read: they are on the workspace's page
++  'platform.designs.manage',
+ ] as const;
+ export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
+ 
+@@ -58,6 +61,7 @@ export const STAFF_ROLE_PERMISSIONS = {
+     'platform.payments.record',
+     'platform.coupons.read',
+     'platform.coupons.manage',
++    'platform.designs.manage',
+   ],
+   // Step 24d (D2): the coupons are the catalog's prices, so whoever sets prices makes them
+   catalog_manager: [
+@@ -137,6 +141,10 @@ export const PLATFORM_AUDIT_ACTIONS = [
+   'plan_coupon.updated',
+   'plan_coupon.archived',
+   'plan_coupon.restored',
++  // Step 29e (F1). A shop design given to one workspace, or taken back (entity = workspace, the
++  // design in the changes)
++  'workspace.design_granted',
++  'workspace.design_revoked',
+ ] as const;
+ export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
+ 
+```
+
+`platform.designs.manage` belongs to the super admin only (F1). Reading the grants needs only
+`platform.workspaces.read`, because they are on the workspace's page that Support and Finance already read.
+
+`packages/contracts/src/audit.ts`:
+
+```diff
+@@ -285,6 +285,10 @@ export const AUDIT_ACTIONS = [
+   // to the shop too (the design is in the changes). A tile is a banner (kind: tile)
+   'storefront.spotlight_updated',
+   'storefront.design_settings_saved',
++  // Step 29e: the shop switched designs (from, to, and the colors when they came with it), and a
++  // preview link made (the design and until when): who let an unlaunched shop be seen, and when
++  'storefront.design_changed',
++  'storefront.design_previewed',
+   'storefront_banner.created',
+   'storefront_banner.updated',
+   'storefront_banner.deleted',
+```
+
+`storefront.design_previewed` is written because a preview link opens an unlaunched shop to whoever has it. The plan
+draft's preview link is audited for the same reason (`plan_preview.created`).
+
+`packages/contracts/src/errors.ts`:
+
+```diff
+@@ -724,6 +724,16 @@ export const ERROR_CODES = [
+   'storefront_collections_full',
+   'storefront_home_full',
+   'storefront_tiles_full',
++  // Step 29e: choosing a design. An id this API does not know (an old or a new tab), and a
++  // granted design this workspace has no grant for
++  'storefront_design_unknown',
++  'storefront_design_not_granted',
++  // A design preview token that is wrong, ended (SHOP_DESIGN_PREVIEW_MINUTES) or for another shop.
++  // The shop's server drops its cookie and shows the shop as it is
++  'shop_preview_invalid',
++  // Decision F3: an order route called with a preview token. A real order from a preview would
++  // send a real SMS and hold real stock
++  'shop_preview_no_orders',
+   // A collection with no listing, one listing twice in it, or one that is not this workspace's
+   'storefront_collection_empty',
+   'storefront_listing_twice',
+@@ -977,6 +987,11 @@ export const ERROR_CODES = [
+   'console_bank_transfer_zero',
+   // A "to" day before the "from" day of a filter
+   'console_dates_order',
++  // Step 29e (F1): a shop design granted to one workspace. A public design (every shop has it
++  // already), and revoking the design the shop draws now (409): the owner switches first, so a
++  // shop never loses its look without its owner knowing
++  'console_design_public',
++  'console_design_in_use',
+   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
+   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
+   // a number of uses that is not 1 to 1,000,000
+```
+
+##### The words
+
+`packages/i18n/src/locales/en.ts`:
+
+```diff
+@@ -8178,6 +8178,9 @@ export const en = {
+         // Step 29b
+         spotlight_updated: 'Changed the shop’s spotlight product',
+         design_settings_saved: 'Changed the options of the shop’s design',
++        // Step 29e
++        design_changed: 'Switched the shop to another design',
++        design_previewed: 'Made a link to preview the shop in a design',
+       },
+       storefront_banner: {
+         created: 'Added a shop banner',
+@@ -9729,6 +9732,13 @@ export const en = {
+     storefront_collections_full: 'The home page has 8 collections already. Remove one first.',
+     storefront_home_full: 'The home page has 12 blocks already. Remove one first.',
+     storefront_tiles_full: 'The shop has 4 tiles already. Remove one first.',
++    // Step 29e: choosing a design
++    storefront_design_unknown: 'This design is not known here. Reload the page to see the designs.',
++    storefront_design_not_granted:
++      'This design is not open to your shop. Ask the Omnivo team if you want to use it.',
++    shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
++    shop_preview_no_orders:
++      'Orders are off in a preview. Open the shop’s own address to place an order.',
+     storefront_collection_empty: 'Add at least one product to the collection.',
+     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
+     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',
+@@ -9934,6 +9944,9 @@ export const en = {
+     console_bank_transfer_zero:
+       'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
+     console_dates_order: 'The last day must be on or after the first day.',
++    console_design_public: 'Every shop can use this design already, so it needs no grant.',
++    console_design_in_use:
++      'The shop uses this design now. Ask the owner to switch to another design first.',
+     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
+     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
+     plan_coupon_months: 'Type a number of months from 1 to 36.',
+```
+
+`packages/i18n/src/locales/bn.ts`:
+
+```diff
+@@ -7503,6 +7503,9 @@ export const bn: Messages = {
+         // Step 29b
+         spotlight_updated: 'শপের স্পটলাইট প্রোডাক্ট বদলেছেন',
+         design_settings_saved: 'শপের ডিজাইনের অপশন বদলেছেন',
++        // Step 29e
++        design_changed: 'শপের ডিজাইন বদলেছেন',
++        design_previewed: 'শপটা একটা ডিজাইনে দেখার লিংক বানিয়েছেন',
+       },
+       storefront_banner: {
+         created: 'শপের ব্যানার যোগ করেছেন',
+@@ -8959,6 +8962,12 @@ export const bn: Messages = {
+     storefront_collections_full: 'হোম পেজে আগে থেকেই ৮টা কালেকশন আছে। আগে একটা সরান।',
+     storefront_home_full: 'হোম পেজে আগে থেকেই ১২টা ব্লক আছে। আগে একটা সরান।',
+     storefront_tiles_full: 'শপে আগে থেকেই ৪টা টাইল আছে। আগে একটা সরান।',
++    // Step 29e: ডিজাইন বাছাই
++    storefront_design_unknown: 'এই ডিজাইনটা এখানে চেনা নেই। ডিজাইনগুলো দেখতে পেজটা রিলোড করুন।',
++    storefront_design_not_granted:
++      'এই ডিজাইনটা আপনার শপের জন্য খোলা নেই। ব্যবহার করতে চাইলে Omnivo টিমকে বলুন।',
++    shop_preview_invalid: 'এই প্রিভিউ লিংকের মেয়াদ শেষ। Shop appearance থেকে নতুন একটা খুলুন।',
++    shop_preview_no_orders: 'প্রিভিউতে অর্ডার নেওয়া বন্ধ। অর্ডার দিতে শপের নিজের ঠিকানা খুলুন।',
+     storefront_collection_empty: 'কালেকশনে অন্তত একটা প্রোডাক্ট দিন।',
+     storefront_listing_twice: 'এই প্রোডাক্ট কালেকশনে দুইবার আছে। একটা সরান।',
+     storefront_listing_invalid: 'শপের ক্যাটালগ থেকে একটা প্রোডাক্ট বাছুন।',
+@@ -9160,6 +9169,9 @@ export const bn: Messages = {
+     console_bank_transfer_zero:
+       'এই পছন্দের দাম ৳০, তাই bank transfer লাগবে না। মালিক app থেকেই এটা নিতে পারেন।',
+     console_dates_order: 'শেষ দিনটা প্রথম দিনের সমান বা পরে হতে হবে।',
++    console_design_public: 'এই ডিজাইনটা সব শপ আগে থেকেই ব্যবহার করতে পারে, তাই grant লাগে না।',
++    console_design_in_use:
++      'শপটা এখন এই ডিজাইনটাই ব্যবহার করছে। আগে owner-কে অন্য ডিজাইনে যেতে বলুন।',
+     plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
+     plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
+     plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',
+```
+
+`packages/i18n/src/locales/admin/en.ts`:
+
+```diff
+@@ -434,6 +434,9 @@ export const adminEn = {
+       couponUpdated: 'Changed a coupon',
+       couponArchived: 'Archived a coupon',
+       couponRestored: 'Restored a coupon',
++      // Step 29e
++      designGranted: 'Gave a shop design',
++      designRevoked: 'Took a shop design back',
+     },
+     release: 'Release {{number}}',
+     // Step 24d.5: the link under a workspace's or a payment's entry. The log keeps no names
+@@ -468,6 +471,8 @@ export const adminEn = {
+       reason: 'Why',
+       accessEndsAt: 'Days end',
+       graceEndsAt: 'Read only from',
++      // Step 29e
++      design: 'Design',
+       receiptNo: 'Receipt',
+       plan: 'Plan',
+       interval: 'Paid by',
+@@ -866,6 +871,8 @@ export const adminEn = {
+     paymentsRecord: 'Record bank transfers and add notes to payments',
+     couponsRead: 'See the coupons',
+     couponsManage: 'Add, change and archive the coupons',
++    // Step 29e
++    designsManage: 'Give a workspace’s shop a design made for it, or take it back',
+   },
+   account: {
+     title: 'Your account',
+```
+
+The console maps each staff key and each platform audit action to its words with `satisfies`, so a new key does not
+compile until it has a name:
+
+`apps/admin/src/lib/staff.ts`:
+
+```diff
+@@ -20,6 +20,7 @@ export const PERMISSION_NAMES = {
+   'platform.payments.record': 'paymentsRecord',
+   'platform.coupons.read': 'couponsRead',
+   'platform.coupons.manage': 'couponsManage',
++  'platform.designs.manage': 'designsManage',
+ } as const satisfies Record<StaffPermission, keyof AdminMessages['permissions']>;
+ 
+ // The browser's own time zone, for the times the console shows (when a sign-in ends). The team is
+```
+
+`apps/admin/src/lib/audit.ts`:
+
+```diff
+@@ -101,6 +101,8 @@ export const ACTION_NAMES = {
+   'plan_coupon.updated': 'couponUpdated',
+   'plan_coupon.archived': 'couponArchived',
+   'plan_coupon.restored': 'couponRestored',
++  'workspace.design_granted': 'designGranted',
++  'workspace.design_revoked': 'designRevoked',
+ } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
+ 
+ // The entry's action is a plain string (contracts: a newer API's action must not break an older
+```
+
+##### The API and the mocks send the "nothing yet" values
+
+The API and the mocks build their answers from the schemas' output types, where a defaulted field is required. So
+each builder sends the default by hand until its own part fills it in.
+
+`apps/api/src/console/console-workspace-read.ts`:
+
+```diff
+@@ -221,6 +221,9 @@ export async function readConsoleWorkspace(
+       })),
+       invoiceMonth: counts.invoice_month,
+     },
++    // Step 29e.1: the answer of an API from before 29e (no shop known, nothing granted). 29e.3
++    // reads the shop's design and the grants
++    designs: { shop: null, granted: [] },
+     serverTime: now.toISOString(),
+   };
+ }
+```
+
+`apps/api/src/storefront/public-storefront.service.ts`:
+
+```diff
+@@ -161,6 +161,8 @@ export class PublicStorefrontService {
+         // turned it on under Bento and went back to Classic keeps the setting, and Classic never
+         // reads a language cookie
+         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
++        // Step 29e.1: never a preview yet. 29e.3 sets it when the preview token matched
++        preview: false,
+       };
+     });
+   }
+```
+
+`apps/admin/src/mocks/console-data.ts`:
+
+```diff
+@@ -356,6 +356,9 @@ function workspaceOf(workspace: MockWorkspace, now: Date): ConsoleWorkspace {
+       version: workspace.version,
+     },
+     usage: usageOf(workspace, now),
++    // Step 29e: the mock's workspaces get their shops and grants in 29e.7. Until then, the answer
++    // of an API from before 29e (the schema's default)
++    designs: { shop: null, granted: [] },
+     serverTime: now.toISOString(),
+   };
+ }
+```
+
+`apps/shop/src/data/mock/shop.ts`:
+
+```diff
+@@ -30,6 +30,8 @@ export const mockShop = {
+   // Step 29d.1: Classic has no language switch. Step 29d.7: a mock in a design that has one turns
+   // it on (withMockDesign in mock-source.ts), as the API sends it for a tenant who did
+   languageSwitch: false,
++  // Step 29e: the mock shop is never a preview until 29e.5 gives the mock a preview cookie
++  preview: false,
+ } satisfies PublicShop;
+ 
+ const categoryRows = [
+```
+
+##### The tests
+
+`packages/contracts/src/storefront-design-choice.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { consoleDesignInputSchema, consoleWorkspaceDesignsSchema } from './console.js';
+import { contrastRatio, CONTRAST_TEXT, SHOP_CREAM } from './storefront-appearance.js';
+import { publicShopSchema } from './storefront.js';
+import {
+  previewStorefrontDesignInputSchema,
+  setStorefrontDesignInputSchema,
+  shopDesignPreviewSchema,
+  shopDesignPreviewTokenSchema,
+  storefrontDesignChoiceSchema,
+} from './storefront-design-choice.js';
+import {
+  canUseDesign,
+  hasDesignColors,
+  isGrantedDesign,
+  SHOP_DESIGN_IDS,
+  SHOP_DESIGNS,
+  usableDesigns,
+} from './storefront-designs.js';
+
+// Step 29e: choosing a design (docs/step-29-storefront-designs.en.md § 11)
+
+describe('which designs a shop may use', () => {
+  it('gives every shop the public ones, and a granted one only with its grant', () => {
+    expect(usableDesigns([])).toEqual(['classic']);
+    expect(usableDesigns(['bento'])).toEqual(['classic', 'bento']);
+    expect(canUseDesign('bento', [])).toBe(false);
+    expect(canUseDesign('classic', [])).toBe(true);
+  });
+
+  // A grants row written by a newer version may name a design this code has never seen
+  it('ignores a grant of a design it does not know', () => {
+    expect(usableDesigns(['bento', 'harbor'])).toEqual(['classic', 'bento']);
+  });
+
+  it('grants only the granted designs', () => {
+    expect(isGrantedDesign('bento')).toBe(true);
+    expect(isGrantedDesign('classic')).toBe(false);
+  });
+});
+
+describe("each design's own colors (F4)", () => {
+  // "Use Bento's colors too" saves the pair with no contrast list on screen, so each pair must
+  // pass the same two checks as Logo and colors (checkThemeContrast)
+  it.each(SHOP_DESIGN_IDS)('%s keeps 4.5:1 on cream and between the two', (design) => {
+    const { brandColor, accentColor } = SHOP_DESIGNS[design].colors;
+    expect(contrastRatio(brandColor, SHOP_CREAM)).toBeGreaterThanOrEqual(CONTRAST_TEXT);
+    expect(contrastRatio(brandColor, accentColor)).toBeGreaterThanOrEqual(CONTRAST_TEXT);
+  });
+
+  // Saved colors are lower case (hexColorInputSchema), and hasDesignColors compares with ===
+  it.each(SHOP_DESIGN_IDS)('%s writes its pair in lower case', (design) => {
+    const { brandColor, accentColor } = SHOP_DESIGNS[design].colors;
+    expect(brandColor).toMatch(/^#[0-9a-f]{6}$/);
+    expect(accentColor).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("knows a shop that still has its design's colors, in any case", () => {
+    expect(hasDesignColors('classic', { brandColor: '#005859', accentColor: '#B8EF69' })).toBe(
+      true,
+    );
+    expect(hasDesignColors('bento', { brandColor: '#005859', accentColor: '#b8ef69' })).toBe(false);
+    expect(hasDesignColors('classic', { brandColor: '#1f47b5', accentColor: '#b8ef69' })).toBe(
+      false,
+    );
+  });
+});
+
+describe('the Design card', () => {
+  const CHOICE = {
+    design: 'classic',
+    designs: ['classic', 'bento'],
+    brandColor: '#005859',
+    accentColor: '#b8ef69',
+    version: 3,
+    updatedAt: '2026-12-09T04:00:00.000Z',
+  };
+
+  it('reads the answer', () => {
+    expect(storefrontDesignChoiceSchema.parse(CHOICE)).toEqual(CHOICE);
+  });
+
+  // An open tab is older than the deploy for a while: a design added later must not break it
+  it('drops a design it does not know, and reads an unknown current one as Classic', () => {
+    const answer = storefrontDesignChoiceSchema.parse({
+      ...CHOICE,
+      design: 'harbor',
+      designs: ['classic', 'harbor', 'bento'],
+    });
+    expect(answer.design).toBe('classic');
+    expect(answer.designs).toEqual(['classic', 'bento']);
+  });
+
+  it('refuses an unknown design with its own code', () => {
+    const result = setStorefrontDesignInputSchema.safeParse({
+      design: 'harbor',
+      version: 3,
+      useDesignColors: false,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('storefront_design_unknown');
+    expect(previewStorefrontDesignInputSchema.safeParse({ design: 'harbor' }).success).toBe(false);
+  });
+
+  // A request that forgot the box must not change the colors, so there is no default
+  it('needs useDesignColors said out loud', () => {
+    const result = setStorefrontDesignInputSchema.safeParse({ design: 'bento', version: 3 });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('the preview', () => {
+  it('takes only a 22-character base64url token', () => {
+    expect(shopDesignPreviewTokenSchema.safeParse('Abc_-123456789012345678').success).toBe(false);
+    expect(shopDesignPreviewTokenSchema.safeParse('Abc_-12345678901234567').success).toBe(true);
+    const result = shopDesignPreviewTokenSchema.safeParse('../../etc/passwd00000');
+    expect(result.error?.issues[0]?.message).toBe('shop_preview_invalid');
+  });
+
+  it('reads a design the shop does not know as Classic, never a failed answer', () => {
+    const expiresAt = '2026-12-09T04:30:00.000Z';
+    expect(shopDesignPreviewSchema.parse({ design: 'harbor', expiresAt }).design).toBe('classic');
+  });
+
+  // An API from before 29e (a deploy in progress) sends no flag
+  it('reads a shop answer without the flag as no preview', () => {
+    const shop = {
+      name: 'Sunan Mart',
+      logo: null,
+      language: 'en',
+      theme: { brand: '#0b3b24', accent: '#2bb24c' },
+      hotline: '+880 1786 120356',
+      timeZone: 'Asia/Dhaka',
+      address: 'Zindabazar, Sylhet 3100',
+      social: { facebook: null, instagram: null, x: null, linkedin: null },
+      pages: [],
+    };
+    expect(publicShopSchema.parse(shop).preview).toBe(false);
+    expect(publicShopSchema.parse({ ...shop, preview: true }).preview).toBe(true);
+  });
+});
+
+describe("the console's Shop designs card (F1)", () => {
+  it('grants only a granted design', () => {
+    expect(consoleDesignInputSchema.safeParse({ design: 'bento' }).success).toBe(true);
+    const result = consoleDesignInputSchema.safeParse({ design: 'classic' });
+    expect(result.error?.issues[0]?.message).toBe('console_design_public');
+  });
+
+  it('reads an answer from before 29e as no shop and no grant', () => {
+    expect(consoleWorkspaceDesignsSchema.parse(undefined)).toEqual({ shop: null, granted: [] });
+  });
+
+  it('keeps a shop with no settings as null, and reads an unknown design as Classic', () => {
+    expect(consoleWorkspaceDesignsSchema.parse({ shop: null, granted: [] }).shop).toBeNull();
+    expect(consoleWorkspaceDesignsSchema.parse({ shop: 'harbor', granted: [] }).shop).toBe(
+      'classic',
+    );
+  });
+});
+```
+
+The colors test is the one that matters most: the checkbox saves a pair with no contrast list on screen, so every
+design's pair must pass the same two checks as Logo and colors. The others pin the tolerant reads (an unknown design is
+dropped or read as Classic, never a failed answer) and the two rules a forgotten line would lose without anyone
+noticing: `useDesignColors` has no default, and a public design can't be granted.
+
+`packages/contracts/src/storefront.spec.ts`:
+
+```diff
+@@ -90,9 +90,14 @@ describe('public shop', () => {
+     design: { id: 'classic', settings: {} },
+   };
+ 
+-  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch
++  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch.
++  // Step 29e: and one without preview is no preview
+   it('takes the workspace time zone', () => {
+-    expect(publicShopSchema.parse(SHOP)).toEqual({ ...SHOP, languageSwitch: false });
++    expect(publicShopSchema.parse(SHOP)).toEqual({
++      ...SHOP,
++      languageSwitch: false,
++      preview: false,
++    });
+   });
+ 
+   it('keeps the language switch the API turned on', () => {
+```
+
+##### Check this part
+
+```sh
+pnpm --filter @omnivo/contracts --filter @omnivo/i18n --filter @omnivo/db build
+for p in contracts i18n db shop app admin api; do pnpm --filter @omnivo/$p typecheck; done
+pnpm --filter @omnivo/contracts test
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/admin test
+pnpm --filter @omnivo/app test
+pnpm --filter @omnivo/api test
+```
+
+Build `db` again after the contracts: its built types carry the audit action lists, and the API's `audit()` insert
+does not type-check against an older copy.
+
+<!-- PART 29e.2 -->
+
+#### 29e.2: the database
+
+> Built and checked on 2026-12-09 on top of 29e.1. Checked: every migration on a new Postgres 17 (a throwaway
+> container with the init script), then `.guide/work/verify-29e2.sql` and the race below in two real sessions; a
+> second `drizzle-kit generate` finds no change; the type check, build and unit tests of `db`, the type check of
+> `api`; ESLint and Prettier on the changed files.
+
+This part adds one table and changes the rules around four others. Nothing reads them yet: the API starts in 29e.3.
+
+- **`storefront_design_grants`**: which granted designs a workspace may use (11.3, F1).
+- **The preview of a shop that is not launched** (F2): one policy changes, and every other public policy follows it.
+- **No order from a shop that is not launched** (F3), said in the database for the first time.
+- **`platform_workspace_design()`**: the one fact of a shop the console needs.
+
+Two migrations, as in 29b: drizzle-kit writes the table (0107), and the rules it can't write go into a custom file
+(0108). Both are additive, so the API of 29d keeps working while they run (see the first lines of 0108).
+
+##### The table
+
+`packages/db/src/schema/storefront.ts`:
+
+```diff
+@@ -741,6 +741,34 @@ export const storefrontDesignSettings = pgTable(
+   ],
+ );
+ 
++// Step 29e (11.3, F1): which granted designs (availability 'granted', made for one client) a
++// workspace may use. One row per workspace and design; no row = not granted. Public designs never
++// get a row: every shop may use them. Only the Omnivo team writes here, from the console (as
++// omnivo_platform); the ERP only reads it (migration 0108), so a workspace can never grant itself
++// a design, like tenant_subscriptions.
++export const storefrontDesignGrants = pgTable(
++  'storefront_design_grants',
++  {
++    tenantId: uuid('tenant_id')
++      .notNull()
++      .references(() => tenants.id),
++    // A design id. Only its shape is checked, like storefront_settings.design: the list of designs
++    // is in the code, so a new design needs no migration. A row naming a design this code does not
++    // know gives nothing (usableDesigns() in the contracts)
++    design: text('design').notNull(),
++    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
++    // The staff member's user id. No foreign key, like every created_by: the grant outlives the
++    // account, and platform_audit_logs keeps who did it with the rest of the history
++    grantedBy: uuid('granted_by').notNull(),
++  },
++  (table) => [
++    // The pair is the key: a second grant of the same design finds the row (ON CONFLICT DO
++    // NOTHING), so two clicks or two tabs never make two rows
++    primaryKey({ name: 'storefront_design_grants_pkey', columns: [table.tenantId, table.design] }),
++    check('storefront_design_grants_design_check', matches(table.design, DESIGN_ID_PATTERN)),
++  ],
++);
++
+ // Step 26g: what the image job made of an uploaded photo. The photo itself is an attachment
+ // (purpose storefront_image), uploaded and confirmed like any other; this row starts when the
+ // upload is confirmed and the job is queued, in the same transaction. Before that there is no row,
+```
+
+- **No row means not granted.** A public design never gets a row: every shop may use it, and the console refuses to
+  grant one (`console_design_public`, 29e.1).
+- **Only the id's shape is checked**, with the same constant as `storefront_settings.design`. A new design is code,
+  not a migration. A row that names a design this version does not know gives nothing: `usableDesigns()` (29e.1)
+  filters over the ids the code can draw.
+- **The key is the pair** (workspace, design). A second grant of the same design meets the key, and 29e.3 writes it
+  with `ON CONFLICT DO NOTHING`, so a double click or a second tab is not an error and adds no row.
+- **No `updated_at` or `version`.** A grant is added or deleted, never changed. Nothing in it can change.
+- **`granted_by` has no foreign key**, like every `created_by`: a staff member who leaves the team must not take the
+  history with them, and `platform_audit_logs` keeps who granted and who revoked.
+
+The table's migration, made by drizzle-kit from the schema:
+
+```bash
+pnpm --filter @omnivo/db generate --name storefront-design-grants
+```
+
+```sql
+CREATE TABLE "storefront_design_grants" (
+	"tenant_id" uuid NOT NULL,
+	"design" text NOT NULL,
+	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"granted_by" uuid NOT NULL,
+	CONSTRAINT "storefront_design_grants_pkey" PRIMARY KEY("tenant_id","design"),
+	CONSTRAINT "storefront_design_grants_design_check" CHECK ("storefront_design_grants"."design" ~ '^[a-z][a-z0-9-]{1,30}$')
+);
+--> statement-breakpoint
+ALTER TABLE "storefront_design_grants" ADD CONSTRAINT "storefront_design_grants_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;
+```
+
+It also writes `meta/0107_snapshot.json` and a line in `meta/_journal.json`; both are drizzle-kit's own and not shown.
+
+##### The rules
+
+Made empty by drizzle-kit, then written by hand:
+
+```bash
+pnpm --filter @omnivo/db generate --custom --name storefront-design-grants-rules
+```
+
+```sql
+-- Custom SQL migration file, put your code below! --
+-- Step 29e: the rules for choosing a design. 0107 made storefront_design_grants; this file gives it
+-- the tenant rules, lets the ERP only read it and the console's role grant and revoke, keeps a shop
+-- from losing the design it draws, opens a shop that is not launched to its own preview (F2), keeps
+-- such a shop from taking orders (F3), and gives the console the one fact of the shop it shows.
+--
+-- Safe while the old API still runs: the old code never reads the new table or the new function,
+-- never sets app.preview_tenant (so the changed policy answers exactly as before), and only places
+-- orders in launched shops (so the new order policy refuses nothing it does).
+
+-- 1) Row-level security, like every table with a tenant_id (rls-coverage.tenant-leak.int.spec.ts).
+--    New and empty, so FORCE needs no backfill
+ALTER TABLE storefront_design_grants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE storefront_design_grants FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON storefront_design_grants
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+-- 2) The ERP only reads it (11.3): the Design card lists the granted designs, and the design's save
+--    and preview check the grant. The init script's default privileges (01-roles.sql) gave
+--    omnivo_app every right on the new table. With them, a bug in any workspace's route could grant
+--    its own shop a design made for another client
+REVOKE ALL ON storefront_design_grants FROM omnivo_app;
+GRANT SELECT ON storefront_design_grants TO omnivo_app;
+
+-- 3) The console grants and revokes (F1), as omnivo_platform. A grant is added or deleted, never
+--    changed: there is nothing in it to change, so no UPDATE. The workspace page has no workspace
+--    context (a staff transaction never has one), so the role's policies see every row, like
+--    0095's on tenant_subscriptions. The shop's roles get nothing: the shop draws the design saved
+--    in storefront_settings and never asks who granted it
+GRANT SELECT, INSERT, DELETE ON storefront_design_grants TO omnivo_platform;
+CREATE POLICY platform_read ON storefront_design_grants
+  FOR SELECT TO omnivo_platform USING (true);
+CREATE POLICY platform_insert ON storefront_design_grants
+  FOR INSERT TO omnivo_platform WITH CHECK (true);
+CREATE POLICY platform_delete ON storefront_design_grants
+  FOR DELETE TO omnivo_platform USING (true);
+
+-- 4) A grant of the design a shop draws now is never deleted (11.3: "Switch the shop to another
+--    design first"), so a shop never loses its look without its owner knowing. The API checks it
+--    first and answers 409 console_design_in_use; this is the rule for every other way in, and for
+--    the race the API alone can't close: a member who switches the shop to Bento while a staff
+--    member revokes Bento.
+--
+--    The race is closed by the settings row's lock. This function reads the row FOR SHARE, so it
+--    waits for a design save that has the row (an UPDATE locks it), and then reads the saved
+--    design. The save (29e.3) updates the row first and checks the grant after it, in the same
+--    transaction, so whichever comes second sees the other's work:
+--    - the revoke first: the save waits for the row, then finds no grant and is refused
+--    - the save first: the revoke waits for the row, then reads Bento and is refused
+--
+--    SECURITY DEFINER: omnivo_platform may not read storefront_settings, and must not get a grant on
+--    it. The function runs as its owner, the migrator. FOR SHARE needs the rows to pass the UPDATE
+--    policies as well as the SELECT ones, and the migrator's own policy (0064's
+--    storefront_host_lookup) is SELECT only, so the function sets app.tenant_id to the grant's
+--    workspace for its one query (tenant_isolation, which covers every command, then shows the row)
+--    and puts the caller's value back, as 0100's platform_workspace_usage() does. search_path is
+--    fixed for 0064's reason. No row (the shop was never set up) draws nothing, so anything goes
+CREATE FUNCTION storefront_design_grants_in_use() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  caller text := coalesce(current_setting('app.tenant_id', true), '');
+  drawn text;
+BEGIN
+  PERFORM set_config('app.tenant_id', OLD.tenant_id::text, true);
+  SELECT s.design INTO drawn FROM storefront_settings s
+    WHERE s.tenant_id = OLD.tenant_id
+    FOR SHARE;
+  PERFORM set_config('app.tenant_id', caller, true);
+
+  IF drawn = OLD.design THEN
+    RAISE EXCEPTION 'workspace % draws its shop in % now, so that grant stays', OLD.tenant_id,
+      OLD.design
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_design_grants_in_use';
+  END IF;
+  RETURN OLD;
+END $$;
+
+CREATE TRIGGER storefront_design_grants_in_use
+  BEFORE DELETE ON storefront_design_grants
+  FOR EACH ROW EXECUTE FUNCTION storefront_design_grants_in_use();
+
+-- 5) The preview of a shop that is not launched (F2). Every shop read goes through 0064's
+--    RESTRICTIVE policy on storefront_settings: "launched". It becomes "launched, or the workspace
+--    this transaction previews". Only the API sets app.preview_tenant, with set_config(…, true)
+--    inside ShopDb.read's transaction, and only after the preview token matched in Redis (29e.3);
+--    the shop's server never reaches the database. tenant_isolation still holds (the two are
+--    AND-ed), so the value opens only the workspace the transaction is already in.
+--
+--    Every other public policy follows by itself, because each one asks for its shop's settings
+--    row in a subquery that runs as omnivo_public, under this policy: the categories, listings,
+--    banners, collections and their items, home blocks and pages (0064), the coupons (0074), the
+--    stock holds (0071) and the design settings (0102), and through the listings the variants,
+--    products and stock (0064). units and tenant_settings have tenant_isolation only. A draft
+--    listing stays out (storefront_public_published): the preview shows what the shop would show
+--    once launched, not what it would show if every draft were in it.
+--    storefront_tenant_for_subdomain() is left as it is: it still finds launched shops only, so a
+--    host without a token can't open a shop that is not launched. The preview knows its workspace
+--    from the token instead.
+--
+--    ALTER POLICY, not DROP and CREATE: the policy is never missing, not even inside this
+--    transaction
+ALTER POLICY storefront_public_launched ON storefront_settings
+  USING (
+    launched_at IS NOT NULL
+    OR tenant_id = NULLIF(current_setting('app.preview_tenant', true), '')::uuid
+  );
+
+-- 6) A shop that is not launched takes no order (F3), even if a bug set app.preview_tenant in an
+--    order's transaction. Until now the order routes could only reach a launched shop
+--    (storefront_tenant_for_subdomain), so nothing said it in the database; step 5 is the first
+--    way to see a shop that is not. RESTRICTIVE, so it is AND-ed with tenant_isolation; TO
+--    omnivo_shop, the only role that places orders (the ERP's omnivo_app does not inherit it).
+--    launched_at is asked here in so many words, not only through step 5's policy, which a
+--    preview opens. The lines, holds and payments hang off an order, so they need no rule of
+--    their own. A launched shop's preview is refused by the API (29e.3): the database can't tell a
+--    previewing shopper from a real one
+CREATE POLICY storefront_shop_launched ON storefront_orders
+  AS RESTRICTIVE FOR INSERT TO omnivo_shop
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM storefront_settings s
+    WHERE s.tenant_id = storefront_orders.tenant_id AND s.launched_at IS NOT NULL
+  ));
+
+-- 7) Which design a workspace's shop draws, for the console's Shop designs card (F1): the console
+--    can't revoke the design in use, and shows which one it is. omnivo_platform has no right on
+--    storefront_settings (24d gave it only what the console shows), so this function answers the
+--    one value: the design id, or NULL when the workspace has never set its shop up. It reads as
+--    its owner, the migrator, through 0064's storefront_host_lookup policy (SELECT across every
+--    workspace), so it needs no workspace context. search_path is fixed for 0064's reason
+CREATE FUNCTION platform_workspace_design(workspace uuid)
+  RETURNS text
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public
+AS $$
+  SELECT s.design FROM storefront_settings s WHERE s.tenant_id = workspace
+$$;
+
+-- Every role may run a new function (PUBLIC); this one is for the console only
+REVOKE EXECUTE ON FUNCTION platform_workspace_design(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION platform_workspace_design(uuid) TO omnivo_platform;
+```
+
+Block by block:
+
+1. **The tenant rules**, as every tenant table has them: row security on, forced (so it holds for the owner too), and
+   `tenant_isolation` with no `TO`. `rls-coverage.tenant-leak.int.spec.ts` fails for a new `tenant_id` table without
+   them.
+2. **The ERP only reads.** The default privileges of the init script give `omnivo_app` every right on a new table.
+   With `INSERT`, a bug in any workspace's route could grant its own shop a design made for another client, which is
+   exactly what 11.3 says must never happen. So the grant is taken back and `SELECT` given again, as 0095 did for
+   `tenant_subscriptions`. The Design card and the design's save read the grants as `omnivo_app`, inside the workspace.
+3. **The console's role adds and deletes.** No `UPDATE`, because a grant has nothing to change. A staff transaction
+   has no workspace context, so `tenant_isolation` alone would show it nothing. The role gets three policies of its
+   own that see every row. They are on this table only: `omnivo_platform` still can't read the shop itself (checked
+   below). The shop's roles get nothing at all: the shop draws the design saved in `storefront_settings`, and never
+   needs to know who granted it.
+4. **A grant in use stays.** 11.3 says a revoke of the design the shop draws is refused, so a shop never loses its
+   look without its owner knowing. The API checks it first and gives the nice error (29e.3). The trigger is for the
+   case the API's check can't see: a member saves "Use Bento" at the same moment a staff member revokes Bento. Each
+   check would pass, each commit would go through, and the shop would draw a design it has no grant for.
+   - **The lock.** The trigger reads the shop's settings row `FOR SHARE`. A design save updates that row, and an
+     `UPDATE` locks it, so the trigger waits for a save that is still running, then reads what it saved. 29e.3's save
+     updates the row first and checks the grant after it, in the same transaction (`READ COMMITTED`, so the check
+     sees what committed while it waited). Whichever comes second sees the other's work: if the revoke is first, the
+     save waits for the row and then finds no grant; if the save is first, the revoke waits and then reads Bento. Both
+     orders were run in two real sessions (below).
+   - **Why it sets `app.tenant_id`.** `omnivo_platform` may not read `storefront_settings`, so the function is
+     `SECURITY DEFINER` and runs as the migrator. `FORCE` row security holds for the owner too. The migrator's own
+     policy from 0064 (`storefront_host_lookup`) is for `SELECT` only, and a `FOR SHARE` read must also pass the
+     `UPDATE` policies, so it would find no row and let every revoke through. Setting `app.tenant_id` to the grant's
+     workspace for that one query lets `tenant_isolation`, which covers every command, show the row. The caller's value
+     is put back right after, as in 0100's `platform_workspace_usage()`: a staff transaction is never left inside a
+     workspace (checked below, with and without a value before).
+   - **No settings row** (a workspace that never set its shop up) draws nothing, so its grants can always go.
+   - **The error names a constraint**, `storefront_design_grants_in_use`, so 29e.3 can turn it into
+     `409 console_design_in_use` by name, like every other database rule.
+5. **The preview of a shop that is not launched** (F2). Every page of a shop reads through 0064's restrictive policy
+   on `storefront_settings`: "launched". It becomes "launched, or the workspace this transaction previews".
+   - **Who sets `app.preview_tenant`.** Only the API, in `ShopDb.read`'s own transaction, with `set_config(…, true)`
+     (it ends with the transaction), and only after the preview token matched its hash in Redis (29e.3). The shop's
+     server never talks to the database, so a shopper can't set it. A value for another workspace opens nothing:
+     `tenant_isolation` is AND-ed with it, and the transaction is already inside the shop the host names (checked
+     below both ways).
+   - **The other policies follow by themselves.** Each storefront table's restrictive policy asks for its shop's
+     settings row in a subquery, and that subquery runs as `omnivo_public`, under this very policy. So the
+     categories, listings, banners, collections and their items, home blocks, pages, coupons, stock holds and design
+     settings all open with it, and so do the variants, products and stock, which hang off the listings. Each was
+     read in the list of 0064, 0071, 0074 and 0102; none asks for `launched_at` itself. The API's public code does
+     not read `launched_at` either.
+   - **What stays closed.** A draft listing stays out (`storefront_public_published`): the preview shows what the shop
+     will show once it is launched. `storefront_tenant_for_subdomain()` is not changed: a host with no token still
+     finds launched shops only. The preview knows its workspace from the token, not from the host.
+   - **`ALTER POLICY`**, not drop and create, so the policy is never missing, not even inside the migration's own
+     transaction.
+   - **The old API** never sets `app.preview_tenant`, so `NULLIF(…)` is `NULL`, the `OR` adds nothing, and every page
+     answers exactly as before.
+6. **No order from a shop that is not launched** (F3). Until now the order routes could reach a launched shop only,
+   through `storefront_tenant_for_subdomain()`, so the database never had to say it. Step 5 makes the first way to see
+   a shop that is not launched, so the rule is now written where no bug in the API can skip it. A restrictive
+   `INSERT` policy on `storefront_orders`, for `omnivo_shop` only (the ERP's `omnivo_app` does not inherit it). It
+   asks for `launched_at` in so many words, not only through step 5's policy, because that one opens to a preview.
+   The lines, holds and payments belong to an order, so they need no rule of their own. A preview of a *launched*
+   shop is refused by the API (29e.3): to the database, a previewing shopper and a real one look the same.
+7. **`platform_workspace_design(workspace)`.** The console's Shop designs card shows which design the shop draws, and
+   the revoke button of that design is off. `omnivo_platform` has no grant on `storefront_settings` (24d gave it only
+   what the console shows), and must not get one: the settings hold the shop's address and phone. So a function
+   answers the one value, like `platform_workspace_usage()`: the design id, or `NULL` when the shop was never set up.
+   It reads through 0064's `storefront_host_lookup` policy (the migrator's `SELECT` across workspaces), so unlike the
+   trigger it needs no workspace context. Only `omnivo_platform` may run it.
+
+##### Check this part
+
+Every migration on a new database, on other ports than the dev stack (the compose project is called `omnivo`, so
+`pnpm db:up` in a second copy would reuse your dev database):
+
+```bash
+docker run -d --name omnivo29e2-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=omnivo -p 55432:5432 \
+  -v "$PWD/infra/docker/postgres/init:/docker-entrypoint-initdb.d:ro" postgres:17-alpine
+cd packages/db
+MIGRATOR_DATABASE_URL=postgres://omnivo_migrator:migrator_dev_password@localhost:55432/omnivo pnpm exec tsx src/migrate.ts
+```
+
+Then, as the superuser, with three workspaces: A with a launched Classic shop, B with a Bento shop that is not
+launched and a Bento grant, C with no shop. Each line ran in its own transaction with `SET LOCAL ROLE`:
+
+| Who | What | Answer |
+|---|---|---|
+| `omnivo_public` in B | settings, pages | 0, 0 |
+| `omnivo_public` in B, previewing B | settings, pages | 1, 1 |
+| `omnivo_public` in A, previewing B | settings | A's row only |
+| `omnivo_public` in B, previewing A | settings, pages | 0, 0 |
+| `omnivo_shop` in B, previewing B | place an order | refused, `storefront_shop_launched` |
+| `omnivo_shop` in A | place an order | placed |
+| `omnivo_app` in B | read the grants; add one; delete one | `bento`; permission denied; permission denied |
+| `omnivo_app` in A | read the grants | none |
+| `omnivo_platform` | read the grants; `platform_workspace_design()` of A, B, C | 1; `classic`, `bento`, `NULL` |
+| `omnivo_platform` | revoke B's Bento | refused, `storefront_design_grants_in_use` |
+| `omnivo_platform` | grant A and C twice (`ON CONFLICT DO NOTHING`), revoke both | done; `app.tenant_id` empty after |
+| `omnivo_platform` with `app.tenant_id` set to C | grant and revoke A | done; `app.tenant_id` still C |
+| `omnivo_platform` | read `storefront_settings`; change a grant | permission denied, both |
+| `omnivo_app`, `omnivo_public` | `platform_workspace_design()` | permission denied |
+| anyone | a grant named `Bento!` | refused, `storefront_design_grants_design_check` |
+| the migrator in B | revoke B's Bento | refused: the trigger holds for the owner too |
+
+The race, in two sessions on A (Bento granted, the shop on Classic):
+
+- **The save first.** Session 1, as `omnivo_app`: `UPDATE storefront_settings SET design = 'bento'`, finds the grant,
+  waits 3 seconds, commits. Session 2, a second later, as `omnivo_platform`: the revoke waited the 3 seconds, then was
+  refused (`storefront_design_grants_in_use`).
+- **The revoke first.** Session 1, as `omnivo_platform`: deletes the grant, waits 3 seconds, commits. Session 2: the
+  `UPDATE` waited, then found no grant, so 29e.3's save refuses it (`storefront_design_not_granted`).
+
+And the usual checks:
+
+```bash
+pnpm --filter @omnivo/db generate          # "No schema changes": the snapshot matches the schema
+pnpm --filter @omnivo/db typecheck
+pnpm --filter @omnivo/db build             # the API reads db's built types
+pnpm --filter @omnivo/api typecheck
+```
+
+<!-- PART 29e.3 -->
+
+#### 29e.3: the API
+
+> Built and checked on 2026-12-09 on top of 29e.2. Checked: the type check of `api`; ESLint and Prettier on every
+> changed file; the unit tests of `api` (344, with `contract.spec.ts`, which matches the served routes to the
+> registry) and `contracts`; `pnpm test:openapi` after `pnpm gen:openapi`; and the integration suites that read a shop
+> through `ShopDb` (`public-storefront.int.spec.ts` and `orders/checkout-extras.int.spec.ts`, 44 tests), which pass
+> unchanged. The new routes' own tests are 29e.4.
+
+This part serves every route 29e.1 wrote, and teaches the shop's reads about a preview:
+
+- **The Design card's routes** (`GET`/`PUT /storefront/design`, `POST /storefront/design/preview`).
+- **The preview links**, kept in Redis, and checked by `ShopDb` before a public read (11.2, F2).
+- **Every read in the scope's design**, so a preview of Bento gets Bento's whole answer, checkout included.
+- **No order from a preview** (F3), refused before any order code runs.
+- **The console's grants** (F1), and the Shop designs part of the workspace's page.
+
+##### The registry
+
+`packages/contracts/src/routes.ts`:
+
+```diff
+@@ -8,7 +8,12 @@ import { auditRoutes } from './audit.js';
+ import { authRoutes } from './auth.js';
+ import { billingRoutes } from './billing.js';
+ import { billingPaymentRoutes } from './billing-payments.js';
+-import { consoleCouponRoutes, consolePaymentRoutes, consoleWorkspaceRoutes } from './console.js';
++import {
++  consoleCouponRoutes,
++  consoleDesignRoutes,
++  consolePaymentRoutes,
++  consoleWorkspaceRoutes,
++} from './console.js';
+ import { billRoutes } from './bills.js';
+ import { branchRoutes } from './branches.js';
+ import { defineRoute } from './http.js';
+@@ -27,6 +32,7 @@ import { stockMovementReportRoutes } from './stock-movement-report.js';
+ import { storefrontRoutes } from './storefront-admin.js';
+ import { storefrontAppearanceRoutes } from './storefront-appearance.js';
+ import { storefrontCouponRoutes } from './storefront-coupons.js';
++import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
+ import { storefrontOrderDeliveryRoutes, storefrontOrderRoutes } from './storefront-orders.js';
+ import { shippingRoutes } from './shipping.js';
+ import { storefrontPaymentRoutes } from './storefront-payments.js';
+@@ -179,6 +185,9 @@ type Routes = Readonly<{
+   storefrontCoupons: typeof storefrontCouponRoutes;
+   storefrontPayments: typeof storefrontPaymentRoutes;
+   storefrontPayouts: typeof storefrontPayoutRoutes;
++  // Step 29e: the Design card, and the shop server's check of a preview link
++  storefrontDesign: typeof storefrontDesignRoutes;
++  publicDesignPreview: typeof publicDesignPreviewRoutes;
+   shipping: typeof shippingRoutes;
+   // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
+   adminPlans: typeof adminPlanRoutes;
+@@ -196,6 +205,8 @@ type Routes = Readonly<{
+   consoleWorkspaces: typeof consoleWorkspaceRoutes;
+   consolePayments: typeof consolePaymentRoutes;
+   consoleCoupons: typeof consoleCouponRoutes;
++  // Step 29e (F1): a workspace's granted shop designs
++  consoleDesigns: typeof consoleDesignRoutes;
+ }>;
+ 
+ // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
+@@ -283,6 +294,8 @@ export const routes: Routes = {
+   storefrontCoupons: storefrontCouponRoutes,
+   storefrontPayments: storefrontPaymentRoutes,
+   storefrontPayouts: storefrontPayoutRoutes,
++  storefrontDesign: storefrontDesignRoutes,
++  publicDesignPreview: publicDesignPreviewRoutes,
+   shipping: shippingRoutes,
+   adminPlans: adminPlanRoutes,
+   adminPlanReleases: adminPlanReleaseRoutes,
+@@ -296,4 +309,5 @@ export const routes: Routes = {
+   consoleWorkspaces: consoleWorkspaceRoutes,
+   consolePayments: consolePaymentRoutes,
+   consoleCoupons: consoleCouponRoutes,
++  consoleDesigns: consoleDesignRoutes,
+ };
+```
+
+The three groups 29e.1 kept out of the registry go in now, together with their handlers below, so the API's
+`contract.spec.ts` (every route in the registry is served, and every served route is in the registry) passes in the
+same commit. The two comments that said "added in 29e.3" go:
+
+```diff
+@@ -114,8 +114,7 @@ export const storefrontDesignPreviewLinkSchema = z.object({
+ export type StorefrontDesignPreviewLink = z.infer<typeof storefrontDesignPreviewLinkSchema>;
+ 
+ // ---------------------------------------------------------------------------------------------
+-// The routes. Added to the registry (routes.ts) with their handlers in 29e.3: the API's
+-// contract.spec fails for a route in the registry that the API does not serve
++// The routes (routes.ts: storefrontDesign, publicDesignPreview)
+ 
+ export const storefrontDesignRoutes = {
+   getDesign: defineRoute({
+```
+
+```diff
+@@ -896,7 +896,7 @@ export const consoleCouponRoutes = {
+ // Step 29e (F1). Both answer the workspace's page again, like the extend routes. Granting a design
+ // the workspace has, or revoking one it does not have, changes nothing and writes no audit row: a
+ // second click (or a second tab) is not an error. Revoking the design the shop draws is 409
+-// console_design_in_use. Added to the registry (routes.ts) with their handlers in 29e.3
++// console_design_in_use
+ export const consoleDesignRoutes = {
+   grantDesign: defineRoute({
+     method: 'POST',
+```
+
+The OpenAPI file is written from the registry, so it is made again (`packages/contracts/openapi.json` is
+generated, not shown):
+
+```bash
+pnpm gen:openapi
+pnpm test:openapi   # CI's check that the file matches the registry
+```
+
+##### The preview links
+
+`apps/api/src/storefront/design-previews.ts` (new):
+
+```ts
+import { createHash, randomBytes } from 'node:crypto';
+
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  SHOP_DESIGN_PREVIEW_MINUTES,
+  SHOP_DESIGN_IDS,
+  type ShopDesignId,
+  shopDesignPreviewTokenSchema,
+} from '@omnivo/contracts';
+import type { Redis } from 'ioredis';
+import { z } from 'zod';
+
+import { AppError } from '../common/http/app-error.js';
+import { REDIS } from '../infra/tokens.js';
+
+// What a preview token opens: one shop, in one design, until a moment
+export interface DesignPreview {
+  tenantId: string;
+  design: ShopDesignId;
+  expiresAt: Date;
+}
+
+// The value kept under the token's hash. Read back through a schema: Redis holds text, and a key
+// written by another version (or by hand) must be "no preview", never a crash. A design this code
+// does not know fails the enum, so it is no preview either, not Classic: the person asked to see
+// that design, and showing another one would say it looks like that
+const storedSchema = z.object({
+  tenantId: z.uuid(),
+  design: z.enum(SHOP_DESIGN_IDS),
+  expiresAt: z.iso.datetime(),
+});
+
+// The one answer for every token that opens nothing: wrong, ended, made for another shop, or a
+// shop that is gone. 404 like plan_preview_invalid (23a): telling them apart would tell a stranger
+// which tokens were real. The shop's server drops its cookie on it and shows the shop as it is
+export function previewInvalid(): AppError {
+  return new AppError(404, 'shop_preview_invalid', 'The preview link is not valid any more.');
+}
+
+// SHA-256 of the token, like a share link's and a plan preview's (plans/preview-token.ts): the
+// token is 128 random bits, not a password a person chose, so a fast hash is enough, and a Redis
+// dump opens no shop
+function keyOf(token: string): string {
+  return `shop-design-preview:${createHash('sha256').update(token).digest('hex')}`;
+}
+
+// Step 29e (11.2): the design preview links. In Redis, not a table: a link lives 30 minutes, is
+// never listed and never changed, and Redis drops it by itself when it ends (EX), so nothing needs
+// a cleanup job. The audit log keeps that one was made (storefront.design_previewed).
+//
+// Only a request with a token comes here. A shopper's request has none, so Redis being down never
+// stops a shop: it stops only the previews, with a 500.
+@Injectable()
+export class DesignPreviews {
+  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+
+  async create(
+    tenantId: string,
+    design: ShopDesignId,
+  ): Promise<{ token: string; expiresAt: Date }> {
+    // 16 bytes = 128 bits = 22 base64url characters, the shape shopDesignPreviewTokenSchema reads
+    const token = randomBytes(16).toString('base64url');
+    const expiresAt = new Date(Date.now() + SHOP_DESIGN_PREVIEW_MINUTES * 60_000);
+    const value: z.input<typeof storedSchema> = {
+      tenantId,
+      design,
+      expiresAt: expiresAt.toISOString(),
+    };
+    // NX: a token that is already there (128 random bits make it never happen) is not overwritten,
+    // so two links can never share one key
+    const set = await this.redis.set(
+      keyOf(token),
+      JSON.stringify(value),
+      'EX',
+      SHOP_DESIGN_PREVIEW_MINUTES * 60,
+      'NX',
+    );
+    if (set !== 'OK') throw new Error('A design preview token was made twice');
+    return { token, expiresAt };
+  }
+
+  // The preview the token opens, or null. The shape is checked before Redis is asked, so a header
+  // full of junk costs no round trip and never becomes part of a key
+  async find(token: string): Promise<DesignPreview | null> {
+    if (!shopDesignPreviewTokenSchema.safeParse(token).success) return null;
+    const raw = await this.redis.get(keyOf(token));
+    if (raw === null) return null;
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+    const parsed = storedSchema.safeParse(json);
+    if (!parsed.success) return null;
+    const expiresAt = new Date(parsed.data.expiresAt);
+    // Redis ends the key at the same moment; this covers the few milliseconds between the two
+    // clocks, so a link never works a moment after the cookie the shop set for it has ended
+    if (expiresAt.getTime() <= Date.now()) return null;
+    return { tenantId: parsed.data.tenantId, design: parsed.data.design, expiresAt };
+  }
+}
+```
+
+- **Redis, not a table.** A link lives 30 minutes, is never listed and never changed. Redis ends the key by itself
+  (`EX`), so there is no cleanup job and no table that grows. The plans' preview (23a) is a table because the
+  console lists and revokes its links; nothing lists these. That one was made is in the workspace's audit log
+  (`storefront.design_previewed`, below).
+- **Only the hash is the key.** The token is 128 random bits (16 bytes, the 22 characters 29e.1's schema reads), not
+  a password a person chose, so SHA-256 is enough, as for a share link. Someone who reads a Redis dump learns which
+  workspaces previewed what, and can open none of them.
+- **`NX`.** Two links can never share a key. With 128 random bits this never happens; if it ever did, the error is
+  better than one person's link opening another person's preview.
+- **`find()` is tolerant.** Redis holds text. A value that is not JSON, a shape another version wrote, or a design id
+  this code does not know is "no preview", never a 500. An unknown design is not turned into Classic here (unlike
+  everywhere else): the person asked to see that design, and showing Classic would tell them it looks like Classic.
+- **The shape first.** A header full of junk fails `shopDesignPreviewTokenSchema` and never reaches Redis, so it costs
+  no round trip and never becomes part of a key.
+- **The expiry twice.** Redis ends the key after 30 minutes; `find()` also compares `expiresAt`, for the few
+  milliseconds between the two clocks. The shop's cookie ends at the same `expiresAt` (29e.5), so the link never works
+  a moment longer than the cookie.
+- **One error for every dead token:** wrong, ended, made for another shop, or a shop that is gone. 404 like
+  `plan_preview_invalid`: telling them apart would tell a stranger which tokens were real.
+- **Redis down** stops only the previews. A shopper's request carries no token, so `ShopDb` never asks Redis for it.
+
+##### Which shop a public read is for
+
+`apps/api/src/storefront/shop-visit.decorator.ts` (new):
+
+```ts
+import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import { SHOP_DESIGN_PREVIEW_HEADER, SHOP_HOST_HEADER } from '@omnivo/contracts';
+import type { FastifyRequest } from 'fastify';
+
+// Step 29e: what a public read needs to find its shop: the X-Shop-Host header, and the design
+// preview token the shop's server sends while its preview cookie is there (11.2). Both as they
+// came, or undefined. ShopDb reads them: subdomainOf() the host, DesignPreviews the token
+export interface ShopVisit {
+  host: string | undefined;
+  preview: string | undefined;
+}
+
+// A header sent twice arrives as an array: no host and no token at all, so the same 404 as any
+// other wrong value, never the first or the last of the two
+function one(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+// The decorator and the interface share one name (TypeScript keeps values and types apart), so a
+// parameter reads `@ShopVisit() visit: ShopVisit`
+export const ShopVisit = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const headers = context.switchToHttp().getRequest<FastifyRequest>().headers;
+  const visit: ShopVisit = {
+    host: one(headers[SHOP_HOST_HEADER]),
+    preview: one(headers[SHOP_DESIGN_PREVIEW_HEADER]),
+  };
+  return visit;
+});
+```
+
+`ShopHost` (26f) read one header. A public read now needs two: the host, and the token the shop's server sends in
+`x-shop-design-preview` while its preview cookie is there. One decorator gives both as one value, so each controller
+method keeps one parameter. A header sent twice arrives as an array and counts as no header, exactly as `ShopHost`
+treats it.
+
+`apps/api/src/storefront/shop-db.ts`:
+
+```diff
+@@ -1,4 +1,5 @@
+ import { Inject, Injectable } from '@nestjs/common';
++import { type ShopDesignId, shopDesignIdOf } from '@omnivo/contracts';
+ import { type Db, storefrontSettings } from '@omnivo/db';
+ import { eq, type SQL, sql } from 'drizzle-orm';
+ import { z } from 'zod';
+@@ -7,7 +8,9 @@ import { AppError } from '../common/http/app-error.js';
+ import { setTenantContext, type Transaction } from '../common/tenant/with-tenant.js';
+ import type { Config } from '../config.js';
+ import { CONFIG, DB } from '../infra/tokens.js';
++import { type DesignPreview, DesignPreviews, previewInvalid } from './design-previews.js';
+ import { subdomainOf } from './shop-host.js';
++import type { ShopVisit } from './shop-visit.decorator.js';
+ 
+ // The one answer for every address that is not a launched shop: no such subdomain, a shop not
+ // launched yet, a deleted workspace, or a header that is not a host at all. Telling them apart
+@@ -26,8 +29,22 @@ export interface ShopScope {
+   // One clock for the whole answer: a sale that ends during the request is either on in every
+   // card of it or in none, and the SQL's price (listing-sql.ts) and listingPricing() agree
+   now: Date;
++  // Step 29e: the design this answer is drawn in. The saved one (an id this code does not know is
++  // Classic, shopDesignIdOf), or the previewed one while a preview token matched. Every rule that
++  // asks "does the design have this feature" (designHas) asks it of this, never of the column, so
++  // a preview of Bento gets Bento's answers all the way to its checkout's settings
++  design: ShopDesignId;
++  // Step 29e: until when the preview runs, or null for a shopper's request (and always for
++  // orders(): an order is never placed from a preview, decision F3)
++  preview: { expiresAt: Date } | null;
+ }
+ 
++// Step 29e: a shop that is not launched may have no warehouse yet (Shop settings lets it stay
++// empty until the launch). Its preview counts its stock in a warehouse that cannot exist, so every
++// card says "Out of stock", which is the truth: a shop with no warehouse has nothing to sell. The
++// nil uuid passes the ::uuid casts of listing-sql.ts and matches no row
++const NO_WAREHOUSE = '00000000-0000-0000-0000-000000000000';
++
+ const tenantRowSchema = z.object({ tenant_id: z.uuid().nullable() });
+ 
+ // Step 26f: how the public API reads the database (decision 15). Every public request is one
+@@ -36,19 +53,35 @@ const tenantRowSchema = z.object({ tenant_id: z.uuid().nullable() });
+ //
+ // Step 27a: the order routes go through orders() instead, as omnivo_shop (0071, 27a's decision
+ // 22): the public reads plus the order tables, and nothing else. Both find the shop the same way.
++//
++// Step 29e: read() also takes a design preview token (11.2, F2). With one, the shop is the one the
++// token was made for, found even before its launch, and drawn in the token's design.
+ @Injectable()
+ export class ShopDb {
+   constructor(
+     @Inject(DB) private readonly db: Db,
+     @Inject(CONFIG) private readonly config: Config,
++    private readonly previews: DesignPreviews,
+   ) {}
+ 
+-  read<T>(
+-    host: string | undefined,
++  // A host alone (the order services' own look-ups), or a visit with its preview token (the
++  // public reads, through the ShopVisit decorator)
++  async read<T>(
++    at: string | undefined | ShopVisit,
+     fn: (tx: Transaction, shop: ShopScope) => Promise<T>,
+   ): Promise<T> {
++    const visit: ShopVisit = typeof at === 'object' ? at : { host: at, preview: undefined };
++    // Redis is asked only when a token came, so a shopper's page never waits for it. A token that
++    // opens nothing is an error, not the shop without it: the shop's server must learn that its
++    // cookie is dead (it drops the cookie and asks again), or it would draw a "Preview" bar over
++    // the real shop for the rest of the 30 minutes
++    let preview: DesignPreview | null = null;
++    if (visit.preview !== undefined) {
++      preview = await this.previews.find(visit.preview);
++      if (preview === null) throw previewInvalid();
++    }
+     // READ ONLY on top of the role's SELECT-only grants: a write here fails twice over
+-    return this.run(host, sql`omnivo_public`, 'read only', fn);
++    return this.run(visit.host, sql`omnivo_public`, 'read only', fn, preview);
+   }
+ 
+   // Step 27a: placing an order, its phone code, and the order and tracking pages. Read-write only
+@@ -67,10 +100,13 @@ export class ShopDb {
+     role: SQL,
+     accessMode: 'read only' | 'read write',
+     fn: (tx: Transaction, shop: ShopScope) => Promise<T>,
++    preview: DesignPreview | null = null,
+   ): Promise<T> {
+-    // Before any database work: a host that cannot be a shop of ours costs nothing
++    // Before any database work: a host that cannot be a shop of ours costs nothing. With a token
++    // too: a token is for one shop's address, and no address is no shop
+     const label = subdomainOf(host, this.config.storefront.baseDomain);
+-    if (label === null) return Promise.reject(storefrontNotFound());
++    if (label === null)
++      return Promise.reject(preview === null ? storefrontNotFound() : previewInvalid());
+ 
+     return this.db.transaction(
+       async (tx) => {
+@@ -78,24 +114,44 @@ export class ShopDb {
+         // the next request, as with set_config(…, true) in setTenantContext. The role is one of
+         // the two written above, never a value from the request
+         await tx.execute(sql`SET LOCAL ROLE ${role}`);
+-        // The one look across workspaces, through the database's own function: it answers one id
+-        // for a launched shop, or NULL
+-        const [found] = z
+-          .array(tenantRowSchema)
+-          .parse(
+-            await tx.execute(
+-              sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`,
+-            ),
+-          );
+-        const tenantId = found?.tenant_id ?? null;
+-        if (tenantId === null) throw storefrontNotFound();
++        const tenantId = preview === null ? await this.launchedShop(tx, label) : preview.tenantId;
+ 
++        if (preview !== null) {
++          // Migration 0108's policy on storefront_settings: "launched, or the workspace this
++          // transaction previews". LOCAL (the third argument): it ends with this transaction, so
++          // the pooled connection's next request previews nothing. Set only here, only after the
++          // token matched its hash in Redis: the shop's server never reaches the database, so no
++          // request can set it any other way
++          await tx.execute(sql`SELECT set_config('app.preview_tenant', ${tenantId}, true)`);
++        }
+         // From here on, the same tenant_isolation as the ERP's own requests
+         await setTenantContext(tx, tenantId);
+         const [settings] = await tx
+-          .select({ warehouseId: storefrontSettings.defaultWarehouseId })
++          .select({
++            warehouseId: storefrontSettings.defaultWarehouseId,
++            subdomain: storefrontSettings.subdomain,
++            design: storefrontSettings.design,
++          })
+           .from(storefrontSettings)
+           .where(eq(storefrontSettings.tenantId, tenantId));
++
++        if (preview !== null) {
++          // The token names the workspace, the host names the shop, and the two must be the same
++          // shop: a token made for one shop never opens another one's address (the shop's server
++          // keeps the cookie per host anyway, so this is a pasted or a forged header). No row: the
++          // shop was never set up, or its workspace is gone. Its address changed since the link
++          // was made: the old address shows nothing, as for a shopper
++          if (settings?.subdomain !== label) throw previewInvalid();
++          return fn(tx, {
++            tenantId,
++            subdomain: label,
++            warehouseId: settings.warehouseId ?? NO_WAREHOUSE,
++            now: new Date(),
++            design: preview.design,
++            preview: { expiresAt: preview.expiresAt },
++          });
++        }
++
+         // A launched shop always has its warehouse (storefront_settings_launch_check). No row at
+         // all would mean the shop's launch was undone between the two queries: the same 404
+         if (settings?.warehouseId == null) throw storefrontNotFound();
+@@ -105,9 +161,26 @@ export class ShopDb {
+           subdomain: label,
+           warehouseId: settings.warehouseId,
+           now: new Date(),
++          // Step 29a's rule: an id this code does not know (written by a newer version, then rolled
++          // back) is Classic here, so it never reaches the shop
++          design: shopDesignIdOf(settings.design),
++          preview: null,
+         });
+       },
+       { accessMode },
+     );
+   }
++
++  // The one look across workspaces, through the database's own function: it answers one id for a
++  // launched shop, or NULL. A preview never comes here: the token already names its workspace
++  private async launchedShop(tx: Transaction, label: string): Promise<string> {
++    const [found] = z
++      .array(tenantRowSchema)
++      .parse(
++        await tx.execute(sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`),
++      );
++    const tenantId = found?.tenant_id ?? null;
++    if (tenantId === null) throw storefrontNotFound();
++    return tenantId;
++  }
+ }
+```
+
+- **`read()` takes a host or a visit.** The order services also call `read()` with a bare host, to find their shop
+  before an order's transaction; they never preview, so they keep their calls as they are.
+- **The token is checked before the transaction.** A dead token is `shop_preview_invalid`, not the shop without the
+  preview. The shop's server must learn that its cookie is dead (29e.5 drops the cookie and asks again); answering the
+  real shop would leave a "Preview" bar over it for the rest of the 30 minutes.
+- **With a token, the token names the workspace.** `storefront_tenant_for_subdomain()` finds launched shops only, and
+  29e.2 left it so on purpose. So the preview takes the workspace from Redis, sets `app.preview_tenant` with
+  `set_config(…, true)` (it ends with the transaction, so the pooled connection previews nothing for the next request),
+  and then the usual `setTenantContext()`. 29e.2's policy then lets `omnivo_public` see this one shop even before its
+  launch. The value is set only here, only after the token matched its hash; the shop's server never reaches the
+  database, so a shopper has no way to set it.
+- **The host must name the same shop.** The token says which workspace; the host says which address. The settings
+  row's `subdomain` must be the host's label, or the answer is `shop_preview_invalid`. So a token made for one shop
+  never opens another shop's address, and after the shop's address changed, the old address shows nothing, as it does
+  for a shopper. No settings row (never set up, or the workspace is gone) is the same answer.
+- **A shop with no warehouse yet.** Shop settings lets the warehouse stay empty until the launch, and the stock SQL
+  needs one. The preview counts stock in the nil uuid, a warehouse that cannot exist: every card says "Out of stock",
+  which is the truth for a shop with nothing to sell. Changing `ShopScope.warehouseId` to `string | null` would touch
+  every stock query of the shop for a case only a preview has.
+- **The scope carries the design.** `ShopScope.design` is the saved design (unknown = Classic, 29a's rule), or the
+  previewed one. Every `designHas()` question of the public code now asks it of the scope, never of the column (next
+  section), so a preview is Bento all the way through. `ShopScope.preview` says whether, and until when.
+- **A deleted workspace.** Deleting a workspace is not built yet (Pending work). When it is, it must also end its
+  previews; until then a link lives at most 30 minutes after it was made by a signed-in member.
+- **`orders()` never previews.** It has no token parameter, so an order's transaction always finds a launched shop
+  and its saved design, as before.
+
+##### Every read in the scope's design
+
+`apps/api/src/storefront/public-storefront.service.ts`:
+
+```diff
+@@ -11,7 +11,6 @@ import {
+   shopCategorySchema,
+   shopDeliverySlotSchema,
+   shopDeliveryZoneSchema,
+-  shopDesignIdOf,
+   shopDesignOf,
+   type PublicHomeParams,
+   type PublicListingParams,
+@@ -22,6 +21,7 @@ import {
+   type ShopCheckoutSettings,
+   type ShopCollection,
+   type ShopDeliverySlot,
++  type ShopDesignPreview,
+   type HeroBanner,
+   type ShopHome,
+   type ShopHomeBlock,
+@@ -70,10 +70,12 @@ import {
+   siblingsOf,
+ } from './listing-sql.js';
+ import { quotedCoupon } from './coupon-sql.js';
++import { previewInvalid } from './design-previews.js';
+ import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js';
+ import { onlineReady } from './online-ready.js';
+ import { quoteCart, type QuotedListing } from './quote.js';
+ import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
++import type { ShopVisit } from './shop-visit.decorator.js';
+ import { slotTaken } from './slots.js';
+ 
+ type BannerRow = typeof storefrontBanners.$inferSelect;
+@@ -101,8 +103,8 @@ export class PublicStorefrontService {
+     this.mediaUrl = config.storefront.mediaUrl;
+   }
+ 
+-  shop(host: string | undefined): Promise<PublicShop> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  shop(visit: ShopVisit): Promise<PublicShop> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const [settings] = await tx
+         .select()
+         .from(storefrontSettings)
+@@ -119,8 +121,10 @@ export class PublicStorefrontService {
+         .where(eq(storefrontPages.tenantId, shop.tenantId));
+       const slugs = new Set(written.map((page) => page.slug));
+       // Step 29a: an id this code does not know (written by a newer version, then rolled back) is
+-      // Classic here, so it never reaches the shop. The shop's own parse is the second net
+-      const designId = shopDesignIdOf(settings.design);
++      // Classic here, so it never reaches the shop. The shop's own parse is the second net.
++      // Step 29e: ShopDb works that out, and puts the previewed design in its place during a
++      // preview, so the page, its design settings and the language switch all follow it
++      const designId = shop.design;
+       // Step 29b: the options of the design the shop draws now. A shop keeps a row per design it
+       // has set up, so going back to Classic and later to Bento finds its Bento settings again
+       const [designRow] = await tx
+@@ -161,18 +165,32 @@ export class PublicStorefrontService {
+         // turned it on under Bento and went back to Classic keeps the setting, and Classic never
+         // reads a language cookie
+         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
+-        // Step 29e.1: never a preview yet. 29e.3 sets it when the preview token matched
+-        preview: false,
++        // Step 29e: the shop draws the preview bar and keeps the page out of every cache
++        preview: shop.preview !== null,
+       };
+     });
+   }
+ 
+-  categories(host: string | undefined): Promise<ShopCategory[]> {
+-    return this.shopDb.read(host, (tx, shop) => categoriesOf(tx, shop));
++  // Step 29e (11.2): the shop's server asks this once, when a preview link is opened, and sets its
++  // cookie to end when the token does. ShopDb.read does the whole check (the token, the shop the
++  // host names, the two being the same shop); a token that opens nothing never gets here
++  // (shop_preview_invalid). A visit without a token is not a preview, so it is the same 404
++  openPreview(visit: ShopVisit): Promise<ShopDesignPreview> {
++    return this.shopDb.read(visit, (_tx, shop) => {
++      if (shop.preview === null) throw previewInvalid();
++      return Promise.resolve({
++        design: shop.design,
++        expiresAt: shop.preview.expiresAt.toISOString(),
++      });
++    });
++  }
++
++  categories(visit: ShopVisit): Promise<ShopCategory[]> {
++    return this.shopDb.read(visit, (tx, shop) => categoriesOf(tx, shop));
+   }
+ 
+-  listings(host: string | undefined, params: PublicListingParams): Promise<ShopListingPage> {
+-    return this.shopDb.read(host, async (tx, shop) =>
++  listings(visit: ShopVisit, params: PublicListingParams): Promise<ShopListingPage> {
++    return this.shopDb.read(visit, async (tx, shop) =>
+       listingPage(
+         tx,
+         shop,
+@@ -185,9 +203,9 @@ export class PublicStorefrontService {
+ 
+   // Step 29b.4: `params.group` ('product') groups the grid, the collections and the spotlight, for
+   // a design with variant_chips. Without it the answer is the one from before 29b.4
+-  home(host: string | undefined, params: PublicHomeParams): Promise<ShopHome> {
++  home(visit: ShopVisit, params: PublicHomeParams): Promise<ShopHome> {
+     const group = params.group === 'product';
+-    return this.shopDb.read(host, async (tx, shop) => {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const banners = await tx
+         .select()
+         .from(storefrontBanners)
+@@ -227,8 +245,8 @@ export class PublicStorefrontService {
+     });
+   }
+ 
+-  product(host: string | undefined, slug: string): Promise<ShopProductPage> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  product(visit: ShopVisit, slug: string): Promise<ShopProductPage> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const [row] = await selectListings(tx, shop, sql`WHERE shown.slug = ${slug}`);
+       if (row === undefined) throw notFound('Product');
+       // Step 29b.4: always, with no query: the page is one product, and its chips are links to the
+@@ -266,8 +284,8 @@ export class PublicStorefrontService {
+     });
+   }
+ 
+-  quote(host: string | undefined, request: ShopCartQuoteRequest): Promise<ShopCartQuote> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  quote(visit: ShopVisit, request: ShopCartQuoteRequest): Promise<ShopCartQuote> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const listings = await quotedListings(tx, shop, request.lines, this.mediaUrl);
+       // Step 27c: the coupon the code names, with its uses now. No lock: a quote promises nothing,
+       // and placing the order judges the code again under the coupon's lock
+@@ -284,8 +302,8 @@ export class PublicStorefrontService {
+   // the shop's prices and stock now), so a draft or a deleted listing is simply not found and the
+   // page drops its id. Plain cards: the page draws no size chips. The answer keeps the order asked
+   // (the device's order, newest saved first), never the database's
+-  lookup(host: string | undefined, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  lookup(visit: ShopVisit, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       // Any id that is not a uuid can't be a listing, and must not reach a ::uuid cast (a 500)
+       const ids = request.ids.filter((id) => uuidSchema.safeParse(id).success);
+       const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
+@@ -301,8 +319,8 @@ export class PublicStorefrontService {
+ 
+   // Step 29d.3: the rules plus the slots a shopper may still pick, which only this answer needs:
+   // the quote and the payment routes read the rules alone, so they never count orders
+-  checkoutSettings(host: string | undefined): Promise<ShopCheckoutSettings> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  checkoutSettings(visit: ShopVisit): Promise<ShopCheckoutSettings> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const { deliverySlots, slotDays, timeZone, ...rules } = await checkoutSettingsOf(tx, shop);
+       const open = openSlots(deliverySlots, slotDays, timeZone, shop.now);
+       const first = open[0];
+@@ -318,8 +336,8 @@ export class PublicStorefrontService {
+     });
+   }
+ 
+-  textPage(host: string | undefined, slug: ShopTextPageSlug): Promise<ShopTextPage> {
+-    return this.shopDb.read(host, async (tx, shop) => {
++  textPage(visit: ShopVisit, slug: ShopTextPageSlug): Promise<ShopTextPage> {
++    return this.shopDb.read(visit, async (tx, shop) => {
+       const [page] = await tx
+         .select({ sections: storefrontPages.sections, updatedAt: storefrontPages.updatedAt })
+         .from(storefrontPages)
+@@ -650,7 +668,6 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
+       paymentMethods: storefrontSettings.paymentMethods,
+       freeDeliveryFrom: storefrontSettings.freeDeliveryFrom,
+       minimumOrder: storefrontSettings.minimumOrder,
+-      design: storefrontSettings.design,
+       onlineChannels: storefrontSettings.onlineChannels,
+       deliverySlots: storefrontSettings.deliverySlots,
+       slotDays: storefrontSettings.slotDays,
+@@ -664,7 +681,10 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
+   // zone's shape is checked here, because jsonb holds whatever was written
+   const zones = z.array(shopDeliveryZoneSchema).parse(settings.zones);
+   const paymentMethods = offeredMethods(settings.paymentMethods, await onlineReady(tx));
+-  const design = shopDesignIdOf(settings.design);
++  // Step 29e: the scope's design, which is the previewed one during a preview, so a preview of
++  // Bento shows Bento's checkout. Placing an order (ShopDb.orders) never previews: there it is
++  // always the saved design, read as before
++  const design = shop.design;
+   // The buttons only while Pay online is offered: they are Pay online, split
+   const onlineChannels: ShopOnlineChannel[] =
+     designHas(design, 'online_channels') && paymentMethods.includes('online')
+```
+
+- **`host` becomes `visit`** in every method, so every page of a preview opens, not only the first.
+- **`shop()`** takes the design from the scope. Its design settings row (Bento's promise cards) and its language
+  switch follow, so the preview shows the shop as it will look, with its own Bento settings if it saved any. 29e.1's
+  `preview: false` becomes the truth.
+- **`checkoutSettingsOf()`** takes the design from the scope too, and no longer reads the column. During a preview of
+  Bento the checkout shows Bento's slots and payment buttons. When an order is placed (through `orders()`, never a
+  preview), the scope's design is the saved one, so the order's rules are exactly 29d's.
+- **`openPreview()`** is the route the shop's server calls once, when a link is opened. It reuses `ShopDb.read()` for
+  the whole check, and answers the design and the end time for the cookie. A visit with no token is not a preview, so
+  it is the same 404.
+
+`apps/api/src/storefront/public-storefront.controller.ts`:
+
+```diff
+@@ -4,88 +4,105 @@ import { type RouteInput, type RouteResponse, routes } from '@omnivo/contracts';
+ import { Endpoint } from '../common/http/endpoint.js';
+ import { PublicStorefrontService } from './public-storefront.service.js';
+ import { ShopHost } from './shop-host.decorator.js';
++import { ShopVisit } from './shop-visit.decorator.js';
+ 
+ type Routes = typeof routes.publicStorefront;
++type PreviewRoutes = typeof routes.publicDesignPreview;
+ 
+ // Step 26f: /public/v1, the shop's server's way into the ERP (no login). Every answer is no-store
+ // (the 26f.3 decision): a cache in front of the API keys an answer by its address, not by the
+ // X-Shop-Host header, so it could hand one shop's page to another. The shop's server keeps its own
+ // short cache, per host (26f.5).
++//
++// Step 29e: every read takes the visit (the host, and the design preview token while the shop's
++// preview cookie is there), so a preview of a shop that is not launched opens all of its pages,
++// not only the first one
+ @Controller()
+ export class PublicStorefrontController {
+   constructor(private readonly storefront: PublicStorefrontService) {}
+ 
+   @Endpoint(routes.publicStorefront.shop)
+   @Header('Cache-Control', 'no-store')
+-  shop(@ShopHost() host: string | undefined): Promise<RouteResponse<Routes['shop']>> {
+-    return this.storefront.shop(host);
++  shop(@ShopVisit() visit: ShopVisit): Promise<RouteResponse<Routes['shop']>> {
++    return this.storefront.shop(visit);
+   }
+ 
+   @Endpoint(routes.publicStorefront.categories)
+   @Header('Cache-Control', 'no-store')
+-  categories(@ShopHost() host: string | undefined): Promise<RouteResponse<Routes['categories']>> {
+-    return this.storefront.categories(host);
++  categories(@ShopVisit() visit: ShopVisit): Promise<RouteResponse<Routes['categories']>> {
++    return this.storefront.categories(visit);
+   }
+ 
+   @Endpoint(routes.publicStorefront.home)
+   @Header('Cache-Control', 'no-store')
+   home(
+     { query }: RouteInput<Routes['home']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['home']>> {
+-    return this.storefront.home(host, query);
++    return this.storefront.home(visit, query);
+   }
+ 
+   @Endpoint(routes.publicStorefront.listings)
+   @Header('Cache-Control', 'no-store')
+   listings(
+     { query }: RouteInput<Routes['listings']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['listings']>> {
+-    return this.storefront.listings(host, query);
++    return this.storefront.listings(visit, query);
+   }
+ 
+   @Endpoint(routes.publicStorefront.product)
+   @Header('Cache-Control', 'no-store')
+   product(
+     { params }: RouteInput<Routes['product']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['product']>> {
+-    return this.storefront.product(host, params.slug);
++    return this.storefront.product(visit, params.slug);
+   }
+ 
+   @Endpoint(routes.publicStorefront.quote)
+   @Header('Cache-Control', 'no-store')
+   quote(
+     { body }: RouteInput<Routes['quote']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['quote']>> {
+-    return this.storefront.quote(host, body);
++    return this.storefront.quote(visit, body);
+   }
+ 
+   @Endpoint(routes.publicStorefront.lookup)
+   @Header('Cache-Control', 'no-store')
+   lookup(
+     { body }: RouteInput<Routes['lookup']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['lookup']>> {
+-    return this.storefront.lookup(host, body);
++    return this.storefront.lookup(visit, body);
+   }
+ 
+   @Endpoint(routes.publicStorefront.checkoutSettings)
+   @Header('Cache-Control', 'no-store')
+   checkoutSettings(
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['checkoutSettings']>> {
+-    return this.storefront.checkoutSettings(host);
++    return this.storefront.checkoutSettings(visit);
+   }
+ 
+   @Endpoint(routes.publicStorefront.textPage)
+   @Header('Cache-Control', 'no-store')
+   textPage(
+     { params }: RouteInput<Routes['textPage']>,
+-    @ShopHost() host: string | undefined,
++    @ShopVisit() visit: ShopVisit,
+   ): Promise<RouteResponse<Routes['textPage']>> {
+-    return this.storefront.textPage(host, params.slug);
++    return this.storefront.textPage(visit, params.slug);
++  }
++
++  // Step 29e (11.2): the token comes in the body, once, when the link is opened; the header comes
++  // on the requests after it. Both reach the same check in ShopDb.read
++  @Endpoint(routes.publicDesignPreview.openPreview)
++  @Header('Cache-Control', 'no-store')
++  openPreview(
++    { body }: RouteInput<PreviewRoutes['openPreview']>,
++    @ShopHost() host: string | undefined,
++  ): Promise<RouteResponse<PreviewRoutes['openPreview']>> {
++    return this.storefront.openPreview({ host, preview: body.token });
+   }
+ }
+```
+
+The reads take `@ShopVisit()`. The preview route takes its token from the body, once, and the host from the header,
+like every public read; it is `no-store` like them. The token is never in an address, so it never lands in a log.
+
+##### No order from a preview
+
+`apps/api/src/storefront/shop-key.guard.ts`:
+
+```diff
+@@ -1,7 +1,8 @@
+ import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
+-import { SHOP_KEY_HEADER } from '@omnivo/contracts';
++import { SHOP_DESIGN_PREVIEW_HEADER, SHOP_KEY_HEADER } from '@omnivo/contracts';
+ import type { FastifyRequest } from 'fastify';
+ 
++import { AppError } from '../common/http/app-error.js';
+ import { routeOf } from '../common/http/endpoint.js';
+ import type { Config } from '../config.js';
+ import { CONFIG } from '../infra/tokens.js';
+@@ -12,19 +13,29 @@ import { shopKeyInvalid, shopKeyMatches } from './shop-key.js';
+ // is guarded because its contract says 'shop', never because someone remembered a decorator. Every
+ // other route passes straight through. It runs before the body is parsed, so a call without the
+ // key costs no database work and learns nothing about the shop.
++//
++// Step 29e (F3): it also refuses every one of these routes while a design preview token comes
++// with it. They are the order routes, and an order from a preview would send a real SMS and hold
++// real stock. Here, not in each route: a new order route is guarded by its contract alone. Any
++// value counts, a wrong token too, so nothing is ever asked of Redis here. After the key: a caller
++// without the key learns nothing, not even that previews exist
+ @Injectable()
+ export class ShopKeyGuard implements CanActivate {
+   constructor(@Inject(CONFIG) private readonly config: Config) {}
+ 
+   canActivate(context: ExecutionContext): boolean {
+     if (routeOf(context)?.auth !== 'shop') return true;
+-    const sent = context.switchToHttp().getRequest<FastifyRequest>().headers[SHOP_KEY_HEADER];
++    const { headers } = context.switchToHttp().getRequest<FastifyRequest>();
++    const sent = headers[SHOP_KEY_HEADER];
+     // A header sent twice arrives as an array, which is no key at all
+     if (
+       !shopKeyMatches(typeof sent === 'string' ? sent : undefined, this.config.storefront.shopKey)
+     ) {
+       throw shopKeyInvalid();
+     }
++    if (headers[SHOP_DESIGN_PREVIEW_HEADER] !== undefined) {
++      throw new AppError(403, 'shop_preview_no_orders', 'A preview of the shop takes no orders.');
++    }
+     return true;
+   }
+ }
+```
+
+Every `auth: 'shop'` route is an order route (placing, the phone code, paying, the order and tracking pages,
+`/track`), and this guard already runs on exactly those, from the contract. So F3 is one more check in it, after the
+key: a request with the preview header is `403 shop_preview_no_orders`.
+
+- **In the guard, not in each route:** a new order route is refused by its contract alone, so nobody has to remember.
+- **Any value counts**, a dead token too, so the guard never asks Redis, and a shop server that sends the header to an
+  order route by mistake finds out at once.
+- **After the key:** a caller without the key learns nothing, not even that previews exist.
+- **Not in `ShopDb`.** A preview of a launched shop finds the same shop as a real visit; to the database the two look
+  the same (29e.2's last point). Only the header tells them apart, and the API is where it arrives. 29e.2's rule in
+  the database covers the other half: no order can ever be written for a shop that is not launched.
+
+##### The Design card
+
+`apps/api/src/storefront/admin/design.service.ts` (new):
+
+```ts
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  canUseDesign,
+  type PreviewStorefrontDesignInput,
+  SHOP_DESIGN_IDS,
+  SHOP_DESIGN_PREVIEW_PARAM,
+  SHOP_DESIGNS,
+  type SetStorefrontDesignInput,
+  type ShopDesignId,
+  shopDesignIdOf,
+  type StorefrontDesignChoice,
+  type StorefrontDesignPreviewLink,
+} from '@omnivo/contracts';
+import { storefrontDesignGrants, storefrontSettings } from '@omnivo/db';
+import { eq, sql } from 'drizzle-orm';
+
+import { audit, diff } from '../../common/audit/audit.js';
+import { AppError, versionConflict } from '../../common/http/app-error.js';
+import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-context.js';
+import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
+import type { Config } from '../../config.js';
+import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+import { DesignPreviews } from '../design-previews.js';
+import { shopUrl } from '../shop-url.js';
+import { notSetUp, StorefrontSettingsService } from './settings.service.js';
+
+type SettingsRow = typeof storefrontSettings.$inferSelect;
+
+// 403: the member may manage the shop, but this workspace may not use that design. The card shows
+// only the designs the shop may use, so a person sees this only when the team took the grant back
+// a moment ago (or with an old tab)
+function notGranted(): AppError {
+  return new AppError(
+    403,
+    'storefront_design_not_granted',
+    'This shop may not use that design. Ask the Omnivo team.',
+  );
+}
+
+// The design ids this workspace's grants name, as the table holds them (plain text: a row may name
+// a design this version does not know, and canUseDesign() gives such a row nothing). As
+// omnivo_app, inside the workspace: tenant_isolation shows its own rows only, and 0108 gave the
+// role SELECT alone, so nothing here can add one
+async function grantsOf(tx: Transaction): Promise<string[]> {
+  const rows = await tx
+    .select({ design: storefrontDesignGrants.design })
+    .from(storefrontDesignGrants)
+    .where(eq(storefrontDesignGrants.tenantId, getTenantId()));
+  return rows.map((row) => row.design);
+}
+
+// Step 29e (11.1, F4, F6): the Design card on Shop appearance. The design is a column of the
+// settings row, so a switch takes the row's one version, like Logo and colors and Shop settings
+// (26h's decision 12): none of the three can overwrite another unseen.
+@Injectable()
+export class StorefrontDesignService {
+  constructor(
+    @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly settings: StorefrontSettingsService,
+    private readonly previews: DesignPreviews,
+  ) {}
+
+  get(): Promise<StorefrontDesignChoice> {
+    return this.withTenant(async (tx) => {
+      const shop = await this.settings.find(tx, false);
+      if (shop === null) throw notSetUp();
+      return this.toChoice(shop, await grantsOf(tx));
+    });
+  }
+
+  set(input: SetStorefrontDesignInput): Promise<StorefrontDesignChoice> {
+    return this.withTenant(async (tx) => {
+      // FOR UPDATE, and before the grants are read: 29e.2's race with a revoke. The revoke's
+      // trigger reads this row FOR SHARE, which waits for this lock (and this lock waits for a
+      // revoke that has it). Whichever comes second sees the first one's commit: a revoke that
+      // went first has deleted the grant by the time grantsOf() runs (READ COMMITTED: each
+      // statement sees what committed before it started), and a revoke that comes second reads the
+      // new design and is refused. Reading the grants first would let both through
+      const before = await this.settings.find(tx, true);
+      if (before === null) throw notSetUp();
+      if (before.version !== input.version) throw versionConflict();
+      const granted = await grantsOf(tx);
+      if (!canUseDesign(input.design, granted)) throw notGranted();
+
+      // Decision F4: the design's own pair, or the shop's colors as they are. The pairs in
+      // SHOP_DESIGNS pass checkThemeContrast already (storefront-designs.spec.ts), so this needs
+      // no contrast check of its own, and Logo and colors can change them again afterwards
+      const colors = input.useDesignColors
+        ? SHOP_DESIGNS[input.design].colors
+        : { brandColor: before.brandColor, accentColor: before.accentColor };
+      const view = (row: Pick<SettingsRow, 'design' | 'brandColor' | 'accentColor'>) => ({
+        design: row.design,
+        brandColor: row.brandColor,
+        accentColor: row.accentColor,
+      });
+      const changes = diff(view(before), view({ design: input.design, ...colors }));
+      // The same design with the same colors (a second click, or a box ticked on a shop that has
+      // the pair already): nothing to save, no new version and no audit row that says nothing
+      if (Object.keys(changes).length === 0) return this.toChoice(before, granted);
+
+      const [after] = await tx
+        .update(storefrontSettings)
+        .set({
+          design: input.design,
+          ...colors,
+          version: sql`${storefrontSettings.version} + 1`,
+          updatedBy: currentPrincipal().userId,
+        })
+        .where(eq(storefrontSettings.tenantId, getTenantId()))
+        .returning();
+      if (!after) throw notSetUp();
+      // From and to, and the colors only when they changed with it: the log says what the shop
+      // looked like before, so a switch can be undone by hand. The shop's design settings rows
+      // stay as they are: going back to Bento finds its promise cards again (29b)
+      await audit(tx, {
+        action: 'storefront.design_changed',
+        entityType: 'storefront',
+        entityId: after.tenantId,
+        changes,
+      });
+      return this.toChoice(after, granted);
+    });
+  }
+
+  // "Preview": a 30-minute link to the shop's own address. A design the shop may use, the current
+  // one included (to see a shop that is not launched yet). Not launched is fine; not set up is not:
+  // with no settings row there is no address and nothing to draw
+  async preview(input: PreviewStorefrontDesignInput): Promise<StorefrontDesignPreviewLink> {
+    const shop = await this.withTenant(async (tx) => {
+      const row = await this.settings.find(tx, false);
+      if (row === null) throw notSetUp();
+      if (!canUseDesign(input.design, await grantsOf(tx))) throw notGranted();
+      // Who let the shop be seen in what, and until when: for a shop that is not launched, the
+      // only record that anyone outside the workspace saw it. Never the token: the log is read by
+      // more people than may open a preview. The expiry is worked out here and kept by Redis
+      await audit(tx, {
+        action: 'storefront.design_previewed',
+        entityType: 'storefront',
+        entityId: row.tenantId,
+        changes: { design: { from: null, to: input.design } },
+      });
+      return { tenantId: row.tenantId, subdomain: row.subdomain };
+    });
+    // After the commit: a link that Redis keeps for a request that then rolled back would open a
+    // shop with no record of who opened it. The other way round (the commit, then Redis down) is
+    // a 500 and an audit row for a link nobody got, which says no more than the truth
+    const { token, expiresAt } = await this.previews.create(shop.tenantId, input.design);
+    const query = new URLSearchParams({ [SHOP_DESIGN_PREVIEW_PARAM]: token });
+    return {
+      url: shopUrl(this.config.storefront, shop.subdomain, `/?${query.toString()}`),
+      expiresAt: expiresAt.toISOString(),
+    };
+  }
+
+  private toChoice(row: SettingsRow, granted: readonly string[]): StorefrontDesignChoice {
+    const design: ShopDesignId = shopDesignIdOf(row.design);
+    return {
+      design,
+      // The designs the shop may pick, in the registry's order, and always its own: a shop keeps
+      // its design even when no grant names it any more (a revoke of a design in use is refused,
+      // so only a row changed by hand could do that), and the card must still show it selected
+      designs: SHOP_DESIGN_IDS.filter((id) => id === design || canUseDesign(id, granted)),
+      brandColor: row.brandColor,
+      accentColor: row.accentColor,
+      version: row.version,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+}
+```
+
+- **`grantsOf()`** reads the workspace's grants as `omnivo_app`, inside the workspace (29e.2 gave that role `SELECT`
+  only). They stay plain text: `canUseDesign()` (29e.1) gives a row naming an unknown design nothing.
+- **`set()` locks the settings row before it reads the grants.** This is 29e.2's race with a revoke. The revoke's
+  trigger reads the same row `FOR SHARE`, which waits for this `FOR UPDATE` lock (and this lock waits for a revoke that
+  holds it). If the revoke went first, its delete has committed before `grantsOf()` starts, and each statement under
+  `READ COMMITTED` sees what committed before it began, so the save finds no grant and is refused. If the save went
+  first, the revoke's trigger reads the new design and is refused. Reading the grants before taking the lock would let
+  both through, and the shop would draw a design it has no grant for.
+- **The row's one version.** The design and the colors are columns of `storefront_settings`, so a switch takes the
+  same version as Shop settings and Logo and colors (26h's decision 12): none of the three overwrites another unseen.
+- **F4's colors.** Ticked, the design's own pair from `SHOP_DESIGNS` is saved in the same update. Each pair passes the
+  contrast checks already (29e.1's test), so there is nothing to check here. Unticked, the shop keeps its colors.
+- **Nothing changed, nothing written.** The same design with the same colors (a second click, or a ticked box on a shop
+  that has the pair already) returns the row as it is: no new version, and no audit row that says nothing.
+- **The audit row** has the design's and the colors' from and to (`diff()`), so a switch can be put back by hand. The
+  old design's settings row (29b) stays: going back to Bento later finds its promise cards again.
+- **`preview()`.** A design the shop may use, its current one too (to see a shop that is not launched). A shop that
+  is not set up has no address and nothing to draw (`storefront_not_set_up`). Not launched is fine: that is what F2 is
+  for. The audit row (`storefront.design_previewed`, the design, never the token) commits first, then the token goes
+  to Redis. The other order could leave a working link with no record of who made it, if the transaction then rolled
+  back. This order can at worst leave a record of a link that nobody got (Redis down: a 500), which says no more than
+  the truth. The link is the shop's own address (`shopUrl()`, 26g) with `?design-preview=<token>`, built with
+  `URLSearchParams`.
+- **`toChoice()`** always lists the shop's own design, even if no grant names it any more: the card must show it
+  selected. A revoke of a design in use is refused, so only a row changed by hand could get there.
+- **403 `storefront_design_not_granted`:** the member may manage the shop, but the workspace may not use the design.
+  The card offers only the designs the shop may use, so this is an old tab or a revoke a moment ago.
+
+`apps/api/src/storefront/admin/storefront-design.controller.ts` (new):
+
+```ts
+import { Controller } from '@nestjs/common';
+import { type RouteInput, type RouteResponse, routes } from '@omnivo/contracts';
+
+import { Endpoint } from '../../common/http/endpoint.js';
+import { StorefrontDesignService } from './design.service.js';
+
+type Routes = typeof routes.storefrontDesign;
+
+// Step 29e: the Design card's three routes, behind storefront.manage (the contract says so; the
+// guard reads it). Its own controller, as the contract has its own group (storefront-design-choice
+// .ts), so the Appearance controller and its chunk's contracts stay as they were
+@Controller()
+export class StorefrontDesignController {
+  constructor(private readonly designs: StorefrontDesignService) {}
+
+  @Endpoint(routes.storefrontDesign.getDesign)
+  getDesign(): Promise<RouteResponse<Routes['getDesign']>> {
+    return this.designs.get();
+  }
+
+  @Endpoint(routes.storefrontDesign.setDesign)
+  setDesign({
+    body,
+  }: RouteInput<Routes['setDesign']>): Promise<RouteResponse<Routes['setDesign']>> {
+    return this.designs.set(body);
+  }
+
+  @Endpoint(routes.storefrontDesign.previewDesign)
+  previewDesign({
+    body,
+  }: RouteInput<Routes['previewDesign']>): Promise<RouteResponse<Routes['previewDesign']>> {
+    return this.designs.preview(body);
+  }
+}
+```
+
+Its own controller, as the contract has its own group. `storefront.manage` is in each route's contract, and the
+global `PermissionGuard` reads it. `PUT` is a settings change, not work that starts, so the plan's storefront flag
+never closes it (`gating.spec.ts` asks only about `create…` and `restore…` routes). A read-only workspace (24a) gets
+423 on both `PUT` and the preview, like every other write.
+
+`apps/api/src/storefront/storefront.module.ts`:
+
+```diff
+@@ -6,6 +6,7 @@ import { NumberingModule } from '../numbering/numbering.module.js';
+ import { ProductsModule } from '../products/products.module.js';
+ import { SalesModule } from '../sales/sales.module.js';
+ import { StorefrontAppearanceService } from './admin/appearance.service.js';
++import { StorefrontDesignService } from './admin/design.service.js';
+ import { StorefrontDesignSettingsService } from './admin/design-settings.service.js';
+ import { StorefrontCategoriesService } from './admin/categories.service.js';
+ import { StorefrontCollectionsService } from './admin/collections.service.js';
+@@ -16,6 +17,7 @@ import { StorefrontPagesService } from './admin/pages.service.js';
+ import { StorefrontSettingsService } from './admin/settings.service.js';
+ import { StorefrontAdminController } from './admin/storefront-admin.controller.js';
+ import { StorefrontAppearanceController } from './admin/storefront-appearance.controller.js';
++import { StorefrontDesignController } from './admin/storefront-design.controller.js';
+ import { StorefrontCouponsController } from './admin/storefront-coupons.controller.js';
+ import { StorefrontPaymentGatewayService } from './admin/payment-gateway.service.js';
+ import { StorefrontPaymentsController } from './admin/storefront-payments.controller.js';
+@@ -41,6 +43,7 @@ import { ShipmentNews } from './shipping/shipment-news.js';
+ import { PayoutBooks } from './payouts/payout-books.js';
+ import { PayoutsController } from './payouts/payouts.controller.js';
+ import { PayoutsService } from './payouts/payouts.service.js';
++import { DesignPreviews } from './design-previews.js';
+ import { ShopDb } from './shop-db.js';
+ 
+ // Step 26f: the online shop's side of the API: the public reads (/public/v1). Step 26g adds the
+@@ -61,7 +64,9 @@ import { ShopDb } from './shop-db.js';
+ // shipments.ts, used by the order moves), and the courier's news, which moves an order with the
+ // buttons' own code (orders/order-moves.ts). The adapters come from InfraModule (COURIERS); the
+ // booking job and the poll run in the worker. Step 28c adds the courier's payout (payouts/), a
+-// document of its own with its number and its entry, so it imports the journal and the numbering
++// document of its own with its number and its entry, so it imports the journal and the numbering.
++// Step 29e adds the Design card (admin/design.service.ts, its own controller) and the preview links
++// (design-previews.ts, in Redis), which ShopDb checks before a public read
+ @Module({
+   imports: [AttachmentsModule, SalesModule, ProductsModule, JournalModule, NumberingModule],
+   controllers: [
+@@ -69,6 +74,7 @@ import { ShopDb } from './shop-db.js';
+     ShopOrdersController,
+     StorefrontAdminController,
+     StorefrontAppearanceController,
++    StorefrontDesignController,
+     StorefrontOrdersController,
+     StorefrontCouponsController,
+     StorefrontPaymentsController,
+@@ -89,6 +95,9 @@ import { ShopDb } from './shop-db.js';
+     StorefrontAppearanceService,
+     // Step 29b: a design's own options (the Appearance page reads them through it)
+     StorefrontDesignSettingsService,
++    // Step 29e: the Design card, and the preview links that ShopDb checks
++    StorefrontDesignService,
++    DesignPreviews,
+     StorefrontPagesService,
+     ShopSalesOrderMaker,
+     StorefrontOrdersService,
+```
+
+##### The console's grants
+
+`apps/api/src/console/console-designs.service.ts` (new):
+
+```ts
+import { Injectable } from '@nestjs/common';
+import { type ConsoleDesignInput, type ConsoleWorkspace } from '@omnivo/contracts';
+import { storefrontDesignGrants } from '@omnivo/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { isCheckViolation } from '../common/db/pg-errors.js';
+import { AppError } from '../common/http/app-error.js';
+import type { Transaction } from '../common/tenant/with-tenant.js';
+import { platformAudit } from '../platform/platform-audit.js';
+import { PlatformDb } from '../platform/platform-db.js';
+import { currentStaffId } from '../platform/staff-context.js';
+import { workspaceRow } from './console-workspace-read.js';
+import { ConsoleWorkspacesService } from './console-workspaces.service.js';
+
+// 409, like the extend refusals: the request is right, the shop is not in the state it needs. The
+// card's revoke button is off for the design in use, so a person sees this only when the owner
+// switched to it a moment ago
+function inUse(): AppError {
+  return new AppError(
+    409,
+    'console_design_in_use',
+    "The workspace's shop uses this design now. Its owner switches to another design first.",
+  );
+}
+
+const designRowSchema = z.object({ design: z.string().nullable() });
+
+// The design the shop draws now, as stored (not through shopDesignIdOf: the database's trigger
+// compares the stored text too, and the two must agree on what "in use" means)
+async function shopDesign(tx: Transaction, tenantId: string): Promise<string | null> {
+  const [row] = z
+    .array(designRowSchema)
+    .parse(await tx.execute(sql`SELECT platform_workspace_design(${tenantId}::uuid) AS design`));
+  return row?.design ?? null;
+}
+
+// Step 29e (F1): the console's Shop designs card. A granted design (Bento) given to one workspace,
+// or taken back. As omnivo_platform through PlatformDb, with no tenant context: only that role may
+// write storefront_design_grants (0108), so no workspace's own request can ever grant itself one.
+// Both answer the workspace's page again, read after the commit, like the extend routes
+@Injectable()
+export class ConsoleDesignsService {
+  constructor(
+    private readonly platformDb: PlatformDb,
+    private readonly workspaces: ConsoleWorkspacesService,
+  ) {}
+
+  async grant(tenantId: string, input: ConsoleDesignInput): Promise<ConsoleWorkspace> {
+    await this.platformDb.staff(async (tx) => {
+      await workspaceRow(tx, tenantId);
+      // ON CONFLICT DO NOTHING on the pair (the key): a second click or a second tab finds the
+      // row and adds nothing. returning() then gives no row, and nothing goes to the log: the
+      // workspace had the design already, so nothing happened
+      const added = await tx
+        .insert(storefrontDesignGrants)
+        .values({ tenantId, design: input.design, grantedBy: currentStaffId() })
+        .onConflictDoNothing()
+        .returning({ design: storefrontDesignGrants.design });
+      if (added.length === 0) return;
+      // In the platform's log with the workspace (24d's D19), so its page lists it, never the
+      // workspace's own log: the workspace did not do this
+      await platformAudit(tx, {
+        action: 'workspace.design_granted',
+        entityType: 'workspace',
+        entityId: tenantId,
+        workspaceId: tenantId,
+        changes: { design: { from: null, to: input.design } },
+      });
+    });
+    return this.workspaces.get(tenantId);
+  }
+
+  async revoke(tenantId: string, input: ConsoleDesignInput): Promise<ConsoleWorkspace> {
+    try {
+      await this.platformDb.staff(async (tx) => {
+        await workspaceRow(tx, tenantId);
+        // The nice error first. The trigger (0108) is the net for the race this check can't see:
+        // the owner switching to this design at the same moment (caught below)
+        if ((await shopDesign(tx, tenantId)) === input.design) throw inUse();
+        const removed = await tx
+          .delete(storefrontDesignGrants)
+          .where(
+            and(
+              eq(storefrontDesignGrants.tenantId, tenantId),
+              eq(storefrontDesignGrants.design, input.design),
+            ),
+          )
+          .returning({ design: storefrontDesignGrants.design });
+        // Not granted (a second click): nothing taken, nothing logged
+        if (removed.length === 0) return;
+        await platformAudit(tx, {
+          action: 'workspace.design_revoked',
+          entityType: 'workspace',
+          entityId: tenantId,
+          workspaceId: tenantId,
+          changes: { design: { from: input.design, to: null } },
+        });
+      });
+    } catch (error) {
+      if (isCheckViolation(error, 'storefront_design_grants_in_use')) throw inUse();
+      throw error;
+    }
+    return this.workspaces.get(tenantId);
+  }
+}
+```
+
+- **Only through `PlatformDb.staff()`**, as `omnivo_platform`: 29e.2 gave only that role `INSERT` and `DELETE` on the
+  grants, so no workspace's request can grant itself a design. `workspaceRow()` first: a deleted or unknown workspace
+  is 404, as on the rest of the page.
+- **A second click is not an error.** Grant uses `ON CONFLICT DO NOTHING` on the pair (the table's key), and revoke a
+  plain `DELETE`. Each checks `returning()`: no row means nothing happened, so nothing goes to the log.
+- **`platformAudit()` with the workspace** (24d's D19), so the workspace's page lists it under "What the team did",
+  and never `audit()`: the workspace did not do this.
+- **Revoke checks "in use" twice.** First through `platform_workspace_design()`, which gives the friendly 409
+  `console_design_in_use`. It compares the stored text, not `shopDesignIdOf()`, because the trigger compares the stored
+  text too, and the two must agree on what "in use" means. Then the trigger (29e.2) catches the race that the first
+  check can't see (the owner switching to this design at the same moment), by its constraint name.
+- **Both answer the workspace's page again**, read after the commit, like the "more days" routes.
+
+`apps/api/src/console/console-designs.controller.ts` (new):
+
+```ts
+import { Controller } from '@nestjs/common';
+import { type RouteInput, type RouteResponse, routes } from '@omnivo/contracts';
+
+import { Endpoint } from '../common/http/endpoint.js';
+import { ConsoleDesignsService } from './console-designs.service.js';
+
+type Routes = typeof routes.consoleDesigns;
+
+// Step 29e (F1): grant and revoke a shop design, platform.designs.manage (super admin). The
+// StaffGuard reads the key from the contract (console.ts). Reading the grants needs no route of
+// its own: they come with the workspace's page (platform.workspaces.read)
+@Controller()
+export class ConsoleDesignsController {
+  constructor(private readonly designs: ConsoleDesignsService) {}
+
+  @Endpoint(routes.consoleDesigns.grantDesign)
+  grantDesign({
+    params,
+    body,
+  }: RouteInput<Routes['grantDesign']>): Promise<RouteResponse<Routes['grantDesign']>> {
+    return this.designs.grant(params.tenantId, body);
+  }
+
+  @Endpoint(routes.consoleDesigns.revokeDesign)
+  revokeDesign({
+    params,
+    body,
+  }: RouteInput<Routes['revokeDesign']>): Promise<RouteResponse<Routes['revokeDesign']>> {
+    return this.designs.revoke(params.tenantId, body);
+  }
+}
+```
+
+`platform.designs.manage` (super admin) is in each route's contract, and the `StaffGuard` reads it. Reading the
+grants needs no route: they come with the workspace's page, for anyone with `platform.workspaces.read`.
+
+`apps/api/src/console/console.module.ts`:
+
+```diff
+@@ -4,6 +4,8 @@ import { PlatformModule } from '../platform/platform.module.js';
+ import { ConsoleBankTransfersService } from './console-bank-transfers.service.js';
+ import { ConsoleCouponsController } from './console-coupons.controller.js';
+ import { ConsoleCouponsService } from './console-coupons.service.js';
++import { ConsoleDesignsController } from './console-designs.controller.js';
++import { ConsoleDesignsService } from './console-designs.service.js';
+ import { ConsolePaymentsController } from './console-payments.controller.js';
+ import { ConsolePaymentsService } from './console-payments.service.js';
+ import { ConsoleWorkspacesController } from './console-workspaces.controller.js';
+@@ -15,12 +17,19 @@ import { ConsoleWorkspacesService } from './console-workspaces.service.js';
+ // BillingModule, the gateway, the storage and the configuration from InfraModule
+ @Module({
+   imports: [PlatformModule],
+-  controllers: [ConsoleWorkspacesController, ConsolePaymentsController, ConsoleCouponsController],
++  controllers: [
++    ConsoleWorkspacesController,
++    ConsolePaymentsController,
++    ConsoleCouponsController,
++    // Step 29e (F1): a workspace's shop designs
++    ConsoleDesignsController,
++  ],
+   providers: [
+     ConsoleWorkspacesService,
+     ConsoleBankTransfersService,
+     ConsolePaymentsService,
+     ConsoleCouponsService,
++    ConsoleDesignsService,
+   ],
+ })
+ export class ConsoleModule {}
+```
+
+`apps/api/src/console/console-workspace-read.ts`:
+
+```diff
+@@ -6,12 +6,15 @@ import {
+   extendGrace,
+   extendTrial,
+   limitOf,
++  isShopDesignId,
+   PLAN_LIMIT_KEYS,
+   type PlanLimitKey,
++  shopDesignIdOf,
+   subscriptionStatus,
+ } from '@omnivo/contracts';
+ import {
+   platformWorkspaceOwners,
++  storefrontDesignGrants,
+   subscriptionPayments,
+   tenants,
+   tenantSettings,
+@@ -221,13 +224,58 @@ export async function readConsoleWorkspace(
+       })),
+       invoiceMonth: counts.invoice_month,
+     },
+-    // Step 29e.1: the answer of an API from before 29e (no shop known, nothing granted). 29e.3
+-    // reads the shop's design and the grants
+-    designs: { shop: null, granted: [] },
++    // Step 29e (F1): the Shop designs card
++    designs: await designsOf(tx, tenantId),
+     serverTime: now.toISOString(),
+   };
+ }
+ 
++// What platform_workspace_design() answers (0108): the design id, or null without a shop
++const designRowSchema = z.object({ design: z.string().nullable() });
++
++// Step 29e (F1): the shop's design and the workspace's grants. The design through the SECURITY
++// DEFINER function, the one column of storefront_settings the console may know (the row holds the
++// shop's address and phone, which are the workspace's). The grants through omnivo_platform's own
++// policy on the table (0108), which sees every workspace's rows, so the tenant is in the WHERE
++async function designsOf(tx: Transaction, tenantId: string): Promise<ConsoleWorkspace['designs']> {
++  const [shop] = z
++    .array(designRowSchema)
++    .parse(await tx.execute(sql`SELECT platform_workspace_design(${tenantId}::uuid) AS design`));
++  const rows = await tx
++    .select({
++      design: storefrontDesignGrants.design,
++      grantedAt: storefrontDesignGrants.grantedAt,
++      byId: users.id,
++      byName: users.fullName,
++    })
++    .from(storefrontDesignGrants)
++    // A left join: a staff member's users row stays when they leave the team, but a grant from a
++    // migration or by hand may name nobody
++    .leftJoin(users, eq(users.id, storefrontDesignGrants.grantedBy))
++    .where(eq(storefrontDesignGrants.tenantId, tenantId))
++    .orderBy(asc(storefrontDesignGrants.grantedAt), asc(storefrontDesignGrants.design));
++  return {
++    // Unknown is Classic, as the shop itself draws it
++    shop: shop?.design == null ? null : shopDesignIdOf(shop.design),
++    // A row naming a design this code does not know (written by a newer version) is left out: the
++    // card has no words for it, and the contract's enum would refuse the whole page
++    granted: rows.flatMap((row) =>
++      isShopDesignId(row.design)
++        ? [
++            {
++              design: row.design,
++              grantedAt: row.grantedAt.toISOString(),
++              grantedBy:
++                row.byId === null || row.byName === null
++                  ? null
++                  : { id: row.byId, fullName: row.byName },
++            },
++          ]
++        : [],
++    ),
++  };
++}
++
+ // The paid period that waits, as 24c's readWorkspacePlan() reads it (the platform's policy on the
+ // payments sees it without a tenant context)
+ async function nextPaymentOf(
+```
+
+29e.1's "nothing yet" value is replaced by the real one. The shop's design comes through
+`platform_workspace_design()`, the one fact of the shop the console may know (`omnivo_platform` still can't read
+`storefront_settings`, which holds the shop's address and phone). The grants come through the role's own policy, which
+sees every workspace's rows, so the workspace is in the `WHERE`. A left join to `users` for who granted it: a grant
+written by a migration or by hand may name nobody (`null`). A row naming a design this code does not know is left out:
+the card has no words for it, and the contract's strict enum would refuse the whole page.
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/contracts build     # the API reads the built registry
+pnpm --filter @omnivo/api typecheck
+pnpm exec eslint apps/api/src/storefront apps/api/src/console packages/contracts/src/routes.ts
+pnpm --filter @omnivo/api test            # unit tests, with contract.spec.ts
+pnpm test:openapi
+cd apps/api && npx vitest run src/storefront/public-storefront.int.spec.ts \
+  src/storefront/orders/checkout-extras.int.spec.ts --maxWorkers=2
+```
+
+The last line runs every public read and the 29d checkout through the new `ShopDb` with no token: the answers must be
+exactly the ones from before this part.
+
+#### 29e.4: the API tests
+
+Three new test files, all against a real Postgres and a real Redis (testcontainers), like every other
+integration test of the API. Nothing in the API's code changes in this part. Each file says, at its top, what it
+sets up; its describes run in order and build on each other, so read a failure from the first one that failed.
+
+##### The Design card, the preview and the shop seen through it
+
+`apps/api/src/storefront/storefront-design.int.spec.ts` (new):
+
+```ts
+import { createHash } from 'node:crypto';
+
+import type { INestApplicationContext } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  problemSchema,
+  publicShopSchema,
+  setupSchema,
+  SHOP_DESIGN_PREVIEW_HEADER,
+  SHOP_DESIGN_PREVIEW_MINUTES,
+  SHOP_DESIGN_PREVIEW_PARAM,
+  SHOP_DESIGNS,
+  shopCheckoutSettingsSchema,
+  shopDesignPreviewSchema,
+  shopListingPageSchema,
+  storefrontDesignChoiceSchema,
+  storefrontDesignPreviewLinkSchema,
+  unitListSchema,
+  warehouseListSchema,
+} from '@omnivo/contracts';
+import type { Redis } from 'ioredis';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { REDIS } from '../infra/tokens.js';
+import {
+  createTestApp,
+  createTestWorker,
+  eventually,
+  TEST_SHOP_KEY,
+  testConfig,
+  testWorkerConfig,
+} from '../testing/app.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../testing/http.js';
+import { clientAddress, orderRequest, phoneOf, shopHeaders } from '../testing/shop-orders.js';
+import {
+  addCategory,
+  addListing,
+  createProduct,
+  launchShop,
+  tenantIdOf,
+} from '../testing/storefront.js';
+
+// Step 29e (F2–F6): choosing a shop's design, against a real database and a real Redis. Sunan Mart
+// sets its shop up but does not launch it, and has no warehouse yet; Nirvor's shop is launched and
+// stays on Classic. The describes run in order and build on each other: read a failure from the
+// first one that failed.
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let worker: INestApplicationContext;
+// The superuser: grants a design (the console's own tests do that through its routes), and reads
+// what no route shows
+let sql: postgres.Sql;
+let sunan: SignedIn;
+let nirvor: SignedIn;
+let sunanId: string;
+let nirvorId: string;
+let nirvorListing: string;
+
+const SUNAN = 'sunan.localhost:4331';
+const NIRVOR = 'nirvor.localhost:4331';
+const BENTO = SHOP_DESIGNS.bento.colors;
+const CLASSIC = SHOP_DESIGNS.classic.colors;
+
+type Inject = Awaited<ReturnType<NestFastifyApplication['inject']>>;
+
+function send(method: 'GET' | 'PUT' | 'POST', url: string, payload?: object) {
+  return app.inject({
+    method,
+    url,
+    headers: bearer(sunan.accessToken),
+    ...(payload && { payload }),
+  });
+}
+
+// A public read as the shop's server makes it: the host, and the token while its cookie is there
+function visit(url: string, host: string, token?: string) {
+  return app.inject({
+    method: 'GET',
+    url: `/public/v1${url}`,
+    headers: {
+      'x-shop-host': host,
+      ...(token !== undefined && { [SHOP_DESIGN_PREVIEW_HEADER]: token }),
+    },
+  });
+}
+
+function openPreview(host: string | undefined, token: string) {
+  return app.inject({
+    method: 'POST',
+    url: '/public/v1/design-preview',
+    headers: host === undefined ? {} : { 'x-shop-host': host },
+    payload: { token },
+  });
+}
+
+function ok<T>(res: Inject, schema: { parse: (value: unknown) => T }, status = 200): T {
+  expect(res.statusCode, res.body).toBe(status);
+  return schema.parse(res.json());
+}
+
+function problem(res: Inject, status: number) {
+  expect(res.statusCode, res.body).toBe(status);
+  return problemSchema.parse(res.json());
+}
+
+async function choice() {
+  return ok(await send('GET', '/storefront/design'), storefrontDesignChoiceSchema);
+}
+
+// A grant as the console writes it (its own tests go through its routes). granted_by has no
+// foreign key: the person may leave the team, and the grant stays
+async function grant(tenantId: string, design: string) {
+  await sql`
+    INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
+    VALUES (${tenantId}, ${design}, gen_random_uuid())`;
+}
+
+// A preview link from the Design card, and the token in it
+async function previewOf(design: 'classic' | 'bento') {
+  const link = ok(
+    await send('POST', '/storefront/design/preview', { design }),
+    storefrontDesignPreviewLinkSchema,
+    201,
+  );
+  const token = new URL(link.url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
+  return { ...link, token };
+}
+
+// The workspace's own audit rows of one action, oldest first
+async function auditOf(action: string) {
+  return z.array(z.object({ changes: z.unknown(), payload: z.string() })).parse(
+    await sql`
+      SELECT payload->'changes' AS changes, payload::text AS payload FROM audit_logs
+      WHERE tenant_id = ${sunanId} AND action = ${action} ORDER BY created_at, id`,
+  );
+}
+
+async function workspace(who: SignedIn) {
+  const auth = { headers: bearer(who.accessToken) };
+  expect(
+    (await app.inject({ method: 'POST', url: '/setup', payload: { industry: 'retail' }, ...auth }))
+      .statusCode,
+  ).toBe(200);
+  await eventually(async () => {
+    const setup = await app.inject({ method: 'GET', url: '/setup', ...auth });
+    expect(setupSchema.parse(setup.json()).status).toBe('ready');
+  });
+  const warehouses = await app.inject({ method: 'GET', url: '/warehouses', ...auth });
+  const warehouseId = warehouseListSchema.parse(warehouses.json()).items[0]?.id ?? '';
+  const units = await app.inject({ method: 'GET', url: '/units', ...auth });
+  const pcs =
+    unitListSchema.parse(units.json()).items.find((unit) => unit.code === 'pcs')?.id ?? '';
+  return { warehouseId, pcs };
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+  worker = await createTestWorker(
+    testWorkerConfig({
+      databaseUrl: pg.appUrl,
+      workerDatabaseUrl: pg.workerUrl,
+      redisUrl: redis.url,
+    }),
+  );
+  sql = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+
+  sunan = await signUp(app, {
+    companyName: 'Sunan Mart',
+    workspaceSlug: 'sunan',
+    fullName: 'Sadia Sunan',
+    email: 'sadia@sunanmart.com',
+    password: 'Sunan-mart-2026',
+  });
+  const sunanSetup = await workspace(sunan);
+  sunanId = await tenantIdOf(sql, 'sunan');
+  // A listing for Sunan's preview to show. Its stock is in the warehouse the shop has not picked
+  const dates = await addCategory(sql, sunanId, { slug: 'dates', name: 'Dates' });
+  const ajwa = await createProduct(app, sunan, sunanSetup.pcs, 'Ajwa Dates 500 g', '950');
+  await sql`
+    INSERT INTO stock_balances (tenant_id, warehouse_id, product_id, variant_id, quantity)
+    VALUES (${sunanId}, ${sunanSetup.warehouseId}, ${ajwa.id}, ${ajwa.variants[0]?.id ?? ''}, 8)`;
+  await addListing(sql, sunanId, { product: ajwa, categoryId: dates, slug: 'ajwa-dates' });
+
+  nirvor = await signUp(app, {
+    companyName: 'Nirvor Pharmacy',
+    workspaceSlug: 'nirvor',
+    fullName: 'Nusrat Jahan',
+    email: 'nusrat@nirvor.com',
+    password: 'Nirvor-pharmacy-2026',
+  });
+  const nirvorSetup = await workspace(nirvor);
+  nirvorId = await tenantIdOf(sql, 'nirvor');
+  await launchShop(sql, {
+    tenantId: nirvorId,
+    subdomain: 'nirvor',
+    name: 'Nirvor Pharmacy',
+    warehouseId: nirvorSetup.warehouseId,
+  });
+  const drinks = await addCategory(sql, nirvorId, { slug: 'beverages', name: 'Beverages' });
+  const tea = await createProduct(app, nirvor, nirvorSetup.pcs, 'Green Tea', '120');
+  await sql`
+    INSERT INTO stock_balances (tenant_id, warehouse_id, product_id, variant_id, quantity)
+    VALUES (${nirvorId}, ${nirvorSetup.warehouseId}, ${tea.id}, ${tea.variants[0]?.id ?? ''}, 5)`;
+  nirvorListing = await addListing(sql, nirvorId, {
+    product: tea,
+    categoryId: drinks,
+    slug: 'green-tea',
+  });
+});
+
+afterAll(async () => {
+  await sql.end();
+  await worker.close();
+  await app.close();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('before the shop is set up', () => {
+  it('answers 409 storefront_not_set_up on the card, the switch and the preview', async () => {
+    expect(problem(await send('GET', '/storefront/design'), 409).code).toBe(
+      'storefront_not_set_up',
+    );
+    const put = await send('PUT', '/storefront/design', {
+      design: 'classic',
+      version: 1,
+      useDesignColors: false,
+    });
+    expect(problem(put, 409).code).toBe('storefront_not_set_up');
+    const preview = await send('POST', '/storefront/design/preview', { design: 'classic' });
+    expect(problem(preview, 409).code).toBe('storefront_not_set_up');
+
+    // Set up, not launched, no warehouse picked yet: Shop settings lets both wait for the launch
+    await sql`
+      INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones,
+        second_language_on, slot_days, delivery_slots)
+      VALUES (${sunanId}, 'sunan', 'Sunan Mart', '09612-111111', 'Dhanmondi 27, Dhaka',
+        ${sql.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '60' }])}, true, 2,
+        ${sql.json([
+          {
+            id: 'slot-0a1b2c3d',
+            from: '10:00',
+            to: '12:00',
+            zoneIds: ['inside_dhaka'],
+            cutoffMinutes: 60,
+            capacity: null,
+          },
+        ])})`;
+  });
+});
+
+describe('the Design card (F4, F6)', () => {
+  it('offers Classic alone until the team grants Bento', async () => {
+    const card = await choice();
+    expect(card).toMatchObject({ design: 'classic', designs: ['classic'], ...CLASSIC });
+
+    await grant(sunanId, 'bento');
+    expect((await choice()).designs).toEqual(['classic', 'bento']);
+  });
+
+  it('leaves out a grant that names a design this code does not know', async () => {
+    await grant(sunanId, 'marble');
+    expect((await choice()).designs).toEqual(['classic', 'bento']);
+    await sql`DELETE FROM storefront_design_grants WHERE design = 'marble'`;
+  });
+
+  it('refuses an unknown id, a forgotten colors box and an old version', async () => {
+    const { version } = await choice();
+    const unknown = await send('PUT', '/storefront/design', {
+      design: 'marble',
+      version,
+      useDesignColors: false,
+    });
+    expect(problem(unknown, 400).fieldErrors).toEqual({ design: ['storefront_design_unknown'] });
+
+    // Required, not defaulted: a request that forgot it must not change the colors
+    const forgot = await send('PUT', '/storefront/design', { design: 'bento', version });
+    expect(problem(forgot, 400).fieldErrors).toHaveProperty('useDesignColors');
+
+    const old = await send('PUT', '/storefront/design', {
+      design: 'bento',
+      // Another tab saved Shop settings since this one loaded
+      version: version + 1,
+      useDesignColors: false,
+    });
+    expect(problem(old, 409).code).toBe('version_conflict');
+    expect(await choice()).toMatchObject({ design: 'classic', version });
+  });
+
+  it('switches the design and keeps the colors, with one audit row', async () => {
+    const before = await choice();
+    const after = ok(
+      await send('PUT', '/storefront/design', {
+        design: 'bento',
+        version: before.version,
+        useDesignColors: false,
+      }),
+      storefrontDesignChoiceSchema,
+    );
+    expect(after).toMatchObject({ design: 'bento', version: before.version + 1, ...CLASSIC });
+    expect((await auditOf('storefront.design_changed')).map((row) => row.changes)).toEqual([
+      { design: { from: 'classic', to: 'bento' } },
+    ]);
+  });
+
+  it('writes nothing when nothing changes', async () => {
+    const before = await choice();
+    const again = ok(
+      await send('PUT', '/storefront/design', {
+        design: 'bento',
+        version: before.version,
+        useDesignColors: false,
+      }),
+      storefrontDesignChoiceSchema,
+    );
+    expect(again).toEqual(before);
+    expect(await auditOf('storefront.design_changed')).toHaveLength(1);
+  });
+
+  it("saves the design's own colors when the box is ticked", async () => {
+    const before = await choice();
+    const after = ok(
+      await send('PUT', '/storefront/design', {
+        design: 'bento',
+        version: before.version,
+        useDesignColors: true,
+      }),
+      storefrontDesignChoiceSchema,
+    );
+    expect(after).toMatchObject({ design: 'bento', ...BENTO });
+    // The colors' from and to, and no design line: the design did not change
+    expect((await auditOf('storefront.design_changed')).at(-1)?.changes).toEqual({
+      brandColor: { from: CLASSIC.brandColor, to: BENTO.brandColor },
+      accentColor: { from: CLASSIC.accentColor, to: BENTO.accentColor },
+    });
+    // The same row as Shop settings: their version moved too
+    const [row] = await sql<{ version: number }[]>`
+      SELECT version FROM storefront_settings WHERE tenant_id = ${sunanId}`;
+    expect(row?.version).toBe(after.version);
+  });
+
+  it('goes back to Classic with its colors, then refuses Bento once the grant is gone', async () => {
+    const back = ok(
+      await send('PUT', '/storefront/design', {
+        design: 'classic',
+        version: (await choice()).version,
+        useDesignColors: true,
+      }),
+      storefrontDesignChoiceSchema,
+    );
+    expect(back).toMatchObject({ design: 'classic', designs: ['classic', 'bento'], ...CLASSIC });
+
+    await sql`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
+    const refused = await send('PUT', '/storefront/design', {
+      design: 'bento',
+      version: back.version,
+      useDesignColors: false,
+    });
+    expect(problem(refused, 403).code).toBe('storefront_design_not_granted');
+    expect((await choice()).design).toBe('classic');
+    await grant(sunanId, 'bento');
+  });
+});
+
+describe('the preview link (F2)', () => {
+  it('answers a 30-minute link to the shop, and logs it without the token', async () => {
+    const started = Date.now();
+    const link = await previewOf('bento');
+    const url = new URL(link.url);
+    expect(url.hostname).toBe('sunan.localhost');
+    expect(url.pathname).toBe('/');
+    expect(link.token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const ends = new Date(link.expiresAt).getTime();
+    expect(ends - started).toBeGreaterThanOrEqual(SHOP_DESIGN_PREVIEW_MINUTES * 60_000 - 1_000);
+    expect(ends - started).toBeLessThanOrEqual(SHOP_DESIGN_PREVIEW_MINUTES * 60_000 + 5_000);
+
+    const rows = await auditOf('storefront.design_previewed');
+    expect(rows.map((row) => row.changes)).toEqual([{ design: { from: null, to: 'bento' } }]);
+    expect(rows[0]?.payload).not.toContain(link.token);
+
+    // Redis keeps the token's hash, never the token, and drops it by itself
+    const store = app.get<symbol, Redis>(REDIS);
+    const key = `shop-design-preview:${createHash('sha256').update(link.token).digest('hex')}`;
+    expect(await store.get(key)).not.toContain(link.token);
+    const ttl = await store.ttl(key);
+    expect(ttl).toBeGreaterThan(SHOP_DESIGN_PREVIEW_MINUTES * 60 - 10);
+    expect(ttl).toBeLessThanOrEqual(SHOP_DESIGN_PREVIEW_MINUTES * 60);
+  });
+
+  it('previews the current design too, and refuses a design without a grant', async () => {
+    expect((await previewOf('classic')).token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    await sql`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
+    const refused = await send('POST', '/storefront/design/preview', { design: 'bento' });
+    expect(problem(refused, 403).code).toBe('storefront_design_not_granted');
+    await grant(sunanId, 'bento');
+  });
+});
+
+describe('a shop seen through a preview (F2)', () => {
+  it('is no shop at all without the token', async () => {
+    expect(problem(await visit('/shop', SUNAN), 404).code).toBe('storefront_not_found');
+  });
+
+  it('opens the token on its own host, in its design, until it ends', async () => {
+    const link = await previewOf('bento');
+    const opened = ok(await openPreview(SUNAN, link.token), shopDesignPreviewSchema);
+    expect(opened).toEqual({ design: 'bento', expiresAt: link.expiresAt });
+
+    const shop = ok(await visit('/shop', SUNAN, link.token), publicShopSchema);
+    expect(shop).toMatchObject({ preview: true, languageSwitch: true });
+    expect(shop.design.id).toBe('bento');
+  });
+
+  it('opens every page of a shop that is not launched, with nothing in stock', async () => {
+    const { token } = await previewOf('bento');
+    const page = ok(await visit('/listings', SUNAN, token), shopListingPageSchema);
+    expect(page.items.map((item) => [item.slug, item.inStock])).toEqual([['ajwa-dates', false]]);
+    expect((await visit('/categories', SUNAN, token)).statusCode).toBe(200);
+    expect((await visit('/products/ajwa-dates', SUNAN, token)).statusCode).toBe(200);
+  });
+
+  it("answers each design's own checkout and shop rules, never the saved design's", async () => {
+    const bento = (await previewOf('bento')).token;
+    const classic = (await previewOf('classic')).token;
+    const inBento = ok(await visit('/checkout-settings', SUNAN, bento), shopCheckoutSettingsSchema);
+    expect(inBento.slots.length).toBeGreaterThan(0);
+    const inClassic = ok(
+      await visit('/checkout-settings', SUNAN, classic),
+      shopCheckoutSettingsSchema,
+    );
+    expect(inClassic.slots).toEqual([]);
+
+    const shop = ok(await visit('/shop', SUNAN, classic), publicShopSchema);
+    expect(shop.design.id).toBe('classic');
+    // The switch is on in the settings, but Classic has no language button
+    expect(shop.languageSwitch).toBe(false);
+  });
+
+  it('answers 404 shop_preview_invalid for every token that opens nothing', async () => {
+    const { token } = await previewOf('bento');
+    const wrong = [
+      // Not a token's shape: no Redis round trip
+      await visit('/shop', SUNAN, 'nope'),
+      // The right shape, never made
+      await visit('/shop', SUNAN, 'A'.repeat(22)),
+      // Sunan's token on Nirvor's address
+      await visit('/shop', NIRVOR, token),
+      await openPreview(NIRVOR, token),
+      // No host at all
+      await openPreview(undefined, token),
+      // A host that is no shop of ours
+      await visit('/shop', 'sunan.example.com', token),
+    ];
+    for (const res of wrong) expect(problem(res, 404).code).toBe('shop_preview_invalid');
+    // Nirvor's own visitors never notice
+    expect(ok(await visit('/shop', NIRVOR), publicShopSchema).preview).toBe(false);
+    // The body's token is checked by the contract first
+    expect(problem(await openPreview(SUNAN, 'nope'), 400).fieldErrors).toEqual({
+      token: ['shop_preview_invalid'],
+    });
+  });
+
+  it('ends with its time, and when its key is gone', async () => {
+    const store = app.get<symbol, Redis>(REDIS);
+    const { token } = await previewOf('bento');
+    const key = `shop-design-preview:${createHash('sha256').update(token).digest('hex')}`;
+    const kept = z
+      .object({ tenantId: z.string(), design: z.string() })
+      .parse(JSON.parse((await store.get(key)) ?? '{}'));
+    // A clock a moment past the end, before Redis drops the key
+    await store.set(
+      key,
+      JSON.stringify({ ...kept, expiresAt: new Date(Date.now() - 1_000).toISOString() }),
+    );
+    expect(problem(await visit('/shop', SUNAN, token), 404).code).toBe('shop_preview_invalid');
+    // A value of another shape (another version, or by hand) is no preview, never a 500
+    await store.set(key, '{"tenantId":1}');
+    expect(problem(await visit('/shop', SUNAN, token), 404).code).toBe('shop_preview_invalid');
+    await store.del(key);
+    expect(problem(await openPreview(SUNAN, token), 404).code).toBe('shop_preview_invalid');
+  });
+
+  it('stops working on the old address after the shop moves', async () => {
+    const { token } = await previewOf('bento');
+    await sql`UPDATE storefront_settings SET subdomain = 'sunan-mart' WHERE tenant_id = ${sunanId}`;
+    expect(problem(await visit('/shop', SUNAN, token), 404).code).toBe('shop_preview_invalid');
+    // A token names the workspace, so the new address opens: the link took the person there
+    expect((await visit('/shop', 'sunan-mart.localhost', token)).statusCode).toBe(200);
+    await sql`UPDATE storefront_settings SET subdomain = 'sunan' WHERE tenant_id = ${sunanId}`;
+    expect((await visit('/shop', SUNAN, token)).statusCode).toBe(200);
+  });
+
+  it('previews a launched shop in another design while its shoppers keep the saved one', async () => {
+    await grant(nirvorId, 'bento');
+    const link = ok(
+      await app.inject({
+        method: 'POST',
+        url: '/storefront/design/preview',
+        headers: bearer(nirvor.accessToken),
+        payload: { design: 'bento' },
+      }),
+      storefrontDesignPreviewLinkSchema,
+      201,
+    );
+    const nirvorToken = new URL(link.url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
+    const previewed = ok(await visit('/shop', NIRVOR, nirvorToken), publicShopSchema);
+    expect([previewed.design.id, previewed.preview]).toEqual(['bento', true]);
+    const real = ok(await visit('/shop', NIRVOR), publicShopSchema);
+    expect([real.design.id, real.preview]).toEqual(['classic', false]);
+  });
+});
+
+describe('no order from a preview (F3)', () => {
+  const order = () => orderRequest(nirvorListing, 1, phoneOf(901), '200.00');
+
+  it('refuses every order route while the header is there, a dead token too', async () => {
+    const { token } = await previewOf('bento');
+    for (const value of [token, 'nope']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/public/v1/orders',
+        headers: {
+          ...shopHeaders(NIRVOR, clientAddress(901)),
+          [SHOP_DESIGN_PREVIEW_HEADER]: value,
+        },
+        payload: order(),
+      });
+      expect(problem(res, 403).code).toBe('shop_preview_no_orders');
+    }
+    const [count] = await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM storefront_orders WHERE tenant_id = ${nirvorId}`;
+    expect(count?.n).toBe(0);
+  });
+
+  it('checks the shop key first: without it, a preview is never mentioned', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/public/v1/orders',
+      headers: {
+        ...shopHeaders(NIRVOR, clientAddress(902)),
+        'x-shop-key': `${TEST_SHOP_KEY}-wrong`,
+        [SHOP_DESIGN_PREVIEW_HEADER]: 'nope',
+      },
+      payload: order(),
+    });
+    expect(problem(res, 401).code).toBe('storefront_shop_key_invalid');
+  });
+});
+```
+
+- **Two shops on purpose.** Sunan Mart is set up but not launched, and has no warehouse picked yet: exactly the shop
+  F2 is for, and the one that hits the nil-uuid warehouse of 29e.3 (every card "Out of stock"). Nirvor is launched
+  and stays on Classic: the other shop whose address a Sunan token must never open, and the shop whose real visitors
+  must not notice a preview of it.
+- **Grants by SQL here, through the routes in the console's file.** This file tests what a grant lets the workspace
+  do, not how the team writes one. `grant()` gives `granted_by` a random id: the column has no foreign key (a person
+  may leave the team), and it is `NOT NULL`.
+- **"Before the shop is set up" comes first** and ends by inserting the settings row. The row turns on
+  `second_language_on` and has one delivery slot, two things only Bento draws. They are how the later tests see
+  which design an answer was drawn in, without reading the HTML: `languageSwitch` in the shop's answer, and `slots`
+  in the checkout's settings.
+- **The unknown id, the forgotten box, the old version.** `marble` is its own code (`storefront_design_unknown`), so
+  the card can say "reload" instead of a plain "invalid". `useDesignColors` is required: a request that forgot it gets
+  400, never a silent color change. The old version is `version + 1` (a newer save from another tab), because
+  `version - 1` on a new row is 0, which the schema refuses as too small before the service ever looks.
+- **"Writes nothing when nothing changes"** compares the whole answer (same version, same `updatedAt`) and counts the
+  audit rows: a second click must not move the version, or it would break the other tabs' next save for nothing.
+- **The colors' audit row** has only `brandColor` and `accentColor` (the design did not change), and the settings
+  row's version is the card's version: Shop settings and Logo and colors will see the switch.
+- **The preview link.** The test reads the token out of the link the way the shop's server will, checks the expiry is
+  30 minutes from the request (with a little room for a slow machine), that the audit payload never contains the
+  token, and, with the API's own Redis client, that the key is the token's hash, the value holds no token, and the key
+  ends by itself (`TTL`).
+- **Every token that opens nothing is the same 404.** Bad shape, right shape never made, another shop's address, no
+  host, a host that is no shop of ours. One answer for all of them, so a stranger can't tell a real token from a
+  guess. The body's token goes through the contract first (400), like every other body.
+- **The end of a token.** The test writes the stored value back with an expiry a second ago (the few milliseconds
+  where Redis still has the key), then a value of another shape, then deletes the key. Each is a 404, never a 500.
+- **A moved shop.** The token names the workspace, so the old address stops working and the new one opens.
+- **No order (F3).** A live token and a dead one both get 403 `shop_preview_no_orders`, and no row lands in
+  `storefront_orders`. With a wrong shop key, the answer is the key's 401: a caller without the key learns nothing
+  about previews.
+
+##### The console's grants
+
+`apps/api/src/console/console-designs.int.spec.ts` (new):
+
+```ts
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  type ConsoleWorkspace,
+  consoleWorkspaceSchema,
+  problemSchema,
+  storefrontDesignChoiceSchema,
+} from '@omnivo/contracts';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { createTestApp, testConfig } from '../testing/app.js';
+import {
+  answered,
+  publishTestRelease,
+  refused,
+  type Send,
+  sender,
+  staffMember,
+} from '../testing/console.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../testing/http.js';
+import { tenantIdOf } from '../testing/storefront.js';
+
+// Step 29e (F1): the console's Shop designs card. Grant and revoke as the team does it, who may
+// do it, the platform's log, the refusal while the shop draws the design, and the race between a
+// revoke and the owner's switch. Sunan Mart has set its shop up; Rahman Garments has not. The
+// describes run in order and build on each other.
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let sql: postgres.Sql;
+const as = {} as Record<'superAdmin' | 'catalog' | 'support', Send>;
+let nadiaId: string;
+let sadia: SignedIn;
+let farhana: SignedIn;
+let sunanId: string;
+let rahmanId: string;
+
+const grantOf = (tenantId: string, design: string, send: Send = as.superAdmin) =>
+  send('POST', `/admin/workspaces/${tenantId}/designs/grant`, { design });
+const revokeOf = (tenantId: string, design: string, send: Send = as.superAdmin) =>
+  send('POST', `/admin/workspaces/${tenantId}/designs/revoke`, { design });
+
+async function page(tenantId: string): Promise<ConsoleWorkspace> {
+  return answered(as.support('GET', `/admin/workspaces/${tenantId}`), 200, consoleWorkspaceSchema);
+}
+
+// The owner's own Design card and switch (29e.3's routes, as the ERP sends them)
+function asSadia(method: 'GET' | 'PUT', payload?: object) {
+  return app.inject({
+    method,
+    url: '/storefront/design',
+    headers: bearer(sadia.accessToken),
+    ...(payload && { payload }),
+  });
+}
+
+async function switchTo(design: 'classic' | 'bento') {
+  const card = storefrontDesignChoiceSchema.parse((await asSadia('GET')).json());
+  return asSadia('PUT', { design, version: card.version, useDesignColors: false });
+}
+
+// The platform's log rows of one action for Sunan, oldest first
+async function platformRows(action: string) {
+  return z.array(z.object({ actor: z.string().nullable(), changes: z.unknown() })).parse(
+    await sql`
+        SELECT actor_user_id::text AS actor, payload->'changes' AS changes
+        FROM platform_audit_logs WHERE workspace_id = ${sunanId} AND action = ${action}
+        ORDER BY created_at, id`,
+  );
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  sql = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+  await publishTestRelease(sql);
+
+  const people = [
+    ['superAdmin', 'nadia@omnivosoft.com', 'Nadia Islam', 'super_admin'],
+    ['catalog', 'rafi@omnivosoft.com', 'Rafi Ahmed', 'catalog_manager'],
+    ['support', 'sumi@omnivosoft.com', 'Sumi Akter', 'support'],
+  ] as const;
+  for (const [key, email, fullName, role] of people) {
+    const made = await staffMember(app, sql, { email, fullName, role });
+    as[key] = sender(app, made.token);
+    if (key === 'superAdmin') nadiaId = made.userId;
+  }
+
+  sadia = await signUp(app, {
+    companyName: 'Sunan Mart',
+    workspaceSlug: 'sunan',
+    fullName: 'Sadia Sunan',
+    email: 'sadia@sunanmart.com',
+    password: 'Sunan-mart-2026',
+  });
+  sunanId = await tenantIdOf(sql, 'sunan');
+  // Set up, not launched: what the console's card cares about is that a design is drawn
+  await sql`
+    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones)
+    VALUES (${sunanId}, 'sunan', 'Sunan Mart', '09612-111111', 'Dhanmondi 27, Dhaka',
+      ${sql.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '60' }])})`;
+
+  farhana = await signUp(app, {
+    companyName: 'Rahman Garments',
+    workspaceSlug: 'rahman',
+    fullName: 'Farhana Rahman',
+    email: 'farhana@rahmangarments.com',
+    password: 'Rahman-garments-2026',
+  });
+  rahmanId = await tenantIdOf(sql, 'rahman');
+});
+
+afterAll(async () => {
+  await app.close();
+  await sql.end();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('the Shop designs card on the workspace page', () => {
+  it('names the design the shop draws, or none before the shop is set up', async () => {
+    expect((await page(sunanId)).designs).toEqual({ shop: 'classic', granted: [] });
+    expect((await page(rahmanId)).designs).toEqual({ shop: null, granted: [] });
+  });
+});
+
+describe('who may grant', () => {
+  it('is the super admin alone (platform.designs.manage)', async () => {
+    for (const send of [as.support, as.catalog]) {
+      const grant = await refused(grantOf(sunanId, 'bento', send), 403);
+      expect(grant.code).toBe('staff_permission_missing');
+      const revoke = await refused(revokeOf(sunanId, 'bento', send), 403);
+      expect(revoke.code).toBe('staff_permission_missing');
+    }
+    // A workspace's own member has no staff token at all
+    const member = await app.inject({
+      method: 'POST',
+      url: `/admin/workspaces/${sunanId}/designs/grant`,
+      headers: bearer(sadia.accessToken),
+      payload: { design: 'bento' },
+    });
+    expect(problemSchema.parse(member.json()).code).toBe('staff_only');
+    expect(member.statusCode).toBe(401);
+    expect((await page(sunanId)).designs.granted).toEqual([]);
+  });
+
+  it('refuses a public design and an unknown workspace', async () => {
+    expect((await refused(grantOf(sunanId, 'classic'), 400)).fieldErrors).toEqual({
+      design: ['console_design_public'],
+    });
+    const nobody = '0192f0c4-7b6e-7c1a-9d2e-000000000000';
+    expect((await refused(grantOf(nobody, 'bento'), 404)).code).toBe('not_found');
+  });
+});
+
+describe('grant', () => {
+  it('lets the shop pick Bento, names who granted it, and logs it once', async () => {
+    const after = await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(after.designs.shop).toBe('classic');
+    // grantedAt is checked by the schema's datetime; its value is the database's clock
+    expect(after.designs.granted.map(({ design, grantedBy }) => ({ design, grantedBy }))).toEqual([
+      { design: 'bento', grantedBy: { id: nadiaId, fullName: 'Nadia Islam' } },
+    ]);
+
+    // The owner's card offers it at once
+    const card = storefrontDesignChoiceSchema.parse((await asSadia('GET')).json());
+    expect(card.designs).toEqual(['classic', 'bento']);
+
+    // A second click: the same page, no second row and no second log line
+    const again = await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(again.designs).toEqual(after.designs);
+    expect(await platformRows('workspace.design_granted')).toEqual([
+      { actor: nadiaId, changes: { design: { from: null, to: 'bento' } } },
+    ]);
+    // Never the workspace's own log: the workspace did not do this
+    const [own] = await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_logs
+      WHERE tenant_id = ${sunanId} AND action LIKE '%design%'`;
+    expect(own?.n).toBe(0);
+  });
+
+  it('touches no other workspace', async () => {
+    expect((await page(rahmanId)).designs.granted).toEqual([]);
+    const card = await app.inject({
+      method: 'GET',
+      url: '/storefront/design',
+      headers: bearer(farhana.accessToken),
+    });
+    // Rahman has no shop yet: the card says so, and never lists Sunan's grant
+    expect(problemSchema.parse(card.json()).code).toBe('storefront_not_set_up');
+  });
+
+  it('leaves out a grant row naming a design this console does not know', async () => {
+    await sql`
+      INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
+      VALUES (${sunanId}, 'marble', gen_random_uuid())`;
+    const designs = (await page(sunanId)).designs;
+    expect(designs.granted.map((row) => row.design)).toEqual(['bento']);
+    await sql`DELETE FROM storefront_design_grants WHERE design = 'marble'`;
+  });
+});
+
+describe('revoke', () => {
+  it('is refused while the shop draws the design, and the grant stays', async () => {
+    expect((await switchTo('bento')).statusCode).toBe(200);
+    expect((await page(sunanId)).designs.shop).toBe('bento');
+    expect((await refused(revokeOf(sunanId, 'bento'), 409)).code).toBe('console_design_in_use');
+    expect((await page(sunanId)).designs.granted.map((row) => row.design)).toEqual(['bento']);
+    expect(await platformRows('workspace.design_revoked')).toEqual([]);
+  });
+
+  it('keeps the trigger as the net under the check', async () => {
+    // The DELETE the service would make, as its role, with the check skipped
+    const failure = await sql
+      .begin(async (tx) => {
+        await tx`SET LOCAL ROLE omnivo_platform`;
+        await tx`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
+      })
+      .then(
+        () => null,
+        (error: unknown) =>
+          error instanceof postgres.PostgresError ? [error.code, error.constraint_name] : error,
+      );
+    expect(failure).toEqual(['23514', 'storefront_design_grants_in_use']);
+  });
+
+  it('takes the design back once the shop left it, and logs it once', async () => {
+    expect((await switchTo('classic')).statusCode).toBe(200);
+    const after = await answered(revokeOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(after.designs).toEqual({ shop: 'classic', granted: [] });
+    // A second click is not an error, and logs nothing
+    await answered(revokeOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(await platformRows('workspace.design_revoked')).toEqual([
+      { actor: nadiaId, changes: { design: { from: 'bento', to: null } } },
+    ]);
+    // The owner can't switch to it any more
+    const refusedSwitch = await switchTo('bento');
+    expect(refusedSwitch.statusCode).toBe(403);
+    expect(problemSchema.parse(refusedSwitch.json()).code).toBe('storefront_design_not_granted');
+  });
+});
+
+describe('a revoke and a switch at the same moment', () => {
+  it('never leaves a shop drawing a design it has no grant for', async () => {
+    for (let round = 0; round < 6; round += 1) {
+      await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+      const [switched, revoked] = await Promise.all([
+        switchTo('bento'),
+        revokeOf(sunanId, 'bento'),
+      ]);
+      // One of the two wins, never both: the switch with the grant still there and the revoke
+      // refused, or the revoke and then the switch refused
+      const outcome = [switched.statusCode, revoked.statusCode];
+      expect([
+        [200, 409],
+        [403, 200],
+      ]).toContainEqual(outcome);
+      const [row] = await sql<{ design: string; granted: boolean }[]>`
+        SELECT s.design, EXISTS (
+          SELECT 1 FROM storefront_design_grants g
+          WHERE g.tenant_id = s.tenant_id AND g.design = s.design) AS granted
+        FROM storefront_settings s WHERE s.tenant_id = ${sunanId}`;
+      expect(row?.design === 'classic' || row?.granted).toBe(true);
+      // Back to the start for the next round
+      if (row?.design === 'bento') expect((await switchTo('classic')).statusCode).toBe(200);
+    }
+  });
+});
+```
+
+- **Who.** Support and the catalog manager get 403 `staff_permission_missing` (they are on the team, the key is the
+  super admin's); a workspace member's ERP token is 401 `staff_only`. Either way nothing is granted.
+- **A public design is refused by the contract** (`console_design_public`): Classic is every shop's already, and a
+  row for it would only confuse the card.
+- **Grant once, log once.** A second click answers the same page and adds neither a row nor a log line. The log line
+  is in `platform_audit_logs` with the workspace, never in the workspace's own `audit_logs`.
+- **Revoke while in use.** The owner switches to Bento through the ERP's own route, then the revoke is 409 and the
+  grant stays. The next test runs the service's `DELETE` as `omnivo_platform` with the check skipped, to prove the
+  trigger is the net under it (`23514`, constraint `storefront_design_grants_in_use`).
+- **The race.** Six rounds of a switch to Bento and a revoke sent at the same moment. Exactly one wins each round
+  (`200` and `409`, or `403` and `200`), and after each round the shop never draws a design it has no grant for.
+  Which one wins depends on timing, so the test asserts the rule, not the order.
+
+##### What must never leak
+
+`apps/api/src/storefront/storefront-design.tenant-leak.int.spec.ts` (new):
+
+```ts
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  problemSchema,
+  publicShopSchema,
+  SHOP_DESIGN_PREVIEW_HEADER,
+  SHOP_DESIGN_PREVIEW_PARAM,
+  storefrontDesignPreviewLinkSchema,
+} from '@omnivo/contracts';
+import type { Db } from '@omnivo/db';
+import { sql as drizzleSql } from 'drizzle-orm';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { DB } from '../infra/tokens.js';
+import { createTestApp, testConfig } from '../testing/app.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../testing/http.js';
+import { tenantIdOf } from '../testing/storefront.js';
+
+// Step 29e: what a design grant and a preview must never open. Acme's shop is launched; Sunan's is
+// set up, not launched, and has Bento granted. A preview token opens one shop, on its own address,
+// for reading only; the grants are written by the team alone and read by each workspace for
+// itself; app.preview_tenant ends with its transaction; and no order is ever written for a shop
+// that is not launched, whatever a transaction sets.
+
+const DENIED = '42501'; // insufficient_privilege
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let superuser: postgres.Sql;
+// The API's own login, one connection, as the platform's leak tests use it
+let appRole: postgres.Sql;
+let acme: SignedIn;
+let sadia: SignedIn;
+let acmeId: string;
+let sunanId: string;
+
+const ACME = 'acme.localhost';
+const SUNAN = 'sunan.localhost';
+
+type Role = 'omnivo_app' | 'omnivo_public' | 'omnivo_shop' | 'omnivo_platform';
+
+// Runs `run` in its own transaction as `role`, inside `tenant` (and previewing `preview` when
+// given), and answers its rows, or the SQLSTATE it failed with
+async function as<T>(
+  role: Role,
+  { tenant, preview }: { tenant?: string; preview?: string },
+  run: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T | { failed: string }> {
+  try {
+    // postgres's begin() types its answer as the rows of a query; `run` answers rows already
+    const rows: T = (await appRole.begin(async (tx) => {
+      if (tenant !== undefined) await tx`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+      if (preview !== undefined) {
+        await tx`SELECT set_config('app.preview_tenant', ${preview}, true)`;
+      }
+      // One of the four names above, never a value from outside the test
+      if (role !== 'omnivo_app') await tx.unsafe(`SET LOCAL ROLE ${role}`);
+      return run(tx);
+    })) as T;
+    return rows;
+  } catch (error) {
+    if (error instanceof postgres.PostgresError) return { failed: error.code };
+    throw error;
+  }
+}
+
+const designsSeen = (tx: postgres.TransactionSql) =>
+  tx<{ tenant: string; design: string }[]>`
+    SELECT tenant_id::text AS tenant, design FROM storefront_design_grants ORDER BY tenant_id`;
+
+async function previewToken(who: SignedIn, design: 'classic' | 'bento'): Promise<string> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/storefront/design/preview',
+    headers: bearer(who.accessToken),
+    payload: { design },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  const { url } = storefrontDesignPreviewLinkSchema.parse(res.json());
+  return new URL(url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
+}
+
+function visit(host: string, url: string, token?: string) {
+  return app.inject({
+    method: 'GET',
+    url: `/public/v1${url}`,
+    headers: { 'x-shop-host': host, ...(token && { [SHOP_DESIGN_PREVIEW_HEADER]: token }) },
+  });
+}
+
+// A shop row by hand. Launched means a warehouse and launched_at, as
+// storefront_settings_launch_check asks
+async function shopRow(tenantId: string, subdomain: string, name: string, launched: boolean) {
+  const [warehouse] = await superuser<{ id: string }[]>`
+    SELECT id::text FROM warehouses WHERE tenant_id = ${tenantId} LIMIT 1`;
+  await superuser`
+    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones,
+      default_warehouse_id, launched_at)
+    VALUES (${tenantId}, ${subdomain}, ${name}, '09612-000000', 'Mirpur 10, Dhaka',
+      ${superuser.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }])},
+      ${launched ? (warehouse?.id ?? null) : null}, ${launched ? new Date() : null})`;
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  superuser = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+  appRole = postgres(pg.appUrl, { max: 1 });
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+
+  acme = await signUp(app, {
+    companyName: 'Acme Traders',
+    workspaceSlug: 'acme',
+    fullName: 'Abdul Karim',
+    email: 'karim@acmetraders.com.bd',
+    password: 'Acme-traders-2026',
+  });
+  acmeId = await tenantIdOf(superuser, 'acme');
+  // A launched shop needs a warehouse. A branch and a warehouse by hand: the workspace's setup job
+  // (and so a worker) is not needed for what this file checks
+  await superuser`
+    WITH branch AS (
+      INSERT INTO branches (id, tenant_id, code, name)
+      VALUES (gen_random_uuid(), ${acmeId}, 'HQ', 'Head office') RETURNING id)
+    INSERT INTO warehouses (id, tenant_id, branch_id, code, name)
+    SELECT gen_random_uuid(), ${acmeId}, id, 'WH1', 'Main warehouse' FROM branch`;
+  await shopRow(acmeId, 'acme', 'Acme Traders', true);
+
+  sadia = await signUp(app, {
+    companyName: 'Sunan Mart',
+    workspaceSlug: 'sunan',
+    fullName: 'Sadia Sunan',
+    email: 'sadia@sunanmart.com',
+    password: 'Sunan-mart-2026',
+  });
+  sunanId = await tenantIdOf(superuser, 'sunan');
+  await shopRow(sunanId, 'sunan', 'Sunan Mart', false);
+  await superuser`
+    INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
+    VALUES (${sunanId}, 'bento', gen_random_uuid())`;
+});
+
+afterAll(async () => {
+  await app.close();
+  await appRole.end();
+  await superuser.end();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('the grants', () => {
+  it('each workspace reads its own, and only the team writes them', async () => {
+    expect(await as('omnivo_app', { tenant: sunanId }, designsSeen)).toEqual([
+      { tenant: sunanId, design: 'bento' },
+    ]);
+    expect(await as('omnivo_app', { tenant: acmeId }, designsSeen)).toEqual([]);
+    // Not even its own: a workspace can never grant itself a design, or drop one
+    expect(
+      await as(
+        'omnivo_app',
+        { tenant: acmeId },
+        (tx) => tx`
+          INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
+          VALUES (${acmeId}, 'bento', gen_random_uuid())`,
+      ),
+    ).toEqual({ failed: DENIED });
+    expect(
+      await as('omnivo_app', { tenant: sunanId }, (tx) => tx`DELETE FROM storefront_design_grants`),
+    ).toEqual({ failed: DENIED });
+  });
+
+  it("is closed to the shop's roles, in any workspace", async () => {
+    for (const role of ['omnivo_public', 'omnivo_shop'] as const) {
+      expect(await as(role, { tenant: sunanId, preview: sunanId }, designsSeen)).toEqual({
+        failed: DENIED,
+      });
+    }
+  });
+
+  it("answers a shop's design to the team alone", async () => {
+    const ask = (tx: postgres.TransactionSql) =>
+      tx`SELECT platform_workspace_design(${sunanId}::uuid) AS design`;
+    for (const role of ['omnivo_app', 'omnivo_public', 'omnivo_shop'] as const) {
+      expect(await as(role, { tenant: sunanId }, ask)).toEqual({ failed: DENIED });
+    }
+    expect(await as('omnivo_platform', {}, ask)).toEqual([{ design: 'classic' }]);
+  });
+});
+
+describe('app.preview_tenant', () => {
+  const settingsSeen = (tx: postgres.TransactionSql) =>
+    tx<{ subdomain: string }[]>`SELECT subdomain FROM storefront_settings ORDER BY subdomain`;
+
+  it("opens one unlaunched shop to omnivo_public, inside that shop's workspace only", async () => {
+    expect(await as('omnivo_public', { tenant: sunanId }, settingsSeen)).toEqual([]);
+    expect(await as('omnivo_public', { tenant: sunanId, preview: sunanId }, settingsSeen)).toEqual([
+      { subdomain: 'sunan' },
+    ]);
+    // Previewing Sunan from inside Acme: tenant_isolation still holds, Sunan stays hidden
+    expect(await as('omnivo_public', { tenant: acmeId, preview: sunanId }, settingsSeen)).toEqual([
+      { subdomain: 'acme' },
+    ]);
+  });
+
+  it('never lets an order be written for a shop that is not launched', async () => {
+    const insert = (tenantId: string) => (tx: postgres.TransactionSql) => tx`
+      INSERT INTO storefront_orders (id, tenant_id, customer_name, phone, address, zone_id,
+        zone_name, payment_method, subtotal, delivery_charge, total, order_token_hash)
+      VALUES (gen_random_uuid(), ${tenantId}, 'Nusrat Jahan', '01700000000', 'House 1, Road 2',
+        'inside_dhaka', 'Inside Dhaka', 'online', 100, 80, 180, repeat('a', 64))
+      RETURNING 1 AS made`;
+    expect(await as('omnivo_shop', { tenant: sunanId, preview: sunanId }, insert(sunanId))).toEqual(
+      { failed: DENIED },
+    );
+    // The same row for the launched shop goes in, so the refusal above is the launch rule and
+    // not a mistake in the row. It commits, so it is deleted again right after
+    expect(await as('omnivo_shop', { tenant: acmeId }, insert(acmeId))).toEqual([{ made: 1 }]);
+    await superuser`DELETE FROM storefront_orders WHERE tenant_id = ${acmeId}`;
+  });
+
+  it('ends with the request: the pooled connections preview nothing afterwards', async () => {
+    const token = await previewToken(sadia, 'bento');
+    await Promise.all(Array.from({ length: 6 }, () => visit(SUNAN, '/listings', token)));
+    // One that fails inside its transaction too (a product that does not exist)
+    await visit(SUNAN, '/products/no-such-thing', token);
+    const db = app.get<symbol, Db>(DB);
+    const rows = await Promise.all(
+      Array.from({ length: 8 }, async () =>
+        z.array(z.object({ preview: z.string().nullable(), tenant: z.string().nullable() })).parse(
+          await db.execute(
+            drizzleSql`SELECT nullif(current_setting('app.preview_tenant', true), '') AS preview,
+                nullif(current_setting('app.tenant_id', true), '') AS tenant`,
+          ),
+        ),
+      ),
+    );
+    expect(rows.flat()).toEqual(Array.from({ length: 8 }, () => ({ preview: null, tenant: null })));
+    // And a shopper's visit right after is not a preview
+    expect(problemSchema.parse((await visit(SUNAN, '/shop')).json()).code).toBe(
+      'storefront_not_found',
+    );
+  });
+});
+
+describe('a preview token', () => {
+  it("opens only its own shop: never another workspace's address", async () => {
+    const sunanToken = await previewToken(sadia, 'bento');
+    const acmeToken = await previewToken(acme, 'classic');
+    for (const [host, token] of [
+      [ACME, sunanToken],
+      [SUNAN, acmeToken],
+    ] as const) {
+      for (const url of ['/shop', '/listings', '/categories', '/checkout-settings']) {
+        const res = await visit(host, url, token);
+        expect(res.statusCode, `${host}${url}`).toBe(404);
+        expect(problemSchema.parse(res.json()).code).toBe('shop_preview_invalid');
+      }
+    }
+    // Each on its own address answers its own shop
+    const own = publicShopSchema.parse((await visit(ACME, '/shop', acmeToken)).json());
+    expect([own.name, own.preview]).toEqual(['Acme Traders', true]);
+  });
+
+  it("previews only a design the workspace may use: Acme can't preview Sunan's grant", async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/storefront/design/preview',
+      headers: bearer(acme.accessToken),
+      payload: { design: 'bento' },
+    });
+    expect(res.statusCode, res.body).toBe(403);
+    expect(problemSchema.parse(res.json()).code).toBe('storefront_design_not_granted');
+  });
+});
+```
+
+It runs with the other leak tests (`pnpm test:tenant-leak`), as its name ends in `tenant-leak.int.spec.ts`.
+
+- **`as()`** runs one statement in its own transaction as one role, inside one workspace, and previewing one when
+  asked, then answers the rows or the SQLSTATE. One connection (`max: 1`) as `omnivo_app`, the API's own login, so the
+  roles are switched exactly as the API switches them. The cast on `begin()`'s answer is postgres.js's typing:
+  `begin()` types its answer as a query's rows, and `run` already answers rows.
+- **The grants.** Each workspace sees its own row only; even its own row can't be added or deleted as `omnivo_app`;
+  the shop's two roles can't read the table at all, even with a preview set; and `platform_workspace_design()` answers
+  the team's role only.
+- **`app.preview_tenant` opens one shop, inside its own workspace.** Previewing Sunan from inside Acme's tenant
+  context still shows Acme's row alone: the preview widens the "launched" rule, never `tenant_isolation`.
+- **No order for an unlaunched shop**, even as `omnivo_shop` with the preview set. The same row for the launched
+  shop goes in (and is deleted again), so the refusal is the launch rule, not a bad row.
+- **It ends with the request.** Six preview reads in parallel and one that fails mid-transaction, then eight queries
+  in parallel on the API's pool: none has `app.preview_tenant` or `app.tenant_id` left. And a shopper's visit to
+  Sunan's address right after is still "no shop".
+- **One shop per token.** Sunan's token on Acme's address and Acme's on Sunan's are 404 on every read. Acme can't
+  preview Bento at all: Sunan's grant is Sunan's.
+
+`apps/api/src/console/console.tenant-leak.int.spec.ts`:
+
+```diff
+@@ -164,6 +164,8 @@ describe('the console’s routes', () => {
+     expect(keysOf(body)).toEqual(keysOf(consoleWorkspaceSchema.parse(body)));
+     expect(keysOf(body)).toEqual([
+       'createdAt',
++      // Step 29e (F1): the shop's design and the designs granted, nothing else of the shop
++      'designs',
+       'id',
+       'name',
+       'owners',
+@@ -173,6 +175,10 @@ describe('the console’s routes', () => {
+       'timeZone',
+       'usage',
+     ]);
++    expect(keysOf(z.object({ designs: z.unknown() }).parse(body).designs)).toEqual([
++      'granted',
++      'shop',
++    ]);
+     // The company's own details are the workspace's data
+     expect(res.body).not.toContain('Rahman Garments Ltd.');
+     expect(res.body).not.toContain('+8801711000000');
+```
+
+24d's leak test lists every key the console's workspace page may answer, so a new key is a decision, never an
+accident. 29e.3 added `designs` (F1), and this test failed until the list named it. The second check makes sure
+`designs` itself holds only the two facts F1 agreed (the shop's design and the grants), not some other column of the
+shop's settings.
+
+`rls-coverage.tenant-leak.int.spec.ts` needs no change: it finds every table with a `tenant_id` column, so it checks
+`storefront_design_grants` (RLS on, forced, with policies) by itself. `gating.spec.ts` passes as it is (29e.3).
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/api typecheck
+pnpm exec eslint apps/api/src/storefront apps/api/src/console
+pnpm --filter @omnivo/api test
+cd apps/api && npx vitest run src/storefront/storefront-design src/console/console-designs \
+  src/storefront/public-storefront.int.spec.ts src/storefront/storefront-appearance.int.spec.ts \
+  src/storefront/storefront.tenant-leak.int.spec.ts src/console/console-workspaces.int.spec.ts \
+  src/console/console.tenant-leak.int.spec.ts src/common/tenant/rls-coverage.tenant-leak.int.spec.ts \
+  src/storefront/orders/checkout-extras.int.spec.ts --maxWorkers=2
+```
+
+Two checks were also run by breaking the code on purpose: with the guard's preview check removed, the F3 test fails;
+with `ShopDb`'s "the token's shop must be the host's shop" check removed, three tests fail (in this file and the leak
+file). Both were put back.
+
+#### 29e.5: the shop
+
+> Built and checked on 2026-12-09 on top of 29e.4. Checked: the type check of `shop` (with `e2e/`) and `i18n`; ESLint
+> and Prettier on every changed file; the shop's unit tests (414); the Classic guard (18 of 18, the pictures of
+> 29e.0, so no Classic page changed); and the whole shop e2e suite (181 passed, 11 skipped as before), with the new
+> `e2e/preview.e2e.ts` on the desktop and the phone. One check was run by breaking the code on purpose: without the
+> preview line in `canOrder`, the checkout test fails at "Place order is disabled". It was put back.
+
+The API takes a preview token since 29e.3. This part is the shop's half of 11.2:
+
+- **The link becomes a cookie.** `/?design-preview=<token>` is checked once with the API, then a 303 sends the
+  browser to the same page without the token, with an httpOnly cookie that ends when the token does.
+- **Every read carries the token** in the `x-shop-design-preview` header, and skips the shop's answer cache.
+- **The "No shop" check waits for the cookie**, so a shop that is not launched opens in a preview (F2).
+- **Every page of a preview** has a bar at the top, `no-store` and `noindex`, and never the 10-second browser cache
+  of 29c.8.
+- **No order** (F3): the checkout works up to its last button, which stays off with a line that says why; the order
+  routes answer 403 before the API is asked; an order's own pages are "Page not found".
+- **The mock** takes one fixed token per design, so the e2e tests and anyone running the mock shop can open a
+  preview without an ERP.
+
+##### The words
+
+`packages/i18n/src/locales/shop/en.ts`:
+
+```diff
+@@ -5,6 +5,19 @@
+ // The keys stay under `shop.*`: the shop calls t('shop.cart.title') as before
+ export const shopEn = {
+   skipToContent: 'Skip to content',
++  // Step 29e (11.2): the bar on every page of a design preview, and the checkout's line. The
++  // design's name is its own word below, never the id
++  preview: {
++    label: 'Design preview',
++    bar: 'Preview of {{design}}. Only you see this.',
++    leave: 'Leave preview',
++    // Decision F3: the checkout works up to its last button, and this says why that one is off
++    ordersOff: 'Orders are off in a preview. Shoppers order at the shop’s own address.',
++    designs: {
++      classic: 'Classic',
++      bento: 'Bento',
++    },
++  },
+   header: {
+     home: '{{shop}} home',
+     search: 'Search',
+```
+
+`packages/i18n/src/locales/shop/bn.ts`:
+
+```diff
+@@ -3,6 +3,16 @@ import type { ShopMessages } from './messages.js';
+ // ShopMessages: a key missing here, or one en.ts does not have, is a compile error, as for bn.ts
+ export const shopBn: ShopMessages = {
+   skipToContent: 'মূল অংশে যান',
++  preview: {
++    label: 'ডিজাইনের প্রিভিউ',
++    bar: '{{design}} ডিজাইনের প্রিভিউ। শুধু আপনি এটা দেখছেন।',
++    leave: 'প্রিভিউ থেকে বের হন',
++    ordersOff: 'প্রিভিউতে অর্ডার বন্ধ। ক্রেতারা দোকানের নিজের ঠিকানায় অর্ডার করেন।',
++    designs: {
++      classic: 'Classic',
++      bento: 'Bento',
++    },
++  },
+   header: {
+     home: '{{shop}} হোম',
+     search: 'খুঁজুন',
+```
+
+- **The design's name is its own word**, never the id. ``t(`shop.preview.designs.${id}`)`` type-checks only while
+  `designs` has a key for every id the shop's type knows, so a new design without its word fails the type check.
+- **One line for both kinds of preview.** The shop does not know whether the shop it previews is launched
+  (`PublicShop` has no such field), so 11.2's "This shop is not open yet" became one sentence that is true for both:
+  orders are off here, and shoppers order at the shop's own address.
+- The shop's words are not `errors.*`: the ERP's `shop_preview_invalid` text ("Open a new one from Shop appearance")
+  is for the member who made the link, and a shopper never reads it.
+
+##### The cookie, the link and the order paths
+
+`apps/shop/src/server/design-preview.ts` (new):
+
+```ts
+import {
+  SHOP_DESIGN_PREVIEW_PARAM,
+  shopDesignPreviewTokenSchema,
+  type ShopDesignPreview,
+} from '@omnivo/contracts';
+
+import type { ShopSource } from '../data/types';
+import { readCookie, type CookieOptions } from './cookies';
+import { problemResponse } from './problem';
+
+// Step 29e (docs/step-29-storefront-designs.en.md § 11.2): the shop's half of a design preview.
+// The ERP's "Preview" button opens the shop at /?design-preview=<token>. The middleware
+// (src/middleware.ts) swaps the token for this cookie and sends the browser on to the same page
+// without it; from then on every request of this browser reads the shop in the previewed design,
+// until the cookie ends (30 minutes) or the shopper presses "Leave preview".
+
+export const PREVIEW_COOKIE = 'shop_design_preview';
+
+// httpOnly like the order cookies: a script on the page has no reason to read the token, and an
+// injected one could carry it away. SameSite=Lax: the link from the ERP is a top-level visit from
+// another site, which Lax lets through on the redirect's GET. The cookie ends when the token does,
+// so the browser drops it at the same moment the API stops taking it
+function serialize(value: string, maxAge: number, options: CookieOptions): string {
+  const parts = [
+    `${PREVIEW_COOKIE}=${value}`,
+    'Path=/',
+    `Max-Age=${String(maxAge)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (options.secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function previewCookie(
+  token: string,
+  expiresAt: string,
+  now: Date,
+  options: CookieOptions,
+): string {
+  // Whole seconds, never below 1: Max-Age=0 would delete the cookie at once
+  const seconds = Math.max(1, Math.floor((Date.parse(expiresAt) - now.getTime()) / 1000));
+  return serialize(token, seconds, options);
+}
+
+export function clearPreviewCookie(options: CookieOptions): string {
+  return serialize('', 0, options);
+}
+
+// The token in the cookie, or null. The shape is checked here, so a cookie edited by hand never
+// reaches the API's header (it would only be refused there, one request later)
+export function previewToken(request: Request): string | null {
+  const value = readCookie(request, PREVIEW_COOKIE);
+  return value !== null && shopDesignPreviewTokenSchema.safeParse(value).success ? value : null;
+}
+
+// The token in the address, or null when the address has none. Any value counts, even one of the
+// wrong shape: the answer is the same redirect, so the address never keeps it
+export function previewLinkToken(url: URL): string | null {
+  return url.searchParams.get(SHOP_DESIGN_PREVIEW_PARAM);
+}
+
+// The same page without the token: a path, never a whole address, so the redirect can only stay
+// on this shop. The other parameters stay (a preview link to /c/skin-care?sort=price_asc works)
+export function withoutPreviewLink(url: URL): string {
+  const search = new URLSearchParams(url.search);
+  search.delete(SHOP_DESIGN_PREVIEW_PARAM);
+  const query = search.toString();
+  return query === '' ? url.pathname : `${url.pathname}?${query}`;
+}
+
+// The answer to a preview link: 303 to the page without the token, with the cookie set (the API
+// took the token) or cleared (it did not: an ended link, or one for another shop). No page is drawn
+// with the token in the address, so it never reaches the browser's history, a Referer header or
+// the shop's access log twice. A wrong link shows the shop as it is: a launched shop's own look, or
+// "No shop has this address" for one that is not open
+export async function answerPreviewLink(
+  url: URL,
+  token: string,
+  source: ShopSource,
+  options: CookieOptions,
+  now: Date = new Date(),
+): Promise<Response> {
+  const preview: ShopDesignPreview | null = shopDesignPreviewTokenSchema.safeParse(token).success
+    ? await source.openPreview(token)
+    : null;
+  const headers = new Headers({
+    Location: withoutPreviewLink(url),
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+  });
+  headers.append(
+    'Set-Cookie',
+    preview === null
+      ? clearPreviewCookie(options)
+      : previewCookie(token, preview.expiresAt, now, options),
+  );
+  return new Response(null, { status: 303, headers });
+}
+
+// The cookie's token ended while the browser still had it (the API answered shop_preview_invalid:
+// the clock of the two servers, or the ERP made the shop forget it). The cookie goes, and a page
+// is asked again without it; a script's call gets the code, as any other refusal
+export function previewEnded(request: Request, url: URL, options: CookieOptions): Response {
+  const clear = clearPreviewCookie(options);
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !url.pathname.startsWith('/api/')
+  ) {
+    const headers = new Headers({ Location: `${url.pathname}${url.search}` });
+    headers.append('Set-Cookie', clear);
+    headers.set('Cache-Control', 'no-store');
+    return new Response(null, { status: 303, headers });
+  }
+  return problemResponse(404, 'shop_preview_invalid', 'The design preview has ended.', {
+    headers: { 'Set-Cookie': clear },
+  });
+}
+
+// Decision F3: a preview never places an order, and never moves one. The routes that start or
+// move an order answer 403 before the API is asked (the API refuses them too: ShopKeyGuard, the
+// net under this one). The pages of an order (the phone code, the payment's wait, the order's
+// details, the tracking pages) are the real shop's, not part of a look: in a preview they are
+// "Page not found". The gateway's return and notice stay open: a payment started before the
+// preview was opened is real money, and settling it never depends on a cookie
+const ORDER_ROUTES = new Set([
+  '/api/orders',
+  '/api/orders/verify',
+  '/api/orders/resend',
+  '/api/payments/retry',
+  '/api/payments/cod',
+]);
+const ORDER_PAGES = [
+  /^\/checkout\/(verify|paid|fake-gateway)$/,
+  /^\/order\/[^/]+$/,
+  /^\/t\/[^/]+$/,
+  /^\/track$/,
+];
+
+export type PreviewBlock = 'route' | 'page' | null;
+
+export function previewBlock(pathname: string): PreviewBlock {
+  if (ORDER_ROUTES.has(pathname)) return 'route';
+  return ORDER_PAGES.some((pattern) => pattern.test(pathname)) ? 'page' : null;
+}
+
+export function previewNoOrders(): Response {
+  return problemResponse(403, 'shop_preview_no_orders', 'Orders are off in a design preview.');
+}
+
+// What a preview's answers carry: never kept by the browser or any cache (it is one person's
+// look, and the next request may be the real shop), never indexed (an unlaunched shop's pages must
+// not reach a search engine). A new Response, because some answers (a redirect) come with headers
+// that can't be changed
+export function previewAnswer(response: Response): Response {
+  const answer = new Response(response.body, response);
+  answer.headers.set('Cache-Control', 'no-store');
+  answer.headers.set('X-Robots-Tag', 'noindex');
+  return answer;
+}
+
+// "Leave preview" (pages/api/design-preview.ts): the cookie goes, and the browser goes back to the
+// page it was on, now the real shop's
+export function leavePreview(back: string, options: CookieOptions): Response {
+  const headers = new Headers({ Location: back, 'Cache-Control': 'no-store' });
+  headers.append('Set-Cookie', clearPreviewCookie(options));
+  return new Response(null, { status: 303, headers });
+}
+```
+
+- **httpOnly, `SameSite=Lax`, Secure in a build.** The same rules as the order cookies (26c). Lax matters here: the
+  ERP opens the link from another site in a new tab; that is a top-level GET, which Lax lets through, and the
+  redirect's GET then carries the cookie.
+- **`Max-Age` from the API's `expiresAt`.** The browser drops the cookie at the moment the API stops taking the token,
+  so the "ended" path below is only for clock drift between the two servers. Never below 1: `Max-Age=0` deletes the
+  cookie at once, and a preview opened in its very last second would fail strangely.
+- **`previewToken()` checks the shape.** A cookie is the browser's to edit. Without the check, a value with a line
+  break could try to become a second header when the shop's server copies it into a request to the API.
+- **`previewLinkToken()` takes any value.** Even an empty or wrong one is answered with the same redirect, so the
+  address never keeps something that looks like a token.
+- **`withoutPreviewLink()` answers a path, never a whole address.** A redirect to `url.href` would use the host the
+  request named; a path can only stay on this shop. The other parameters stay, so a link to a sorted list works.
+- **303 with no page drawn.** The token is in the address only for one request: it never reaches the browser's
+  history, a `Referer` header, or a page a shopper copies. `Referrer-Policy: no-referrer` on the redirect is a second
+  belt for the same thing.
+- **A wrong link clears the cookie.** A person who opens an ended link after a good one would otherwise stay in the
+  old preview and think the new link worked.
+- **`previewEnded()`**: a page is asked again (303 to itself, now without the cookie); a script or a form's post gets
+  problem JSON with `shop_preview_invalid`, like every refusal a script reads. A POST is never redirected: the
+  browser would turn it into a GET and lose what was sent.
+- **`previewBlock()`, decision F3.** Two lists. The routes that start or move an order (place, verify, resend, retry,
+  pay on delivery) answer 403 before the API is asked. The pages of an order (the phone code, the payment's wait,
+  the fake gateway, the order's details, the tracking pages) are "Page not found": they are the real shop's, not part
+  of a look, and in a shop that is not launched they would ask the order routes for a shop the API does not open
+  (those routes find the shop by its host alone, and only a launched one). The gateway's return and notice stay
+  open: a payment started before the preview is real money, and settling it never depends on a cookie.
+- **`previewAnswer()` makes a new `Response`.** A redirect from `Astro.redirect()` or `Response.redirect()` has
+  headers that can't be changed; copying the response gives one whose headers can, with the same body stream.
+- **`problem.ts` gets 403**, which no shop route answered before:
+
+```diff
+@@ -7,6 +7,8 @@ import { contractErrorMap, isErrorCode, type ErrorCode, type Problem } from '@om
+ // Step 26c: the order routes also refuse with 404, 409, 422 and 429 (server/orders.ts says which)
+ const TITLES = {
+   400: 'Bad Request',
++  // Step 29e: an order route in a design preview (decision F3)
++  403: 'Forbidden',
+   404: 'Not Found',
+   409: 'Conflict',
+   422: 'Unprocessable Content',
+```
+
+##### The source
+
+`apps/shop/src/data/types.ts`:
+
+```diff
+@@ -7,6 +7,7 @@ import type {
+   ShopCheckoutSettings,
+   ShopCodeResent,
+   ShopCodeWait,
++  ShopDesignPreview,
+   ShopHome,
+   ShopListing,
+   ShopListingPage,
+@@ -179,4 +180,9 @@ export interface ShopSource {
+   textPage(slug: ShopTextPageSlug): Promise<ShopTextPage | null>;
+   // A test shop's demo orders (ShopTestTracking); null for a real shop
+   readonly testTracking: readonly ShopTestTracking[] | null;
++  // Step 29e (11.2): a design preview link's token, checked once when the link is opened. The
++  // design it shows and when it ends, or null when it is not one this shop takes (ended, wrong, or
++  // made for another shop). A source made for a preview (sourceFor's second argument) answers
++  // every read in that design
++  openPreview(token: string): Promise<ShopDesignPreview | null>;
+ }
+```
+
+`apps/shop/src/data/api/shop-api.ts`:
+
+```diff
+@@ -5,6 +5,7 @@ import {
+   problemSchema,
+   type RouteDef,
+   SHOP_CLIENT_ADDRESS_HEADER,
++  SHOP_DESIGN_PREVIEW_HEADER,
+   SHOP_HOST_HEADER,
+   SHOP_KEY_HEADER,
+ } from '@omnivo/contracts';
+@@ -38,6 +39,16 @@ export class ShopMissingError extends Error {
+   }
+ }
+ 
++// Step 29e: the design preview token this request carried is not one the API takes any more (it
++// ended, or the ERP made it for another shop). Its own class, like ShopMissingError: the middleware
++// drops the cookie and asks the page again as the real shop (server/design-preview.ts)
++export class ShopPreviewEndedError extends Error {
++  constructor(host: string) {
++    super(`The design preview for ${host} has ended`);
++    this.name = 'ShopPreviewEndedError';
++  }
++}
++
+ // What a route may answer: its value, or a refusal the caller decides about ("no such product"
+ // is a normal answer for product(), a mistake for shop()). `code` is null for a code this shop
+ // does not know, from an API newer than the shop. Step 27a: `params` are the problem's own
+@@ -75,6 +86,10 @@ export interface ShopApiOptions {
+   // Step 27a: SHOP_API_KEY, sent on the order routes only (auth: 'shop')
+   key: string;
+   cache: AnswerCache;
++  // Step 29e: the design preview token from this browser's cookie (server/design-preview.ts), or
++  // undefined for the real shop. Sent on the read routes only, and every answer then skips the
++  // cache: a preview's answers are one person's, in another design than the shop's
++  preview?: string | undefined;
+   // How long a page waits for the API. Long enough for a slow query, short enough that a shopper
+   // sees an error page instead of a browser that spins forever
+   timeoutMs?: number;
+@@ -87,6 +102,7 @@ export function createShopApi({
+   host,
+   key,
+   cache,
++  preview,
+   timeoutMs = 8_000,
+   fetch: send = fetch,
+ }: ShopApiOptions): ShopApi {
+@@ -140,6 +156,11 @@ export function createShopApi({
+       );
+     }
+     if (problem.data.code === 'storefront_not_found') throw new ShopMissingError(host);
++    // Step 29e: only when this request carried the token. openPreview sends its token in the body,
++    // and its shop_preview_invalid is a normal answer (the link was wrong), not an ended preview
++    if (preview !== undefined && problem.data.code === 'shop_preview_invalid') {
++      throw new ShopPreviewEndedError(host);
++    }
+     // Step 27a: a wrong key is a setup mistake, never a shopper's. The message names both settings,
+     // because the log is the only place anyone reads it: the shopper sees the checkout's "try again"
+     if (problem.data.code === 'storefront_shop_key_invalid') {
+@@ -159,8 +180,13 @@ export function createShopApi({
+   // Step 27a: what an order route sends besides the host. Decided by the route's own `auth`, so a
+   // read route never carries the key (it would end up in the read routes' logs and cache for no
+   // reason) and an order route never goes without it
++  // Step 29e: a read route carries the preview token instead, while there is one. Never an order
++  // route: the API refuses an order with a token (decision F3), and the shop's middleware has
++  // stopped those requests before they get here anyway
+   function shopHeaders(route: RouteDef, clientAddress: string | undefined): Record<string, string> {
+-    if (route.auth !== 'shop') return {};
++    if (route.auth !== 'shop') {
++      return preview === undefined ? {} : { [SHOP_DESIGN_PREVIEW_HEADER]: preview };
++    }
+     const headers: Record<string, string> = { [SHOP_KEY_HEADER]: key };
+     if (clientAddress !== undefined) headers[SHOP_CLIENT_ADDRESS_HEADER] = clientAddress;
+     return headers;
+@@ -174,8 +200,14 @@ export function createShopApi({
+       }
+       const query = search.size === 0 ? '' : `?${search.toString()}`;
+       const path = `${buildPath(route.path, input.params)}${query}`;
+-      // The host is part of the key (decision 24): two shops ask for the same "/public/v1/home"
+-      const answer = await cache.read(`${host} ${path}`, () => ask('GET', path));
++      const headers = shopHeaders(route, undefined);
++      // The host is part of the key (decision 24): two shops ask for the same "/public/v1/home".
++      // Step 29e: a preview never reads or fills the cache. Keyed by the host alone, its answers in
++      // the previewed design would reach every shopper of a launched shop for a minute
++      const answer =
++        preview === undefined
++          ? await cache.read(`${host} ${path}`, () => ask('GET', path, undefined, headers))
++          : await ask('GET', path, undefined, headers);
+       return readAnswer(route, path, answer);
+     },
+     async post(route, body, options = {}) {
+```
+
+- **The header on read routes only.** `shopHeaders()` already decided by the route's `auth` which headers an order
+  route gets (the key and the shopper's address); a read route now gets the token instead. Never both: the API
+  refuses an order route that carries a token (29e.3's `ShopKeyGuard`), and an order route without it is the real
+  shop's. The middleware stops a preview's order requests before they get here, so this is the net under it.
+- **No cache at all in a preview.** The cache's key is the host and the path, not the token. A previewed answer
+  kept under that key would be served to every shopper of a launched shop for up to a minute: Bento for a minute on
+  nirvorshop. Skipping it costs one request per read, for one person, for 30 minutes.
+- **`ShopPreviewEndedError` only with a token.** `openPreview()` sends its token in the body; its
+  `shop_preview_invalid` is a normal answer (the link was wrong), so it must reach `orNull()`, not throw.
+
+`apps/shop/src/data/api/api-source.ts`:
+
+```diff
+@@ -1,5 +1,6 @@
+ import {
+   listingParamsFromQuery,
++  publicDesignPreviewRoutes,
+   publicStorefrontRoutes as routes,
+   type ShopCartQuoteRequest,
+ } from '@omnivo/contracts';
+@@ -192,5 +193,15 @@ export function createApiSource(api: ShopApi): ShopSource {
+     },
+     // A real shop has no demo orders: their numbers and links would lead nowhere
+     testTracking: null,
++
++    // Step 29e: a POST with the token in its body, never kept by the answer cache. A wrong token is
++    // 404 shop_preview_invalid, the same for an ended one, a made-up one and another shop's
++    async openPreview(token) {
++      return orNull(
++        await api.post(publicDesignPreviewRoutes.openPreview, { token }),
++        'shop_preview_invalid',
++        'open design preview',
++      );
++    },
+   };
+ }
+```
+
+`apps/shop/src/data/mock/design-preview.ts` (new):
+
+```ts
+import {
+  SHOP_DESIGN_IDS,
+  SHOP_DESIGN_PREVIEW_MINUTES,
+  type ShopDesignId,
+  type ShopDesignPreview,
+} from '@omnivo/contracts';
+
+// Step 29e: the mock's design preview links. The API makes a random token per link and keeps its
+// hash in Redis; the mock has no ERP to make one, so each design has one fixed token, like the
+// mock's phone code (123456). The e2e tests open /?design-preview=<token>, and anyone running the
+// mock shop can too. `satisfies Record<ShopDesignId, …>`: a design added to SHOP_DESIGN_IDS fails
+// the type check here until it has a token. Each is 22 characters of the token's alphabet, so it
+// passes shopDesignPreviewTokenSchema like a real one
+export const MOCK_PREVIEW_TOKENS = {
+  classic: 'mock-preview-classic00',
+  bento: 'mock-preview-bento0000',
+} as const satisfies Record<ShopDesignId, string>;
+
+// The design a mock token shows, or null for any other value
+export function mockPreviewDesign(token: string): ShopDesignId | null {
+  // Over SHOP_DESIGN_IDS, not Object.entries: entries would widen the key to string
+  return SHOP_DESIGN_IDS.find((design) => MOCK_PREVIEW_TOKENS[design] === token) ?? null;
+}
+
+// The answer of POST /public/v1/design-preview, as the API gives it: the design and the end of the
+// 30 minutes, from the moment the link is opened
+export function mockOpenPreview(token: string, now: Date): ShopDesignPreview | null {
+  const design = mockPreviewDesign(token);
+  if (design === null) return null;
+  const expiresAt = new Date(now.getTime() + SHOP_DESIGN_PREVIEW_MINUTES * 60_000).toISOString();
+  return { design, expiresAt };
+}
+```
+
+The mock has no ERP to make a token, so each design has one, like the mock's phone code. `satisfies Record<ShopDesignId,
+string>` makes a new design without a token fail the type check. `mockPreviewDesign()` walks `SHOP_DESIGN_IDS`
+instead of `Object.entries()`, which would widen the key to `string` and need a cast.
+
+`apps/shop/src/data/mock/mock-source.ts`:
+
+```diff
+@@ -7,6 +7,7 @@ import {
+   shopDesignOf,
+ } from '@omnivo/contracts';
+ 
++import { ShopPreviewEndedError } from '../api/shop-api';
+ import type { ShopSource } from '../types';
+ import { bentoCategories, bentoHome, bentoListings, bentoProductPage, withAltName } from './bento';
+ import { listListings, type BrowseContext } from './browse';
+@@ -18,6 +19,7 @@ import {
+   mockCoupons,
+ } from './checkout';
+ import { mockDemoOrders } from './demo-orders';
++import { mockOpenPreview, mockPreviewDesign } from './design-preview';
+ import { mockHomeOf } from './home';
+ import { createOrderBook, MOCK_CODE, type MockDemoOrder } from './orders';
+ import { mockTextPages } from './pages';
+@@ -146,6 +148,8 @@ export function createMockSource(
+             phone: order.phone,
+             token: trackingToken,
+           })),
++    // Step 29e: the fixed tokens of design-preview.ts, 30 minutes from now
++    openPreview: (token) => Promise.resolve(mockOpenPreview(token, now())),
+   };
+ }
+ 
+@@ -192,3 +196,28 @@ export function withMockDesign(source: ShopSource, design: string | undefined):
+     lookup: async (ids) => (await source.lookup(ids)).map(withAltName),
+   };
+ }
++
++// Step 29e: the mock seen through a design preview cookie (data/source.ts), as the API answers one:
++// the token's design, with `preview` true, so every page draws the preview bar and the checkout
++// takes no order. A new source per design, made once: a preview has its own order book, which
++// never gets an order (the middleware refuses them, decision F3).
++// A cookie with no mock token in it (edited by hand) is an ended preview, as the API answers any
++// token it does not hold: the shop's first read throws, and the middleware drops the cookie
++const previewSources = new Map<string, ShopSource>();
++
++export function mockPreviewSource(token: string): ShopSource {
++  const design = mockPreviewDesign(token);
++  if (design === null) {
++    const ended = () => Promise.reject(new ShopPreviewEndedError('the mock shop'));
++    return { ...mockSource, shop: ended };
++  }
++  const kept = previewSources.get(design);
++  if (kept !== undefined) return kept;
++  const designed = designedMockSource(design);
++  const source: ShopSource = {
++    ...designed,
++    shop: async () => ({ ...(await designed.shop()), preview: true }),
++  };
++  previewSources.set(design, source);
++  return source;
++}
+```
+
+- **A source per design, made once.** Its own order book never gets an order (the middleware refuses them), so it
+  never grows. `designedMockSource()` gives it the design's checkout (Bento's times and buttons), as a Bento server
+  has.
+- **An unknown cookie is an ended preview**, as the API treats any token it does not hold. So the middleware's
+  "ended" path runs against the mock too, and the e2e test can reach it with an edited cookie.
+
+`apps/shop/src/data/source.ts`:
+
+```diff
+@@ -4,7 +4,7 @@ import { createAnswerCache } from './api/answer-cache';
+ import { createApiSource } from './api/api-source';
+ import { createShopApi } from './api/shop-api';
+ import { shopConfigOf } from './config';
+-import { designedMockSource } from './mock/mock-source';
++import { designedMockSource, mockPreviewSource } from './mock/mock-source';
+ import type { ShopSource } from './types';
+ 
+ // Step 26a: the only door to the shop's data. No page or component imports the mock directly
+@@ -29,11 +29,22 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
+ // Step 29d.6: with that design's checkout too (mock-source.ts → designedMockSource)
+ const mockSource = designedMockSource(SHOP_MOCK_DESIGN);
+ 
+-export function sourceFor(url: URL): ShopSource {
+-  if (config.source === 'mock') return mockSource;
++// Step 29e: `preview` is the design preview token from the browser's cookie (null: none), which
++// the middleware reads. The real source sends it to the API with every read; the mock answers it
++// from its fixed tokens (mock/design-preview.ts)
++export function sourceFor(url: URL, preview: string | null): ShopSource {
++  if (config.source === 'mock') return preview === null ? mockSource : mockPreviewSource(preview);
+   // The host without its port: the API strips it too, and "acme.localhost:4331" and
+   // "acme.localhost" are one shop. URL has made it lower case already. Behind the proxy this is the
+   // shopper's host, not the proxy's (security.allowedDomains in astro.config.ts)
+   const host = url.hostname;
+-  return createApiSource(createShopApi({ apiUrl: config.apiUrl, key: config.apiKey, host, cache }));
++  return createApiSource(
++    createShopApi({
++      apiUrl: config.apiUrl,
++      key: config.apiKey,
++      host,
++      cache,
++      preview: preview ?? undefined,
++    }),
++  );
+ }
+```
+
+`sourceFor()` gets the token as an argument rather than reading the cookie itself: the middleware reads the request,
+and the source stays a function of the host and the token.
+
+##### The middleware
+
+`apps/shop/src/middleware.ts`:
+
+```diff
+@@ -1,9 +1,18 @@
+-import type { ShopDesignId } from '@omnivo/contracts';
++import type { PublicShop } from '@omnivo/contracts';
+ import { defineMiddleware } from 'astro:middleware';
+ 
+-import { ShopMissingError } from './data/api/shop-api';
++import { ShopMissingError, ShopPreviewEndedError } from './data/api/shop-api';
+ import { sourceFor } from './data/source';
+ import { addBrowserCache } from './server/browser-cache';
++import {
++  answerPreviewLink,
++  previewAnswer,
++  previewBlock,
++  previewEnded,
++  previewLinkToken,
++  previewNoOrders,
++  previewToken,
++} from './server/design-preview';
+ import { crossSiteForbidden, isForbiddenCrossSite } from './server/origin-check';
+ import { problemResponse } from './server/problem';
+ 
+@@ -20,16 +29,34 @@ export const onRequest = defineMiddleware(async (context, next) => {
+     return crossSiteForbidden(context.request);
+   }
+ 
+-  const source = sourceFor(context.url);
++  // Step 29e: Secure in a production build only, like the order cookies (pages/api/orders/index.ts)
++  const cookies = { secure: import.meta.env.PROD };
++
++  // Step 29e (11.2): a preview link from the ERP. Before the "No shop" check, because the shop it
++  // opens may not be launched yet (decision F2): the API finds the shop through the token. Only a
++  // GET: a link is always one
++  const linkToken = previewLinkToken(context.url);
++  if (linkToken !== null && context.request.method === 'GET') {
++    return answerPreviewLink(context.url, linkToken, sourceFor(context.url, null), cookies);
++  }
++
++  // Step 29e: the preview cookie, when this browser has one. The source then reads every answer in
++  // the previewed design, and the API opens the shop even before it is launched
++  const source = sourceFor(context.url, previewToken(context.request));
+   context.locals.source = source;
+ 
+-  let design: ShopDesignId;
++  let shop: PublicShop;
+   try {
+     // The page asks for the shop again; the API source's cache answers that one, and the mock
+     // answers at once, so the check costs one request per host every 30 seconds
+-    design = (await source.shop()).design.id;
++    shop = await source.shop();
+     context.locals.shopMissing = false;
+   } catch (error) {
++    // Step 29e: the cookie outlived its token (server/design-preview.ts → previewEnded). The cookie
++    // goes, and the browser asks for the page again as the real shop
++    if (error instanceof ShopPreviewEndedError) {
++      return previewEnded(context.request, context.url, cookies);
++    }
+     // Any other failure (the API down) is the page's normal 500: only "no such shop" is answered
+     // here
+     if (!(error instanceof ShopMissingError)) throw error;
+@@ -44,9 +71,23 @@ export const onRequest = defineMiddleware(async (context, next) => {
+     // middleware again, so it cannot loop
+     return next('/404');
+   }
++
++  // Step 29e: `shop.preview` is the API's word, not the cookie's: only a token the API took makes
++  // a preview
++  if (shop.preview) {
++    // Decision F3: no order starts or moves in a preview
++    const block = previewBlock(context.url.pathname);
++    if (block === 'route') return previewNoOrders();
++    // An order's page is the 404 page, in the preview's frame (pages/404.astro draws the shop's
++    // layout while there is a shop)
++    const response = block === 'page' ? await next('/404') : await next();
++    // Never the browser cache of 29c.8: a preview's pages must never come back after it ended
++    return previewAnswer(response);
++  }
++
+   // Step 29c.8: a browsing page of a shop with fast navigation may stay in the browser for a few
+   // seconds, so the router uses the page its prefetch fetched (server/browser-cache.ts)
+   const response = await next();
+-  addBrowserCache(design, context.request, context.url.pathname, response);
++  addBrowserCache(shop.design.id, context.request, context.url.pathname, response);
+   return response;
+ });
+```
+
+- **The link before the "No shop" check (F2).** The shop it opens may not be launched yet; the API finds it
+  through the token. Only a GET: a link is always one, and a form's POST to such an address is not swapped away.
+- **The link's source has no token.** The token is checked in the body once; the source that reads the pages after
+  it is made from the cookie, on the next request.
+- **`shop.preview` decides, not the cookie.** A cookie the API refused is no preview; only a token the API took
+  makes one. That is why the order paths are checked after `shop()`, not before.
+- **`next('/404')` for an order page.** A rewrite, like the "No shop" page: the address stays, the status is 404,
+  and `pages/404.astro` draws the shop's frame, so the preview bar is still there with its way out.
+- **`addBrowserCache()` is skipped in a preview.** Bento keeps its browsing pages in the browser for 10 seconds
+  (29c.8); a preview's page kept there could come back after "Leave preview", in the wrong design.
+
+`apps/shop/src/boundaries.spec.ts`:
+
+```diff
+@@ -76,12 +76,15 @@ describe('shop imports', () => {
+     // return path is a route outside pages/api/ (it is SHOP_PAYMENT_RETURN_PATH, on /checkout)
+     // Step 29c.8: the middleware adds the browser's Cache-Control to a fast-navigation shop's
+     // browsing pages (server/browser-cache.ts)
++    // Step 29e: the middleware turns a design preview link into its cookie and stops a preview's
++    // orders (server/design-preview.ts)
+     const pageMay = (path: string, name: string) =>
+       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
+       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
+       (path === './middleware.ts' && name.endsWith('/server/problem')) ||
+       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
+       (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
++      (path === './middleware.ts' && name.endsWith('/server/design-preview')) ||
+       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
+     const offenders = Object.entries(files)
+       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))
+```
+
+The middleware may import `server/design-preview.ts`, named file by file like the others.
+
+##### Leaving the preview
+
+`apps/shop/src/pages/api/design-preview/leave.ts` (new):
+
+```ts
+import type { APIRoute } from 'astro';
+
+import { leavePreview } from '../../../server/design-preview';
+import { backPath } from '../../../server/shop-language';
+
+// Step 29e (11.2): the preview bar's "Leave preview". The cookie goes, and the browser goes back to
+// the page it was on, drawn as the real shop (or "No shop has this address", for a shop that is not
+// open yet). A POST like the language switch: a link would end the preview for anyone a prefetch
+// or a crawler led to it. backPath() keeps the way back on this shop
+export const POST: APIRoute = async ({ request }) => {
+  const form = await request.formData().catch(() => null);
+  return leavePreview(backPath(form?.get('back')), { secure: import.meta.env.PROD });
+};
+```
+
+A POST like the language switch (29d.7), for the same reason: a link that ends a preview would be followed by a
+prefetch or a crawler. It reuses `backPath()`, so "Leave preview" can never send anyone to another site. The
+middleware does not block it: it is not an order path, and the origin check already stops another site's form.
+
+##### The bar
+
+`apps/shop/src/components/PreviewBar.astro` (new):
+
+```
+---
+import { ViewIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { PublicShop } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../lib/locale';
+
+// Step 29e (11.2): the bar at the top of every page of a design preview, in every design's frame
+// (ClassicLayout, Bento's Layout). Drawn only while the API says the visit is a preview, so a real
+// shop's page has nothing new in it (the Classic guard's pictures stay the same).
+// The shop's own two colors, `accent` on `brand`: both designs have them, and the pair keeps 4.5:1
+// by the contrast rules of Logo and colors. Not sticky: the Classic header is sticky at the top, and
+// two sticky bars would cover each other.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+}
+
+const { shop, locale } = Astro.props;
+const { t } = locale;
+// The page this bar is on, for "Leave preview" to come back to (server/shop-language.ts → backPath)
+const back = `${Astro.url.pathname}${Astro.url.search}`;
+---
+
+{shop.preview && (
+  <section
+    aria-label={t('shop.preview.label')}
+    class="bg-brand px-4 py-2 text-sf-small font-semibold text-accent md:px-8"
+  >
+    <div class="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <p class="flex items-center gap-2">
+        <HugeiconsIcon icon={ViewIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.preview.bar', { design: t(`shop.preview.designs.${shop.design.id}`) })}
+      </p>
+      {/* data-astro-reload: a whole page load, never a router swap (Bento). The persisted
+            header and cart bar were drawn in the preview's design and must be drawn again */}
+      <form method="post" action="/api/design-preview/leave" data-astro-reload>
+        <input type="hidden" name="back" value={back} />
+        <button
+          type="submit"
+          class="underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {t('shop.preview.leave')}
+        </button>
+      </form>
+    </div>
+  </section>
+)}
+```
+
+- **Drawn only when `shop.preview` is true**, so a real shop's page has not one new element. The Classic guard
+  checks exactly that.
+- **`accent` on `brand`.** Both designs have the two, and the contrast rules of Logo and colors keep them at 4.5:1,
+  so the bar reads in any shop's colors without a color of its own.
+- **Not sticky.** Classic's header is sticky at the top; two sticky bars would cover each other.
+- **A `section` with a name** ("Design preview"), so a screen reader can find it and the e2e tests can too.
+- **`data-astro-reload` on the form.** Bento's router would swap the page and keep the persisted header and cart bar,
+  which were drawn in the preview's design. A whole page load draws them again as the real shop's.
+
+`apps/shop/src/components/layout/ClassicLayout.astro`:
+
+```diff
+@@ -6,6 +6,7 @@ import CartDrawer from '../CartDrawer.astro';
+ import CategoryDrawer from '../CategoryDrawer.astro';
+ import Footer from '../Footer.astro';
+ import Header from '../Header.astro';
++import PreviewBar from '../PreviewBar.astro';
+ 
+ // Step 26a: the frame of every shop page: <html> in the shop's language and colors, the header,
+ // the page, the footer. A page passes the shop and its locale, worked out once in the page.
+@@ -48,6 +49,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+     >
+       {t('shop.skipToContent')}
+     </a>
++    {/* Step 29e: only in a design preview; outside the page's box, across the whole width */}
++    <PreviewBar shop={shop} locale={locale} />
+     <div class="shop-container">
+       <Header shop={shop} locale={locale} search={search} />
+       <main id="main">
+```
+
+`apps/shop/src/designs/bento/Layout.astro`:
+
+```diff
+@@ -5,6 +5,7 @@ import './bento.css';
+ import { designHas } from '@omnivo/contracts';
+ import { ClientRouter } from 'astro:transitions';
+ 
++import PreviewBar from '../../components/PreviewBar.astro';
+ import { zoneOf } from '../../lib/delivery-zone';
+ import type { LayoutProps } from '../types';
+ import CartBar from './CartBar.astro';
+@@ -57,6 +58,9 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
+     >
+       {t('shop.skipToContent')}
+     </a>
++    {/* Step 29e: only in a design preview. Not persisted like the header: each page draws it
++        again, so its "Leave preview" always comes back to the page on screen */}
++    <PreviewBar shop={shop} locale={locale} />
+     <Header shop={shop} locale={locale} search={search} zones={checkout.zones} zoneId={zoneId} />
+     <main id="main" class="bento-container">
+       <slot />
+```
+
+In Bento the bar is not `transition:persist` like the header: each page draws it again, so its hidden `back` field is
+always the page on screen.
+
+##### The checkout
+
+`apps/shop/src/islands/checkout/words.ts`:
+
+```diff
+@@ -17,8 +17,15 @@ const NAME = { name: '{{name}}' };
+ const MINIMUM = { minimum: '{{minimum}}' };
+ const MINUTES = { minutes: '{{minutes}}' };
+ 
+-export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSettings) {
++// Step 29e: `preview` is PublicShop.preview. In a design preview Confirm Order stays disabled, and
++// `ordersOff` says why (decision F3); null on the real shop
++export function checkoutWords(
++  { t, money }: ShopLocale,
++  settings: ShopCheckoutSettings,
++  preview: boolean,
++) {
+   return {
++    ordersOff: preview ? t('shop.preview.ordersOff') : null,
+     heading: t('shop.checkout.heading'),
+     name: t('shop.checkout.name'),
+     phone: t('shop.checkout.phone'),
+```
+
+`apps/shop/src/designs/CheckoutBody.astro`:
+
+```diff
+@@ -35,7 +35,8 @@ switch (design) {
+   }
+ }
+ 
+-const words = checkoutWords(locale, settings);
++// Step 29e: a design preview takes no order (decision F3), whichever design it shows
++const words = checkoutWords(locale, settings, shop.preview);
+ const choices = checkoutChoices(locale, settings);
+ ---
+ 
+```
+
+`apps/shop/src/islands/checkout/use-checkout.ts`:
+
+```diff
+@@ -189,8 +189,11 @@ export function useCheckout({
+   const applying = couponCode !== undefined && couponResult === null && state.status !== 'failed';
+   const busy = isSubmitting || leaving !== null;
+   // Confirm Order waits for an answer for this exact cart, zone and code. Every reason it is
+-  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum
++  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum,
++  // the preview's line
++  // Step 29e: never in a design preview (decision F3); the form says so above the button
+   const canOrder =
++    words.ordersOff === null &&
+     placed === null &&
+     quote !== null &&
+     !pricing &&
+```
+
+`apps/shop/src/islands/checkout/CheckoutForm.tsx`:
+
+```diff
+@@ -4,6 +4,7 @@ import {
+   ShoppingCart01Icon,
+   SquareIcon,
+   Alert02Icon,
++  InformationCircleIcon,
+ } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+ import type { ShopCartQuote, ShopPaymentMethod } from '@omnivo/contracts';
+@@ -232,6 +233,20 @@ export default function CheckoutForm({
+             <div role="alert" className="not-empty:pb-3">
+               {submitError !== null && <FieldError text={submitError} />}
+             </div>
++            {/* Step 29e: why the button stays off in a design preview. Not an alert: it is there
++                from the start, before anything was pressed */}
++            {words.ordersOff !== null && (
++              <p className="flex items-start gap-2 pb-3 text-sf-small font-medium text-brand">
++                <HugeiconsIcon
++                  icon={InformationCircleIcon}
++                  size={20}
++                  strokeWidth={1.5}
++                  className="mt-0.5 shrink-0"
++                  aria-hidden="true"
++                />
++                {words.ordersOff}
++              </p>
++            )}
+             <button
+               type="submit"
+               disabled={!canOrder}
+```
+
+`apps/shop/src/islands/checkout/bento/BentoCheckoutForm.tsx`:
+
+```diff
+@@ -7,6 +7,7 @@ import {
+   CouponPercentIcon,
+   CreditCardIcon,
+   Delete02Icon,
++  InformationCircleIcon,
+   Loading03Icon,
+   MinusSignIcon,
+   ShoppingBasket01Icon,
+@@ -317,6 +318,20 @@ export default function BentoCheckoutForm({
+             <div role="alert" className="not-empty:pb-3">
+               {submitError !== null && <BentoError text={submitError} />}
+             </div>
++            {/* Step 29e: why Place order stays off in a design preview (Classic's form says the
++                same). Not an alert: it is there from the start */}
++            {words.ordersOff !== null && (
++              <p className="flex items-start gap-1.5 pb-3 text-[14px] font-medium text-body">
++                <HugeiconsIcon
++                  icon={InformationCircleIcon}
++                  size={16}
++                  strokeWidth={1.5}
++                  className="mt-0.5 shrink-0"
++                  aria-hidden="true"
++                />
++                {words.ordersOff}
++              </p>
++            )}
+             <button
+               type="submit"
+               disabled={!canOrder}
+```
+
+- **A word, not a new prop.** The islands get their words as one prop already; `ordersOff` is `null` on the real
+  shop, so the rule lives in one place (`canOrder` in the shared hook) and both designs follow it.
+- **`preview` is required in `checkoutWords()`**, not defaulted to `false`: a new caller that forgot it would quietly
+  take orders in a preview.
+- **The rest of the form works.** The quote, the coupon, the delivery times: the member sees exactly the checkout
+  shoppers will see, with the button off and the reason above it. Not `role="alert"`: the line is there from the
+  start, before anything was pressed, and a screen reader reads it with the button.
+
+`apps/shop/src/islands/checkout/checkout.spec.ts`:
+
+```diff
+@@ -66,15 +66,20 @@ function quote(lines: ShopCartQuoteLine[], total = '500.0000'): ShopCartQuote {
+ }
+ 
+ // The real English words, made the way the page makes them: errorText is tested with the
+-// sentences the shopper reads, and a word that lost its placeholder fails here
+-const words = checkoutWords(await shopLocale('en'), {
+-  zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
+-  paymentMethods: ['cod'],
+-  freeDeliveryFrom: null,
+-  minimumOrder: null,
+-  onlineChannels: [],
+-  slots: [],
+-});
++// sentences the shopper reads, and a word that lost its placeholder fails here. Step 29e: the real
++// shop, not a design preview
++const words = checkoutWords(
++  await shopLocale('en'),
++  {
++    zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
++    paymentMethods: ['cod'],
++    freeDeliveryFrom: null,
++    minimumOrder: null,
++    onlineChannels: [],
++    slots: [],
++  },
++  false,
++);
+ 
+ const values: CheckoutFormValues = {
+   name: 'Nusrat Jahan',
+```
+
+##### The tests
+
+`apps/shop/src/server/design-preview.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { MOCK_PREVIEW_TOKENS } from '../data/mock/design-preview';
+import { createMockSource } from '../data/mock/mock-source';
+import {
+  answerPreviewLink,
+  clearPreviewCookie,
+  leavePreview,
+  previewAnswer,
+  previewBlock,
+  previewCookie,
+  previewEnded,
+  previewLinkToken,
+  previewToken,
+  withoutPreviewLink,
+} from './design-preview';
+
+const SECURE = { secure: true };
+const BENTO = MOCK_PREVIEW_TOKENS.bento;
+
+function withCookie(cookie: string, init: RequestInit = {}): Request {
+  return new Request('http://shop.test/', { ...init, headers: { Cookie: cookie } });
+}
+
+describe('the preview cookie', () => {
+  it('lives exactly as long as the token, and holds nothing else', () => {
+    const now = new Date('2026-12-09T10:00:00Z');
+    expect(previewCookie(BENTO, '2026-12-09T10:30:00.000Z', now, SECURE)).toBe(
+      `shop_design_preview=${BENTO}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax; Secure`,
+    );
+    // An answer that is already at its end still sets a cookie for a second, never Max-Age=0
+    expect(previewCookie(BENTO, '2026-12-09T09:00:00.000Z', now, { secure: false })).toContain(
+      'Max-Age=1;',
+    );
+    expect(clearPreviewCookie(SECURE)).toContain('shop_design_preview=; Path=/; Max-Age=0;');
+  });
+
+  it('is read only when it has a token’s shape', () => {
+    expect(previewToken(withCookie(`a=1; shop_design_preview=${BENTO}`))).toBe(BENTO);
+    expect(previewToken(withCookie('shop_design_preview=short'))).toBeNull();
+    // A header could be smuggled in a cookie edited by hand; it never reaches the API's header
+    expect(previewToken(withCookie('shop_design_preview=abc%0D%0Ax-evil:1abcdefgh'))).toBeNull();
+    expect(previewToken(new Request('http://shop.test/'))).toBeNull();
+    // A form's post carries it like a page's GET
+    expect(previewToken(withCookie(`shop_design_preview=${BENTO}`, { method: 'POST' }))).toBe(
+      BENTO,
+    );
+  });
+});
+
+describe('a preview link', () => {
+  it('finds the token in the address, whatever its shape', () => {
+    expect(previewLinkToken(new URL(`http://shop.test/?design-preview=${BENTO}`))).toBe(BENTO);
+    expect(previewLinkToken(new URL('http://shop.test/?design-preview='))).toBe('');
+    expect(previewLinkToken(new URL('http://shop.test/c/all'))).toBeNull();
+  });
+
+  it('goes on to the same page without the token, keeping the rest of the address', () => {
+    expect(withoutPreviewLink(new URL(`http://shop.test/?design-preview=${BENTO}`))).toBe('/');
+    expect(
+      withoutPreviewLink(
+        new URL(`http://shop.test/c/all?sort=price_asc&design-preview=${BENTO}&stock=1`),
+      ),
+    ).toBe('/c/all?sort=price_asc&stock=1');
+  });
+
+  it('sets the cookie for a token the source takes, with no page drawn', async () => {
+    const url = new URL(`http://shop.test/p/neem?design-preview=${BENTO}`);
+    const answer = await answerPreviewLink(url, BENTO, createMockSource(), SECURE);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get('Location')).toBe('/p/neem');
+    expect(answer.headers.get('Set-Cookie')).toContain(`shop_design_preview=${BENTO};`);
+    expect(answer.headers.get('Cache-Control')).toBe('no-store');
+    expect(answer.headers.get('Referrer-Policy')).toBe('no-referrer');
+  });
+
+  it('clears the cookie for a token it does not take, and still drops it from the address', async () => {
+    for (const token of ['A'.repeat(22), 'not a token']) {
+      const url = new URL(`http://shop.test/?design-preview=${encodeURIComponent(token)}`);
+      const answer = await answerPreviewLink(url, token, createMockSource(), SECURE);
+      expect(answer.status).toBe(303);
+      expect(answer.headers.get('Location')).toBe('/');
+      expect(answer.headers.get('Set-Cookie')).toContain('shop_design_preview=; Path=/; Max-Age=0');
+    }
+  });
+});
+
+describe('an ended preview', () => {
+  it('asks for a page again as the real shop, without the cookie', () => {
+    const url = new URL('http://shop.test/c/all?sort=price_asc');
+    const answer = previewEnded(new Request(url), url, SECURE);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get('Location')).toBe('/c/all?sort=price_asc');
+    expect(answer.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+
+  it('answers a script with the code, and a form’s post too', async () => {
+    for (const [path, method] of [
+      ['/api/cart/quote', 'POST'],
+      ['/api/cart/quote', 'GET'],
+      ['/track', 'POST'],
+    ] as const) {
+      const url = new URL(`http://shop.test${path}`);
+      const answer = previewEnded(new Request(url, { method }), url, SECURE);
+      expect(answer.status).toBe(404);
+      expect(answer.headers.get('Set-Cookie')).toContain('Max-Age=0');
+      expect(await answer.json()).toMatchObject({ code: 'shop_preview_invalid' });
+    }
+  });
+});
+
+describe('what a preview may not do', () => {
+  it('refuses every route that starts or moves an order (decision F3)', () => {
+    for (const path of [
+      '/api/orders',
+      '/api/orders/verify',
+      '/api/orders/resend',
+      '/api/payments/retry',
+      '/api/payments/cod',
+    ]) {
+      expect(previewBlock(path)).toBe('route');
+    }
+  });
+
+  it('has no order pages', () => {
+    for (const path of [
+      '/checkout/verify',
+      '/checkout/paid',
+      '/checkout/fake-gateway',
+      '/order/W-000123',
+      '/t/abcdefghijklmnopqrstuv',
+      '/track',
+    ]) {
+      expect(previewBlock(path)).toBe('page');
+    }
+  });
+
+  it('browses, quotes and shows the checkout, and lets the gateway settle real money', () => {
+    for (const path of [
+      '/',
+      '/c/all',
+      '/c/all/more',
+      '/p/neem',
+      '/search',
+      '/pages/terms',
+      '/saved',
+      '/checkout',
+      '/api/cart/quote',
+      '/api/language',
+      '/api/design-preview/leave',
+      '/api/payments/notice',
+      '/checkout/pay/return',
+      '/trackers',
+    ]) {
+      expect(previewBlock(path)).toBeNull();
+    }
+  });
+});
+
+describe('a preview’s answers', () => {
+  it('are kept by no cache and indexed by no search engine, even a redirect', () => {
+    const answer = previewAnswer(Response.redirect('http://shop.test/checkout', 302));
+    expect(answer.status).toBe(302);
+    expect(answer.headers.get('Location')).toBe('http://shop.test/checkout');
+    expect(answer.headers.get('Cache-Control')).toBe('no-store');
+    expect(answer.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('end with Leave preview: the cookie goes, and the page comes back as the real shop', () => {
+    const answer = leavePreview('/p/neem', SECURE);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get('Location')).toBe('/p/neem');
+    expect(answer.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+});
+```
+
+`apps/shop/src/data/api/api-source.spec.ts`:
+
+```diff
+@@ -3,9 +3,11 @@ import {
+   publicHomeParamsSchema,
+   publicListingParamsSchema,
+   SHOP_CLIENT_ADDRESS_HEADER,
++  SHOP_DESIGN_PREVIEW_HEADER,
+   SHOP_HOST_HEADER,
+   SHOP_KEY_HEADER,
+   shopCartQuoteRequestSchema,
++  shopDesignPreviewInputSchema,
+   shopOrderNoSchema,
+   shopOrderRequestSchema,
+   shopOrderTokenSchema,
+@@ -19,15 +21,16 @@ import { describe, expect, it } from 'vitest';
+ import { z } from 'zod';
+ 
+ import { mockDemoOrders } from '../mock/demo-orders';
++import { MOCK_PREVIEW_TOKENS, mockOpenPreview, mockPreviewDesign } from '../mock/design-preview';
+ import { fakePageOf, pressOnFakePage } from '../mock/fake-payment';
+ import { mockHome } from '../mock/home';
+-import { createMockSource } from '../mock/mock-source';
++import { createMockSource, mockPreviewSource } from '../mock/mock-source';
+ import { MOCK_CODE } from '../mock/orders';
+ import { mockCategories, mockShop } from '../mock/shop';
+ import type { ShopSource, SourceResult } from '../types';
+ import { createAnswerCache } from './answer-cache';
+ import { createApiSource } from './api-source';
+-import { createShopApi, ShopApiError, ShopMissingError } from './shop-api';
++import { createShopApi, ShopApiError, ShopMissingError, ShopPreviewEndedError } from './shop-api';
+ 
+ // The tests' ERP API: the mock shop's data behind the /public/v1 routes, for one host. The mock
+ // matches the public contract (mock.spec.ts), so the answers are real ones in shape. Every request
+@@ -70,7 +73,7 @@ function answered<T>(result: SourceResult<T, string>, status = 200): Response {
+ 
+ const tokenBody = z.object({ token: shopOrderTokenSchema });
+ 
+-function fakeApi(data: ShopSource = createMockSource()) {
++function fakeApi(shopData: ShopSource = createMockSource()) {
+   const requests: Request[] = [];
+   let failNext: Response | null = null;
+ 
+@@ -78,6 +81,19 @@ function fakeApi(data: ShopSource = createMockSource()) {
+     const url = new URL(request.url);
+     if (request.headers.get(SHOP_HOST_HEADER) !== HOST) return problem(404, 'storefront_not_found');
+     const path = url.pathname.replace(/^\/public\/v1/, '');
++    // Step 29e: the link's one check (POST /public/v1/design-preview), with the mock's tokens
++    if (request.method === 'POST' && path === '/design-preview') {
++      const { token } = shopDesignPreviewInputSchema.parse(await request.json());
++      const preview = mockOpenPreview(token, new Date());
++      return preview === null ? problem(404, 'shop_preview_invalid') : Response.json(preview);
++    }
++    // Step 29e: a token in the header, as the API reads it (ShopDb.read): a token it does not hold
++    // is 404 on every route, and one it holds answers in its design
++    const previewHeader = request.headers.get(SHOP_DESIGN_PREVIEW_HEADER);
++    if (previewHeader !== null && mockPreviewDesign(previewHeader) === null) {
++      return problem(404, 'shop_preview_invalid');
++    }
++    const data = previewHeader === null ? shopData : mockPreviewSource(previewHeader);
+     const slug = /^\/(?:products|pages)\/(.+)$/.exec(path)?.[1] ?? '';
+ 
+     if (request.method === 'POST' && path === '/cart/quote') {
+@@ -93,7 +109,9 @@ function fakeApi(data: ShopSource = createMockSource()) {
+       if (request.headers.get(SHOP_KEY_HEADER) !== KEY) {
+         return problem(401, 'storefront_shop_key_invalid');
+       }
+-      return orderRoute(path, request);
++      // Step 29e (decision F3): ShopKeyGuard refuses an order route that carries a token
++      if (previewHeader !== null) return problem(403, 'shop_preview_no_orders');
++      return orderRoute(path, request, data);
+     }
+     if (path === '/shop') return Response.json(await data.shop());
+     if (path === '/categories') return Response.json(await data.categories());
+@@ -120,7 +138,7 @@ function fakeApi(data: ShopSource = createMockSource()) {
+     return problem(404, 'not_found');
+   }
+ 
+-  async function orderRoute(path: string, request: Request): Promise<Response> {
++  async function orderRoute(path: string, request: Request, data: ShopSource): Promise<Response> {
+     const json: unknown = await request.json();
+     const address = request.headers.get(SHOP_CLIENT_ADDRESS_HEADER) ?? 'no address';
+     switch (path) {
+@@ -190,11 +208,22 @@ function fakeApi(data: ShopSource = createMockSource()) {
+   };
+ }
+ 
+-// A shop source on the fake API, with its own cache, as data/source.ts makes one
+-function setup({ host = HOST, api = fakeApi(), key = KEY } = {}) {
++// A shop source on the fake API, with its own cache, as data/source.ts makes one. Step 29e:
++// `preview` is the cookie's token, as sourceFor() passes it
++function setup({
++  host = HOST,
++  api = fakeApi(),
++  key = KEY,
++  preview,
++}: {
++  host?: string;
++  api?: ReturnType<typeof fakeApi>;
++  key?: string;
++  preview?: string;
++} = {}) {
+   const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
+   const source = createApiSource(
+-    createShopApi({ apiUrl: API, host, key, cache, fetch: api.fetch }),
++    createShopApi({ apiUrl: API, host, key, cache, preview, fetch: api.fetch }),
+   );
+   return { source, api, cache };
+ }
+@@ -605,3 +634,61 @@ describe('orders on the API source', () => {
+     expect(source.testTracking).toBeNull();
+   });
+ });
++
++// Step 29e (11.2): the shop's side of a design preview, against the API's rules
++describe('design previews on the API source', () => {
++  const BENTO = MOCK_PREVIEW_TOKENS.bento;
++  const headerOf = (request: Request) => request.headers.get(SHOP_DESIGN_PREVIEW_HEADER);
++
++  it('opens a link once, with the token in the body and never in a header', async () => {
++    const { source, api } = setup();
++    const preview = await source.openPreview(BENTO);
++    expect(preview?.design).toBe('bento');
++    expect(Date.parse(preview?.expiresAt ?? '') - Date.now()).toBeGreaterThan(29 * 60_000);
++    // Ended, made up or another shop's: the same null, so the page shows the shop as it is
++    expect(await source.openPreview('A'.repeat(22))).toBeNull();
++    const [opened] = api.requests;
++    expect(new URL(opened?.url ?? '').pathname).toBe('/public/v1/design-preview');
++    expect(await opened?.json()).toEqual({ token: BENTO });
++    expect(api.requests.map(headerOf)).toEqual([null, null]);
++  });
++
++  it('reads in the previewed design, with the token on every read and nothing kept', async () => {
++    const api = fakeApi();
++    const { source, cache } = setup({ api, preview: BENTO });
++    const shop = await source.shop();
++    expect(shop.preview).toBe(true);
++    expect(shop.design.id).toBe('bento');
++    await source.shop();
++    await source.quote({ lines: [{ listingId: STEVIA, quantity: 1 }] });
++    // Twice: a preview never reads the cache, and never fills it
++    expect(api.paths()).toEqual(['/public/v1/shop', '/public/v1/shop', '/public/v1/cart/quote']);
++    expect(api.requests.map(headerOf)).toEqual([BENTO, BENTO, BENTO]);
++    expect(cache.size).toBe(0);
++
++    // The real shop on the same server, with the same cache: its own design, never the preview's
++    const real = createApiSource(
++      createShopApi({ apiUrl: API, host: HOST, key: KEY, cache, fetch: api.fetch }),
++    );
++    expect(await real.shop()).toEqual(mockShop);
++    expect(api.requests.at(-1)?.headers.get(SHOP_DESIGN_PREVIEW_HEADER)).toBeNull();
++  });
++
++  it('never sends the token on an order route', async () => {
++    // The middleware stops orders in a preview first (server/design-preview.ts); this is the net
++    // under it. Without the token the API takes the order route as the real shop's
++    const { source, api } = setup({ preview: BENTO });
++    await source.tracking('x'.repeat(22));
++    const [sent] = api.requests;
++    expect(new URL(sent?.url ?? '').pathname).toBe('/public/v1/tracking');
++    expect(sent?.headers.get(SHOP_KEY_HEADER)).toBe(KEY);
++    expect(headerOf(sent ?? new Request(API))).toBeNull();
++  });
++
++  it('throws ShopPreviewEndedError once the API stops taking the token', async () => {
++    // A token of the right shape that the API does not hold: ended, or made for another shop
++    const { source } = setup({ preview: 'B'.repeat(22) });
++    await expect(source.shop()).rejects.toBeInstanceOf(ShopPreviewEndedError);
++    await expect(source.categories()).rejects.toBeInstanceOf(ShopPreviewEndedError);
++  });
++});
+```
+
+The fake API now reads the token as 29e.3's API does: a token it does not hold is 404 `shop_preview_invalid` on
+every route, an order route with a token is 403, and `POST /design-preview` checks the body. The tests check that
+the token goes on every read and on no order route, that a preview never reads or fills the cache (and that the real
+shop, on the same cache afterwards, gets its own design), and that an ended token throws `ShopPreviewEndedError`.
+
+`apps/shop/e2e/preview.e2e.ts` (new):
+
+```ts
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from './helpers.js';
+
+// Step 29e (docs/step-29-storefront-designs.en.md § 11.2): a design preview on the Classic mock
+// shop. The mock takes one fixed token per design (src/data/mock/design-preview.ts), where the
+// API makes a random one; everything after the token is the same code for both sources.
+
+const BENTO_TOKEN = 'mock-preview-bento0000';
+const SHAMPOO = '/p/himalaya-anti-dandruff-shampoo-180ml';
+
+async function previewCookie(context: BrowserContext) {
+  return (await context.cookies()).find((cookie) => cookie.name === 'shop_design_preview');
+}
+
+const bar = (page: Page) => page.getByRole('region', { name: 'Design preview' });
+
+test('a preview link opens the shop in Bento for this browser only', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const response = await page.goto(`/c/all?design-preview=${BENTO_TOKEN}&sort=price_asc`);
+  // The token left the address at once, and the rest of the address stayed
+  await expect(page).toHaveURL('/c/all?sort=price_asc');
+  await expect(page.locator('html')).toHaveAttribute('data-design', 'bento');
+  await expect(bar(page)).toContainText('Preview of Bento. Only you see this.');
+  // Never kept by a cache, never indexed, though Bento keeps its pages for 10 seconds (29c.8)
+  expect(response?.headers()['cache-control']).toBe('no-store');
+  expect(response?.headers()['x-robots-tag']).toBe('noindex');
+  const cookie = await previewCookie(context);
+  expect(cookie?.httpOnly).toBe(true);
+  expect(cookie?.sameSite).toBe('Lax');
+  await expectNoSideScroll(page);
+
+  // Every page after it, until the cookie ends
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-design', 'bento');
+  await expect(bar(page)).toBeVisible();
+
+  // Another shopper, at the same moment, sees the shop as it is
+  const other = await browser.newPage();
+  await other.goto('/');
+  await expect(other.locator('html')).toHaveAttribute('data-design', 'classic');
+  await expect(bar(other)).toHaveCount(0);
+  await other.close();
+});
+
+test('Leave preview brings the page back as the real shop', async ({ page, context }) => {
+  await page.goto(`${SHAMPOO}?design-preview=${BENTO_TOKEN}`);
+  await expect(bar(page)).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Leave preview' }).click();
+  await expect(page).toHaveURL(SHAMPOO);
+  await expect(page.locator('html')).toHaveAttribute('data-design', 'classic');
+  await expect(bar(page)).toHaveCount(0);
+  expect(await previewCookie(context)).toBeUndefined();
+});
+
+test('the checkout works up to its last button, and no order can be placed', async ({
+  page,
+  request,
+}) => {
+  await page.goto(`${SHAMPOO}?design-preview=${BENTO_TOKEN}`);
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  await page.getByRole('button', { name: /^One more/ }).click();
+  await page.locator('bento-cart-bar').getByRole('link', { name: 'Checkout' }).click();
+  const main = page.getByRole('main');
+  await expect(main.locator('form')).not.toHaveAttribute('inert');
+  await main.getByRole('textbox', { name: 'Your name' }).fill('Nusrat Jahan');
+  await main.getByRole('textbox', { name: 'Mobile number' }).fill('01786120356');
+  await main.getByRole('textbox', { name: 'Delivery address' }).fill('House 12, Road 5, Dhanmondi');
+  await main.getByRole('radio', { name: /Inside Dhaka/ }).check();
+  await main
+    .getByRole('group', { name: 'Tomorrow' })
+    .getByRole('radio', { name: /^10:00/ })
+    .check();
+  await main.getByRole('radio', { name: /Cash on Delivery/ }).check();
+  await main
+    .getByRole('checkbox', { name: 'I agree with the Terms and Conditions' })
+    .press('Space');
+  // The prices came (the button says the total), and still it stays off, with the reason above it
+  await expect(main.getByRole('button', { name: 'Place order ৳538' })).toBeDisabled();
+  await expect(main).toContainText(
+    'Orders are off in a preview. Shoppers order at the shop’s own address.',
+  );
+
+  // A post by hand gets the same answer, before the API is asked (decision F3)
+  const cookie = `shop_design_preview=${BENTO_TOKEN}`;
+  const origin = new URL(page.url()).origin;
+  const placed = await request.post('/api/orders', {
+    data: {},
+    headers: { Cookie: cookie, Origin: origin },
+  });
+  expect(placed.status()).toBe(403);
+  expect(await placed.json()).toMatchObject({ code: 'shop_preview_no_orders' });
+
+  // An order's pages are the real shop's, not part of a look
+  const tracking = await page.goto('/track');
+  expect(tracking?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(bar(page)).toBeVisible();
+});
+
+test('a wrong link and an ended cookie show the shop as it is', async ({ page, context }) => {
+  // Made up, or ended: the token still leaves the address, and no cookie is set
+  await page.goto('/?design-preview=AAAAAAAAAAAAAAAAAAAAAA');
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('html')).toHaveAttribute('data-design', 'classic');
+  expect(await previewCookie(context)).toBeUndefined();
+
+  // A cookie the shop does not take any more (the API answers shop_preview_invalid): it goes, and
+  // the page comes as the real shop's
+  const url = new URL(page.url());
+  await context.addCookies([
+    {
+      name: 'shop_design_preview',
+      value: 'BBBBBBBBBBBBBBBBBBBBBB',
+      domain: url.hostname,
+      path: '/',
+    },
+  ]);
+  await page.goto('/c/all');
+  await expect(page).toHaveURL('/c/all');
+  await expect(page.locator('html')).toHaveAttribute('data-design', 'classic');
+  await expect(bar(page)).toHaveCount(0);
+  expect(await previewCookie(context)).toBeUndefined();
+});
+```
+
+On the Classic server, on the desktop and the phone: a Bento preview opens and the token leaves the address; the
+headers; another browser sees Classic at the same time; Leave preview; the checkout up to its disabled button, a
+hand-made POST to `/api/orders` (403) and `/track` (404 with the bar); a wrong link and an edited cookie.
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/shop typecheck
+pnpm exec eslint apps/shop/src apps/shop/e2e packages/i18n/src/locales/shop
+cd apps/shop && npx vitest run
+pnpm test:guard
+pnpm exec playwright test -c e2e/playwright.config.ts --workers=3
+```
+
+#### 29e.6: the ERP's Design card
+
+This part gives Shop appearance its first card, "Design" (11.1, decisions F4, F5 and F6): the designs this shop may
+use as cards with a small picture of each, "Preview" (a new tab on the shop's own address, 30 minutes) and "Use this
+design" (asks first, with the box "Use Bento's colors too"). The card is a lazy chunk of its own, and the mock (MSW)
+answers the three routes from 29e.1. Nothing else on the page changes for a shop without a granted design: it sees
+Classic alone, in use, with one line (F6). For nirvorshop this card is the only change.
+
+##### The pictures
+
+Each design has one small picture: the mock shop's home page. They are made once, by hand, and kept in the repo as
+`.webp` files (about 20 KB each). Take them again when a design's home page changes a lot.
+
+Start the built mock shop twice, once per design (`pnpm --filter @omnivo/shop build` first if `dist/` is old):
+
+```bash
+cd apps/shop
+HOST=127.0.0.1 PORT=4351 node dist/server/entry.mjs &
+SHOP_MOCK_DESIGN=bento HOST=127.0.0.1 PORT=4352 node dist/server/entry.mjs &
+```
+
+Save this as `apps/shop/shoot.tmp.mjs` (it is deleted after; it uses the shop's own Playwright):
+
+```js
+import { chromium } from '@playwright/test';
+
+const out = process.argv[2];
+const browser = await chromium.launch();
+// 1280 × 800 at 1×: the desktop layout, cut to the top of the home page
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+for (const [name, port] of [
+  ['classic', 4351],
+  ['bento', 4352],
+]) {
+  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
+  // The fonts and the photos settle a moment after the network is quiet
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
+await browser.close();
+```
+
+Then make the two WebP files with `sharp` (the worker already has it, so run it from `apps/api`):
+
+```bash
+node shoot.tmp.mjs /tmp/designs && rm shoot.tmp.mjs
+kill %1 %2
+mkdir -p ../app/src/assets/designs
+cd ../api && node -e "
+const sharp = require('sharp');
+for (const name of ['classic', 'bento'])
+  sharp('/tmp/designs/' + name + '.png').resize(640, 400).webp({ quality: 72 })
+    .toFile('../app/src/assets/designs/' + name + '.webp');
+"
+```
+
+- **640 × 400**: the card draws the picture about 320px wide, so this is twice that, sharp on a phone or a Mac's
+  screen. A bigger file would only cost download time.
+- **WebP at quality 72**: about 20 KB, against about 250 KB for the PNG. The pictures are small and busy, so the loss
+  does not show.
+- **The mock shop, not a real one:** its products and banners are the demo's, never a client's (Sunan Mart's own shop
+  must not appear in every workspace's ERP).
+
+##### The words
+
+`packages/i18n/src/locales/en.ts`:
+
+```diff
+@@ -6280,6 +6280,40 @@ export const en = {
+       notSetUpBody: 'Save the shop’s address, contact and delivery details, then give it its look.',
+       goToSettings: 'Go to shop settings',
+       loadFailed: "Couldn't load the shop’s appearance. Refresh the page to try again.",
++      // Step 29e: the Design card, the page's first card (docs/step-29-storefront-designs.en.md § 11)
++      design: {
++        title: 'Design',
++        description: 'How the shop looks. Your products, categories and settings stay the same.',
++        // Read by screen readers before each card; the card's title says it on screen
++        legend: 'The shop’s design',
++        // The words of each design's card, one entry per id in SHOP_DESIGN_IDS
++        names: { classic: 'Classic', bento: 'Bento' },
++        lines: {
++          classic: 'A teal header, product rows and picture banners.',
++          bento: 'Big tiles, a category rail and a cart bar at the bottom.',
++        },
++        current: 'In use',
++        // Decision F6: a shop with no granted design sees Classic alone
++        onlyOne: 'More designs come from the Omnivo team.',
++        preview: 'Preview',
++        previewHint:
++          'Preview opens the shop in this design in a new tab, for 30 minutes. Only you see it.',
++        previewOpened: 'The preview opened in a new tab',
++        // The browser stopped the new tab (a pop-up blocker)
++        previewBlocked:
++          'The browser blocked the new tab. Allow pop-ups for Omnivo, then try again.',
++        use: 'Use this design',
++        loadFailed: "Couldn't load the shop’s designs. Refresh the page to try again.",
++        // The question before the switch (11.1, decision F4)
++        confirmTitle: 'Use the {{name}} design?',
++        confirmBody:
++          'Shoppers see the {{name}} design within a minute. Your listings, categories and settings stay as they are.',
++        useColors: 'Use {{name}}’s colors too',
++        useColorsHint:
++          'Sets the brand and accent colors to {{name}}’s own. Leave it unticked to keep your colors.',
++        confirm: 'Use {{name}}',
++        switched: 'The shop is on {{name}} now',
++      },
+       theme: {
+         title: 'Logo and colors',
+         description: 'On every page of the shop',
+```
+
+`packages/i18n/src/locales/bn.ts`:
+
+```diff
+@@ -5778,6 +5778,33 @@ export const bn: Messages = {
+       notSetUpBody: 'শপের ঠিকানা, যোগাযোগ আর ডেলিভারির তথ্য সেভ করুন, তারপর এর চেহারা ঠিক করুন।',
+       goToSettings: 'শপের সেটিংসে যান',
+       loadFailed: 'শপের চেহারা আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
++      design: {
++        title: 'ডিজাইন',
++        description: 'শপটা দেখতে কেমন। আপনার পণ্য, ক্যাটাগরি আর সেটিংস একই থাকে।',
++        legend: 'শপের ডিজাইন',
++        names: { classic: 'Classic', bento: 'Bento' },
++        lines: {
++          classic: 'টিল রঙের হেডার, পণ্যের সারি আর ছবির ব্যানার।',
++          bento: 'বড় টাইল, ক্যাটাগরির সারি আর নিচে কার্টের বার।',
++        },
++        current: 'চালু আছে',
++        onlyOne: 'আরও ডিজাইন আসে Omnivo টিমের কাছ থেকে।',
++        preview: 'প্রিভিউ',
++        previewHint: 'প্রিভিউ শপটাকে এই ডিজাইনে নতুন ট্যাবে ৩০ মিনিটের জন্য খোলে। শুধু আপনি দেখেন।',
++        previewOpened: 'প্রিভিউ নতুন ট্যাবে খুলেছে',
++        previewBlocked:
++          'ব্রাউজার নতুন ট্যাবটা আটকে দিয়েছে। Omnivo-র জন্য pop-up চালু করে আবার চেষ্টা করুন।',
++        use: 'এই ডিজাইন ব্যবহার করুন',
++        loadFailed: 'শপের ডিজাইনগুলো আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
++        confirmTitle: '{{name}} ডিজাইন ব্যবহার করবেন?',
++        confirmBody:
++          'ক্রেতারা এক মিনিটের মধ্যে {{name}} ডিজাইন দেখবেন। আপনার লিস্টিং, ক্যাটাগরি আর সেটিংস যেমন আছে তেমনই থাকবে।',
++        useColors: '{{name}}-এর রংও ব্যবহার করুন',
++        useColorsHint:
++          'ব্র্যান্ড আর অ্যাকসেন্ট রং {{name}}-এর নিজের রং হয়ে যাবে। নিজের রং রাখতে টিক তুলে দিন।',
++        confirm: '{{name}} ব্যবহার করুন',
++        switched: 'শপ এখন {{name}}-এ চলছে',
++      },
+       theme: {
+         title: 'লোগো আর রং',
+         description: 'শপের প্রতিটা পেজে',
+```
+
+- **`names` and `lines` have one entry per id in `SHOP_DESIGN_IDS`.** The card reads them as
+  `t(\`storefront.appearance.design.names.${design}\`)`. The key is built from a `ShopDesignId`, so the type check
+  fails here when a new design is added without its words.
+- **The design names stay "Classic" and "Bento" in Bangla.** They are names, like Omnivo, and the shop's own
+  documents call them that.
+- **No `pictureAlt`.** The picture is drawn with `alt=""`: the name is written right under it, and a screen reader
+  would read it twice.
+- **`previewBlocked`** is for a browser that stops the new tab (a pop-up blocker); see "Opening the preview" below.
+- **Cancel is `common.cancel`**, as in every dialog.
+
+##### The card
+
+`apps/app/src/components/storefront-design-choice.tsx` (new):
+
+```tsx
+import {
+  CheckmarkCircle02Icon,
+  InformationCircleIcon,
+  LinkSquare02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  hasDesignColors,
+  routes,
+  SHOP_DESIGNS,
+  type ShopDesignId,
+  type StorefrontDesignChoice,
+} from '@omnivo/contracts';
+import { useLocale } from '@omnivo/i18n';
+import {
+  Button,
+  Card,
+  CardHeader,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  FormAlert,
+  Pill,
+  toast,
+} from '@omnivo/ui';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+
+import bentoPicture from '../assets/designs/bento.webp';
+import classicPicture from '../assets/designs/classic.webp';
+import { ApiRequestError, call } from '../lib/api';
+import { useAppearanceCache } from '../lib/storefront-appearance';
+import { useTenantId } from '../lib/workspace';
+import { useStorefrontRefresh } from './storefront-parts';
+
+// Step 29e (11.1, decisions F4–F6): the Design card, the first card of Shop appearance. A lazy
+// chunk of its own (F5): the Appearance page's chunk is at 164.8 of its 165 KB, and this card
+// brings its pictures, its question and the design-choice contracts with it.
+
+// One small picture per design: the mock shop's home page at 1280 × 800, made 640 × 400 (twice the
+// size the card draws it, for sharp screens) and saved as WebP, about 20 KB each. Vite gives each
+// file a hashed address, so a new picture is never stuck in a browser's cache, and the service
+// worker keeps it for offline only because `globPatterns` in vite.config.ts names `webp`.
+// `satisfies`: a design added to SHOP_DESIGN_IDS without a picture fails the type check here
+const PICTURES = {
+  classic: classicPicture,
+  bento: bentoPicture,
+} satisfies Record<ShopDesignId, string>;
+
+// The card's read. Under ['storefront', tenantId] like the rest of the menu, so every other save
+// on the page (Logo and colors, the spotlight) reads it again through useStorefrontRefresh(): they
+// all move the settings row's version, which "Use this design" sends
+function storefrontDesignQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'design'],
+    queryFn: () => call(routes.storefrontDesign.getDesign),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The question before the switch
+
+function UseDesignDialog({
+  choice,
+  design,
+  onDone,
+}: {
+  choice: StorefrontDesignChoice;
+  design: ShopDesignId;
+  onDone: () => void;
+}) {
+  const { t } = useLocale();
+  const tenantId = useTenantId();
+  const queryClient = useQueryClient();
+  const updateCache = useAppearanceCache();
+  const refresh = useStorefrontRefresh();
+  const checkboxId = useId();
+  const name = t(`storefront.appearance.design.names.${design}`);
+  const own = SHOP_DESIGNS[design].colors;
+  // Decision F4: the box is only worth asking when the design's pair is not the shop's pair now.
+  // Lower case on both sides, like hasDesignColors(): the API keeps colors lower case
+  const colorsDiffer =
+    choice.brandColor.toLowerCase() !== own.brandColor ||
+    choice.accentColor.toLowerCase() !== own.accentColor;
+  // Ticked while the shop still has its current design's own colors (nobody chose colors, so
+  // nothing is lost); unticked when the tenant saved their own on Logo and colors
+  const [useColors, setUseColors] = useState(() => hasDesignColors(choice.design, choice));
+
+  const save = useMutation({
+    mutationFn: () =>
+      call(routes.storefrontDesign.setDesign, {
+        body: {
+          design,
+          version: choice.version,
+          // Without the box there is nothing to change: false keeps the colors as they are
+          useDesignColors: colorsDiffer && useColors,
+        },
+      }),
+    onSuccess: async (next) => {
+      queryClient.setQueryData(storefrontDesignQuery(tenantId).queryKey, next);
+      // The colors and the row's version live in the Appearance read too. Logo and colors and the
+      // spotlight send that version, so it moves here at once, before the refresh below answers
+      updateCache((current) => ({
+        ...current,
+        theme: {
+          ...current.theme,
+          brandColor: next.brandColor,
+          accentColor: next.accentColor,
+          version: next.version,
+          updatedAt: next.updatedAt,
+        },
+        spotlight: { ...current.spotlight, version: next.version },
+      }));
+      toast(t('storefront.appearance.design.switched', { name }));
+      // Every Storefront read again: the settings read carries the design, so the editors that
+      // follow it (useDesignHas: tiles, second names, slots…) come and go with this switch
+      await refresh();
+      onDone();
+    },
+  });
+
+  return (
+    <DialogContent
+      title={t('storefront.appearance.design.confirmTitle', { name })}
+      description={t('storefront.appearance.design.confirmBody', { name })}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button variant="secondary">{t('common.cancel')}</Button>
+          </DialogClose>
+          <Button
+            disabled={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('storefront.appearance.design.confirm', { name })}
+          </Button>
+        </>
+      }
+    >
+      {save.error && (
+        <FormAlert
+          message={save.error instanceof ApiRequestError ? save.error.code : 'unknown_error'}
+        />
+      )}
+      {colorsDiffer && (
+        <div className="grid gap-1.5">
+          <Checkbox
+            id={checkboxId}
+            label={t('storefront.appearance.design.useColors', { name })}
+            checked={useColors}
+            onCheckedChange={(checked) => {
+              // Radix gives 'indeterminate' too; this box is never in that state
+              setUseColors(checked === true);
+            }}
+          />
+          <p className="pl-[27px] text-label text-ink-3">
+            {t('storefront.appearance.design.useColorsHint', { name })}
+          </p>
+        </div>
+      )}
+    </DialogContent>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The card
+
+export function DesignChoiceCard({ launched }: { launched: boolean }) {
+  const { t } = useLocale();
+  const tenantId = useTenantId();
+  const query = useQuery(storefrontDesignQuery(tenantId));
+  return (
+    <Card>
+      <CardHeader
+        title={t('storefront.appearance.design.title')}
+        subtitle={t('storefront.appearance.design.description')}
+      />
+      <div className="p-5">
+        {query.isError && (
+          <p className="text-body-sm text-crit">{t('storefront.appearance.design.loadFailed')}</p>
+        )}
+        {query.data && (
+          // Keyed by the design in use: after a switch the selection starts again from it
+          <DesignChoices key={query.data.design} choice={query.data} launched={launched} />
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function DesignChoices({
+  choice,
+  launched,
+}: {
+  choice: StorefrontDesignChoice;
+  launched: boolean;
+}) {
+  const { t } = useLocale();
+  const radioName = useId();
+  const [selected, setSelected] = useState<ShopDesignId>(choice.design);
+  const [asking, setAsking] = useState(false);
+
+  const preview = useMutation({
+    mutationFn: (design: ShopDesignId) =>
+      call(routes.storefrontDesign.previewDesign, { body: { design } }),
+  });
+
+  // The tab opens inside the click, before the request: a browser lets a page open a tab only
+  // while it handles the person's click, and a tab opened after an await is blocked as a pop-up.
+  // It starts empty and goes to the link once the API answers. opener = null before it leaves
+  // this origin: the shop's page must not reach back into the ERP's tab (window.opener)
+  const openPreview = () => {
+    const tab = window.open('', '_blank');
+    if (tab === null) {
+      toast(t('storefront.appearance.design.previewBlocked'));
+      return;
+    }
+    tab.opener = null;
+    preview.mutate(selected, {
+      onSuccess: (link) => {
+        // replace: the empty page is not left in the tab's history for Back to land on
+        tab.location.replace(link.url);
+        toast(t('storefront.appearance.design.previewOpened'));
+      },
+      onError: () => {
+        tab.close();
+      },
+    });
+  };
+
+  const onlyOne = choice.designs.length === 1;
+  // Preview of the design in use shows only what View shop shows, once the shop is open; before
+  // that it is the only way to see the shop (decision F2)
+  const canPreview = selected !== choice.design || !launched;
+
+  return (
+    <div className="grid gap-4">
+      <fieldset className="grid gap-3 sm:grid-cols-2">
+        <legend className="sr-only">{t('storefront.appearance.design.legend')}</legend>
+        {choice.designs.map((design) => {
+          const isSelected = design === selected;
+          return (
+            <label
+              key={design}
+              className={cn(
+                // The selectable card's look (CLAUDE.md → Selectable card), with a picture on top.
+                // relative: keeps the sr-only radio inside this box
+                'relative grid cursor-pointer gap-3 rounded-control border p-3 shadow-sm transition-colors duration-150 has-[:focus-visible]:shadow-ring',
+                isSelected
+                  ? 'border-brand bg-brand-soft'
+                  : 'border-line-strong bg-surface hover:bg-subtle',
+              )}
+            >
+              <input
+                type="radio"
+                name={radioName}
+                value={design}
+                checked={isSelected}
+                onChange={() => {
+                  setSelected(design);
+                }}
+                className="sr-only"
+              />
+              {/* The picture repeats the name next to it, so it is hidden from screen readers.
+                  width and height: the box keeps its 16:10 place while the file loads */}
+              <img
+                src={PICTURES[design]}
+                alt=""
+                width={640}
+                height={400}
+                loading="lazy"
+                className="aspect-[16/10] w-full rounded-lg border border-line bg-subtle object-cover object-top"
+              />
+              <span className="grid gap-0.5">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-body-sm font-medium text-ink">
+                    {t(`storefront.appearance.design.names.${design}`)}
+                  </span>
+                  {design === choice.design && (
+                    <Pill tone="neutral" icon={CheckmarkCircle02Icon}>
+                      {t('storefront.appearance.design.current')}
+                    </Pill>
+                  )}
+                </span>
+                <span className="text-label text-ink-3">
+                  {t(`storefront.appearance.design.lines.${design}`)}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+
+      {onlyOne && (
+        <p className="flex items-center gap-2 text-label text-ink-3">
+          <HugeiconsIcon icon={InformationCircleIcon} size={16} strokeWidth={1.5} />
+          {t('storefront.appearance.design.onlyOne')}
+        </p>
+      )}
+      {preview.error && (
+        <FormAlert
+          message={preview.error instanceof ApiRequestError ? preview.error.code : 'unknown_error'}
+        />
+      )}
+
+      {(canPreview || !onlyOne) && (
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
+          {canPreview && (
+            <p className="mr-auto text-label text-ink-3">
+              {t('storefront.appearance.design.previewHint')}
+            </p>
+          )}
+          {canPreview && (
+            <Button variant="secondary" disabled={preview.isPending} onClick={openPreview}>
+              <HugeiconsIcon icon={LinkSquare02Icon} size={17} strokeWidth={1.5} />
+              {t('storefront.appearance.design.preview')}
+            </Button>
+          )}
+          {!onlyOne && (
+            <Button
+              disabled={selected === choice.design}
+              onClick={() => {
+                setAsking(true);
+              }}
+            >
+              {t('storefront.appearance.design.use')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        {asking && (
+          <UseDesignDialog
+            choice={choice}
+            design={selected}
+            onDone={() => {
+              setAsking(false);
+            }}
+          />
+        )}
+      </Dialog>
+    </div>
+  );
+}
+```
+
+**Why a lazy chunk (F5).** The Appearance page's chunk was at 164.8 of its 165 KB before 29e. This file brings the
+pictures, the dialog and the checkbox, so it is a chunk of its own, and the page only adds one `lazy()` line (see
+"The page" below). Each picture is a separate file with a hashed name (`bento-BjLud28p.webp`): it is never inside a
+JavaScript chunk, and a new picture is never stuck in a browser's cache.
+
+**`PICTURES` with `satisfies Record<ShopDesignId, string>`.** A design added to `SHOP_DESIGN_IDS` without a picture
+fails the type check in this file. `satisfies`, not a type annotation, so the object keeps its exact keys.
+
+**`storefrontDesignQuery` under `['storefront', tenantId]`.** Every other save on the page (Logo and colors, the
+spotlight, a tile) ends with `useStorefrontRefresh()`, which reads every key under that prefix again. All of them
+move the settings row's version, and "Use this design" sends that version. With another key, the card would keep an
+old version after a color save and its next switch would be refused (`version_conflict`).
+
+**The card's states.**
+
+- **The cards are the selectable card's look, written out here**, not `SelectableCardGroup` from `@omnivo/ui`: that
+  one draws an icon tile, and this card needs a picture on top. The rest is the same: a real radio input inside each
+  `<label>` (the arrow keys move between designs, and a screen reader says "Bento, radio, 2 of 2"), `sr-only` in a
+  `relative` box, the `brand` border and `brand-soft` background when picked.
+- **`key={query.data.design}` on `DesignChoices`.** After a switch, the card starts again from the new design: the
+  picked card is the one in use, and the dialog's state is gone. Without the key, `useState(choice.design)` would keep
+  the old design picked.
+- **"In use"** is a neutral pill with `CheckmarkCircle02`, like "Your plan" on the plan cards: it says where the shop
+  is, not that something is good or bad.
+- **One design (F6):** the card shows Classic alone and the line "More designs come from the Omnivo team." There is
+  no "Use this design": there is nothing to switch to.
+- **When Preview shows.** For any design that is not the one in use, and for the one in use only while the shop is
+  not launched. On an open shop, a preview of its own design shows the same as View shop, so the button would only
+  confuse (nirvorshop's card has no buttons at all). Before the launch, it is the only way to see the shop (F2).
+- **`width` and `height` on the `<img>`** keep its place while the file loads, so the card does not jump.
+  `loading="lazy"`: a phone that never scrolls to the card never downloads the pictures.
+
+**Opening the preview.** A browser lets a page open a new tab only while it handles the person's click. A tab opened
+after `await fetch(...)` is often blocked as a pop-up (Safari blocks it every time). So `openPreview()` opens an empty
+tab first, inside the click, then sends the request and moves the tab to the link when the answer comes:
+
+- `tab.opener = null` before the tab leaves our origin. Otherwise the shop's page could reach back into the ERP's tab
+  through `window.opener` (and change its address). `noopener` in `window.open()` would do the same, but then the
+  browser gives back `null`, and the page could not move the tab afterwards.
+- `location.replace()`, not `location.href = …`: the empty page is not left in the tab's history, so Back does not
+  land on a blank page.
+- When the request fails, the tab is closed and the error shows in the card (`FormAlert`): for example
+  `storefront_design_not_granted` if the team took the grant back a moment ago.
+- When the browser blocks even the empty tab, `window.open()` gives `null`, and a toast says to allow pop-ups. No
+  request is sent then, so no audit row says a link was made that nobody got.
+
+**The question (`UseDesignDialog`).**
+
+- **`colorsDiffer`**: the box shows only when the design's own pair is not the shop's pair now. Switching back to
+  Classic on a shop that kept Classic's colors has nothing to ask. Both sides are lower case, like
+  `hasDesignColors()`.
+- **The box starts ticked when `hasDesignColors(choice.design, choice)`** (F4): the shop still has its current
+  design's own colors, so nobody chose them and nothing is lost. A shop that saved its own colors on Logo and colors
+  starts unticked, so a switch never throws them away by surprise.
+- **`useDesignColors: colorsDiffer && useColors`**: without the box there is nothing to change, and `false` keeps the
+  colors. The contract makes the field required, so a forgotten value can't change colors.
+- **After the save**, three caches change:
+  - the card's own read, at once (`setQueryData`), with the answer;
+  - the Appearance read (`useAppearanceCache`): the two colors and the row's new version, on the theme and on the
+    spotlight. Logo and colors and the spotlight send that version, so it must move before the refresh answers, or a
+    save right after the switch would be refused;
+  - every Storefront read, through `useStorefrontRefresh()`. The settings read carries the design, so the editors that
+    follow it (`useDesignHas()`: tiles, the spotlight, second names, delivery times…) come and go with the switch. A
+    switch to Bento shows the Tiles card at once, and a switch back hides it.
+- **"Within a minute"** in the question: the shop's answer cache keeps a page up to 30 seconds (60 when it serves a
+  stale one), and Bento's browser cache 10 seconds more (29c.8).
+
+##### The page
+
+`apps/app/src/routes/storefront-appearance.tsx`:
+
+```diff
+@@ -23,6 +23,7 @@ import {
+   type CreateStorefrontBannerInput,
+   routes,
+   SHOP_CREAM,
++  SHOP_DESIGNS,
+   STOREFRONT_BANNERS_MAX,
+   STOREFRONT_COLLECTIONS_MAX,
+   STOREFRONT_DEFAULT_THEME,
+@@ -92,7 +93,7 @@ import {
+   themeFormValues,
+   useAppearanceCache,
+ } from '../lib/storefront-appearance';
+-import { useDesignHas } from '../lib/storefront-design';
++import { useDesignHas, useShopDesign } from '../lib/storefront-design';
+ import { useOnline } from '../lib/use-online';
+ import { useTenantId } from '../lib/workspace';
+ 
+@@ -102,6 +103,12 @@ const DesignCards = lazy(async () => ({
+   default: (await import('../components/storefront-design-cards')).DesignCards,
+ }));
+ 
++// Step 29e (decision F5): the Design card, its pictures and its question, a lazy chunk of its own.
++// This page's chunk is at 164.8 of its 165 KB, so only this import line is added here
++const DesignChoiceCard = lazy(async () => ({
++  default: (await import('../components/storefront-design-choice')).DesignChoiceCard,
++}));
++
+ // Step 26h: Shop appearance (decision 2). Three cards on one page: the logo and the two colors
+ // (their own form and Save, decision approved with the mockup), the hero (a picture of it and a
+ // link to its own page), and the home page's blocks under the product grid. Every picture banner
+@@ -222,6 +229,10 @@ function ThemeCard({ theme }: { theme: StorefrontTheme }) {
+   const refresh = useStorefrontRefresh();
+   const updateCache = useAppearanceCache();
+   const products = useQuery(storefrontPreviewListingsQuery(tenantId)).data;
++  // Step 29e: "Use the default colors" puts back the shop's design's own pair (Bento's greens on a
++  // Bento shop), not always Classic's. Classic's while the design is still loading
++  const design = useShopDesign();
++  const defaultColors = design === null ? STOREFRONT_DEFAULT_THEME : SHOP_DESIGNS[design].colors;
+   const [logoStates, setLogoStates] = useState<ReadonlyMap<string, PhotoState>>(() =>
+     theme.logo === null
+       ? new Map()
+@@ -365,8 +376,8 @@ function ThemeCard({ theme }: { theme: StorefrontTheme }) {
+           type="button"
+           className="mr-auto text-body-sm font-medium text-brand underline-offset-3 hover:underline"
+           onClick={() => {
+-            setValue('brandColor', STOREFRONT_DEFAULT_THEME.brandColor, { shouldDirty: true });
+-            setValue('accentColor', STOREFRONT_DEFAULT_THEME.accentColor, { shouldDirty: true });
++            setValue('brandColor', defaultColors.brandColor, { shouldDirty: true });
++            setValue('accentColor', defaultColors.accentColor, { shouldDirty: true });
+           }}
+         >
+           {t('storefront.appearance.theme.reset')}
+@@ -997,7 +1008,13 @@ function DeleteDialog({ deleting, onDone }: { deleting: Deleting; onDone: () =>
+ // ---------------------------------------------------------------------------------------------
+ // The page
+ 
+-function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
++function AppearanceView({
++  appearance,
++  launched,
++}: {
++  appearance: StorefrontAppearance;
++  launched: boolean;
++}) {
+   // The banner dialog: a banner to change, 'new', or closed
+   const [editing, setEditing] = useState<StorefrontBanner | 'new' | null>(null);
+   const [deleting, setDeleting] = useState<Deleting | null>(null);
+@@ -1010,7 +1027,16 @@ function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
+     showTiles || showSpotlight || Object.keys(appearance.designSettings.settings).length > 0;
+   return (
+     <>
+-      <ThemeCard theme={appearance.theme} />
++      {/* Step 29e: the first card (11.1), once the shop is set up (F6): this view draws only then */}
++      <Suspense fallback={null}>
++        <DesignChoiceCard launched={launched} />
++      </Suspense>
++      {/* Keyed by the saved colors: "Use this design" can change them outside this form, and the
++          form's boxes start from them only when it mounts. Its own save resets it the same way */}
++      <ThemeCard
++        key={`${appearance.theme.brandColor}${appearance.theme.accentColor}`}
++        theme={appearance.theme}
++      />
+       <HeroCard hero={appearance.hero} theme={appearance.theme} />
+       {designCards && (
+         <Suspense fallback={null}>
+@@ -1111,7 +1137,9 @@ export function StorefrontAppearancePage() {
+           }
+         />
+       )}
+-      {online && appearance.data && <AppearanceView appearance={appearance.data} />}
++      {online && appearance.data && shop !== null && (
++        <AppearanceView appearance={appearance.data} launched={shop.launchedAt !== null} />
++      )}
+     </div>
+   );
+ }
+```
+
+- **The card is first**, before Logo and colors (11.1), inside `Suspense` with no fallback: the other cards are there
+  at once, and the Design card comes in when its chunk is loaded.
+- **`launched`** comes from the settings read the page makes already (`shop.launchedAt`). `AppearanceView` is drawn
+  only once the shop is set up, which is F6's rule for the card.
+- **`key` on `ThemeCard` (the two saved colors).** Its form starts from the saved colors only when it mounts. "Use
+  this design" can change them from outside the form, and without the key the boxes would still show the old colors,
+  and the next Save would put them back. The key changes only when the saved colors change: a save of the spotlight
+  or a tile keeps the form and anything typed in it.
+- **"Use the default colors" now puts back the shop's design's own pair** (`SHOP_DESIGNS[design].colors`): Bento's
+  greens on a Bento shop. Before 29e it always put back Classic's (the point left open in 29c.3). While the design
+  is still loading it falls back to Classic's, which is what the box said before.
+
+`apps/app/vite.config.ts`:
+
+```diff
+@@ -59,7 +59,8 @@ const pwa = VitePWA({
+     // Decision 4: every script, style and font of the build. Each page and each dialog is a chunk
+     // of its own, and one that was never opened online must still open offline. Not *.woff: the
+     // font CSS lists it after woff2 for old browsers, and every browser we support takes woff2.
+-    globPatterns: ['**/*.{js,css,html,svg,woff2}'],
++    // Step 29e: webp, the Design card's pictures (the Appearance page's only images of its own)
++    globPatterns: ['**/*.{js,css,html,svg,webp,woff2}'],
+     // MSW's worker is in public/ for `pnpm dev:mock`, and Vite copies public/ into the build.
+     globIgnores: ['mockServiceWorker.js'],
+   },
+```
+
+`webp` in `globPatterns`, so the service worker keeps the two pictures with every other built file, and the card
+looks the same offline (the page itself says "Needs a connection" offline, but a page opened just before the
+connection dropped keeps its pictures). Without it, `pnpm test:bundle-size` fails with `not precached
+assets/bento-….webp`.
+
+##### The chunk budget
+
+`apps/app/scripts/check-bundle-size.ts`:
+
+```diff
+@@ -55,7 +55,10 @@ const INITIAL_BUDGET = 265 * 1024;
+ // Step 24c: 165 KB (you chose this). The billing routes grew the route table, and the listing's
+ // editor reached 160.0 KB in 24c.4 without changing; in 24c.5 the billing pages' new file names
+ // (each chunk names the files it loads) moved it 8 bytes over.
+-const CHUNK_BUDGET = 165 * 1024;
++// Step 29e: 170 KB (you chose this). The design routes (the Design card, the shop's preview, the
++// console's grants) grew the route table, and Shop appearance went from 164.8 to 165.3 KB without
++// changing; its Design card is a lazy chunk of its own, and the page adds only its lazy() line.
++const CHUNK_BUDGET = 170 * 1024;
+ // Step 19a: everything the service worker downloads the first time, gz (the fonts do not shrink).
+ // 1.3 MB at 19a. It is downloaded once per device; a new version downloads only the files that
+ // changed.
+```
+
+The Appearance page's chunk is 165.5 KB, over the 165 KB budget. It was 165.3 KB before this part: 29e.1 and 29e.3
+added three route groups to the route table, and every page loads the whole table. This part adds only 0.2 KB (the
+`lazy()` line and the colors' fix). The budget goes to 170 KB, as in earlier steps (agreed 2026-12-09). Moving one of
+the page's dialogs out would save a few KB once, but the table grows again in the next step, and the listing editor
+(164.3 KB) and the shell (163.5 KB) are just as close.
+
+##### The mock
+
+`apps/app/src/mocks/fixtures.ts`:
+
+```diff
+@@ -140,6 +140,23 @@ export function mockShopDesign(): ShopDesignId {
+   }
+ }
+ 
++// Step 29e: the designs granted to the demo workspace (storefront_design_grants), which only the
++// Omnivo team's console writes. Without a key, a Bento shop has its grant (it could not be Bento
++// without one) and a Classic shop has none, so its Design card shows Classic alone (decision F6).
++// A test that switches a Classic shop to Bento leaves `bento` here (e2e/helpers.ts →
++// withShopGrants). Plain strings, like the table: an id the registry does not know gives nothing
++export const MOCK_SHOP_GRANTS_KEY = 'omnivo.mock.shopDesignGrants';
++
++export function mockShopGrants(): string[] {
++  try {
++    const saved = localStorage.getItem(MOCK_SHOP_GRANTS_KEY);
++    if (saved !== null) return saved.split(',').filter((id) => id !== '');
++  } catch {
++    // No storage: the default below
++  }
++  return mockShopDesign() === 'bento' ? ['bento'] : [];
++}
++
+ // Step 24c: the workspace's plan. Without a key every workspace is in its trial with 12 days left:
+ // everything is on and no banner shows, so the tests of the earlier steps (and `pnpm dev:mock`) see
+ // the app as they did before step 24. A test leaves the plan it needs under this key before the app
+```
+
+The grants live in their own key, like the shop's design (29b). Without the key, a Bento shop has its grant (a shop
+can't be Bento without one) and a Classic shop has none, so `pnpm dev:mock` and every earlier test see the card as
+nirvorshop will: Classic alone. A test that switches a Classic shop to Bento sets the key first.
+
+`apps/app/src/mocks/storefront-seed.ts`:
+
+```diff
+@@ -35,7 +35,7 @@ import {
+   type StorefrontUpload,
+ } from '@omnivo/contracts';
+ 
+-import { mockShopDesign } from './fixtures';
++import { mockShopDesign, mockShopGrants } from './fixtures';
+ import { findVariant } from './stock-data';
+ import type { MockPayouts } from './storefront-payout-data';
+ import type { WorkspaceData } from './workspace-data';
+@@ -332,6 +332,8 @@ export interface MockStorefront {
+   tiles: MockTile[];
+   spotlight: MockSpotlight;
+   designSettings: Map<ShopDesignId, MockDesignSettings>;
++  // Step 29e: the designs the Omnivo team granted this workspace, as the table keeps them
++  designGrants: string[];
+   // Step 27b: the shop's confirmed orders, newest first (storefront-order-data.ts)
+   orders: MockShopOrder[];
+   // Step 27c: the shop's coupons, archived ones too, in the order they were made
+@@ -360,6 +362,7 @@ export function emptyStorefront(): MockStorefront {
+     tiles: [],
+     spotlight: { listingId: null, eyebrow: null },
+     designSettings: new Map(),
++    designGrants: [],
+     orders: [],
+     coupons: [],
+     gateway: null,
+@@ -505,6 +508,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
+     updatedAt: daysAgo(3),
+   };
+   data.storefront.theme = { logoImageId: logo.id, ...STOREFRONT_DEFAULT_THEME };
++  data.storefront.designGrants = mockShopGrants();
+ 
+   const category = (
+     name: string,
+```
+
+`apps/app/src/mocks/storefront-appearance-data.ts`:
+
+```diff
+@@ -1,14 +1,22 @@
+ import {
++  canUseDesign,
+   type CreateStorefrontBannerInput,
+   type CreateStorefrontCollectionInput,
+   type CreateStorefrontTileInput,
+   type ErrorCode,
++  type ShopDesignId,
+   shopDesignIdOf,
+   type MoveStorefrontHomeBlockInput,
++  type PreviewStorefrontDesignInput,
+   type SaveStorefrontDesignSettingsInput,
+   type SaveStorefrontHeroInput,
+   type SaveStorefrontPageInput,
+   type SaveStorefrontSpotlightInput,
++  type SetStorefrontDesignInput,
++  SHOP_DESIGN_IDS,
++  SHOP_DESIGN_PREVIEW_MINUTES,
++  SHOP_DESIGN_PREVIEW_PARAM,
++  SHOP_DESIGNS,
+   SHOP_TEXT_PAGES,
+   type ShopTextPageSlug,
+   STOREFRONT_BANNERS_MAX,
+@@ -19,6 +27,8 @@ import {
+   type StorefrontBanner,
+   type StorefrontCollection,
+   type StorefrontCollectionSummary,
++  type StorefrontDesignChoice,
++  type StorefrontDesignPreviewLink,
+   type StorefrontDesignSettings,
+   storefrontDesignSettingsSchema,
+   type StorefrontHero,
+@@ -660,6 +670,87 @@ export function saveDesignSettings(
+   return storefrontDesignSettingsSchema.parse({ design: input.design, ...after });
+ }
+ 
++// ---------------------------------------------------------------------------------------------
++// Step 29e: the Design card (the API's StorefrontDesignService)
++
++// The mock shop's own preview tokens (apps/shop/src/data/mock/design-preview.ts), so a link from
++// `pnpm dev:mock` opens the mock shop in that design. The mock shop accepts no other token
++const MOCK_PREVIEW_TOKENS: Record<ShopDesignId, string> = {
++  classic: 'mock-preview-classic00',
++  bento: 'mock-preview-bento0000',
++};
++
++// The same answer as the API's toChoice(): the designs the shop may pick, its own always among them
++export function designChoiceOf(data: WorkspaceData): StorefrontDesignChoice {
++  const shop = requireShop(data);
++  const design = shopDesignIdOf(shop.design);
++  const { brandColor, accentColor } = data.storefront.theme;
++  return {
++    design,
++    designs: SHOP_DESIGN_IDS.filter(
++      (id) => id === design || canUseDesign(id, data.storefront.designGrants),
++    ),
++    brandColor,
++    accentColor,
++    version: shop.version,
++    updatedAt: shop.updatedAt,
++  };
++}
++
++function designNotGranted(): MockProblem {
++  return new MockProblem(403, 'storefront_design_not_granted');
++}
++
++export function setDesign(
++  data: WorkspaceData,
++  tenantId: string,
++  input: SetStorefrontDesignInput,
++): StorefrontDesignChoice {
++  const shop = requireShop(data);
++  // The version first, then the grant: the API's order (a revoke between the two is its race)
++  checkVersion(shop.version, input.version);
++  if (!canUseDesign(input.design, data.storefront.designGrants)) throw designNotGranted();
++  const { brandColor, accentColor } = data.storefront.theme;
++  // Decision F4: the design's own pair, or the shop's colors as they are
++  const colors = input.useDesignColors
++    ? SHOP_DESIGNS[input.design].colors
++    : { brandColor, accentColor };
++  const changes = diff(
++    { design: shop.design, brandColor, accentColor },
++    { design: input.design, ...colors },
++  );
++  // Nothing changes: no new version and no audit row, like the API
++  if (Object.keys(changes).length === 0) return designChoiceOf(data);
++  data.storefront.theme = { ...data.storefront.theme, ...colors };
++  data.storefront.shop = {
++    ...shop,
++    design: input.design,
++    version: shop.version + 1,
++    updatedAt: now(),
++  };
++  record(data, 'storefront.design_changed', 'storefront', tenantId, changes);
++  return designChoiceOf(data);
++}
++
++export function previewDesign(
++  data: WorkspaceData,
++  tenantId: string,
++  input: PreviewStorefrontDesignInput,
++): StorefrontDesignPreviewLink {
++  const shop = requireShop(data);
++  if (!canUseDesign(input.design, data.storefront.designGrants)) throw designNotGranted();
++  record(data, 'storefront.design_previewed', 'storefront', tenantId, {
++    design: { from: null, to: input.design },
++  });
++  const query = new URLSearchParams({
++    [SHOP_DESIGN_PREVIEW_PARAM]: MOCK_PREVIEW_TOKENS[input.design],
++  });
++  return {
++    url: shopUrl(shop.subdomain, `/?${query.toString()}`),
++    expiresAt: new Date(Date.now() + SHOP_DESIGN_PREVIEW_MINUTES * 60_000).toISOString(),
++  };
++}
++
+ // ---------------------------------------------------------------------------------------------
+ // Collections
+ 
+```
+
+- **The same rules as the API's `StorefrontDesignService`**: the version first, then the grant; the design's own
+  pair or the colors as they are; nothing changed means no new version and no audit row.
+- **`MOCK_PREVIEW_TOKENS`** are the mock shop's own tokens from 29e.5 (`apps/shop/src/data/mock/design-preview.ts`).
+  A preview link made by `pnpm dev:mock` then opens the mock shop (`pnpm --filter @omnivo/shop dev`) in that design.
+  The ERP's mock can't import the shop's file (the boundaries), so the two strings are written in both places.
+
+`apps/app/src/mocks/handlers.ts`:
+
+```diff
+@@ -204,12 +204,15 @@ import {
+   deleteHero,
+   deletePage,
+   deleteTile,
++  designChoiceOf,
+   moveBlock,
+   pageList,
++  previewDesign,
+   saveDesignSettings,
+   saveHero,
+   savePage,
+   saveSpotlight,
++  setDesign,
+   textPageOf,
+   updateBanner,
+   updateCollection,
+@@ -6269,6 +6272,37 @@ export const handlers = [
+     }),
+   ),
+ 
++  // Step 29e: the Design card (storefront-appearance-data.ts)
++  mock(
++    routes.storefrontDesign.getDesign,
++    guarded(async () => {
++      const data = shopData();
++      await delay();
++      return reply(routes.storefrontDesign.getDesign, designChoiceOf(data));
++    }),
++  ),
++
++  mock(
++    routes.storefrontDesign.setDesign,
++    guarded(async ({ request }) => {
++      const data = shopData();
++      const body = await readBody(routes.storefrontDesign.setDesign.body, request);
++      return reply(routes.storefrontDesign.setDesign, setDesign(data, workspace.tenantId, body));
++    }),
++  ),
++
++  mock(
++    routes.storefrontDesign.previewDesign,
++    guarded(async ({ request }) => {
++      const data = shopData();
++      const body = await readBody(routes.storefrontDesign.previewDesign.body, request);
++      return reply(
++        routes.storefrontDesign.previewDesign,
++        previewDesign(data, workspace.tenantId, body),
++      );
++    }),
++  ),
++
+   mock(
+     routes.storefrontAppearance.getCollection,
+     guarded(async ({ params }) => {
+```
+
+##### The test
+
+`apps/app/e2e/helpers.ts`:
+
+```diff
+@@ -13,6 +13,7 @@ import {
+   MOCK_PLAN_KEY,
+   MOCK_ROLE_KEY,
+   MOCK_SHOP_DESIGN_KEY,
++  MOCK_SHOP_GRANTS_KEY,
+   type MockPlan,
+   type MockRole,
+   OWNER,
+@@ -385,6 +386,17 @@ export async function withShopDesign(page: Page, design: ShopDesignId): Promise<
+   );
+ }
+ 
++// Step 29e: the designs the Omnivo team granted the demo workspace (fixtures.ts →
++// MOCK_SHOP_GRANTS_KEY). Without it a Classic shop has none and a Bento shop has Bento
++export async function withShopGrants(page: Page, designs: readonly ShopDesignId[]): Promise<void> {
++  await page.addInitScript(
++    ([key, value]) => {
++      localStorage.setItem(key, value);
++    },
++    [MOCK_SHOP_GRANTS_KEY, designs.join(',')] as const,
++  );
++}
++
+ // A real PNG of one grey colour, for a photo or picture upload (step 26g; shared with 26h's
+ // pictures). The mock decodes it in the browser like the
+ // image job does with sharp, so its size decides: 200 pixels or more on each side is a photo the
+```
+
+`apps/app/e2e/storefront-design-choice.e2e.ts` (new):
+
+```ts
+import type { Page, Request } from '@playwright/test';
+
+import {
+  expect,
+  expectNoSideScroll,
+  openFromNav,
+  test,
+  toastShown,
+  waitForCopy,
+  withShopGrants,
+} from './helpers.js';
+
+// Step 29e (11.1, decisions F4–F6): the Design card on Shop appearance. Rahman Fashion's shop is
+// launched, Classic, with the Figma colors (mocks/storefront-seed.ts). Without a grant it has
+// Classic alone; withShopGrants() gives it Bento, as the Omnivo team's console would.
+
+// The mock's address for the shop (mocks/storefront-data.ts → shopUrl). Nothing runs there in
+// these tests, so the preview tab gets a plain answer instead of a connection error
+const SHOP_ORIGIN = 'http://rahman-fashion.localhost:4321';
+
+async function openAppearance(page: Page): Promise<void> {
+  await page.goto('/');
+  await waitForCopy(page);
+  await openFromNav(page, 'Shop appearance');
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop appearance' })).toBeVisible();
+}
+
+function designCard(page: Page) {
+  return page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Design', exact: true }) });
+}
+
+function nextDesignPut(page: Page): Promise<Request> {
+  return page.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/storefront/design'),
+  );
+}
+
+test('a shop with no granted design sees Classic alone, in use', async ({ page }) => {
+  await openAppearance(page);
+  const card = designCard(page);
+
+  const classic = card.getByRole('radio', { name: /Classic/ });
+  await expect(classic).toBeChecked();
+  await expect(card.getByRole('radio')).toHaveCount(1);
+  await expect(card.getByText('In use')).toBeVisible();
+  await expect(card.getByText('More designs come from the Omnivo team.')).toBeVisible();
+  // One design and an open shop: nothing to switch to, and View shop already shows it
+  await expect(card.getByRole('button', { name: 'Use this design' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Preview' })).toHaveCount(0);
+  await expectNoSideScroll(page);
+});
+
+test('switching to Bento asks first, can take its colors, and brings its editors', async ({
+  page,
+}) => {
+  test.slow();
+  await withShopGrants(page, ['bento']);
+  await page
+    .context()
+    .route(`${SHOP_ORIGIN}/**`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Shop</title>' }),
+    );
+  await openAppearance(page);
+  const card = designCard(page);
+  const use = card.getByRole('button', { name: 'Use this design' });
+
+  await expect(card.getByRole('radio', { name: /Classic/ })).toBeChecked();
+  await expect(use).toBeDisabled();
+  // Classic's shop shows no Bento-only card yet (29b: useDesignHas)
+  await expect(page.getByRole('heading', { name: 'Tiles', exact: true })).toHaveCount(0);
+
+  // Preview: a new tab on the shop's own address with the link's token (the mock shop's own)
+  await card.getByText('Bento', { exact: true }).click();
+  await expect(card.getByRole('radio', { name: /Bento/ })).toBeChecked();
+  const popup = page.waitForEvent('popup');
+  await card.getByRole('button', { name: 'Preview' }).click();
+  const tab = await popup;
+  await tab.waitForURL(`${SHOP_ORIGIN}/?design-preview=mock-preview-bento0000`);
+  await tab.close();
+  await toastShown(page, 'The preview opened in a new tab');
+
+  // The question. The shop still has Classic's own colors, so the box starts ticked
+  await use.click();
+  const dialog = page.getByRole('dialog', { name: 'Use the Bento design?' });
+  await expect(dialog.getByText(/Shoppers see the Bento design within a minute/)).toBeVisible();
+  const colors = dialog.getByRole('checkbox', { name: 'Use Bento’s colors too' });
+  await expect(colors).toBeChecked();
+  const put = nextDesignPut(page);
+  await dialog.getByRole('button', { name: 'Use Bento' }).click();
+  expect((await put).postDataJSON()).toMatchObject({ design: 'bento', useDesignColors: true });
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('The shop is on Bento now')).toBeVisible();
+
+  // Bento is in use, the colors are its greens, and its own cards came in
+  await expect(card.getByRole('radio', { name: /Bento/ })).toBeChecked();
+  await expect(card.getByRole('radio', { name: /Bento/ }).locator('..')).toContainText('In use');
+  await expect(page.getByRole('textbox', { name: 'Brand color', exact: true })).toHaveValue(
+    '#0b3b24',
+  );
+  await expect(page.getByRole('textbox', { name: 'Accent color', exact: true })).toHaveValue(
+    '#2bb24c',
+  );
+  await expect(page.getByRole('heading', { name: 'Tiles', exact: true })).toBeVisible();
+
+  // Back to Classic, keeping the greens: unticked, the request says so and the colors stay
+  await card.getByText('Classic', { exact: true }).click();
+  await use.click();
+  const back = page.getByRole('dialog', { name: 'Use the Classic design?' });
+  await back.getByRole('checkbox', { name: 'Use Classic’s colors too' }).click();
+  const second = nextDesignPut(page);
+  await back.getByRole('button', { name: 'Use Classic' }).click();
+  expect((await second).postDataJSON()).toMatchObject({
+    design: 'classic',
+    useDesignColors: false,
+  });
+  await expect(page.getByText('The shop is on Classic now')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Brand color', exact: true })).toHaveValue(
+    '#0b3b24',
+  );
+  await expect(page.getByRole('heading', { name: 'Tiles', exact: true })).toHaveCount(0);
+  await expectNoSideScroll(page);
+});
+```
+
+On the desktop and the phone:
+
+- **No grant:** Classic alone and checked, "In use", the line, and no buttons (the shop is open).
+- **With Bento granted:** "Use this design" is off until another design is picked; Preview opens a new tab on the
+  shop's address with the mock token (`page.context().route()` answers that address, because nothing runs there);
+  the question with the box ticked; the request says `useDesignColors: true`; the toast; Bento "In use", the greens in
+  Logo and colors, and the Tiles card. Then back to Classic with the box unticked: the request says `false`, the
+  greens stay, and the Tiles card goes.
+
+Checked by breaking it on purpose: with `useDesignColors: false` written in the dialog, the second test fails on
+the request's body.
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/app typecheck
+pnpm exec eslint apps/app/src/components/storefront-design-choice.tsx apps/app/src/routes/storefront-appearance.tsx apps/app/src/mocks apps/app/e2e
+pnpm --filter @omnivo/app test
+cd apps/app && pnpm exec playwright test -c e2e/playwright.config.ts storefront-design-choice storefront-appearance storefront-designs
+pnpm build && pnpm test:bundle-size
+```
+
+#### 29e.7: the console's Shop designs card
+
+Decision F1 puts the grants on the console's workspace page, next to the owners: the people who pick the design.
+The API routes and the staff key came in 29e.1 and 29e.3; this part is the card, its words and the mock.
+
+##### The words
+
+`packages/i18n/src/locales/admin/en.ts`:
+
+```diff
+@@ -568,7 +568,7 @@ export const adminEn = {
+     owners: 'Owners',
+     ownersHint: 'Oldest first. The first one usually signed up.',
+     history: 'What the team did',
+-    historyHint: 'Newest first: more days, bank transfers and notes.',
++    historyHint: 'Newest first: more days, bank transfers, notes and shop designs.',
+     historyBy: '{{name}} · {{date}}',
+     historyEmpty: 'Nothing yet.',
+     historyMore: 'Show more',
+@@ -582,6 +582,35 @@ export const adminEn = {
+     notFound: 'This workspace does not exist. It may have been typed wrong in the address.',
+     loadFailed: 'The workspace did not load.',
+   },
++  // Step 29e (F1): the "Shop designs" card on a workspace's page. Only a granted design is listed:
++  // a public one (Classic) is every shop's and needs nothing from the team
++  designs: {
++    title: 'Shop designs',
++    hint: 'Designs made for one client. Every shop can use Classic.',
++    // One entry per id in SHOP_DESIGN_IDS: the card and the history name a design by these
++    names: {
++      classic: 'Classic',
++      bento: 'Bento',
++    },
++    shopDraws: 'Its shop draws {{design}}.',
++    noShop: 'Its shop is not set up yet. A design given now waits for it.',
++    given: 'Given by {{name}}, {{date}}',
++    givenBySystem: 'Given {{date}}',
++    notGiven: 'Not given',
++    inUse: 'In use',
++    inUseHint:
++      'Its shop draws it, so it can’t be taken back. The owner switches to another design first.',
++    give: 'Give',
++    giveLabel: 'Give {{design}} to {{name}}',
++    takeBack: 'Take back',
++    // The label starts with the button's own words, so a voice command that says them still works
++    takeBackLabel: 'Take back {{design}} from {{name}}',
++    givenDone: '{{design}} given to {{name}}. An owner picks it in Shop appearance.',
++    confirmTitle: 'Take {{design}} back from {{name}}?',
++    confirmBody:
++      'Its shop can no longer pick {{design}}. Nothing in the shop changes now: it does not draw this design.',
++    takenBack: '{{design}} taken back from {{name}}',
++  },
+   // Step 24d.5: More trial days, More grace days (D5)
+   extend: {
+     days: 'Days',
+```
+
+- **`names`** has one entry per id in `SHOP_DESIGN_IDS`. The card writes `` t(`admin.designs.names.${design}`) ``,
+  so a new design id that has no name here fails the type check. The console is English only, so there is no
+  `bn.ts` entry.
+- **`takeBackLabel` starts with the button's own words** ("Take back Bento from Nirvor Shop"). A button's
+  accessible name should contain the words a person sees on it, so voice control ("click Take back") still finds it.
+  "Take Bento back" would not.
+- **`historyHint`** now names shop designs too, because a grant and a revoke show in "What the team did".
+
+`apps/admin/src/lib/audit.ts`:
+
+```diff
+@@ -8,6 +8,7 @@ import {
+   type PlatformAuditAction,
+   type PlatformAuditEntityType,
+   platformAuditRoutes,
++  SHOP_DESIGN_IDS,
+   STAFF_ROLES,
+ } from '@omnivo/contracts';
+ import { i18n, useLocale } from '@omnivo/i18n';
+@@ -167,6 +168,9 @@ export function auditValueText(field: string, value: AuditValue, formats: AuditF
+     if (kind !== undefined) return i18n.t(`admin.coupons.kinds.${kind}`);
+     const duration = field === 'duration' ? oneOf(PLAN_COUPON_DURATIONS, value) : undefined;
+     if (duration !== undefined) return i18n.t(`admin.coupons.durations.${duration}`);
++    // Step 29e: a design given or taken back, by its name ("bento" → "Bento")
++    const design = field === 'design' ? oneOf(SHOP_DESIGN_IDS, value) : undefined;
++    if (design !== undefined) return i18n.t(`admin.designs.names.${design}`);
+   }
+   return String(value);
+ }
+```
+
+The API writes the design's id into the audit row (`design: bento`). Without this, the history and the audit log
+would show "Design: bento". A value the console does not know (a newer API's design) still shows as it is, like
+the other fields.
+
+##### The card
+
+`apps/admin/src/components/shop-designs-card.tsx` (new):
+
+```tsx
+import {
+  ArrowTurnBackwardIcon,
+  CheckmarkCircle02Icon,
+  PaintBoardIcon,
+  PlusSignIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  type ConsoleWorkspace,
+  consoleDesignRoutes,
+  isGrantedDesign,
+  SHOP_DESIGN_IDS,
+  type ShopDesignId,
+} from '@omnivo/contracts';
+import { useLocale } from '@omnivo/i18n';
+import {
+  Button,
+  Card,
+  CardHeader,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  FormAlert,
+  Pill,
+  toast,
+} from '@omnivo/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { call } from '../lib/api';
+import { WORKSPACES_KEY, workspaceQuery } from '../lib/console';
+import { localTimeZone, useCan } from '../lib/staff';
+import { refusalText } from './plan-archive';
+
+// Step 29e (F1): the "Shop designs" card on a workspace's page. Everyone who may open the page
+// sees which design its shop draws and which designs the team gave it; only a super admin
+// (platform.designs.manage) gives one or takes it back. A public design (Classic) is not listed:
+// every shop has it, and the API refuses to grant it (console_design_public).
+
+// The designs the team can give, in the registry's order. Today only Bento
+const GRANTED_DESIGNS = SHOP_DESIGN_IDS.filter((id) => isGrantedDesign(id));
+
+// After a grant, a revoke or a refusal. The answer is the workspace, so its page shows it at once;
+// its history (a new line) is asked again. A refusal asks for the page again too: a 409
+// console_design_in_use means the owner switched to the design a moment ago, and the page then
+// shows "In use"
+async function settle(
+  queryClient: ReturnType<typeof useQueryClient>,
+  saved: ConsoleWorkspace | null,
+): Promise<void> {
+  if (saved !== null) queryClient.setQueryData(workspaceQuery(saved.id).queryKey, saved);
+  await queryClient.invalidateQueries({ queryKey: WORKSPACES_KEY });
+}
+
+export function ShopDesignsCard({ workspace }: { workspace: ConsoleWorkspace }) {
+  const { t, format } = useLocale();
+  const queryClient = useQueryClient();
+  const canManage = useCan('platform.designs.manage');
+  const [takingBack, setTakingBack] = useState<ShopDesignId | null>(null);
+  const { designs } = workspace;
+
+  // Give asks nothing first: it only adds a choice to the owner's Design card, and Take back
+  // undoes it while the shop does not use it
+  const give = useMutation({
+    mutationFn: (design: ShopDesignId) =>
+      call(consoleDesignRoutes.grantDesign, {
+        params: { tenantId: workspace.id },
+        body: { design },
+      }),
+    onSuccess: async (saved, design) => {
+      await settle(queryClient, saved);
+      toast(
+        t('admin.designs.givenDone', {
+          design: t(`admin.designs.names.${design}`),
+          name: saved.name,
+        }),
+      );
+    },
+    onError: () => settle(queryClient, null),
+  });
+
+  const nameOf = (design: ShopDesignId) => t(`admin.designs.names.${design}`);
+
+  return (
+    <Card>
+      <CardHeader title={t('admin.designs.title')} subtitle={t('admin.designs.hint')} />
+      <div className="grid gap-4 px-5 pt-3 pb-5">
+        <p className="text-body-sm text-ink-2">
+          {designs.shop === null
+            ? t('admin.designs.noShop')
+            : t('admin.designs.shopDraws', { design: nameOf(designs.shop) })}
+        </p>
+        {give.error && <FormAlert message={refusalText(give.error)} />}
+        <ul className="grid divide-y divide-line rounded-control border border-line">
+          {GRANTED_DESIGNS.map((design) => {
+            const grant = designs.granted.find((row) => row.design === design);
+            const inUse = designs.shop === design;
+            return (
+              <li key={design} className="grid gap-2 px-3 py-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="grid size-[30px] shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                    <HugeiconsIcon icon={PaintBoardIcon} size={16} strokeWidth={1.5} />
+                  </span>
+                  <span className="grid min-w-0 flex-1">
+                    <span className="text-body-sm font-medium text-ink">{nameOf(design)}</span>
+                    <span className="text-caption text-ink-3 tabular-nums">
+                      {grant === undefined
+                        ? t('admin.designs.notGiven')
+                        : grant.grantedBy === null
+                          ? t('admin.designs.givenBySystem', {
+                              date: format.dateTime(new Date(grant.grantedAt), localTimeZone()),
+                            })
+                          : t('admin.designs.given', {
+                              name: grant.grantedBy.fullName,
+                              date: format.dateTime(new Date(grant.grantedAt), localTimeZone()),
+                            })}
+                    </span>
+                  </span>
+                  {/* Neutral: a fact about the shop, nothing for the team to do (the app's Design
+                      card uses the same pill) */}
+                  {inUse && (
+                    <Pill tone="neutral" icon={CheckmarkCircle02Icon}>
+                      {t('admin.designs.inUse')}
+                    </Pill>
+                  )}
+                  {canManage && grant === undefined && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t('admin.designs.giveLabel', {
+                        design: nameOf(design),
+                        name: workspace.name,
+                      })}
+                      disabled={give.isPending}
+                      onClick={() => {
+                        give.mutate(design);
+                      }}
+                    >
+                      <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+                      {t('admin.designs.give')}
+                    </Button>
+                  )}
+                  {/* No Take back while the shop draws it: the API would refuse it (409), and the
+                      owner's shop must never lose its look without the owner knowing */}
+                  {canManage && grant !== undefined && !inUse && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t('admin.designs.takeBackLabel', {
+                        design: nameOf(design),
+                        name: workspace.name,
+                      })}
+                      onClick={() => {
+                        setTakingBack(design);
+                      }}
+                    >
+                      <HugeiconsIcon icon={ArrowTurnBackwardIcon} size={17} strokeWidth={1.5} />
+                      {t('admin.designs.takeBack')}
+                    </Button>
+                  )}
+                </div>
+                {canManage && grant !== undefined && inUse && (
+                  <p className="text-caption text-ink-3">{t('admin.designs.inUseHint')}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <Dialog
+        open={takingBack !== null}
+        onOpenChange={(next) => {
+          if (!next) setTakingBack(null);
+        }}
+      >
+        {takingBack !== null && (
+          <TakeBackDialog
+            key={takingBack}
+            design={takingBack}
+            workspace={workspace}
+            onDone={() => {
+              setTakingBack(null);
+            }}
+          />
+        )}
+      </Dialog>
+    </Card>
+  );
+}
+
+// Take back asks first: the owner may be choosing it on the Design card right now
+function TakeBackDialog({
+  design,
+  workspace,
+  onDone,
+}: {
+  design: ShopDesignId;
+  workspace: ConsoleWorkspace;
+  onDone: () => void;
+}) {
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  const words = { design: t(`admin.designs.names.${design}`), name: workspace.name };
+  const revoke = useMutation({
+    mutationFn: () =>
+      call(consoleDesignRoutes.revokeDesign, {
+        params: { tenantId: workspace.id },
+        body: { design },
+      }),
+    onSuccess: async (saved) => {
+      await settle(queryClient, saved);
+      toast(t('admin.designs.takenBack', words));
+      onDone();
+    },
+    // The dialog stays with the reason; the page behind it is asked again
+    onError: () => settle(queryClient, null),
+  });
+  return (
+    <DialogContent
+      title={t('admin.designs.confirmTitle', words)}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button variant="secondary">{t('common.cancel')}</Button>
+          </DialogClose>
+          <Button
+            disabled={revoke.isPending}
+            onClick={() => {
+              revoke.mutate();
+            }}
+          >
+            {t('admin.designs.takeBack')}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        {revoke.error && <FormAlert message={refusalText(revoke.error)} />}
+        <p className="text-body-sm text-ink-2">{t('admin.designs.confirmBody', words)}</p>
+      </div>
+    </DialogContent>
+  );
+}
+```
+
+- **Only granted designs are listed** (`isGrantedDesign`). Classic is every shop's, and the API refuses to grant
+  it (`console_design_public`), so a Classic row could only ever say "everyone has it". The subtitle says that
+  instead.
+- **Who sees what:** the card is for everyone who may open the page (`platform.workspaces.read`: super admin,
+  Support, Finance), because Support answers "why can't I pick Bento?" on the phone. The Give and Take back buttons
+  need `platform.designs.manage` (super admin). The API checks the key again: the buttons only save a useless click.
+- **Give asks nothing first.** It only adds a choice to the owner's Design card; nothing in the shop changes. Take
+  back asks first, because an owner may be looking at that choice right now.
+- **No Take back while the shop draws the design.** The API would refuse it (409 `console_design_in_use`), and the
+  rule exists so a shop never loses its look without its owner knowing. The person who could act reads why there is
+  no button (`inUseHint`); others do not need it.
+- **`settle()`** writes the answer (the workspace's page) into the page's cache at once, then asks again for
+  everything under `WORKSPACES_KEY`, which includes the history card. After a refusal it asks again too: a 409 means
+  the owner switched to the design a moment ago, and the page then shows "In use" in place of the button.
+- **"In use" is a neutral pill**, as on the app's Design card: a fact about the shop, nothing for the team to do.
+- **`refusalText`** is the plan archive's helper (`plan-archive.tsx`), so a refused grant (a person taken off the
+  team, a workspace deleted) shows the API's own words above the list, and a refused revoke inside the dialog.
+
+`apps/admin/src/routes/workspace.tsx`:
+
+```diff
+@@ -36,6 +36,7 @@ import { BankTransferDialog } from '../components/bank-transfer-dialog';
+ import { WorkspaceStatePill } from '../components/console-pills';
+ import { ExtendDaysDialog, type ExtendKind } from '../components/extend-days-dialog';
+ import { PaymentsTable } from '../components/payments-table';
++import { ShopDesignsCard } from '../components/shop-designs-card';
+ import { ApiRequestError } from '../lib/api';
+ import {
+   ACTION_NAMES,
+@@ -55,7 +56,8 @@ import { initials, localTimeZone, useCan } from '../lib/staff';
+ //
+ // The buttons: More trial days and More grace days (platform.workspaces.extend, shown only when the
+ // rules allow them now: the API's canExtendTrial / canExtendGrace), and Record bank transfer
+-// (platform.payments.record).
++// (platform.payments.record). Step 29e: the Shop designs card has its own buttons
++// (platform.designs.manage).
+ 
+ const linkClass = 'font-medium text-brand underline-offset-3 hover:underline';
+ 
+@@ -144,6 +146,8 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
+         <PlanCard workspace={workspace} />
+         <UsageCard workspace={workspace} />
+         <OwnersCard workspace={workspace} />
++        {/* Step 29e (F1): beside the owners, who are the ones that pick the design */}
++        <ShopDesignsCard workspace={workspace} />
+         <HistoryCard tenantId={workspace.id} />
+       </div>
+ 
+```
+
+The card sits after Owners in the two-column grid, so on a wide screen Owners and Shop designs share a row and the
+history keeps its own.
+
+##### The mock
+
+`apps/admin/src/mocks/console-data.ts`:
+
+```diff
+@@ -19,6 +19,7 @@ import {
+   type ConsolePaymentRow,
+   type ConsolePaymentSummary,
+   type consolePaymentSummaryQuerySchema,
++  type ConsoleDesignInput,
+   type ConsoleWorkspace,
+   type ConsoleWorkspacePage,
+   type consoleWorkspaceQuerySchema,
+@@ -51,6 +52,7 @@ import {
+   platformDayStart,
+   type PaymentNote,
+   type RecordBankTransferInput,
++  type ShopDesignId,
+   SUBSCRIPTION_PAYMENT_METHODS,
+   type SubscriptionChangeKind,
+   type SubscriptionPaymentMethod,
+@@ -133,11 +135,23 @@ interface MockWorkspace {
+   used: Record<PlanLimitKey, number>;
+   // A paid period that waits for the days now running to end (24b's next_payment_id)
+   nextPaymentId: string | null;
++  // Step 29e: the design its shop draws (storefront_settings.design; null = no shop set up yet),
++  // and the granted designs the team gave it (storefront_design_grants), oldest first
++  shopDesign: ShopDesignId | null;
++  designGrants: MockDesignGrant[];
+   updatedAt: Date;
+   updatedBy: Person | null;
+   version: number;
+ }
+ 
++// Step 29e: one row of storefront_design_grants. granted_by is a staff id with no foreign key in
++// the API, so the person may be gone: null then
++interface MockDesignGrant {
++  design: ShopDesignId;
++  grantedAt: Date;
++  grantedBy: Person | null;
++}
++
+ // A payment as the console reads it, plus what only the mock needs: its workspace and how many
+ // coupon months it took (for judgePlanCoupon's monthsUsed)
+ interface MockPayment {
+@@ -356,9 +370,16 @@ function workspaceOf(workspace: MockWorkspace, now: Date): ConsoleWorkspace {
+       version: workspace.version,
+     },
+     usage: usageOf(workspace, now),
+-    // Step 29e: the mock's workspaces get their shops and grants in 29e.7. Until then, the answer
+-    // of an API from before 29e (the schema's default)
+-    designs: { shop: null, granted: [] },
++    // Step 29e: the API reads the design with platform_workspace_design() and the grants with a
++    // left join on the staff who gave them (console-workspace-read.ts)
++    designs: {
++      shop: workspace.shopDesign,
++      granted: workspace.designGrants.map((grant) => ({
++        design: grant.design,
++        grantedAt: grant.grantedAt.toISOString(),
++        grantedBy: grant.grantedBy === null ? null : actorOf(grant.grantedBy),
++      })),
++    },
+     serverTime: now.toISOString(),
+   };
+ }
+@@ -1079,6 +1100,55 @@ export function setCouponArchived(
+   return couponOf(coupon, now);
+ }
+ 
++// ---------------------------------------------------------------------------------------------
++// Shop designs (29e, F1)
++//
++// The API's ConsoleDesignsService: a second grant or a revoke of what is not there changes nothing
++// and writes no audit row; taking back the design the shop draws is 409 console_design_in_use. The
++// contract's schema has refused a public design (console_design_public) before this runs
++
++export function grantDesign(
++  tenantId: string,
++  input: ConsoleDesignInput,
++  actor: Person,
++): ConsoleWorkspace {
++  const workspace = findWorkspace(tenantId);
++  if (!workspace.designGrants.some((grant) => grant.design === input.design)) {
++    workspace.designGrants.push({ design: input.design, grantedAt: new Date(), grantedBy: actor });
++    recordAudit({
++      action: 'workspace.design_granted',
++      entityType: 'workspace',
++      entityId: workspace.id,
++      workspaceId: workspace.id,
++      actor,
++      changes: { design: { from: null, to: input.design } },
++    });
++  }
++  return workspaceOf(workspace, new Date());
++}
++
++export function revokeDesign(
++  tenantId: string,
++  input: ConsoleDesignInput,
++  actor: Person,
++): ConsoleWorkspace {
++  const workspace = findWorkspace(tenantId);
++  if (workspace.shopDesign === input.design) throw new MockProblem(409, 'console_design_in_use');
++  const kept = workspace.designGrants.filter((grant) => grant.design !== input.design);
++  if (kept.length !== workspace.designGrants.length) {
++    workspace.designGrants = kept;
++    recordAudit({
++      action: 'workspace.design_revoked',
++      entityType: 'workspace',
++      entityId: workspace.id,
++      workspaceId: workspace.id,
++      actor,
++      changes: { design: { from: input.design, to: null } },
++    });
++  }
++  return workspaceOf(workspace, new Date());
++}
++
+ // ---------------------------------------------------------------------------------------------
+ // The seed
+ //
+@@ -1158,6 +1228,8 @@ function trialWorkspace(seed: {
+     entitlements: TRIAL,
+     used: seed.used,
+     nextPaymentId: null,
++    shopDesign: null,
++    designGrants: [],
+     updatedAt: createdAt,
+     updatedBy: null,
+     version: 1,
+@@ -1199,6 +1271,8 @@ function paidWorkspace(seed: {
+     entitlements: entitlementsOf(seed.planCode, seed.addons),
+     used: seed.used,
+     nextPaymentId: null,
++    shopDesign: null,
++    designGrants: [],
+     updatedAt: periodStartedAt,
+     updatedBy: null,
+     version: 2,
+@@ -1356,6 +1430,25 @@ if (nirvor.accessEndsAt !== null) {
+   });
+ }
+ 
++// Step 29e: the shops. Nirvor Shop sells on Classic and has nothing given, like nirvorshop in
++// production. Karim Electronics was given Bento by Nusrat (super admin) 6 days ago and its owner
++// switched to it, so the card shows "In use" and no Take back. The others never set a shop up
++const [nusrat] = STAFF;
++if (nusrat === undefined) throw new Error('The mock team has four people');
++mustWorkspace(WORKSPACE_IDS.nirvor).shopDesign = 'classic';
++const karimShop = mustWorkspace(WORKSPACE_IDS.karim);
++karimShop.shopDesign = 'bento';
++karimShop.designGrants = [{ design: 'bento', grantedAt: at(-6), grantedBy: nusrat }];
++recordAudit({
++  action: 'workspace.design_granted',
++  entityType: 'workspace',
++  entityId: karimShop.id,
++  workspaceId: karimShop.id,
++  actor: nusrat,
++  at: at(-6).toISOString(),
++  changes: { design: { from: null, to: 'bento' } },
++});
++
+ function seedCoupon(seed: {
+   code: string;
+   kind: PlanCouponKind;
+```
+
+- **The same rules as the API's `ConsoleDesignsService`:** a second grant, or a revoke of a design that is not
+  there, changes nothing and writes no audit row; revoking the design the shop draws is 409.
+- **The seed:** Nirvor Shop draws Classic and has no grant (as nirvorshop in production); Karim Electronics was given
+  Bento by Nusrat six days ago and draws it (the "In use" case); the others never set up a shop (`shop: null`). The
+  grant also goes into the audit seed, so the workspace's history and the audit log show it.
+- The variable is `karimShop`, not `karim`: the payments seed further down already has a `karim`.
+
+`apps/admin/src/mocks/handlers.ts`:
+
+```diff
+@@ -2,6 +2,7 @@ import {
+   adminPlanReleaseRoutes,
+   adminPlanRoutes,
+   consoleCouponRoutes,
++  consoleDesignRoutes,
+   consolePaymentRoutes,
+   consoleWorkspaceRoutes,
+   platformAuditRoutes,
+@@ -21,12 +22,14 @@ import {
+   extendDays,
+   getPayment,
+   getWorkspace,
++  grantDesign,
+   listCoupons,
+   listPayments,
+   listWorkspaces,
+   paymentSummary,
+   quoteTransfer,
+   recordTransfer,
++  revokeDesign,
+   setCouponArchived,
+   updateCoupon,
+ } from './console-data';
+@@ -264,6 +267,17 @@ export const handlers: HttpHandler[] = [
+     const body = await readBody(consoleWorkspaceRoutes.extendGrace.body, request);
+     return reply(consoleWorkspaceRoutes.extendGrace, extendDays(tenantId, 'grace', body, actor));
+   }),
++  // Step 29e (F1): platform.designs.manage, checked by staffRoute from the contract
++  staffRoute(consoleDesignRoutes.grantDesign, async ({ request, params, actor }) => {
++    const { tenantId } = consoleDesignRoutes.grantDesign.params.parse(params);
++    const body = await readBody(consoleDesignRoutes.grantDesign.body, request);
++    return reply(consoleDesignRoutes.grantDesign, grantDesign(tenantId, body, actor));
++  }),
++  staffRoute(consoleDesignRoutes.revokeDesign, async ({ request, params, actor }) => {
++    const { tenantId } = consoleDesignRoutes.revokeDesign.params.parse(params);
++    const body = await readBody(consoleDesignRoutes.revokeDesign.body, request);
++    return reply(consoleDesignRoutes.revokeDesign, revokeDesign(tenantId, body, actor));
++  }),
+   staffRoute(consoleWorkspaceRoutes.bankTransferQuote, async ({ request, params }) => {
+     const { tenantId } = consoleWorkspaceRoutes.bankTransferQuote.params.parse(params);
+     const body = await readBody(consoleWorkspaceRoutes.bankTransferQuote.body, request);
+```
+
+`staffRoute` reads the route's `staffPermission` from the contract, so a Support person's grant is refused in mock
+mode exactly as the API refuses it.
+
+##### The test
+
+`apps/admin/e2e/shop-designs.e2e.ts` (new):
+
+```ts
+import type { Page } from '@playwright/test';
+
+import { expect, expectNoSideScroll, listItem, readOnlyItem, test, toastShown } from './helpers.js';
+
+// Step 29e.7 (F1): the "Shop designs" card on a workspace's page. The mock's shops
+// (console-data.ts): Nirvor Shop draws Classic and was given nothing; Karim Electronics was given
+// Bento by Nusrat and draws it; Rahman Garments never set its shop up.
+
+async function openWorkspace(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
+  await listItem(page, new RegExp(name)).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+// The card's one row per granted design (only Bento today)
+function designRow(page: Page, design: string) {
+  return page.getByRole('listitem').filter({ has: page.getByText(design, { exact: true }) });
+}
+
+test.describe('a super admin', () => {
+  test('gives Bento to a shop, then takes it back, and the history says both', async ({ page }) => {
+    await openWorkspace(page, 'Nirvor Shop');
+    await expect(page.getByText('Its shop draws Classic.')).toBeVisible();
+    const bento = designRow(page, 'Bento');
+    await expect(bento).toContainText('Not given');
+    await expectNoSideScroll(page);
+
+    // Give asks nothing first: it only adds a choice to the owner's Design card
+    await page.getByRole('button', { name: 'Give Bento to Nirvor Shop' }).click();
+    await toastShown(page, 'Bento given to Nirvor Shop. An owner picks it in Shop appearance.');
+    await expect(bento).toContainText('Given by Nusrat Jahan');
+    const given = readOnlyItem(page, 'Gave a shop design');
+    await expect(given).toContainText('Nusrat Jahan');
+    // The design by its name, never its id
+    await expect(given).toContainText('Design: Bento');
+
+    // Take back asks first, and Cancel changes nothing
+    const takeBack = page.getByRole('button', { name: 'Take back Bento from Nirvor Shop' });
+    await takeBack.click();
+    const dialog = page.getByRole('dialog', { name: 'Take Bento back from Nirvor Shop?' });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(bento).toContainText('Given by Nusrat Jahan');
+
+    await takeBack.click();
+    await dialog.getByRole('button', { name: 'Take back' }).click();
+    await toastShown(page, 'Bento taken back from Nirvor Shop');
+    await expect(bento).toContainText('Not given');
+    await expect(readOnlyItem(page, 'Took a shop design back')).toContainText('Nusrat Jahan');
+  });
+
+  test('can’t take back the design a shop draws', async ({ page }) => {
+    await openWorkspace(page, 'Karim Electronics');
+    await expect(page.getByText('Its shop draws Bento.')).toBeVisible();
+    const bento = designRow(page, 'Bento');
+    await expect(bento).toContainText('Given by Nusrat Jahan');
+    await expect(bento.getByText('In use', { exact: true })).toBeVisible();
+    await expect(bento).toContainText('The owner switches to another design first.');
+    await expect(page.getByRole('button', { name: /^Take back Bento/ })).toBeHidden();
+    // The seed's grant is in its history too
+    await expect(readOnlyItem(page, 'Gave a shop design')).toContainText('Design: Bento');
+  });
+});
+
+test.describe('support', () => {
+  test.use({ signedInAs: 'support' });
+
+  test('sees the shop designs but gives none', async ({ page }) => {
+    await openWorkspace(page, 'Karim Electronics');
+    await expect(designRow(page, 'Bento').getByText('In use', { exact: true })).toBeVisible();
+    // Only the one who can act reads why there is no button
+    await expect(page.getByText('The owner switches to another design first.')).toBeHidden();
+
+    await page.goto('/');
+    await listItem(page, /Rahman Garments/).click();
+    await expect(page.getByText('Its shop is not set up yet.', { exact: false })).toBeVisible();
+    await expect(designRow(page, 'Bento')).toContainText('Not given');
+    await expect(page.getByRole('button', { name: /^Give Bento/ })).toBeHidden();
+  });
+});
+```
+
+On the desktop and the phone:
+
+- **A super admin** gives Bento to Nirvor Shop (the toast, "Given by Nusrat Jahan", "Design: Bento" in the history),
+  cancels a Take back (nothing changes), then takes it back ("Not given", "Took a shop design back").
+- **The design in use:** Karim Electronics shows "In use", the reason, and no Take back.
+- **Support** sees the card and no buttons, and Rahman Garments says its shop is not set up yet.
+
+Checked by breaking it on purpose: with `!inUse` removed from the Take back button's condition, the second test fails
+(the button shows on Karim Electronics).
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/admin typecheck
+pnpm exec eslint apps/admin/src apps/admin/e2e packages/i18n/src/locales/admin
+pnpm --filter @omnivo/admin test
+cd apps/admin && pnpm exec playwright test -c e2e/playwright.config.ts shop-designs workspaces audit
+pnpm --filter @omnivo/admin build
+```
+
+<!-- PART 29e.8 -->
+
+#### 29e.8: the finish run
+
+29e.1–29e.7 each came with their own tests: the API's integration and tenant-leak specs (29e.4), the shop's preview
+e2e (29e.5), the ERP's Design card e2e (29e.6) and the console's Shop designs e2e (29e.7). This part writes no new
+code. It runs the checks once more, on top of the newer `dev` (`19248e1`, a CI fix of two Bento e2e files; none of
+its files is a 29e file), and writes CLAUDE.md.
+
+##### Which checks run where
+
+Since 29e.8 a step's finish run leaves to GitHub CI the suites CI runs on every push (CLAUDE.md rule 8). A push to
+`dev` deploys the demo only after every CI step passes, so a failure there stops the deploy and changes nothing for
+a shopper. The full app e2e suite and the full integration suite took hours on this machine and filled its disk in
+29d.
+
+Run here:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dedupe --check
+pnpm format
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:bundle-size
+pnpm test:openapi
+pnpm boundaries
+cd apps/api && npx vitest run storefront-design console-designs console.tenant-leak && cd ../..
+pnpm --filter @omnivo/shop test:e2e preview
+pnpm --filter @omnivo/app test:e2e storefront-design-choice
+pnpm --filter @omnivo/admin test:e2e shop-designs
+pnpm --filter @omnivo/shop test:guard
+```
+
+- **All of them passed.** Install, dedupe, format, build, lint (the API, the app and the rest), type check and the
+  unit tests ran before the rule changed, so they ran in full. Then: bundle size (the precache at 1,783 KB of its
+  2,048 KB; the Appearance chunk under its 170 KB), OpenAPI, boundaries, the four 29e integration and tenant-leak
+  files (44 tests), the shop's preview e2e (8), the Design card's e2e (4), the Shop designs card's e2e (6), and the
+  Classic guard (18 of 18: nirvorshop's pages look exactly as before).
+- **Left to CI:** the whole integration and tenant-leak suites, the app's whole e2e suite, the PWA e2e, and the
+  shop's, admin's and website's other e2e files. 29e changes code they reach (the console's workspace answer, the
+  shop's middleware and checkout, the Appearance page), so read CI's result before merging into `main`.
+- **Broken on purpose,** in each part and caught each time: Bento's accent made too dark (29e.1), the preview guard
+  turned off and the host match turned off (29e.4), `canOrder` left on in a preview (29e.5), `useDesignColors` ignored
+  (29e.6), and Take back shown on a design in use (29e.7).
+
+##### After you apply 29e
+
+1. `pnpm db:migrate` on your dev database: migrations `0107` and `0108`.
+2. On the demo, after the push to `dev`: give Bento to a test workspace in the console (Workspaces → the workspace →
+   Shop designs → Give), open its Shop appearance, press Preview, and check the bar, a product page and that the
+   checkout says orders are off. Then "Use this design", and check the shop within a minute.
+3. After the merge into `main`: open nirvorshop's shop and check that it looks as before, and that its Shop
+   appearance shows Classic alone with "More designs come from the Omnivo team."
+
+##### What is not covered
+
+- **A preview on a shop's own domain.** The cookie is set on the host the link opened. 29f (Cloudflare for SaaS)
+  must check that a preview link on `www.sunanshop.com` works the same way.
+
+> **Plan and build.** 11.1–11.4 below are the plan from 2026-12-04, kept as written. The parts 29e.0–29e.8 above are
+> what was built. Where they differ, the parts are right:
+>
+> - Grants are given and taken back on the console's workspace page, with the staff key `platform.designs.manage`; the
+>   `staff design …` commands are not built (F1, 29e.7). Migrations `0107` (the table) and `0108` (its rules, the
+>   preview policy, the "launched only" order policy and `platform_workspace_design()`).
+> - `PUT /storefront/design` takes `{ design, version, useDesignColors }` (F4) and answers the card's read, which also
+>   comes from `GET /storefront/design`. The routes live in `storefront-design-choice.ts`, a contracts file of their
+>   own, so the Appearance chunk does not grow (29e.1). The chunk budget is 170 KB since 29e.6.
+> - The preview answers `{ url, expiresAt }`. The shop sends the token on its reads only, never on an order route, and
+>   every preview's checkout says the same line (F8). The order's own pages are "Page not found" in a preview (F9).
+> - "Use the default colors" in Logo and colors now puts back the current design's own pair, not always Classic's
+>   (29e.6).
+
 
 ### 11.1 The Design card (ERP)
 
@@ -40624,7 +48303,8 @@ the work stands, what to check first, how to set the machine up, and what went w
 | 29b shared data | Built on the Mac on 2026-12-06 (section 8, parts 29b.0–29b.6), in the repo's working tree on 2026-12-07 for the owner to commit. Migrations `0101`–`0103` |
 | 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.1 (the stale-answer cache, every shop) committed by the owner. 29c.2–29c.8 built on the Mac on 2026-12-07 and 2026-12-08 (section 9) and in the repo's working tree on 2026-12-08 for the owner to commit. No migration. The ERP app's, PWA, admin and website e2e tests did not finish on the Mac (low disk): CI runs them |
 | 29d checkout extras | Built on the Mac on 2026-12-08 (section 10, parts 29d.0–29d.8), checked on 2026-12-08 and 2026-12-09 on top of `d1f0b02`, and in the repo's working tree on 2026-12-09 for the owner to commit. Migrations `0104`–`0106`. Every check passes. The shop's `e2e/bento/basket.e2e.ts:217`, which `d1f0b02`'s drawer motion broke on `dev` too, now allows a sub-pixel width (29d.8) |
-| 29e, 29f | Not started. 29f (own domain) must be done before Sunan Mart opens |
+| 29e choosing a design | Built on the Mac on 2026-12-09 (section 11, parts 29e.0–29e.8) on top of `6a4af37`, checked on top of `19248e1`, and in the repo's working tree for the owner to commit. Migrations `0107`–`0108` |
+| 29f | Not started. 29f (own domain) must be done before Sunan Mart opens. Until then Sunan Mart can be given Bento in the console and previewed on its Omnivo address |
 
 Files 29a added or changed, so you know what is new when you read the code:
 

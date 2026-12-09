@@ -30,6 +30,8 @@ export const mockShop = {
   // Step 29d.1: Classic has no language switch. Step 29d.7: a mock in a design that has one turns
   // it on (withMockDesign in mock-source.ts), as the API sends it for a tenant who did
   languageSwitch: false,
+  // Step 29e: the mock shop is never a preview until 29e.5 gives the mock a preview cookie
+  preview: false,
 } satisfies PublicShop;
 
 const categoryRows = [

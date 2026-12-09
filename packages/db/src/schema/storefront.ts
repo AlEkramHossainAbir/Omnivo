@@ -741,6 +741,34 @@ export const storefrontDesignSettings = pgTable(
   ],
 );
 
+// Step 29e (11.3, F1): which granted designs (availability 'granted', made for one client) a
+// workspace may use. One row per workspace and design; no row = not granted. Public designs never
+// get a row: every shop may use them. Only the Omnivo team writes here, from the console (as
+// omnivo_platform); the ERP only reads it (migration 0108), so a workspace can never grant itself
+// a design, like tenant_subscriptions.
+export const storefrontDesignGrants = pgTable(
+  'storefront_design_grants',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    // A design id. Only its shape is checked, like storefront_settings.design: the list of designs
+    // is in the code, so a new design needs no migration. A row naming a design this code does not
+    // know gives nothing (usableDesigns() in the contracts)
+    design: text('design').notNull(),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+    // The staff member's user id. No foreign key, like every created_by: the grant outlives the
+    // account, and platform_audit_logs keeps who did it with the rest of the history
+    grantedBy: uuid('granted_by').notNull(),
+  },
+  (table) => [
+    // The pair is the key: a second grant of the same design finds the row (ON CONFLICT DO
+    // NOTHING), so two clicks or two tabs never make two rows
+    primaryKey({ name: 'storefront_design_grants_pkey', columns: [table.tenantId, table.design] }),
+    check('storefront_design_grants_design_check', matches(table.design, DESIGN_ID_PATTERN)),
+  ],
+);
+
 // Step 26g: what the image job made of an uploaded photo. The photo itself is an attachment
 // (purpose storefront_image), uploaded and confirmed like any other; this row starts when the
 // upload is confirmed and the job is queued, in the same transaction. Before that there is no row,

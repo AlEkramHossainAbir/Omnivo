@@ -7,6 +7,8 @@ import { contractErrorMap, isErrorCode, type ErrorCode, type Problem } from '@om
 // Step 26c: the order routes also refuse with 404, 409, 422 and 429 (server/orders.ts says which)
 const TITLES = {
   400: 'Bad Request',
+  // Step 29e: an order route in a design preview (decision F3)
+  403: 'Forbidden',
   404: 'Not Found',
   409: 'Conflict',
   422: 'Unprocessable Content',

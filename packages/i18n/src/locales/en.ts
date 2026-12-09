@@ -6280,6 +6280,40 @@ export const en = {
       notSetUpBody: 'Save the shop’s address, contact and delivery details, then give it its look.',
       goToSettings: 'Go to shop settings',
       loadFailed: "Couldn't load the shop’s appearance. Refresh the page to try again.",
+      // Step 29e: the Design card, the page's first card (docs/step-29-storefront-designs.en.md § 11)
+      design: {
+        title: 'Design',
+        description: 'How the shop looks. Your products, categories and settings stay the same.',
+        // Read by screen readers before each card; the card's title says it on screen
+        legend: 'The shop’s design',
+        // The words of each design's card, one entry per id in SHOP_DESIGN_IDS
+        names: { classic: 'Classic', bento: 'Bento' },
+        lines: {
+          classic: 'A teal header, product rows and picture banners.',
+          bento: 'Big tiles, a category rail and a cart bar at the bottom.',
+        },
+        current: 'In use',
+        // Decision F6: a shop with no granted design sees Classic alone
+        onlyOne: 'More designs come from the Omnivo team.',
+        preview: 'Preview',
+        previewHint:
+          'Preview opens the shop in this design in a new tab, for 30 minutes. Only you see it.',
+        previewOpened: 'The preview opened in a new tab',
+        // The browser stopped the new tab (a pop-up blocker)
+        previewBlocked:
+          'The browser blocked the new tab. Allow pop-ups for Omnivo, then try again.',
+        use: 'Use this design',
+        loadFailed: "Couldn't load the shop’s designs. Refresh the page to try again.",
+        // The question before the switch (11.1, decision F4)
+        confirmTitle: 'Use the {{name}} design?',
+        confirmBody:
+          'Shoppers see the {{name}} design within a minute. Your listings, categories and settings stay as they are.',
+        useColors: 'Use {{name}}’s colors too',
+        useColorsHint:
+          'Sets the brand and accent colors to {{name}}’s own. Leave it unticked to keep your colors.',
+        confirm: 'Use {{name}}',
+        switched: 'The shop is on {{name}} now',
+      },
       theme: {
         title: 'Logo and colors',
         description: 'On every page of the shop',
@@ -8178,6 +8212,9 @@ export const en = {
         // Step 29b
         spotlight_updated: 'Changed the shop’s spotlight product',
         design_settings_saved: 'Changed the options of the shop’s design',
+        // Step 29e
+        design_changed: 'Switched the shop to another design',
+        design_previewed: 'Made a link to preview the shop in a design',
       },
       storefront_banner: {
         created: 'Added a shop banner',
@@ -9729,6 +9766,13 @@ export const en = {
     storefront_collections_full: 'The home page has 8 collections already. Remove one first.',
     storefront_home_full: 'The home page has 12 blocks already. Remove one first.',
     storefront_tiles_full: 'The shop has 4 tiles already. Remove one first.',
+    // Step 29e: choosing a design
+    storefront_design_unknown: 'This design is not known here. Reload the page to see the designs.',
+    storefront_design_not_granted:
+      'This design is not open to your shop. Ask the Omnivo team if you want to use it.',
+    shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
+    shop_preview_no_orders:
+      'Orders are off in a preview. Open the shop’s own address to place an order.',
     storefront_collection_empty: 'Add at least one product to the collection.',
     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',
@@ -9934,6 +9978,9 @@ export const en = {
     console_bank_transfer_zero:
       'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
     console_dates_order: 'The last day must be on or after the first day.',
+    console_design_public: 'Every shop can use this design already, so it needs no grant.',
+    console_design_in_use:
+      'The shop uses this design now. Ask the owner to switch to another design first.',
     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
     plan_coupon_months: 'Type a number of months from 1 to 36.',

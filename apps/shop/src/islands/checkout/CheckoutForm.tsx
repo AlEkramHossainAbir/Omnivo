@@ -4,6 +4,7 @@ import {
   ShoppingCart01Icon,
   SquareIcon,
   Alert02Icon,
+  InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopCartQuote, ShopPaymentMethod } from '@omnivo/contracts';
@@ -232,6 +233,20 @@ export default function CheckoutForm({
             <div role="alert" className="not-empty:pb-3">
               {submitError !== null && <FieldError text={submitError} />}
             </div>
+            {/* Step 29e: why the button stays off in a design preview. Not an alert: it is there
+                from the start, before anything was pressed */}
+            {words.ordersOff !== null && (
+              <p className="flex items-start gap-2 pb-3 text-sf-small font-medium text-brand">
+                <HugeiconsIcon
+                  icon={InformationCircleIcon}
+                  size={20}
+                  strokeWidth={1.5}
+                  className="mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                {words.ordersOff}
+              </p>
+            )}
             <button
               type="submit"
               disabled={!canOrder}

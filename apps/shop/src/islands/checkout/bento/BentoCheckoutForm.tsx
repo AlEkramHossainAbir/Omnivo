@@ -7,6 +7,7 @@ import {
   CouponPercentIcon,
   CreditCardIcon,
   Delete02Icon,
+  InformationCircleIcon,
   Loading03Icon,
   MinusSignIcon,
   ShoppingBasket01Icon,
@@ -317,6 +318,20 @@ export default function BentoCheckoutForm({
             <div role="alert" className="not-empty:pb-3">
               {submitError !== null && <BentoError text={submitError} />}
             </div>
+            {/* Step 29e: why Place order stays off in a design preview (Classic's form says the
+                same). Not an alert: it is there from the start */}
+            {words.ordersOff !== null && (
+              <p className="flex items-start gap-1.5 pb-3 text-[14px] font-medium text-body">
+                <HugeiconsIcon
+                  icon={InformationCircleIcon}
+                  size={16}
+                  strokeWidth={1.5}
+                  className="mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                {words.ordersOff}
+              </p>
+            )}
             <button
               type="submit"
               disabled={!canOrder}

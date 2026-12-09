@@ -36,6 +36,7 @@ import { BankTransferDialog } from '../components/bank-transfer-dialog';
 import { WorkspaceStatePill } from '../components/console-pills';
 import { ExtendDaysDialog, type ExtendKind } from '../components/extend-days-dialog';
 import { PaymentsTable } from '../components/payments-table';
+import { ShopDesignsCard } from '../components/shop-designs-card';
 import { ApiRequestError } from '../lib/api';
 import {
   ACTION_NAMES,
@@ -55,7 +56,8 @@ import { initials, localTimeZone, useCan } from '../lib/staff';
 //
 // The buttons: More trial days and More grace days (platform.workspaces.extend, shown only when the
 // rules allow them now: the API's canExtendTrial / canExtendGrace), and Record bank transfer
-// (platform.payments.record).
+// (platform.payments.record). Step 29e: the Shop designs card has its own buttons
+// (platform.designs.manage).
 
 const linkClass = 'font-medium text-brand underline-offset-3 hover:underline';
 
@@ -144,6 +146,8 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
         <PlanCard workspace={workspace} />
         <UsageCard workspace={workspace} />
         <OwnersCard workspace={workspace} />
+        {/* Step 29e (F1): beside the owners, who are the ones that pick the design */}
+        <ShopDesignsCard workspace={workspace} />
         <HistoryCard tenantId={workspace.id} />
       </div>
 

@@ -78,6 +78,11 @@ export const publicShopSchema = z.object({
   // feature, so a design without the button never reads a language cookie. Default false: an API
   // from before 29d (a deploy in progress) means no switch
   languageSwitch: z.boolean().default(false),
+  // Step 29e: true while the shop's server sent a design preview token the API accepted
+  // (SHOP_DESIGN_PREVIEW_HEADER, storefront-design-choice.ts). `design` is then the previewed
+  // design, and the shop draws the preview bar, keeps the page out of every cache and takes no
+  // order (decision F3). Default false: an API from before 29e never previews
+  preview: z.boolean().default(false),
 });
 
 export const shopCategorySchema = z.object({

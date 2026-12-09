@@ -189,8 +189,11 @@ export function useCheckout({
   const applying = couponCode !== undefined && couponResult === null && state.status !== 'failed';
   const busy = isSubmitting || leaving !== null;
   // Confirm Order waits for an answer for this exact cart, zone and code. Every reason it is
-  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum
+  // disabled is on screen: the terms box, the grey amounts, the out-of-stock line, the minimum,
+  // the preview's line
+  // Step 29e: never in a design preview (decision F3); the form says so above the button
   const canOrder =
+    words.ordersOff === null &&
     placed === null &&
     quote !== null &&
     !pricing &&

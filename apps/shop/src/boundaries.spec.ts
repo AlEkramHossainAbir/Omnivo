@@ -76,12 +76,15 @@ describe('shop imports', () => {
     // return path is a route outside pages/api/ (it is SHOP_PAYMENT_RETURN_PATH, on /checkout)
     // Step 29c.8: the middleware adds the browser's Cache-Control to a fast-navigation shop's
     // browsing pages (server/browser-cache.ts)
+    // Step 29e: the middleware turns a design preview link into its cookie and stops a preview's
+    // orders (server/design-preview.ts)
     const pageMay = (path: string, name: string) =>
       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
       (path === './middleware.ts' && name.endsWith('/server/problem')) ||
       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
       (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
+      (path === './middleware.ts' && name.endsWith('/server/design-preview')) ||
       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
     const offenders = Object.entries(files)
       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))

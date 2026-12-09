@@ -31,6 +31,7 @@ import { planCodeSchema } from './plan-code.js';
 import { localizedTextSchema, PLAN_INTERVALS } from './plans.js';
 import { platformAuditPageSchema } from './staff.js';
 import { optionalDateSchema } from './stock.js';
+import { isGrantedDesign, SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
 
 // Step 24d: the Admin console's Workspaces, Payments and Coupons pages. The Omnivo team looks at
 // every workspace's plan from here, gives a workspace more trial or grace days, types in a bank
@@ -276,6 +277,31 @@ export type ConsoleWorkspaceRow = z.infer<typeof consoleWorkspaceRowSchema>;
 export const consoleWorkspacePageSchema = pageOf(consoleWorkspaceRowSchema);
 export type ConsoleWorkspacePage = z.infer<typeof consoleWorkspacePageSchema>;
 
+// Step 29e (F1): the shop designs granted to the workspace, and the one its shop draws. The design
+// is one column of storefront_settings, read through a SECURITY DEFINER function like the usage
+// (29e.2), so the console still reads nothing else of the shop
+const consoleDesignGrantSchema = z.object({
+  // A grant row of a design this console does not know (written by a newer version) is left out
+  // by the API; the enum stays strict, so the card never shows an id it has no words for
+  design: z.enum(SHOP_DESIGN_IDS),
+  grantedAt: z.iso.datetime(),
+  // null = the person left the team, or a migration wrote the row
+  grantedBy: personRefSchema.nullable(),
+});
+
+export const consoleWorkspaceDesignsSchema = z
+  .object({
+    // null = the workspace has not set its shop up yet, so it draws nothing. Unknown = Classic, as
+    // the shop itself reads it (shopDesignIdOf). .catch inside .nullable: null is kept as null
+    shop: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT).nullable(),
+    // Oldest first
+    granted: z.array(consoleDesignGrantSchema),
+  })
+  // An API from before 29e answers without it: no shop known, nothing granted. The card then
+  // offers to grant, and the API of the same deploy answers the grant
+  .default({ shop: null, granted: [] });
+export type ConsoleWorkspaceDesigns = z.output<typeof consoleWorkspaceDesignsSchema>;
+
 export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
   createdAt: z.iso.datetime(),
   // The workspace's own day: when the reminders go, and how its invoice limit counts a month
@@ -320,6 +346,8 @@ export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
     version: z.number().int(),
   }),
   usage: billingUsageSchema,
+  // Step 29e (F1): the "Shop designs" card
+  designs: consoleWorkspaceDesignsSchema,
   serverTime: z.iso.datetime(),
 });
 export type ConsoleWorkspace = z.infer<typeof consoleWorkspaceSchema>;
@@ -660,6 +688,15 @@ export function planCouponLockedChange(saved: PlanCouponTerms, input: PlanCoupon
 
 const couponParamsSchema = z.object({ id: z.uuid() });
 
+// Step 29e (F1): grant or revoke one design. Only a granted design: a public one is every shop's
+// already (console_design_public)
+export const consoleDesignInputSchema = z.object({
+  design: z
+    .enum(SHOP_DESIGN_IDS)
+    .refine((design) => isGrantedDesign(design), errorCode('console_design_public')),
+});
+export type ConsoleDesignInput = z.infer<typeof consoleDesignInputSchema>;
+
 // ---------------------------------------------------------------------------------------------
 // The routes. All staff routes: the StaffGuard checks the staffPermission of each
 
@@ -853,5 +890,34 @@ export const consoleCouponRoutes = {
     params: couponParamsSchema,
     body: planCouponVersionInputSchema,
     response: planCouponSchema,
+  }),
+};
+
+// Step 29e (F1). Both answer the workspace's page again, like the extend routes. Granting a design
+// the workspace has, or revoking one it does not have, changes nothing and writes no audit row: a
+// second click (or a second tab) is not an error. Revoking the design the shop draws is 409
+// console_design_in_use
+export const consoleDesignRoutes = {
+  grantDesign: defineRoute({
+    method: 'POST',
+    path: '/admin/workspaces/:tenantId/designs/grant',
+    summary: "Let a workspace's shop use a granted design",
+    auth: 'staff',
+    staffPermission: 'platform.designs.manage',
+    status: 200,
+    params: workspaceParamsSchema,
+    body: consoleDesignInputSchema,
+    response: consoleWorkspaceSchema,
+  }),
+  revokeDesign: defineRoute({
+    method: 'POST',
+    path: '/admin/workspaces/:tenantId/designs/revoke',
+    summary: "Take a granted design back; refused while the workspace's shop draws it",
+    auth: 'staff',
+    staffPermission: 'platform.designs.manage',
+    status: 200,
+    params: workspaceParamsSchema,
+    body: consoleDesignInputSchema,
+    response: consoleWorkspaceSchema,
   }),
 };

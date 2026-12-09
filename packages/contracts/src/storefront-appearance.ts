@@ -9,7 +9,7 @@ import {
 } from './storefront-admin.js';
 import { storefrontImageSchema, storefrontSectionsSchema } from './storefront-content.js';
 import { SHOP_TEXT_PAGES, SHOP_TILES_MAX } from './storefront.js';
-import { bentoSettingsSchema, classicSettingsSchema } from './storefront-designs.js';
+import { bentoSettingsSchema, classicSettingsSchema, SHOP_DESIGNS } from './storefront-designs.js';
 import { versionSchema } from './fields.js';
 
 // Step 26h: the second half of the ERP's Storefront menu. Appearance (the logo and the two colors,
@@ -35,8 +35,9 @@ export const SHOP_WHITE = '#ffffff';
 export const SHOP_CREAM = '#f4f5ec';
 
 // The Figma colors a new shop starts with, and what "Use the default colors" puts back. The same
-// as the table's defaults (storefront_settings.brand_color / accent_color)
-export const STOREFRONT_DEFAULT_THEME = { brandColor: '#005859', accentColor: '#b8ef69' } as const;
+// as the table's defaults (storefront_settings.brand_color / accent_color). Step 29e: Classic's
+// own pair in the design registry, so the two can never differ
+export const STOREFRONT_DEFAULT_THEME = SHOP_DESIGNS.classic.colors;
 
 // WCAG 2's minimums: 4.5:1 for normal text, 3:1 for large text (24px, or 18.66px bold, and up)
 export const CONTRAST_TEXT = 4.5;

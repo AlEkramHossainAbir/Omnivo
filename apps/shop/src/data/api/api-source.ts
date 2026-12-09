@@ -1,5 +1,6 @@
 import {
   listingParamsFromQuery,
+  publicDesignPreviewRoutes,
   publicStorefrontRoutes as routes,
   type ShopCartQuoteRequest,
 } from '@omnivo/contracts';
@@ -192,5 +193,15 @@ export function createApiSource(api: ShopApi): ShopSource {
     },
     // A real shop has no demo orders: their numbers and links would lead nowhere
     testTracking: null,
+
+    // Step 29e: a POST with the token in its body, never kept by the answer cache. A wrong token is
+    // 404 shop_preview_invalid, the same for an ended one, a made-up one and another shop's
+    async openPreview(token) {
+      return orNull(
+        await api.post(publicDesignPreviewRoutes.openPreview, { token }),
+        'shop_preview_invalid',
+        'open design preview',
+      );
+    },
   };
 }

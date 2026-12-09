@@ -139,6 +139,24 @@ also pass when it was written on Windows. So on Windows:
   On Windows, pnpm runs scripts through `cmd.exe`, so they fail there unless pnpm's
   `shell-emulator=true` is set. `pnpm format` and `pnpm format:write` work on both.
 
+### 8. Leave to GitHub CI what CI checks (agreed 2026-12-09)
+
+A step's finish run on this machine no longer runs the whole CI list. The full app e2e suite and the full
+integration suite take hours and fill the disk, and CI runs them on every push anyway: a push to `dev` deploys the
+demo only after every CI step passes, so a failure there blocks the deploy and harms nothing.
+
+- **Leave to CI:** the full suites of `.github/workflows/ci.yml`: lint, integration, tenant leak, the app's e2e, the
+  PWA e2e, the shop's, admin's and website's e2e, and build. Run them here only when CI failed and the failure needs a
+  closer look.
+- **Run here, every step:** the type check, the unit tests and `pnpm format` (rules 2 and 7), the step's own tests
+  (its new or changed integration specs and e2e files, by name), bundle size, OpenAPI and boundaries (quick, and a
+  failure there means a change to the code or the guide).
+- **Run here only, because CI can't:** the Classic guard (`pnpm --filter @omnivo/shop test:guard`; its pictures are
+  gitignored and fonts differ per OS), the "break it on purpose" checks of a step guide, and the migrations on the
+  dev database (`pnpm db:migrate`).
+- A step guide's checks section says which checks ran here and which were left to CI, so nobody reads "not run" as
+  "passed".
+
 ## Environments and deploys (since 2026-11-25)
 
 Two separate stacks run on the home VPS, from the same files in `infra/staging/` (the folder kept
@@ -347,7 +365,8 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
   kept on the device, a sidebar with no module rail: Workspaces, Payments, Coupons, Plans, Publish, Releases, Team,
-  Audit log, Your account, each only with its permission. `/` opens the first link the person may see (Workspaces
+  Audit log, Your account, each only with its permission. Shop designs are given on a workspace's page (step 29e,
+  `platform.designs.manage`, super admins only). `/` opens the first link the person may see (Workspaces
   for a super admin, Support and Finance; Coupons for a catalog manager). The preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
 - **The website's pricing (since 2026-12-01, step 23c):** `apps/website` draws its pricing section on every page from
   the newest release (`GET /public/v1/plans`, 3 s): plans as cards, modules and add-ons as a list under them, the
@@ -376,7 +395,7 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f not yet):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -963,6 +982,14 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   without the workspace column, with `platform.payments.read`) and "What the team did" (the platform audit rows of
   this workspace, newest first, a reason or note as a `<q>`, "Days end: 10 Dec 2026, 18:00 → 17 Dec 2026, 18:00",
   "Show more"). Nothing from inside the workspace is shown.
+- **Shop designs card (console workspace page, since 29e):** after Owners, "Shop designs" with "Designs made for one
+  client. Every shop can use Classic."; a 13.5px `ink-2` line ("Its shop draws Bento.", or "Its shop is not set up
+  yet…"), then the granted designs in a 1px `line` box (radius 10px, 1px `line` rules): a 30px `brand-soft`
+  `PaintBoard` tile, the name, "Given by Nusrat Jahan, 3 Dec 2026" or "Not given" in caption `ink-3`, a neutral "In
+  use" pill (`CheckmarkCircle02`) on the shop's own design, and with `platform.designs.manage` "Give" (secondary `sm`,
+  `PlusSign`, no question) or "Take back" (secondary `sm`, `ArrowTurnBackward`, asks first). A design in use has no
+  "Take back", and a caption line says the owner switches first. Toasts "Bento given to Sylhet Pharmacy. An owner
+  picks it in Shop appearance." and "Bento taken back from …".
 - **More days dialog:** "More trial days for Sylhet Pharmacy" or "More grace days for …", what moves in the
   description, Days (`CalendarAdd01`, 1–30, a "days" suffix), Why (a text area, required; the hint says only the team reads
   it), and a 13px `ink-3` line
@@ -1382,7 +1409,13 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   product page shows it", "As the shop shows it"). "Add section" (secondary `sm`, `PlusSign`), at most 12.
 - **Shop appearance (`/storefront/appearance`):** the page header ("Your shop's logo, colors, hero banner and home
   page") and three cards; before the shop is set up, the empty state "Set up the shop first" (`PaintBoard`) with
-  "Go to shop settings". **Logo and colors** is its own form with its own footer (no save bar): "Use the default
+  "Go to shop settings". Once set up, the first card is **Design** (29e, its own lazy chunk): the designs as radio
+  cards in a `fieldset` (two columns from `sm`, the selectable card's look with a 16:10 picture on top, radius 8px,
+  1px `line`, the name at 500, a neutral "In use" pill (`CheckmarkCircle02`) on the current one, a 13px `ink-3`
+  line); with Classic alone, "More designs come from the Omnivo team." (`InformationCircle`) and no Use button. A
+  footer above a 1px `line` rule: the preview's hint on the left, "Preview" (secondary, `LinkSquare02`, a new tab)
+  and "Use this design" (primary, disabled on the current one), which asks "Use the Bento design?" with the checkbox
+  "Use Bento’s colors too"; the toast "The shop is on Bento now". **Logo and colors** is its own form with its own footer (no save bar): "Use the default
   colors" (a text link, pushed left), "Discard changes" (secondary, only with changes) and Save; inside, the logo
   (a 64px `subtle` box, radius 8px, `object-contain`, or the Omnivo mark with "No logo. The shop shows the Omnivo
   mark.", then Upload / Replace / Remove picture, secondary `sm`), Brand color and Accent color side by side from
@@ -2513,6 +2546,11 @@ These follow the same tokens and components. Use them exactly as written here un
   `StoreRemove01`, "No shop has this address", "Check the address for a typo…", and no button (a link to `/` would
   land here again). English, `noindex`, status 404. `/api/*` on such a host answers `404 storefront_not_found` as
   problem JSON.
+- **Design preview bar (29e, every design):** while the preview cookie is there, a `<section>` labelled "Design
+  preview" at the very top of every page, above the header: `brand` fill, `accent` 14px/600 text, padding 8px 16px
+  (32px from `md`), centered: a 16px `View` icon, "Preview of Bento. Only you see this." and "Leave preview"
+  (underlined, a POST form with a full page load). The checkout keeps working up to Place order, which is disabled
+  under the line "Orders are off in a preview. Shoppers order at the shop’s own address."
 - **Toast:** bottom center, `brand` fill, `accent` 16px/600 text, radius 8, padding 12px 16px, about 3s, e.g.
   "Added to cart".
 
@@ -2529,7 +2567,7 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a–29d built, 29e and 29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a–29e built, 29f not yet)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
@@ -2570,10 +2608,10 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
 - **Choosing:** Shop appearance's Design card (`PUT /storefront/design`, `storefront.manage`, asks first, audited
   `storefront.design_changed`) after a **preview** (`POST /storefront/design/preview`: a 30-minute token, hash in
   Redis, an httpOnly cookie on the shop, `no-store`, `noindex`, a "Preview" bar; it also opens an unlaunched shop,
-  browse only).
+  browse only). Built in 29e (below).
 - **Granted designs** (made for one client): `storefront_design_grants`, RLS, `omnivo_app` SELECT only, written only by
-  `omnivo_platform` (`staff design grant|revoke|list`, `platformAudit()`), like `tenant_subscriptions`. A design in use
-  can't be revoked.
+  `omnivo_platform` through the console's "Shop designs" card (`platform.designs.manage`, `platformAudit()`; no staff
+  CLI, decision F1), like `tenant_subscriptions`. A design in use can't be revoked.
 - **A tenant never sends HTML, CSS or code.** A client's design is built by us in the repo (the guide's "Adding a
   design for another client"), with its own Playwright project and its own section in this file.
 - **Safety:** migrations additive (they run with the old code); the shop's existing e2e suite stays on Classic and
@@ -2622,6 +2660,43 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   and a zone whose every time is full still asks for one. Tests: API `orders/checkout-extras.int.spec.ts`, shop
   `e2e/bento/header.e2e.ts` and `e2e/extras.e2e.ts` (Classic has none of it), app
   `e2e/storefront-checkout-extras.e2e.ts`. The Appearance chunk is at 164.8 KB.
+- **Choosing a design as built (29e, 2026-12-09):** migrations `0107`–`0108`, guide § 11 (decisions F1–F9).
+  - **The ERP:** Shop appearance's first card, "Design" (`storefront-design-choice.tsx`, its own lazy chunk with one
+    small `.webp` picture per design; `globPatterns` covers `webp`), once the shop is set up. Routes in
+    `packages/contracts/src/storefront-design-choice.ts` (its own file, kept out of the Appearance chunk):
+    `GET`/`PUT /storefront/design` and `POST /storefront/design/preview`, all `storefront.manage`. The card lists the
+    public designs and the granted ones this workspace has; a shop with no grant sees Classic alone with "More designs
+    come from the Omnivo team." (F6). "Use this design" asks first, with "Use Bento’s colors too", ticked while the
+    shop has its design's own pair (F4); `PUT` sends `{ design, version, useDesignColors }` (the settings row's
+    version). The API updates the settings row first and checks the grant after it, in one transaction, so a revoke
+    can't slip between. "Use the default colors" (Logo and colors) now puts back the current design's own pair. Preview
+    opens an empty tab inside the click, then moves it to the link. `CHUNK_BUDGET` is 170 KB since 29e.6.
+  - **The preview:** the token is 128 bits; Redis keeps only its hash (`shop-design-preview:<sha256>`, 30 minutes,
+    with the tenant and the design). The shop's middleware posts it to `POST /public/v1/design-preview` before it
+    answers "No shop", sets the httpOnly cookie `shop_design_preview` and answers 303 to the same path without the
+    token. While the cookie is there, the shop sends the token in `x-shop-design-preview` on its reads only (never on
+    an `auth: 'shop'` route), skips its answer cache and the browser cache, and answers `no-store` and `noindex`. The
+    API checks the token against the host before its transaction; for a shop not launched yet, `ShopDb.read` sets
+    `app.preview_tenant` (F2: the `storefront_settings` public policy is "launched, or the previewed tenant"), and a
+    shop with no warehouse yet shows every card "Out of stock". A bar on every page says "Preview of Bento. Only you
+    see this." with "Leave preview" (`POST /api/design-preview/leave`). A wrong, ended or other shop's token is 404
+    `shop_preview_invalid`; the shop then drops the cookie and shows the shop as it is.
+  - **No orders in a preview (F3, F8, F9):** the API's `ShopKeyGuard` refuses every `auth: 'shop'` route that carries
+    the preview header (403 `shop_preview_no_orders`), a RESTRICTIVE policy lets `omnivo_shop` insert an order only
+    for a launched shop, the checkout says "Orders are off in a preview. Shoppers order at the shop’s own address." with
+    Place order disabled, and the order's own pages (`/checkout/verify`, `/checkout/paid`, the fake gateway,
+    `/order/…`, `/t/…`, `/track`) are "Page not found" in the preview's frame. The gateway's return and notice stay
+    open: a payment started before the preview is real money.
+  - **The console:** the workspace page's "Shop designs" card, after Owners: which design the shop draws, one row per
+    granted design (Bento now), "Give" with no question and "Take back" that asks. No "Take back" while the shop draws
+    it (the API and the trigger `storefront_design_grants_in_use` refuse it, 409 `console_design_in_use`). Routes
+    `POST /admin/workspaces/:tenantId/designs/grant` and `…/revoke` (`platform.designs.manage`, super admin); a second
+    click changes nothing and writes no audit row. The console reads the shop's design through the `SECURITY DEFINER`
+    function `platform_workspace_design()`, never the settings table.
+  - **Tests:** API `storefront/storefront-design.int.spec.ts`, `console/console-designs.int.spec.ts`,
+    `storefront/storefront-design.tenant-leak.int.spec.ts`; shop `e2e/preview.e2e.ts` (mock tokens
+    `mock-preview-classic00`, `mock-preview-bento0000`); app `e2e/storefront-design-choice.e2e.ts`; admin
+    `e2e/shop-designs.e2e.ts`.
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

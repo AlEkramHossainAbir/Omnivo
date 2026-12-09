@@ -23,6 +23,7 @@ import {
   type CreateStorefrontBannerInput,
   routes,
   SHOP_CREAM,
+  SHOP_DESIGNS,
   STOREFRONT_BANNERS_MAX,
   STOREFRONT_COLLECTIONS_MAX,
   STOREFRONT_DEFAULT_THEME,
@@ -92,7 +93,7 @@ import {
   themeFormValues,
   useAppearanceCache,
 } from '../lib/storefront-appearance';
-import { useDesignHas } from '../lib/storefront-design';
+import { useDesignHas, useShopDesign } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId } from '../lib/workspace';
 
@@ -100,6 +101,12 @@ import { useTenantId } from '../lib/workspace';
 // chunk of their own: a Classic shop's page never downloads them
 const DesignCards = lazy(async () => ({
   default: (await import('../components/storefront-design-cards')).DesignCards,
+}));
+
+// Step 29e (decision F5): the Design card, its pictures and its question, a lazy chunk of its own.
+// This page's chunk is at 164.8 of its 165 KB, so only this import line is added here
+const DesignChoiceCard = lazy(async () => ({
+  default: (await import('../components/storefront-design-choice')).DesignChoiceCard,
 }));
 
 // Step 26h: Shop appearance (decision 2). Three cards on one page: the logo and the two colors
@@ -222,6 +229,10 @@ function ThemeCard({ theme }: { theme: StorefrontTheme }) {
   const refresh = useStorefrontRefresh();
   const updateCache = useAppearanceCache();
   const products = useQuery(storefrontPreviewListingsQuery(tenantId)).data;
+  // Step 29e: "Use the default colors" puts back the shop's design's own pair (Bento's greens on a
+  // Bento shop), not always Classic's. Classic's while the design is still loading
+  const design = useShopDesign();
+  const defaultColors = design === null ? STOREFRONT_DEFAULT_THEME : SHOP_DESIGNS[design].colors;
   const [logoStates, setLogoStates] = useState<ReadonlyMap<string, PhotoState>>(() =>
     theme.logo === null
       ? new Map()
@@ -365,8 +376,8 @@ function ThemeCard({ theme }: { theme: StorefrontTheme }) {
           type="button"
           className="mr-auto text-body-sm font-medium text-brand underline-offset-3 hover:underline"
           onClick={() => {
-            setValue('brandColor', STOREFRONT_DEFAULT_THEME.brandColor, { shouldDirty: true });
-            setValue('accentColor', STOREFRONT_DEFAULT_THEME.accentColor, { shouldDirty: true });
+            setValue('brandColor', defaultColors.brandColor, { shouldDirty: true });
+            setValue('accentColor', defaultColors.accentColor, { shouldDirty: true });
           }}
         >
           {t('storefront.appearance.theme.reset')}
@@ -997,7 +1008,13 @@ function DeleteDialog({ deleting, onDone }: { deleting: Deleting; onDone: () => 
 // ---------------------------------------------------------------------------------------------
 // The page
 
-function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
+function AppearanceView({
+  appearance,
+  launched,
+}: {
+  appearance: StorefrontAppearance;
+  launched: boolean;
+}) {
   // The banner dialog: a banner to change, 'new', or closed
   const [editing, setEditing] = useState<StorefrontBanner | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
@@ -1010,7 +1027,16 @@ function AppearanceView({ appearance }: { appearance: StorefrontAppearance }) {
     showTiles || showSpotlight || Object.keys(appearance.designSettings.settings).length > 0;
   return (
     <>
-      <ThemeCard theme={appearance.theme} />
+      {/* Step 29e: the first card (11.1), once the shop is set up (F6): this view draws only then */}
+      <Suspense fallback={null}>
+        <DesignChoiceCard launched={launched} />
+      </Suspense>
+      {/* Keyed by the saved colors: "Use this design" can change them outside this form, and the
+          form's boxes start from them only when it mounts. Its own save resets it the same way */}
+      <ThemeCard
+        key={`${appearance.theme.brandColor}${appearance.theme.accentColor}`}
+        theme={appearance.theme}
+      />
       <HeroCard hero={appearance.hero} theme={appearance.theme} />
       {designCards && (
         <Suspense fallback={null}>
@@ -1111,7 +1137,9 @@ export function StorefrontAppearancePage() {
           }
         />
       )}
-      {online && appearance.data && <AppearanceView appearance={appearance.data} />}
+      {online && appearance.data && shop !== null && (
+        <AppearanceView appearance={appearance.data} launched={shop.launchedAt !== null} />
+      )}
     </div>
   );
 }

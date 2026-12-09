@@ -90,9 +90,14 @@ describe('public shop', () => {
     design: { id: 'classic', settings: {} },
   };
 
-  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch
+  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch.
+  // Step 29e: and one without preview is no preview
   it('takes the workspace time zone', () => {
-    expect(publicShopSchema.parse(SHOP)).toEqual({ ...SHOP, languageSwitch: false });
+    expect(publicShopSchema.parse(SHOP)).toEqual({
+      ...SHOP,
+      languageSwitch: false,
+      preview: false,
+    });
   });
 
   it('keeps the language switch the API turned on', () => {

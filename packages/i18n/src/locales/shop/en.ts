@@ -5,6 +5,19 @@
 // The keys stay under `shop.*`: the shop calls t('shop.cart.title') as before
 export const shopEn = {
   skipToContent: 'Skip to content',
+  // Step 29e (11.2): the bar on every page of a design preview, and the checkout's line. The
+  // design's name is its own word below, never the id
+  preview: {
+    label: 'Design preview',
+    bar: 'Preview of {{design}}. Only you see this.',
+    leave: 'Leave preview',
+    // Decision F3: the checkout works up to its last button, and this says why that one is off
+    ordersOff: 'Orders are off in a preview. Shoppers order at the shop’s own address.',
+    designs: {
+      classic: 'Classic',
+      bento: 'Bento',
+    },
+  },
   header: {
     home: '{{shop}} home',
     search: 'Search',

@@ -164,6 +164,8 @@ describe('the console’s routes', () => {
     expect(keysOf(body)).toEqual(keysOf(consoleWorkspaceSchema.parse(body)));
     expect(keysOf(body)).toEqual([
       'createdAt',
+      // Step 29e (F1): the shop's design and the designs granted, nothing else of the shop
+      'designs',
       'id',
       'name',
       'owners',
@@ -172,6 +174,10 @@ describe('the console’s routes', () => {
       'subscription',
       'timeZone',
       'usage',
+    ]);
+    expect(keysOf(z.object({ designs: z.unknown() }).parse(body).designs)).toEqual([
+      'granted',
+      'shop',
     ]);
     // The company's own details are the workspace's data
     expect(res.body).not.toContain('Rahman Garments Ltd.');

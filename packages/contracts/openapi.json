@@ -252,6 +252,12 @@
       "name": "storefrontPayouts"
     },
     {
+      "name": "storefrontDesign"
+    },
+    {
+      "name": "publicDesignPreview"
+    },
+    {
       "name": "shipping"
     },
     {
@@ -289,6 +295,9 @@
     },
     {
       "name": "consoleCoupons"
+    },
+    {
+      "name": "consoleDesigns"
     }
   ],
   "paths": {
@@ -100746,6 +100755,10 @@
                     "languageSwitch": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "preview": {
+                      "default": false,
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -100759,7 +100772,8 @@
                     "social",
                     "pages",
                     "design",
-                    "languageSwitch"
+                    "languageSwitch",
+                    "preview"
                   ]
                 }
               }
@@ -117214,6 +117228,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -117347,6 +117365,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -118064,6 +118084,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -118197,6 +118221,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -118950,6 +118976,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -119083,6 +119113,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -119739,6 +119771,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -119872,6 +119908,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -121073,6 +121111,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -121206,6 +121248,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -121923,6 +121967,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -122056,6 +122104,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -122809,6 +122859,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -122942,6 +122996,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -123598,6 +123654,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -123731,6 +123791,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -125202,6 +125264,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -125335,6 +125401,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -126052,6 +126120,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -126185,6 +126257,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -126938,6 +127012,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -127071,6 +127149,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -127727,6 +127807,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -127860,6 +127944,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -129061,6 +129147,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -129194,6 +129284,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -129911,6 +130003,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -130044,6 +130140,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -130797,6 +130895,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -130930,6 +131032,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -131586,6 +131690,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -131719,6 +131827,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -132930,6 +133040,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -133063,6 +133177,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -133780,6 +133896,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -133913,6 +134033,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -134666,6 +134788,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -134799,6 +134925,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -135455,6 +135583,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -135588,6 +135720,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -136801,6 +136935,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -136934,6 +137072,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -137651,6 +137791,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -137784,6 +137928,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -138537,6 +138683,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -138670,6 +138820,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -139326,6 +139478,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -139459,6 +139615,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -140670,6 +140828,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -140803,6 +140965,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -141520,6 +141684,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -141653,6 +141821,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -142406,6 +142576,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -142539,6 +142713,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -143195,6 +143371,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -143328,6 +143508,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -144541,6 +144723,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -144674,6 +144860,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -145391,6 +145579,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -145524,6 +145716,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -146277,6 +146471,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -146410,6 +146608,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -147066,6 +147266,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -147199,6 +147403,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -148406,6 +148612,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -148539,6 +148749,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -149256,6 +149468,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -149389,6 +149605,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -150142,6 +150360,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -150275,6 +150497,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -150931,6 +151155,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -151064,6 +151292,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -152471,6 +152701,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -152604,6 +152838,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -153321,6 +153557,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -153454,6 +153694,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -154207,6 +154449,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -154340,6 +154586,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -154996,6 +155244,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -155129,6 +155381,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -156342,6 +156596,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -156475,6 +156733,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -157192,6 +157452,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -157325,6 +157589,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -158078,6 +158344,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -158211,6 +158481,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -158867,6 +159139,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -159000,6 +159276,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -160211,6 +160489,10 @@
                             "storefront_collections_full",
                             "storefront_home_full",
                             "storefront_tiles_full",
+                            "storefront_design_unknown",
+                            "storefront_design_not_granted",
+                            "shop_preview_invalid",
+                            "shop_preview_no_orders",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -160344,6 +160626,8 @@
                             "console_received_on_range",
                             "console_bank_transfer_zero",
                             "console_dates_order",
+                            "console_design_public",
+                            "console_design_in_use",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -161061,6 +161345,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -161194,6 +161482,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -161947,6 +162237,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -162080,6 +162374,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -162736,6 +163032,10 @@
                                   "storefront_collections_full",
                                   "storefront_home_full",
                                   "storefront_tiles_full",
+                                  "storefront_design_unknown",
+                                  "storefront_design_not_granted",
+                                  "shop_preview_invalid",
+                                  "shop_preview_no_orders",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -162869,6 +163169,8 @@
                                   "console_received_on_range",
                                   "console_bank_transfer_zero",
                                   "console_dates_order",
+                                  "console_design_public",
+                                  "console_design_in_use",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -167215,6 +167517,321 @@
                     "voidEntry",
                     "voidDate",
                     "voidReason"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/design": {
+      "get": {
+        "operationId": "storefrontDesign.getDesign",
+        "tags": [
+          "storefrontDesign"
+        ],
+        "summary": "The shop's design, and the designs it may pick",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic",
+                        "bento"
+                      ]
+                    },
+                    "designs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "classic",
+                          "bento"
+                        ]
+                      }
+                    },
+                    "brandColor": {
+                      "type": "string"
+                    },
+                    "accentColor": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "design",
+                    "designs",
+                    "brandColor",
+                    "accentColor",
+                    "version",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "storefrontDesign.setDesign",
+        "tags": [
+          "storefrontDesign"
+        ],
+        "summary": "Switch the shop to another design, and maybe to that design's colors",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "bento"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "useDesignColors": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "design",
+                  "version",
+                  "useDesignColors"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic",
+                        "bento"
+                      ]
+                    },
+                    "designs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "classic",
+                          "bento"
+                        ]
+                      }
+                    },
+                    "brandColor": {
+                      "type": "string"
+                    },
+                    "accentColor": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "design",
+                    "designs",
+                    "brandColor",
+                    "accentColor",
+                    "version",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/design/preview": {
+      "post": {
+        "operationId": "storefrontDesign.previewDesign",
+        "tags": [
+          "storefrontDesign"
+        ],
+        "summary": "A 30-minute link that opens the shop in a design, for this browser only",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "bento"
+                    ]
+                  }
+                },
+                "required": [
+                  "design"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/design-preview": {
+      "post": {
+        "operationId": "publicDesignPreview.openPreview",
+        "tags": [
+          "publicDesignPreview"
+        ],
+        "summary": "Check a design preview token for the shop the X-Shop-Host header names (no login)",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "design": {
+                      "default": "classic",
+                      "type": "string",
+                      "enum": [
+                        "classic",
+                        "bento"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "design",
+                    "expiresAt"
                   ]
                 }
               }
@@ -174265,7 +174882,8 @@
                           "platform.payments.read",
                           "platform.payments.record",
                           "platform.coupons.read",
-                          "platform.coupons.manage"
+                          "platform.coupons.manage",
+                          "platform.designs.manage"
                         ]
                       }
                     },
@@ -177803,6 +178421,83 @@
                         "invoiceMonth"
                       ]
                     },
+                    "designs": {
+                      "default": {
+                        "shop": null,
+                        "granted": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "anyOf": [
+                            {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic",
+                                "bento"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "granted": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "design": {
+                                "type": "string",
+                                "enum": [
+                                  "classic",
+                                  "bento"
+                                ]
+                              },
+                              "grantedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "grantedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "fullName"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "design",
+                              "grantedAt",
+                              "grantedBy"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "shop",
+                        "granted"
+                      ]
+                    },
                     "serverTime": {
                       "type": "string",
                       "format": "date-time",
@@ -177818,6 +178513,7 @@
                     "owners",
                     "subscription",
                     "usage",
+                    "designs",
                     "serverTime"
                   ]
                 }
@@ -178501,6 +179197,83 @@
                         "invoiceMonth"
                       ]
                     },
+                    "designs": {
+                      "default": {
+                        "shop": null,
+                        "granted": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "anyOf": [
+                            {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic",
+                                "bento"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "granted": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "design": {
+                                "type": "string",
+                                "enum": [
+                                  "classic",
+                                  "bento"
+                                ]
+                              },
+                              "grantedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "grantedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "fullName"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "design",
+                              "grantedAt",
+                              "grantedBy"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "shop",
+                        "granted"
+                      ]
+                    },
                     "serverTime": {
                       "type": "string",
                       "format": "date-time",
@@ -178516,6 +179289,7 @@
                     "owners",
                     "subscription",
                     "usage",
+                    "designs",
                     "serverTime"
                   ]
                 }
@@ -179010,6 +179784,83 @@
                         "invoiceMonth"
                       ]
                     },
+                    "designs": {
+                      "default": {
+                        "shop": null,
+                        "granted": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "anyOf": [
+                            {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic",
+                                "bento"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "granted": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "design": {
+                                "type": "string",
+                                "enum": [
+                                  "classic",
+                                  "bento"
+                                ]
+                              },
+                              "grantedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "grantedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "fullName"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "design",
+                              "grantedAt",
+                              "grantedBy"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "shop",
+                        "granted"
+                      ]
+                    },
                     "serverTime": {
                       "type": "string",
                       "format": "date-time",
@@ -179025,6 +179876,7 @@
                     "owners",
                     "subscription",
                     "usage",
+                    "designs",
                     "serverTime"
                   ]
                 }
@@ -183022,6 +183874,1164 @@
                     "version",
                     "createdAt",
                     "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{tenantId}/designs/grant": {
+      "post": {
+        "operationId": "consoleDesigns.grantDesign",
+        "tags": [
+          "consoleDesigns"
+        ],
+        "summary": "Let a workspace's shop use a granted design",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.designs.manage`.",
+        "x-staff-permission": "platform.designs.manage",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "bento"
+                    ]
+                  }
+                },
+                "required": [
+                  "design"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "subdomain": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "owners": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "fullName",
+                          "email"
+                        ]
+                      }
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "periodKind": {
+                          "type": "string",
+                          "enum": [
+                            "trial",
+                            "paid",
+                            "free"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "read_only"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "read_only",
+                            "free"
+                          ]
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    },
+                                    "bn": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "en",
+                                    "bn"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "name"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "release": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "interval": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "year"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "periodStartedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "accessEndsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "graceEndsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "chosenPlanCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "addons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "addon",
+                                  "module"
+                                ]
+                              },
+                              "name": {
+                                "type": "object",
+                                "properties": {
+                                  "en": {
+                                    "type": "string"
+                                  },
+                                  "bn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "en",
+                                  "bn"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "type",
+                              "name",
+                              "quantity"
+                            ]
+                          }
+                        },
+                        "entitlements": {
+                          "type": "object",
+                          "properties": {
+                            "features": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "limits": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "features",
+                            "limits"
+                          ]
+                        },
+                        "nextPeriod": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "plan": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "object",
+                                      "properties": {
+                                        "en": {
+                                          "type": "string"
+                                        },
+                                        "bn": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "en",
+                                        "bn"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "name"
+                                  ]
+                                },
+                                "interval": {
+                                  "type": "string",
+                                  "enum": [
+                                    "month",
+                                    "year"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "plan",
+                                "interval",
+                                "startsAt"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canExtendTrial": {
+                          "type": "boolean"
+                        },
+                        "canExtendGrace": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "fullName"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "periodKind",
+                        "status",
+                        "state",
+                        "plan",
+                        "release",
+                        "interval",
+                        "periodStartedAt",
+                        "accessEndsAt",
+                        "graceEndsAt",
+                        "chosenPlanCode",
+                        "addons",
+                        "entitlements",
+                        "nextPeriod",
+                        "canExtendTrial",
+                        "canExtendGrace",
+                        "updatedAt",
+                        "updatedBy",
+                        "version"
+                      ]
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "used": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "limit": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "used",
+                              "limit"
+                            ]
+                          }
+                        },
+                        "invoiceMonth": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}$"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "invoiceMonth"
+                      ]
+                    },
+                    "designs": {
+                      "default": {
+                        "shop": null,
+                        "granted": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "anyOf": [
+                            {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic",
+                                "bento"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "granted": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "design": {
+                                "type": "string",
+                                "enum": [
+                                  "classic",
+                                  "bento"
+                                ]
+                              },
+                              "grantedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "grantedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "fullName"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "design",
+                              "grantedAt",
+                              "grantedBy"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "shop",
+                        "granted"
+                      ]
+                    },
+                    "serverTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "subdomain",
+                    "createdAt",
+                    "timeZone",
+                    "owners",
+                    "subscription",
+                    "usage",
+                    "designs",
+                    "serverTime"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{tenantId}/designs/revoke": {
+      "post": {
+        "operationId": "consoleDesigns.revokeDesign",
+        "tags": [
+          "consoleDesigns"
+        ],
+        "summary": "Take a granted design back; refused while the workspace's shop draws it",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.designs.manage`.",
+        "x-staff-permission": "platform.designs.manage",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "bento"
+                    ]
+                  }
+                },
+                "required": [
+                  "design"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "subdomain": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "owners": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "fullName",
+                          "email"
+                        ]
+                      }
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "periodKind": {
+                          "type": "string",
+                          "enum": [
+                            "trial",
+                            "paid",
+                            "free"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "read_only"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "read_only",
+                            "free"
+                          ]
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    },
+                                    "bn": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "en",
+                                    "bn"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "name"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "release": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "interval": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "year"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "periodStartedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "accessEndsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "graceEndsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "chosenPlanCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "addons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "addon",
+                                  "module"
+                                ]
+                              },
+                              "name": {
+                                "type": "object",
+                                "properties": {
+                                  "en": {
+                                    "type": "string"
+                                  },
+                                  "bn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "en",
+                                  "bn"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "type",
+                              "name",
+                              "quantity"
+                            ]
+                          }
+                        },
+                        "entitlements": {
+                          "type": "object",
+                          "properties": {
+                            "features": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "limits": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "features",
+                            "limits"
+                          ]
+                        },
+                        "nextPeriod": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "plan": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "object",
+                                      "properties": {
+                                        "en": {
+                                          "type": "string"
+                                        },
+                                        "bn": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "en",
+                                        "bn"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "name"
+                                  ]
+                                },
+                                "interval": {
+                                  "type": "string",
+                                  "enum": [
+                                    "month",
+                                    "year"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "plan",
+                                "interval",
+                                "startsAt"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canExtendTrial": {
+                          "type": "boolean"
+                        },
+                        "canExtendGrace": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "fullName"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "periodKind",
+                        "status",
+                        "state",
+                        "plan",
+                        "release",
+                        "interval",
+                        "periodStartedAt",
+                        "accessEndsAt",
+                        "graceEndsAt",
+                        "chosenPlanCode",
+                        "addons",
+                        "entitlements",
+                        "nextPeriod",
+                        "canExtendTrial",
+                        "canExtendGrace",
+                        "updatedAt",
+                        "updatedBy",
+                        "version"
+                      ]
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "used": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "limit": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "used",
+                              "limit"
+                            ]
+                          }
+                        },
+                        "invoiceMonth": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}$"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "invoiceMonth"
+                      ]
+                    },
+                    "designs": {
+                      "default": {
+                        "shop": null,
+                        "granted": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "anyOf": [
+                            {
+                              "default": "classic",
+                              "type": "string",
+                              "enum": [
+                                "classic",
+                                "bento"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "granted": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "design": {
+                                "type": "string",
+                                "enum": [
+                                  "classic",
+                                  "bento"
+                                ]
+                              },
+                              "grantedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "grantedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "fullName"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "design",
+                              "grantedAt",
+                              "grantedBy"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "shop",
+                        "granted"
+                      ]
+                    },
+                    "serverTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "subdomain",
+                    "createdAt",
+                    "timeZone",
+                    "owners",
+                    "subscription",
+                    "usage",
+                    "designs",
+                    "serverTime"
                   ]
                 }
               }

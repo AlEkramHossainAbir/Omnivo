@@ -7,6 +7,7 @@ import {
   shopDesignOf,
 } from '@omnivo/contracts';
 
+import { ShopPreviewEndedError } from '../api/shop-api';
 import type { ShopSource } from '../types';
 import { bentoCategories, bentoHome, bentoListings, bentoProductPage, withAltName } from './bento';
 import { listListings, type BrowseContext } from './browse';
@@ -18,6 +19,7 @@ import {
   mockCoupons,
 } from './checkout';
 import { mockDemoOrders } from './demo-orders';
+import { mockOpenPreview, mockPreviewDesign } from './design-preview';
 import { mockHomeOf } from './home';
 import { createOrderBook, MOCK_CODE, type MockDemoOrder } from './orders';
 import { mockTextPages } from './pages';
@@ -146,6 +148,8 @@ export function createMockSource(
             phone: order.phone,
             token: trackingToken,
           })),
+    // Step 29e: the fixed tokens of design-preview.ts, 30 minutes from now
+    openPreview: (token) => Promise.resolve(mockOpenPreview(token, now())),
   };
 }
 
@@ -191,4 +195,29 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
     // Step 29d.7: the saved page's cards with their second names, like the list's
     lookup: async (ids) => (await source.lookup(ids)).map(withAltName),
   };
+}
+
+// Step 29e: the mock seen through a design preview cookie (data/source.ts), as the API answers one:
+// the token's design, with `preview` true, so every page draws the preview bar and the checkout
+// takes no order. A new source per design, made once: a preview has its own order book, which
+// never gets an order (the middleware refuses them, decision F3).
+// A cookie with no mock token in it (edited by hand) is an ended preview, as the API answers any
+// token it does not hold: the shop's first read throws, and the middleware drops the cookie
+const previewSources = new Map<string, ShopSource>();
+
+export function mockPreviewSource(token: string): ShopSource {
+  const design = mockPreviewDesign(token);
+  if (design === null) {
+    const ended = () => Promise.reject(new ShopPreviewEndedError('the mock shop'));
+    return { ...mockSource, shop: ended };
+  }
+  const kept = previewSources.get(design);
+  if (kept !== undefined) return kept;
+  const designed = designedMockSource(design);
+  const source: ShopSource = {
+    ...designed,
+    shop: async () => ({ ...(await designed.shop()), preview: true }),
+  };
+  previewSources.set(design, source);
+  return source;
 }

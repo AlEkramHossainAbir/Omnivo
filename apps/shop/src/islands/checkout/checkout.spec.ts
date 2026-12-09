@@ -66,15 +66,20 @@ function quote(lines: ShopCartQuoteLine[], total = '500.0000'): ShopCartQuote {
 }
 
 // The real English words, made the way the page makes them: errorText is tested with the
-// sentences the shopper reads, and a word that lost its placeholder fails here
-const words = checkoutWords(await shopLocale('en'), {
-  zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
-  paymentMethods: ['cod'],
-  freeDeliveryFrom: null,
-  minimumOrder: null,
-  onlineChannels: [],
-  slots: [],
-});
+// sentences the shopper reads, and a word that lost its placeholder fails here. Step 29e: the real
+// shop, not a design preview
+const words = checkoutWords(
+  await shopLocale('en'),
+  {
+    zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
+    paymentMethods: ['cod'],
+    freeDeliveryFrom: null,
+    minimumOrder: null,
+    onlineChannels: [],
+    slots: [],
+  },
+  false,
+);
 
 const values: CheckoutFormValues = {
   name: 'Nusrat Jahan',

@@ -285,6 +285,10 @@ export const AUDIT_ACTIONS = [
   // to the shop too (the design is in the changes). A tile is a banner (kind: tile)
   'storefront.spotlight_updated',
   'storefront.design_settings_saved',
+  // Step 29e: the shop switched designs (from, to, and the colors when they came with it), and a
+  // preview link made (the design and until when): who let an unlaunched shop be seen, and when
+  'storefront.design_changed',
+  'storefront.design_previewed',
   'storefront_banner.created',
   'storefront_banner.updated',
   'storefront_banner.deleted',

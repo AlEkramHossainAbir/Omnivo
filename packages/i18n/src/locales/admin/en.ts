@@ -434,6 +434,9 @@ export const adminEn = {
       couponUpdated: 'Changed a coupon',
       couponArchived: 'Archived a coupon',
       couponRestored: 'Restored a coupon',
+      // Step 29e
+      designGranted: 'Gave a shop design',
+      designRevoked: 'Took a shop design back',
     },
     release: 'Release {{number}}',
     // Step 24d.5: the link under a workspace's or a payment's entry. The log keeps no names
@@ -468,6 +471,8 @@ export const adminEn = {
       reason: 'Why',
       accessEndsAt: 'Days end',
       graceEndsAt: 'Read only from',
+      // Step 29e
+      design: 'Design',
       receiptNo: 'Receipt',
       plan: 'Plan',
       interval: 'Paid by',
@@ -563,7 +568,7 @@ export const adminEn = {
     owners: 'Owners',
     ownersHint: 'Oldest first. The first one usually signed up.',
     history: 'What the team did',
-    historyHint: 'Newest first: more days, bank transfers and notes.',
+    historyHint: 'Newest first: more days, bank transfers, notes and shop designs.',
     historyBy: '{{name}} · {{date}}',
     historyEmpty: 'Nothing yet.',
     historyMore: 'Show more',
@@ -576,6 +581,35 @@ export const adminEn = {
       'A payment shows here once an owner pays in the app, or a bank transfer is recorded.',
     notFound: 'This workspace does not exist. It may have been typed wrong in the address.',
     loadFailed: 'The workspace did not load.',
+  },
+  // Step 29e (F1): the "Shop designs" card on a workspace's page. Only a granted design is listed:
+  // a public one (Classic) is every shop's and needs nothing from the team
+  designs: {
+    title: 'Shop designs',
+    hint: 'Designs made for one client. Every shop can use Classic.',
+    // One entry per id in SHOP_DESIGN_IDS: the card and the history name a design by these
+    names: {
+      classic: 'Classic',
+      bento: 'Bento',
+    },
+    shopDraws: 'Its shop draws {{design}}.',
+    noShop: 'Its shop is not set up yet. A design given now waits for it.',
+    given: 'Given by {{name}}, {{date}}',
+    givenBySystem: 'Given {{date}}',
+    notGiven: 'Not given',
+    inUse: 'In use',
+    inUseHint:
+      'Its shop draws it, so it can’t be taken back. The owner switches to another design first.',
+    give: 'Give',
+    giveLabel: 'Give {{design}} to {{name}}',
+    takeBack: 'Take back',
+    // The label starts with the button's own words, so a voice command that says them still works
+    takeBackLabel: 'Take back {{design}} from {{name}}',
+    givenDone: '{{design}} given to {{name}}. An owner picks it in Shop appearance.',
+    confirmTitle: 'Take {{design}} back from {{name}}?',
+    confirmBody:
+      'Its shop can no longer pick {{design}}. Nothing in the shop changes now: it does not draw this design.',
+    takenBack: '{{design}} taken back from {{name}}',
   },
   // Step 24d.5: More trial days, More grace days (D5)
   extend: {
@@ -866,6 +900,8 @@ export const adminEn = {
     paymentsRecord: 'Record bank transfers and add notes to payments',
     couponsRead: 'See the coupons',
     couponsManage: 'Add, change and archive the coupons',
+    // Step 29e
+    designsManage: 'Give a workspace’s shop a design made for it, or take it back',
   },
   account: {
     title: 'Your account',

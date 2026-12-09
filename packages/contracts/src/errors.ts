@@ -724,6 +724,16 @@ export const ERROR_CODES = [
   'storefront_collections_full',
   'storefront_home_full',
   'storefront_tiles_full',
+  // Step 29e: choosing a design. An id this API does not know (an old or a new tab), and a
+  // granted design this workspace has no grant for
+  'storefront_design_unknown',
+  'storefront_design_not_granted',
+  // A design preview token that is wrong, ended (SHOP_DESIGN_PREVIEW_MINUTES) or for another shop.
+  // The shop's server drops its cookie and shows the shop as it is
+  'shop_preview_invalid',
+  // Decision F3: an order route called with a preview token. A real order from a preview would
+  // send a real SMS and hold real stock
+  'shop_preview_no_orders',
   // A collection with no listing, one listing twice in it, or one that is not this workspace's
   'storefront_collection_empty',
   'storefront_listing_twice',
@@ -977,6 +987,11 @@ export const ERROR_CODES = [
   'console_bank_transfer_zero',
   // A "to" day before the "from" day of a filter
   'console_dates_order',
+  // Step 29e (F1): a shop design granted to one workspace. A public design (every shop has it
+  // already), and revoking the design the shop draws now (409): the owner switches first, so a
+  // shop never loses its look without its owner knowing
+  'console_design_public',
+  'console_design_in_use',
   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
   // a number of uses that is not 1 to 1,000,000

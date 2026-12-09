@@ -5,6 +5,7 @@ import {
   problemSchema,
   type RouteDef,
   SHOP_CLIENT_ADDRESS_HEADER,
+  SHOP_DESIGN_PREVIEW_HEADER,
   SHOP_HOST_HEADER,
   SHOP_KEY_HEADER,
 } from '@omnivo/contracts';
@@ -35,6 +36,16 @@ export class ShopMissingError extends Error {
   constructor(host: string) {
     super(`No launched shop has the host ${host}`);
     this.name = 'ShopMissingError';
+  }
+}
+
+// Step 29e: the design preview token this request carried is not one the API takes any more (it
+// ended, or the ERP made it for another shop). Its own class, like ShopMissingError: the middleware
+// drops the cookie and asks the page again as the real shop (server/design-preview.ts)
+export class ShopPreviewEndedError extends Error {
+  constructor(host: string) {
+    super(`The design preview for ${host} has ended`);
+    this.name = 'ShopPreviewEndedError';
   }
 }
 
@@ -75,6 +86,10 @@ export interface ShopApiOptions {
   // Step 27a: SHOP_API_KEY, sent on the order routes only (auth: 'shop')
   key: string;
   cache: AnswerCache;
+  // Step 29e: the design preview token from this browser's cookie (server/design-preview.ts), or
+  // undefined for the real shop. Sent on the read routes only, and every answer then skips the
+  // cache: a preview's answers are one person's, in another design than the shop's
+  preview?: string | undefined;
   // How long a page waits for the API. Long enough for a slow query, short enough that a shopper
   // sees an error page instead of a browser that spins forever
   timeoutMs?: number;
@@ -87,6 +102,7 @@ export function createShopApi({
   host,
   key,
   cache,
+  preview,
   timeoutMs = 8_000,
   fetch: send = fetch,
 }: ShopApiOptions): ShopApi {
@@ -140,6 +156,11 @@ export function createShopApi({
       );
     }
     if (problem.data.code === 'storefront_not_found') throw new ShopMissingError(host);
+    // Step 29e: only when this request carried the token. openPreview sends its token in the body,
+    // and its shop_preview_invalid is a normal answer (the link was wrong), not an ended preview
+    if (preview !== undefined && problem.data.code === 'shop_preview_invalid') {
+      throw new ShopPreviewEndedError(host);
+    }
     // Step 27a: a wrong key is a setup mistake, never a shopper's. The message names both settings,
     // because the log is the only place anyone reads it: the shopper sees the checkout's "try again"
     if (problem.data.code === 'storefront_shop_key_invalid') {
@@ -159,8 +180,13 @@ export function createShopApi({
   // Step 27a: what an order route sends besides the host. Decided by the route's own `auth`, so a
   // read route never carries the key (it would end up in the read routes' logs and cache for no
   // reason) and an order route never goes without it
+  // Step 29e: a read route carries the preview token instead, while there is one. Never an order
+  // route: the API refuses an order with a token (decision F3), and the shop's middleware has
+  // stopped those requests before they get here anyway
   function shopHeaders(route: RouteDef, clientAddress: string | undefined): Record<string, string> {
-    if (route.auth !== 'shop') return {};
+    if (route.auth !== 'shop') {
+      return preview === undefined ? {} : { [SHOP_DESIGN_PREVIEW_HEADER]: preview };
+    }
     const headers: Record<string, string> = { [SHOP_KEY_HEADER]: key };
     if (clientAddress !== undefined) headers[SHOP_CLIENT_ADDRESS_HEADER] = clientAddress;
     return headers;
@@ -174,8 +200,14 @@ export function createShopApi({
       }
       const query = search.size === 0 ? '' : `?${search.toString()}`;
       const path = `${buildPath(route.path, input.params)}${query}`;
-      // The host is part of the key (decision 24): two shops ask for the same "/public/v1/home"
-      const answer = await cache.read(`${host} ${path}`, () => ask('GET', path));
+      const headers = shopHeaders(route, undefined);
+      // The host is part of the key (decision 24): two shops ask for the same "/public/v1/home".
+      // Step 29e: a preview never reads or fills the cache. Keyed by the host alone, its answers in
+      // the previewed design would reach every shopper of a launched shop for a minute
+      const answer =
+        preview === undefined
+          ? await cache.read(`${host} ${path}`, () => ask('GET', path, undefined, headers))
+          : await ask('GET', path, undefined, headers);
       return readAnswer(route, path, answer);
     },
     async post(route, body, options = {}) {

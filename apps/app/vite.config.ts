@@ -59,7 +59,8 @@ const pwa = VitePWA({
     // Decision 4: every script, style and font of the build. Each page and each dialog is a chunk
     // of its own, and one that was never opened online must still open offline. Not *.woff: the
     // font CSS lists it after woff2 for old browsers, and every browser we support takes woff2.
-    globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+    // Step 29e: webp, the Design card's pictures (the Appearance page's only images of its own)
+    globPatterns: ['**/*.{js,css,html,svg,webp,woff2}'],
     // MSW's worker is in public/ for `pnpm dev:mock`, and Vite copies public/ into the build.
     globIgnores: ['mockServiceWorker.js'],
   },

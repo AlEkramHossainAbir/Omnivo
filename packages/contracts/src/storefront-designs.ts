@@ -10,8 +10,8 @@ import { z } from 'zod';
 // dispatcher there (the type check names every dispatcher that misses it).
 // Step 29b (way A): 'bento' is here before its own pages exist (29c). Until then every dispatcher in
 // apps/shop draws Classic's parts for it, so the ERP's editors and the grouped answer can be tested
-// on a Bento mock. No real shop can be Bento yet: no route writes storefront_settings.design
-// before 29e.
+// on a Bento mock. No real shop could be Bento before 29e: PUT /storefront/design
+// (storefront-design-choice.ts) is the only route that writes storefront_settings.design.
 export const SHOP_DESIGN_IDS = ['classic', 'bento'] as const;
 export type ShopDesignId = (typeof SHOP_DESIGN_IDS)[number];
 
@@ -142,6 +142,11 @@ export interface ShopDesignDef {
   // The most of each block the design draws: a shop may keep 4 tiles (8.5), and a design draws
   // only its first `tiles` of them
   limits: { tiles: number };
+  // Step 29e (F4): the design's own pair of colors, which "Use this design" can save as the shop's
+  // two colors. Lower case, like every saved color (hexColorInputSchema), so a plain === compares
+  // them. Each pair passes checkThemeContrast (storefront-designs.spec.ts checks it), so saving
+  // it never needs the form's contrast list
+  colors: { brandColor: string; accentColor: string };
 }
 
 // `satisfies` fails the type check when an id has no entry; `as const` keeps each entry's literal
@@ -152,6 +157,8 @@ export const SHOP_DESIGNS = {
     features: [],
     settings: classicSettingsSchema,
     limits: { tiles: 0 },
+    // Figma's Dark Teal and Lime Green: the database's defaults, so a new shop has them already
+    colors: { brandColor: '#005859', accentColor: '#b8ef69' },
   },
   bento: {
     // Decision 1: Sunan Mart's for now; 'public' later lets every shop pick it, with no migration
@@ -173,6 +180,8 @@ export const SHOP_DESIGNS = {
     ],
     settings: bentoSettingsSchema,
     limits: { tiles: 2 },
+    // Option C's forest green and leaf green (CLAUDE.md → Bento design)
+    colors: { brandColor: '#0b3b24', accentColor: '#2bb24c' },
   },
 } as const satisfies Record<ShopDesignId, ShopDesignDef>;
 
@@ -194,6 +203,39 @@ export function shopDesignIdOf(value: string): ShopDesignId {
 export function designHas(design: ShopDesignId, feature: ShopDesignFeature): boolean {
   const features: readonly ShopDesignFeature[] = SHOP_DESIGNS[design].features;
   return features.includes(feature);
+}
+
+// Step 29e: the designs a shop may pick, in SHOP_DESIGN_IDS' order (the Design card's order). A
+// public design for every shop, a granted one only with its grant (storefront_design_grants).
+// `granted` is what the grants table holds: plain strings, because a row may name a design this
+// version of the code does not know (written by a newer one), and such a row gives nothing
+export function usableDesigns(granted: readonly string[]): ShopDesignId[] {
+  return SHOP_DESIGN_IDS.filter((id) => canUseDesign(id, granted));
+}
+
+export function canUseDesign(design: ShopDesignId, granted: readonly string[]): boolean {
+  return SHOP_DESIGNS[design].availability === 'public' || granted.includes(design);
+}
+
+// Step 29e (F1): only a granted design is given to one workspace. Granting a public one would add
+// a row that changes nothing, and revoking it later would look like it took something away
+export function isGrantedDesign(design: ShopDesignId): boolean {
+  return SHOP_DESIGNS[design].availability === 'granted';
+}
+
+// Step 29e (F4): whether the shop still has its design's own colors, which is how "Use Bento's
+// colors too" starts: ticked when the tenant never chose colors of their own (they would lose
+// nothing), unticked when they did. Lower case on both sides: the API keeps colors lower case, but
+// a color typed into a mock or a test may not be
+export function hasDesignColors(
+  design: ShopDesignId,
+  theme: { brandColor: string; accentColor: string },
+): boolean {
+  const own = SHOP_DESIGNS[design].colors;
+  return (
+    theme.brandColor.toLowerCase() === own.brandColor &&
+    theme.accentColor.toLowerCase() === own.accentColor
+  );
 }
 
 // Step 29b: the design part of the public shop answer, one member per design with its own settings

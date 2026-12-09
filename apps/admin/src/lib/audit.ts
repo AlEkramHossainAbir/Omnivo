@@ -8,6 +8,7 @@ import {
   type PlatformAuditAction,
   type PlatformAuditEntityType,
   platformAuditRoutes,
+  SHOP_DESIGN_IDS,
   STAFF_ROLES,
 } from '@omnivo/contracts';
 import { i18n, useLocale } from '@omnivo/i18n';
@@ -101,6 +102,8 @@ export const ACTION_NAMES = {
   'plan_coupon.updated': 'couponUpdated',
   'plan_coupon.archived': 'couponArchived',
   'plan_coupon.restored': 'couponRestored',
+  'workspace.design_granted': 'designGranted',
+  'workspace.design_revoked': 'designRevoked',
 } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
 
 // The entry's action is a plain string (contracts: a newer API's action must not break an older
@@ -165,6 +168,9 @@ export function auditValueText(field: string, value: AuditValue, formats: AuditF
     if (kind !== undefined) return i18n.t(`admin.coupons.kinds.${kind}`);
     const duration = field === 'duration' ? oneOf(PLAN_COUPON_DURATIONS, value) : undefined;
     if (duration !== undefined) return i18n.t(`admin.coupons.durations.${duration}`);
+    // Step 29e: a design given or taken back, by its name ("bento" → "Bento")
+    const design = field === 'design' ? oneOf(SHOP_DESIGN_IDS, value) : undefined;
+    if (design !== undefined) return i18n.t(`admin.designs.names.${design}`);
   }
   return String(value);
 }

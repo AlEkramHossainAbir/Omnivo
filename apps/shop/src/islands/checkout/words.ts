@@ -17,8 +17,15 @@ const NAME = { name: '{{name}}' };
 const MINIMUM = { minimum: '{{minimum}}' };
 const MINUTES = { minutes: '{{minutes}}' };
 
-export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSettings) {
+// Step 29e: `preview` is PublicShop.preview. In a design preview Confirm Order stays disabled, and
+// `ordersOff` says why (decision F3); null on the real shop
+export function checkoutWords(
+  { t, money }: ShopLocale,
+  settings: ShopCheckoutSettings,
+  preview: boolean,
+) {
   return {
+    ordersOff: preview ? t('shop.preview.ordersOff') : null,
     heading: t('shop.checkout.heading'),
     name: t('shop.checkout.name'),
     phone: t('shop.checkout.phone'),

@@ -35,7 +35,8 @@ switch (design) {
   }
 }
 
-const words = checkoutWords(locale, settings);
+// Step 29e: a design preview takes no order (decision F3), whichever design it shows
+const words = checkoutWords(locale, settings, shop.preview);
 const choices = checkoutChoices(locale, settings);
 ---
 

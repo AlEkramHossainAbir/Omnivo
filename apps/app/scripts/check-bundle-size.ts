@@ -55,7 +55,10 @@ const INITIAL_BUDGET = 265 * 1024;
 // Step 24c: 165 KB (you chose this). The billing routes grew the route table, and the listing's
 // editor reached 160.0 KB in 24c.4 without changing; in 24c.5 the billing pages' new file names
 // (each chunk names the files it loads) moved it 8 bytes over.
-const CHUNK_BUDGET = 165 * 1024;
+// Step 29e: 170 KB (you chose this). The design routes (the Design card, the shop's preview, the
+// console's grants) grew the route table, and Shop appearance went from 164.8 to 165.3 KB without
+// changing; its Design card is a lazy chunk of its own, and the page adds only its lazy() line.
+const CHUNK_BUDGET = 170 * 1024;
 // Step 19a: everything the service worker downloads the first time, gz (the fonts do not shrink).
 // 1.3 MB at 19a. It is downloaded once per device; a new version downloads only the files that
 // changed.
