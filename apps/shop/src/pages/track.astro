@@ -3,6 +3,7 @@ import TrackBody from '../designs/TrackBody.astro';
 import type { TrackField } from '../designs/types';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 import {
   answerTrackForm,
   type TrackFieldErrors,
@@ -33,7 +34,7 @@ if (Astro.request.method === 'POST') {
 }
 
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // The answer has an order (or, refused, the phone the shopper typed): no cache may keep it. The

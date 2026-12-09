@@ -751,6 +751,15 @@ export function courierExportOf(data: WorkspaceData): CourierExport {
             order.lines.reduce((count, line) => count + line.quantity, 0),
             1,
           ),
+          // Step 29d.7: as the API answers it, without the ERP's `late`
+          deliverySlot:
+            order.deliverySlot === null
+              ? null
+              : {
+                  date: order.deliverySlot.date,
+                  from: order.deliverySlot.from,
+                  to: order.deliverySlot.to,
+                },
         },
       ];
     }),

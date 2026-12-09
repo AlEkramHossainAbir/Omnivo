@@ -1,7 +1,11 @@
 import { randomInt } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
-import { SHOP_PAYMENT_NOTICE_PATH, SHOP_PAYMENT_RETURN_PATH } from '@omnivo/contracts';
+import {
+  SHOP_PAYMENT_NOTICE_PATH,
+  SHOP_PAYMENT_RETURN_PATH,
+  type ShopOnlineChannel,
+} from '@omnivo/contracts';
 import { storefrontPayments } from '@omnivo/db';
 import { and, eq } from 'drizzle-orm';
 
@@ -23,7 +27,8 @@ export function newTranId(): string {
 }
 
 // A try's row as placing an order and "Try again" write it. The account's provider and mode are
-// copied, so the answer is asked where the page was opened (27d.2's mine 20)
+// copied, so the answer is asked where the page was opened (27d.2's mine 20). Step 29d.3: and the
+// button the shopper tapped (null = "Pay online"); "Try again" passes the last try's
 export function tryValues(
   tenantId: string,
   orderId: string,
@@ -31,6 +36,7 @@ export function tryValues(
   amount: string,
   account: OpenGatewayAccount,
   now: Date,
+  channel: ShopOnlineChannel | null,
 ): typeof storefrontPayments.$inferInsert {
   return {
     tenantId,
@@ -40,6 +46,7 @@ export function tryValues(
     provider: account.provider,
     mode: account.mode,
     amount,
+    channel,
     startedAt: now,
   };
 }
@@ -70,7 +77,7 @@ export class PaymentPages {
     host: string | undefined,
     subdomain: string,
     account: OpenGatewayAccount,
-    payment: { id: string; tranId: string; amount: string },
+    payment: { id: string; tranId: string; amount: string; channel: ShopOnlineChannel | null },
     order: PageOrder,
   ): Promise<string | null> {
     // On the shop's own address (decision 2): the gateway posts the browser back there, and the
@@ -88,6 +95,8 @@ export class PaymentPages {
       },
       description: `Order from ${order.shopName}`,
       items: order.items,
+      // Step 29d.3: the page opens on the try's button (null = SSLCommerz's own list)
+      channel: payment.channel,
     });
     if (page.ok) return page.url;
     // Only while it is still started: an answer that came in the meantime (it cannot, with no

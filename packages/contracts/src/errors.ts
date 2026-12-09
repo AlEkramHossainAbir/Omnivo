@@ -639,6 +639,11 @@ export const ERROR_CODES = [
   'shop_order_limit',
   'shop_code_expired',
   'shop_code_sends_used',
+  // Step 29d: the delivery slot. The zone has slots and none was picked, the slot picked is past
+  // its cut-off (or no longer offered), every place in it is taken
+  'shop_slot_required',
+  'shop_slot_closed',
+  'shop_slot_full',
   // Step 26e: the /track form. An order number in another shape, no order with this number and
   // phone (one code for both: the form never says which of the two is wrong), and too many tries
   // from one connection (the problem's params.minutes says how long to wait)
@@ -668,6 +673,11 @@ export const ERROR_CODES = [
   // shop" before the checklist is done (params say nothing: the page shows the checklist)
   'storefront_zone_name_taken',
   'storefront_payment_required',
+  // Step 29d: a slot that ends before it starts, one with no zone ticked, one with a zone that is
+  // not saved (a zone added in the same save has no id yet)
+  'storefront_slot_times',
+  'storefront_slot_zone_required',
+  'storefront_slot_zone_unknown',
   'storefront_warehouse_invalid',
   'storefront_not_set_up',
   'storefront_set_up_already',

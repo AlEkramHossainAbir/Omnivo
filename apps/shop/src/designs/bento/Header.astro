@@ -1,19 +1,35 @@
 ---
-import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons';
+import {
+  ArrowDown01Icon,
+  Cancel01Icon,
+  FavouriteIcon,
+  Location01Icon,
+  Search01Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { SHOP_SEARCH_MAX_LENGTH, type PublicShop } from '@omnivo/contracts';
+import { numberLocale } from '@omnivo/i18n';
+import {
+  SHOP_SEARCH_MAX_LENGTH,
+  type PublicShop,
+  type ShopCheckoutSettings,
+} from '@omnivo/contracts';
 
 import type { ShopLocale } from '../../lib/locale';
+import { otherLanguage } from '../../lib/shop-language';
 import Logo from './Logo.astro';
 
 // Step 29c: Bento's header (docs/step-29c-bento-pages.en.md § 2.1). One element for both sizes,
 // persisted (transition:persist on the element itself, so what stays is exactly this element and
 // its custom element's state), so it is the same element on every page: the search box keeps its words and
 // nothing in it redraws on a click.
-// Desktop: 76px, the logo, the search pill in the middle (at most 520px), the right side empty
-// until 29d (delivery area, language, saved items). Phone: 60px, the logo and a round search button
-// that opens a search row under the header.
+// Desktop: 76px, the logo, the search pill in the middle (at most 520px), and on the right (step
+// 29d.7) the delivery area, the language and the saved items. Phone: 60px, the logo, a round search
+// button that opens a search row under the header, the language and the saved items (the delivery
+// area waits for the checkout there: the bar has no room for a zone's name).
 // No cart button (D10: the cart bar is the way to the cart) and no account button (Pending work).
+// Persisted: the server draws this header once per visit, so everything on it that changes (the
+// picked zone, the saved count, the page the language form returns to) is the script's to update.
 interface Props {
   shop: PublicShop;
   locale: ShopLocale;
@@ -21,14 +37,26 @@ interface Props {
   // all again. Only the first page's value is drawn: the header is persisted, so after a swap the
   // box shows what the shopper typed, which is the same thing
   search: string | null;
+  // Step 29d.7: the shop's zones for the delivery area menu (the checkout settings' own), and the
+  // one the shopper's cookie names among them, null when none is picked (decision E9)
+  zones: ShopCheckoutSettings['zones'];
+  zoneId: string | null;
 }
 
-const { shop, locale, search } = Astro.props;
+const { shop, locale, search, zones, zoneId } = Astro.props;
 const { t } = locale;
+const zone = zones.find((candidate) => candidate.id === zoneId) ?? null;
+// The language the switch offers: the one this page is not in
+const other = otherLanguage(locale.language);
+// The round buttons of the right side, one look on both sizes
+const round =
+  'relative grid size-11 shrink-0 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field';
 ---
 
 <bento-header
   transition:persist="bento-header"
+  data-language={locale.language}
+  data-number-locale={numberLocale(locale.language)}
   class="sticky top-0 z-30 block border-b border-rule bg-card"
 >
   {/* Three columns from md, 1:2:1, so the pill sits in the middle of the bar whatever the logo's
@@ -72,15 +100,117 @@ const { t } = locale;
       </div>
     </form>
 
-    <div class="flex items-center justify-end gap-2">
-      {/* 29d puts the delivery area, the language and the saved items here, from md */}
+    <div class="flex min-w-0 items-center justify-end gap-2">
+      {/* Step 29d.7 (§ 10.5): the delivery area, from md. A native popover, like the list's Sort
+          menu: the browser opens it, and Escape or a click outside shuts it. The menu's buttons
+          set the cookie in the script; nothing here leaves the page */}
+      <button
+        type="button"
+        popovertarget="bento-area-menu"
+        data-area-button
+        style="anchor-name: --bento-area"
+        aria-label={
+          zone === null ? undefined : t('shop.bento.header.areaPicked', { zone: zone.name })
+        }
+        data-label-picked={t('shop.bento.header.areaPicked', { zone: '{{zone}}' })}
+        class="hidden h-11 max-w-56 min-w-0 items-center gap-1.5 rounded-full border border-field bg-card pr-3 pl-3.5 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-brand md:flex"
+      >
+        <HugeiconsIcon icon={Location01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        <span data-area-name class="truncate">
+          {zone === null ? t('shop.bento.header.area') : zone.name}
+        </span>
+        <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      <div
+        id="bento-area-menu"
+        popover
+        style="position-anchor: --bento-area"
+        class="chip-menu w-max max-w-[calc(100vw-32px)] min-w-60 rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento"
+      >
+        <p id="bento-area-title" class="px-3 pt-1 pb-2 text-[13px] font-semibold text-muted">
+          {t('shop.bento.header.areaMenu')}
+        </p>
+        {/* Buttons with aria-pressed, not links: a pick changes a setting, it opens no page */}
+        <ul aria-labelledby="bento-area-title">
+          {zones.map((option) => (
+            <li>
+              <button
+                type="button"
+                data-area-zone={option.id}
+                data-area-label={option.name}
+                aria-pressed={option.id === zone?.id ? 'true' : 'false'}
+                class="group/zone flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[15px] transition-colors duration-150 hover:bg-soft aria-pressed:font-semibold"
+              >
+                {t('shop.bento.header.areaOption', {
+                  zone: option.name,
+                  charge: locale.money(option.charge),
+                })}
+                <span class="invisible group-aria-pressed/zone:visible">
+                  <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Step 29d.7 (decision E7): the language, only when the shop has the switch. A form, so
+          the change is a POST (pages/api/language.ts), and data-astro-reload, so the browser
+          loads the page again: the persisted header and cart bar have words too. The button says
+          the other language in its own script ("বাংলা"), with lang so a screen reader reads it
+          right; its name says what it does */}
+      {shop.languageSwitch && (
+        <form method="post" action="/api/language" data-astro-reload data-language-form>
+          <input type="hidden" name="language" value={other} />
+          {/* The page to come back to. The script writes it when the form is sent: the header is
+              persisted, so the value drawn here is the first page's */}
+          <input type="hidden" name="back" value={Astro.url.pathname + Astro.url.search} />
+          <button
+            type="submit"
+            aria-label={t(`shop.bento.header.languageTo.${other}`)}
+            class="h-11 shrink-0 rounded-full bg-soft px-3.5 text-[15px] font-semibold text-ink transition-colors duration-150 hover:bg-field"
+          >
+            <span lang={other} class:list={[other === 'bn' && 'font-bangla']}>
+              {t(`shop.bento.header.languageName.${other}`)}
+            </span>
+          </button>
+        </form>
+      )}
+
+      {/* Step 29d.7 (§ 10.4): the saved items, a link to /saved with the count from this device.
+          The count is the script's (localStorage); the server draws none. Its name gets the count
+          too, from the two templates */}
+      <a
+        href="/saved"
+        data-saved-link
+        aria-label={t('shop.bento.header.saved')}
+        data-label-none={t('shop.bento.header.saved')}
+        data-label-one={t('shop.bento.header.savedCount', {
+          count: 1,
+          replace: { count: '{{count}}' },
+        })}
+        data-label-other={t('shop.bento.header.savedCount', {
+          count: 2,
+          replace: { count: '{{count}}' },
+        })}
+        class={round}
+      >
+        <HugeiconsIcon icon={FavouriteIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        <span
+          data-saved-count
+          hidden
+          aria-hidden="true"
+          class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[12px] leading-none font-bold text-white tabular-nums"
+        ></span>
+      </a>
+
       <button
         type="button"
         data-search-open
         aria-expanded="false"
         aria-controls="bento-search-row"
         aria-label={t('shop.header.openSearch')}
-        class="grid size-11 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field md:hidden"
+        class:list={[round, 'md:hidden']}
       >
         <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -131,6 +261,11 @@ const { t } = locale;
 </bento-header>
 
 <script>
+  import { formatNumber } from '@omnivo/i18n/format';
+
+  import { $deliveryZone, zoneCookie, zoneCookieValue } from '../../lib/delivery-zone';
+  import { $saved } from '../../lib/saved';
+
   // A custom element, not a loop over the page at load (Classic's way): the router runs this module
   // once per visit, and moves the persisted header from page to page. Each move disconnects and
   // connects the element again, so the listeners are added in connectedCallback and all removed
@@ -190,11 +325,110 @@ const { t } = locale;
         },
         { signal },
       );
+
+      this.#startArea(signal);
+      this.#startSaved();
+      this.#startLanguage(signal);
     }
 
     disconnectedCallback(): void {
       this.#listeners?.abort();
       this.#listeners = null;
+      this.#stopSaved?.();
+      this.#stopSaved = null;
+    }
+
+    #stopSaved: (() => void) | null = null;
+
+    // Step 29d.7 (§ 10.5): the delivery area. The cookie is checked against the zones this header
+    // drew, so a zone the tenant deleted is "nothing picked" (E9) and the cart bar never asks for a
+    // price with it. A pick writes the cookie (the checkout reads it on the server) and the store
+    // (the cart bar prices the cart with it at once)
+    #startArea(signal: AbortSignal): void {
+      const button = this.querySelector<HTMLButtonElement>('[data-area-button]');
+      const menu = this.querySelector<HTMLElement>('#bento-area-menu');
+      if (!button || !menu) return;
+      const options = [...menu.querySelectorAll<HTMLButtonElement>('[data-area-zone]')];
+      const known = (id: string | null): HTMLButtonElement | null =>
+        options.find((option) => option.dataset.areaZone === id) ?? null;
+
+      const show = (picked: HTMLButtonElement | null): void => {
+        for (const option of options) {
+          option.setAttribute('aria-pressed', String(option === picked));
+        }
+        if (picked === null) return;
+        const name = picked.dataset.areaLabel ?? '';
+        const label = this.querySelector('[data-area-name]');
+        if (label) label.textContent = name;
+        button.setAttribute(
+          'aria-label',
+          (button.dataset.labelPicked ?? '').replace('{{zone}}', name),
+        );
+      };
+
+      // Once per visit: the header is persisted, and the store keeps the pick across pages
+      if ($deliveryZone.get() === null) {
+        const picked = known(zoneCookieValue(document.cookie));
+        if (picked !== null) $deliveryZone.set(picked.dataset.areaZone ?? null);
+      }
+
+      menu.addEventListener(
+        'click',
+        (event) => {
+          if (!(event.target instanceof Element)) return;
+          const picked = event.target.closest<HTMLButtonElement>('[data-area-zone]');
+          const id = picked?.dataset.areaZone;
+          if (!picked || id === undefined) return;
+          // The setter writes one cookie; the others stay. A year, SameSite=Lax (delivery-zone.ts)
+          document.cookie = zoneCookie(id, window.location.protocol === 'https:');
+          $deliveryZone.set(id);
+          show(picked);
+          menu.hidePopover();
+          // The menu is gone: the focus goes back to the button that opened it
+          button.focus();
+        },
+        { signal },
+      );
+    }
+
+    // Step 29d.7 (§ 10.4): the saved count on the heart button, from this device's list. Every
+    // tab's count follows (saved.ts listens to the storage event)
+    #startSaved(): void {
+      const link = this.querySelector<HTMLAnchorElement>('[data-saved-link]');
+      const badge = this.querySelector<HTMLElement>('[data-saved-count]');
+      if (!link || !badge) return;
+      const language = this.dataset.language === 'bn' ? 'bn' : 'en';
+      const plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
+      this.#stopSaved = $saved.subscribe((ids) => {
+        const count = ids.length;
+        badge.hidden = count === 0;
+        badge.textContent = formatNumber(count, language);
+        const template =
+          count === 0
+            ? link.dataset.labelNone
+            : plural.select(count) === 'one'
+              ? link.dataset.labelOne
+              : link.dataset.labelOther;
+        link.setAttribute(
+          'aria-label',
+          (template ?? '').replace('{{count}}', formatNumber(count, language)),
+        );
+      });
+    }
+
+    // Step 29d.7 (decision E7): the page the language form comes back to is the one on screen when
+    // it is sent, not the one this persisted header was drawn on
+    #startLanguage(signal: AbortSignal): void {
+      const form = this.querySelector<HTMLFormElement>('[data-language-form]');
+      const back = form?.querySelector<HTMLInputElement>('input[name="back"]');
+      if (!form || !back) return;
+      form.addEventListener(
+        'submit',
+        () => {
+          back.value = window.location.pathname + window.location.search;
+        },
+        { signal },
+      );
     }
   }
 

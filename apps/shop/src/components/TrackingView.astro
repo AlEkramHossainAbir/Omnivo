@@ -6,6 +6,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
 
 import type { ShopLocale } from '../lib/locale';
 import { TIMELINE_DOT } from '../lib/order-timeline';
+import { orderSlotText } from '../lib/slot-text';
 import { parcelViews, paymentLine } from '../lib/tracking-view';
 import OrderTimeline from './OrderTimeline.astro';
 
@@ -60,6 +61,12 @@ const heading = 'font-semibold';
     )}
     {payment === 'paidOnline' && (
       <p class="text-sf-small text-body">{t('shop.track.paidOnline')}</p>
+    )}
+    {/* Step 29d.6: a shop that left Bento for Classic still has orders with a time */}
+    {tracking.deliverySlot !== null && (
+      <p class="text-sf-small text-body">
+        {t('shop.track.slot', { when: orderSlotText(locale, tracking.deliverySlot) })}
+      </p>
     )}
   </div>
 

@@ -78,6 +78,7 @@ export * from './storefront-appearance.js';
 export * from './storefront-orders.js';
 export * from './storefront-payments.js';
 export * from './storefront-payouts.js';
+export * from './storefront-slots.js';
 export * from './shipping.js';
 export * from './supplier-payments.js';
 export * from './supplier-refunds.js';

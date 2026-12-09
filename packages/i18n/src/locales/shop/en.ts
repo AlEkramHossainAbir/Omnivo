@@ -143,6 +143,9 @@ export const shopEn = {
     placing: 'Placing the order…',
     // Step 27d: the button's words while an online order goes to the payment page
     openingPayment: 'Opening the payment page…',
+    // Step 29d.6: Pay online's buttons (SHOP_ONLINE_CHANNELS), as the shop names them. Bento's
+    // checkout and the fake gateway's page say them
+    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
     // No answer from the server: the order may not have reached it
     orderFailed: 'The order was not sent. Check the connection, then try again.',
     belowMinimum: 'Orders start at {{minimum}}. Add {{more}} more to order.',
@@ -199,6 +202,8 @@ export const shopEn = {
     payment: 'Payment',
     items: 'Items',
     lineQuantity: '{{quantity}} × {{price}}',
+    // Step 29d.6: when the shop said it would come (the order's delivery time)
+    slot: 'Delivery time',
     subtotal: 'Subtotal',
     // The Delivery Charge row of an order that went out for free
     free: 'Free',
@@ -250,9 +255,20 @@ export const shopEn = {
     notice: 'This is a test page, not SSLCommerz. No money moves, whichever button you press.',
     amount: 'Amount',
     tranId: 'Transaction',
+    // Step 29d.6 (decision E3): the Pay online button the try was opened with
+    channel: 'Opened from',
     pay: 'Pay {{amount}}',
     fail: 'Fail the payment',
     cancel: 'Cancel the payment',
+  },
+  // Step 29d.6: a delivery time, in 24 hours like every time the shop shows ("Today", "18:00 –
+  // 20:00"). day = a weekday and its date ("Thu 10 Dec"); when = a day and the hours, on an order
+  slots: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    day: '{{weekday}} {{date}}',
+    hours: '{{from}} – {{to}}',
+    when: '{{day}}, {{hours}}',
   },
   // Step 26e: tracking. The /track form, and the view it shares with a tracking link (/t/<token>)
   track: {
@@ -278,6 +294,8 @@ export const shopEn = {
     // Cash on Delivery, until it is delivered: what to keep ready for the rider
     payOnDelivery: 'Keep {{amount}} ready in cash for the rider.',
     paidOnline: 'Paid online.',
+    // Step 29d.6: when the shop said it would come; when = "Thu 10 Dec, 18:00 – 20:00"
+    slot: 'Delivery time: {{when}}',
     parcel: 'Parcel',
     // "Steadfast · SFR2611120042"
     courierLine: '{{courier}} · {{code}}',
@@ -491,6 +509,15 @@ export const shopEn = {
       delivery: 'Delivery',
       placeOrder: 'Place order {{amount}}',
       placeOrderPlain: 'Place order',
+      // Step 29d.6: the times of the picked area (only when it has some), and the Pay online
+      // buttons' lines under their names
+      time: 'Delivery time',
+      full: 'Full',
+      channelLines: {
+        bkash: 'Pay from your bKash account',
+        nagad: 'Pay from your Nagad account',
+        card: 'A debit or credit card',
+      },
     },
     // Step 29c.7: the flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4). Their rules,
     // errors and the rest of their words are Classic's (verify.*, paid.*, order.*, track.*); these
@@ -510,6 +537,42 @@ export const shopEn = {
       trackSubmit: 'Track order',
       notFoundText: 'The link may have a typo, or the product is no longer sold.',
     },
+    // Step 29d.7: the header's right side (delivery area, language, saved items)
+    header: {
+      // The button before a zone is picked (decision E9)
+      area: 'Delivery area',
+      // Its name for a screen reader once one is: zone = "Inside Dhaka"
+      areaPicked: 'Delivery area: {{zone}}',
+      areaMenu: 'Where should we deliver?',
+      // A zone in the menu: charge = "৳80"
+      areaOption: '{{zone}} · {{charge}}',
+      // The button says the other language in its own script; its name says what it does
+      languageName: { en: 'English', bn: 'বাংলা' },
+      languageTo: { en: 'Read this shop in English', bn: 'Read this shop in Bangla' },
+      saved: 'Saved items',
+      savedCount_one: 'Saved items, {{count}} saved',
+      savedCount_other: 'Saved items, {{count}} saved',
+    },
+    // Step 29d.7: the card's heart (aria-pressed says whether it is saved)
+    save: 'Save {{name}}',
+    // Step 29d.7: the cart bar's amount once a delivery area is picked: amount = "৳1,320"
+    withDelivery: '{{amount}} with delivery',
+    // Step 29d.7: the saved items page (/saved)
+    saved: {
+      title: 'Saved items',
+      pageTitle: 'Saved items · {{shop}}',
+      onDevice: 'Kept on this device. Tap a heart to take one out.',
+      loading: 'Getting your saved items…',
+      emptyTitle: 'Nothing saved yet',
+      emptyText: 'Tap the heart on a product to keep it here for later.',
+      emptyAction: 'Shop everything',
+      failed: 'Your saved items did not load. Check the connection, then try again.',
+      retry: 'Try again',
+    },
+    // Step 29d.7 (decision E8): the footer's ways to pay, as words
+    weTake: 'We take',
+    cod: 'Cash on Delivery',
+    payOnline: 'Pay online',
   },
   footer: {
     pages: 'Shop pages',

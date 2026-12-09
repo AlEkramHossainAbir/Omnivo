@@ -2,6 +2,7 @@
 import OrderBody from '../../designs/OrderBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 import { orderTokens } from '../../server/cookies';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -20,7 +21,7 @@ if (order === null) return Astro.rewrite('/404');
 
 // Step 26d.4: the categories for the header's drawer
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // A phone and a home address: no cache may keep them. A search engine never sees the page: it

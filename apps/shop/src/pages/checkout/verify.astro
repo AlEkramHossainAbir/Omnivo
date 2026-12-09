@@ -2,6 +2,7 @@
 import VerifyBody from '../../designs/VerifyBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 import type { VerifyWordKey } from '../../lib/verify-code-element';
 import { checkoutToken } from '../../server/cookies';
 
@@ -20,7 +21,7 @@ if (wait === null) return Astro.redirect('/checkout');
 
 // Step 26d.4: the categories for the header's drawer
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // Words with a value in them go to the script as templates with their {{placeholders}} kept. Literal

@@ -33,7 +33,11 @@ export class FakeGateway implements PaymentGateway {
       request.fakePageUrl === undefined
         ? new URL(SHOP_FAKE_GATEWAY_PATH, request.returnUrl)
         : new URL(request.fakePageUrl);
-    url.search = new URLSearchParams({ tranId: request.tranId, amount: request.amount }).toString();
+    const search = new URLSearchParams({ tranId: request.tranId, amount: request.amount });
+    // Step 29d.3 (decision E3): the test page says which button opened it, so the channel can be
+    // seen working without an SSLCommerz store
+    if (request.channel != null) search.set('channel', request.channel);
+    url.search = search.toString();
     return Promise.resolve({ ok: true, url: url.toString() });
   }
 

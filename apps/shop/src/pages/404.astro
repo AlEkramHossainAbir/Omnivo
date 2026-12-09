@@ -3,6 +3,7 @@ import NoShopPage from '../components/NoShopPage.astro';
 import NotFoundBody from '../designs/NotFoundBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26e: every address the shop has no page for (decision 6). Astro draws this page for an
 // address no route matches, and for every page that answers Astro.rewrite('/404') (an unknown
@@ -16,7 +17,7 @@ import { shopLocale } from '../lib/locale';
 async function load() {
   const { source } = Astro.locals;
   const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-  return { shop, categories, locale: await shopLocale(shop.language) };
+  return { shop, categories, locale: await shopLocale(pageLanguage(shop, Astro.request)) };
 }
 
 const page = Astro.locals.shopMissing ? null : await load();

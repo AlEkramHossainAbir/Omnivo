@@ -4,6 +4,7 @@ import { shopTrackingTokenSchema } from '@omnivo/contracts';
 import TrackingLinkBody from '../../designs/TrackingLinkBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -17,7 +18,7 @@ const token = shopTrackingTokenSchema.safeParse(raw);
 const tracking = token.success ? await source.tracking(token.data) : null;
 
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // The token is in the address, so no cache may keep the page under it, a search engine may not

@@ -4,6 +4,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
 
 import type { OrderBodyProps } from '../../designs/types';
 import { spacedPhone } from '../../lib/phone';
+import { orderSlotText } from '../../lib/slot-text';
 import OrderTimeline from '../OrderTimeline.astro';
 
 // Step 26c: one order, from "View Order Details" (CLAUDE.md → Order details).
@@ -23,6 +24,10 @@ const details = [
   { label: t('shop.checkout.zone'), value: order.zoneName },
   // Step 27d: "Paid online", not the checkout's "Pay online": a confirmed online order is paid
   { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+  // Step 29d.6: the time the shop said it would come, after the area it comes to
+  ...(order.deliverySlot === null
+    ? []
+    : [{ label: t('shop.order.slot'), value: orderSlotText(locale, order.deliverySlot) }]),
 ];
 const heading = 'font-semibold';
 ---

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
-import { shopPaymentUrlSchema } from '@omnivo/contracts';
+import { shopPaymentUrlSchema, type ShopOnlineChannel } from '@omnivo/contracts';
 import { z } from 'zod';
 
 import {
@@ -63,6 +63,17 @@ function twoDecimals(amount: string): string {
   const [whole = '0', fraction = ''] = amount.split('.');
   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;
 }
+
+// Step 29d.3 (decision E3): SSLCommerz's multi_card_name for each of the shop's buttons, which
+// makes its page open on that way to pay (a comma list shows only those). NOT CHECKED YET: there is
+// no SSLCommerz store to try them on, so these are the names its v4 document lists, and the first
+// payment on the real sandbox must confirm that bKash and Nagad open on their own pages (CLAUDE.md
+// lists this as an open point). A wrong name costs nothing worse than SSLCommerz's full list
+const MULTI_CARD_NAMES: Record<ShopOnlineChannel, string> = {
+  bkash: 'bkash',
+  nagad: 'nagad',
+  card: 'visacard,mastercard,amexcard',
+};
 
 // VALID: paid, first look. VALIDATED: paid, and asked about before (the return and the IPN both
 // ask, so the second one sees this). Both are money that arrived
@@ -133,6 +144,8 @@ export class SslcommerzGateway implements PaymentGateway {
       product_category: 'General',
       product_profile: 'general',
     });
+    // Only with a button: without the field SSLCommerz shows every way to pay, as before 29d
+    if (request.channel != null) form.set('multi_card_name', MULTI_CARD_NAMES[request.channel]);
     const answer = await this.call(`${ADDRESSES[account.mode]}/gwprocess/v4/api.php`, {
       method: 'POST',
       body: form,

@@ -2,6 +2,7 @@
 import ListGrid from '../../../designs/ListGrid.astro';
 import { loadListing } from '../../../lib/listing-page';
 import { shopLocale } from '../../../lib/locale';
+import { pageLanguage } from '../../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -22,7 +23,7 @@ if (load.kind === 'restart') return new Response(null, { status: 409 });
 
 // A piece of a page, not a page: search engines skip it
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
-const locale = await shopLocale(load.shop.language);
+const locale = await shopLocale(pageLanguage(load.shop, Astro.request));
 ---
 
 {/* Step 29c.5: in the shop's design (designs/ListGrid.astro), so the cards added are the ones

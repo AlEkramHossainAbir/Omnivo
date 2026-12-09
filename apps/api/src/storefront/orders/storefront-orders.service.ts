@@ -91,7 +91,7 @@ import {
   shopToday,
   stepInvalid,
 } from './order-moves.js';
-import { codAmountOf, historyOf, type OrderRow } from './order-view.js';
+import { codAmountOf, erpSlotOf, historyOf, type OrderRow } from './order-view.js';
 import { ShopCodReceipts } from '../shipping/cod-receipts.js';
 import {
   cancelShipments,
@@ -1263,6 +1263,7 @@ export class StorefrontOrdersService {
         id: payment.id,
         tranId: payment.tranId,
         status: payment.status,
+        channel: payment.channel,
         amount: payment.amount,
         startedAt: payment.startedAt.toISOString(),
         settledAt: payment.settledAt?.toISOString() ?? null,
@@ -1286,6 +1287,7 @@ export class StorefrontOrdersService {
           .map(({ payment }) => payment.amount),
       ),
       shipments,
+      deliverySlot: erpSlotOf(order),
       version: order.version,
       updatedAt: order.updatedAt.toISOString(),
     };

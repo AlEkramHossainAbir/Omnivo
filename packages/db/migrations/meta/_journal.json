@@ -729,6 +729,27 @@
       "when": 1796545201690,
       "tag": "0103_storefront-variant-chips",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796709661494,
+      "tag": "0104_storefront-checkout-extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796709672437,
+      "tag": "0105_storefront-checkout-extras-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796710926588,
+      "tag": "0106_storefront-slot-taken",
+      "breakpoints": true
     }
   ]
 }

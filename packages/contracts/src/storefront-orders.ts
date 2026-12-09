@@ -25,10 +25,12 @@ import { storefrontImageViewSchema } from './storefront-admin.js';
 import {
   SHOP_CART_MAX_LINES,
   SHOP_CART_MAX_QUANTITY,
+  SHOP_ONLINE_CHANNELS,
   SHOP_ORDER_STATUSES,
   SHOP_PAYMENT_METHODS,
   SHOP_PAYMENT_STATUSES,
   SHOP_PAYMENT_TRIES,
+  shopOrderSlotSchema,
 } from './storefront.js';
 
 // Step 27b: the ERP's side of the shop's orders. storefront.ts is what the shop's server sends and
@@ -139,6 +141,8 @@ export const storefrontOrderPaymentSchema = z.object({
   // Our id for the try, sent to the gateway as tran_id (shopPaymentTranIdSchema)
   tranId: z.string(),
   status: z.enum(SHOP_PAYMENT_STATUSES),
+  // Step 29d: the button the shopper tapped (bKash, Nagad, Card); null = the one "Pay online"
+  channel: z.enum(SHOP_ONLINE_CHANNELS).nullable().default(null),
   // The order's total when the try started: what the gateway was asked to take
   amount: z.string(),
   startedAt: z.iso.datetime(),
@@ -196,6 +200,10 @@ export const storefrontOrderSchema = storefrontOrderSummarySchema.extend({
   // one only when an earlier one was cancelled or failed and the order was booked again: at most
   // one is on its way at a time (isOpenShipment)
   shipments: z.array(storefrontShipmentSchema).max(5),
+  // Step 29d: the slot the shopper picked; null = none. `late`: an online order whose payment
+  // arrived after the slot's cut-off (decision E6). It keeps its slot, and the page shows the line
+  // in warn, so the staff call the shopper instead of promising a time that has passed
+  deliverySlot: shopOrderSlotSchema.extend({ late: z.boolean() }).nullable().default(null),
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });

@@ -1,0 +1,37 @@
+---
+import { designHas, shopListingLookupRequestSchema } from '@omnivo/contracts';
+
+import SavedCards from '../../designs/SavedCards.astro';
+import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
+
+// Step 29d.7: the cards the saved page's script asks for (designs/bento/SavedBody.astro). A
+// partial, like "Load more"'s (pages/c/[slug]/more.astro): only the cards' HTML. A POST with the
+// ids as JSON, checked with the contract's schema (at most 50, each once), then asked of the API's
+// lookup (29d.4), which leaves out what the shop no longer shows.
+// The middleware's origin check stops another site's post; the answer is public cards anyway.
+export const partial = true;
+
+const { source } = Astro.locals;
+if (Astro.request.method !== 'POST') return new Response(null, { status: 405 });
+
+const shop = await source.shop();
+if (!designHas(shop.design.id, 'wishlist')) return new Response(null, { status: 404 });
+
+const body: unknown = await Astro.request.json().catch(() => null);
+const parsed = shopListingLookupRequestSchema.safeParse(body);
+// The script sends at most 50 ids it read through saved.ts's guard; anything else is not ours
+if (!parsed.success) return new Response(null, { status: 400 });
+
+const [listings, categories, locale] = await Promise.all([
+  source.lookup(parsed.data.ids),
+  source.categories(),
+  shopLocale(pageLanguage(shop, Astro.request)),
+]);
+
+// One shopper's list: never kept by a browser or a proxy, and nothing for a search engine
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<SavedCards shop={shop} locale={locale} categories={categories} listings={listings} />

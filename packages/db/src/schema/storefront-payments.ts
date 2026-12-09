@@ -2,6 +2,7 @@ import {
   PAYMENT_GATEWAY_MODES,
   PAYMENT_GATEWAY_PROVIDERS,
   PAYMENT_GATEWAY_TEST_PROBLEMS,
+  SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_STATUSES,
   SHOP_PAYMENT_TRIES,
 } from '@omnivo/contracts';
@@ -151,6 +152,11 @@ export const storefrontPayments = pgTable(
     // The order's total when the try started: what the gateway was asked to take, and what its
     // answer must say (decision 2)
     amount: numeric('amount', { precision: 19, scale: 4 }).notNull(),
+    // Step 29d (online_channels): the button the shopper tapped (bKash, Nagad, Card), which the
+    // gateway's page opened on. NULL = the one "Pay online" button. On the try and not on the
+    // order: "Try again" copies it from the last try, and the order page's Payments card shows it
+    // per try. Fixed once written, like the amount (0105's guard)
+    channel: text('channel', { enum: SHOP_ONLINE_CHANNELS }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     // When the gateway's answer was recorded (paid, failed or cancelled)
     settledAt: timestamp('settled_at', { withTimezone: true }),
@@ -203,6 +209,12 @@ export const storefrontPayments = pgTable(
       sql`${table.status} IN (${sqlList(SHOP_PAYMENT_STATUSES)})
         AND ${table.provider} IN (${sqlList(PAYMENT_GATEWAY_PROVIDERS)})
         AND ${table.mode} IN (${sqlList(PAYMENT_GATEWAY_MODES)})`,
+    ),
+    // Step 29d: its own check, not one more AND in the one above, so 0104 adds it without
+    // dropping and re-checking that one on every payment row
+    check(
+      'storefront_payments_channel_check',
+      sql`${table.channel} IS NULL OR ${table.channel} IN (${sqlList(SHOP_ONLINE_CHANNELS)})`,
     ),
     check(
       'storefront_payments_try_no_check',

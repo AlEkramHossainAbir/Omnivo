@@ -1,0 +1,24 @@
+---
+import type { SavedCardsProps } from '../types';
+import { createListingTint } from './category-icons';
+import ProductCard from './ProductCard.astro';
+
+// Step 29d.7: the saved items' cards, the list page's own grid (ListGrid.astro) with no "Load more":
+// the device holds at most 50. The saved page's script puts this markup into the page as it comes
+// (SavedBody.astro), so these are the very cards every other page draws, hearts and Add included.
+type Props = SavedCardsProps;
+
+const { listings, locale, categories } = Astro.props;
+const tintOf = createListingTint(categories);
+---
+
+<ul
+  data-saved-cards
+  class="grid grid-cols-2 gap-3 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4"
+>
+  {listings.map((listing) => (
+    <li>
+      <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+    </li>
+  ))}
+</ul>

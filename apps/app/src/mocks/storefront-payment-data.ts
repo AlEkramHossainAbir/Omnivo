@@ -228,6 +228,7 @@ export function toPayment(data: WorkspaceData, payment: MockShopPayment): Storef
     id: payment.id,
     tranId: payment.tranId,
     status: payment.status,
+    channel: payment.channel,
     amount: payment.amount,
     startedAt: payment.startedAt,
     settledAt: payment.settledAt,
@@ -413,6 +414,8 @@ export function seedTry(
     storeAmount: paid ? subtractMoney(order.total, percentOfMoney(order.total, '2.5')) : null,
     receiptId: null,
     receiptError: null,
+    // Step 29d.5: set by the seed on a Bento shop's tries (storefront-order-data.ts)
+    channel: null,
   };
   order.payments.push(payment);
   return payment;

@@ -3,6 +3,7 @@ import {
   SHOP_ORDER_STATUSES,
   storefrontImageSchema,
   type ShopOrder,
+  type ShopOrderSlot,
   type ShopOrderStatus,
   type ShopShipment,
   type ShopTracking,
@@ -18,6 +19,25 @@ import { shopImage } from '../media.js';
 
 export type OrderRow = typeof storefrontOrders.$inferSelect;
 export type OrderLineRow = typeof storefrontOrderLines.$inferSelect;
+
+// Step 29d.3: the order's slot as every screen gets it, or null. The four columns are set together
+// or not at all (storefront_orders_slot_check); the test of all three keeps TypeScript sure
+export function slotOf(order: OrderRow): ShopOrderSlot | null {
+  const { deliverySlotDate: date, deliverySlotFrom: from, deliverySlotTo: to } = order;
+  return date === null || from === null || to === null ? null : { date, from, to };
+}
+
+// Step 29d.3 (decision E6): the ERP's slot, with whether the order was confirmed after the slot
+// closed (an online payment that came late, or a phone code typed late). It keeps its slot; the
+// order page shows the line in warn, so the staff call the shopper. A pending order is not late
+// yet: it is not an order the staff see
+export function erpSlotOf(order: OrderRow): (ShopOrderSlot & { late: boolean }) | null {
+  const slot = slotOf(order);
+  if (slot === null) return null;
+  const closesAt = order.deliverySlotClosesAt;
+  const late = closesAt !== null && order.confirmedAt !== null && order.confirmedAt > closesAt;
+  return { ...slot, late };
+}
 
 // Each status and the column that says when the order reached it. A Record over the statuses, so a
 // status added to the contract without its column here does not compile
@@ -85,6 +105,7 @@ export function orderOf(
     couponCode: order.couponCode,
     deliveryCharge: order.deliveryCharge,
     total: order.total,
+    deliverySlot: slotOf(order),
   };
 }
 
@@ -115,5 +136,7 @@ export function trackingOf(
     total: order.total,
     paymentMethod: order.paymentMethod,
     shipments: [...shipments],
+    // A day and hours name no person, so the forwarded link may show them
+    deliverySlot: slotOf(order),
   };
 }

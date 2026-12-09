@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   DEFAULT_SETTINGS,
+  designHas,
   listingQueryFromParams,
   renderSections,
   sectionsSummary,
@@ -8,6 +9,7 @@ import {
   SHOP_TEXT_PAGES,
   SHOP_TILES_MAX,
   shopCategorySchema,
+  shopDeliverySlotSchema,
   shopDeliveryZoneSchema,
   shopDesignIdOf,
   shopDesignOf,
@@ -19,12 +21,16 @@ import {
   type ShopCategory,
   type ShopCheckoutSettings,
   type ShopCollection,
+  type ShopDeliverySlot,
   type HeroBanner,
   type ShopHome,
   type ShopHomeBlock,
   type ShopImage,
   type ShopListing,
+  type ShopListingLookup,
+  type ShopListingLookupRequest,
   type ShopListingPage,
+  type ShopOnlineChannel,
   type ShopPaymentMethod,
   type ShopProductPage,
   type ShopTextPage,
@@ -32,6 +38,8 @@ import {
   type ShopTile,
   type StorefrontImage,
   storefrontImageSchema,
+  openSlots,
+  slotChoicesOf,
 } from '@omnivo/contracts';
 import {
   storefrontBanners,
@@ -66,6 +74,7 @@ import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js'
 import { onlineReady } from './online-ready.js';
 import { quoteCart, type QuotedListing } from './quote.js';
 import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
+import { slotTaken } from './slots.js';
 
 type BannerRow = typeof storefrontBanners.$inferSelect;
 
@@ -148,6 +157,10 @@ export class PublicStorefrontService {
         // shopDesignOf parses the row with the design's schema and its .catch, so a shape an older
         // or a newer version wrote is the defaults too, never a failed answer for every page
         design: shopDesignOf(designId, designRow?.settings ?? {}),
+        // Step 29d.3: only when the design draws the button (decision E2's rule): a shop that
+        // turned it on under Bento and went back to Classic keeps the setting, and Classic never
+        // reads a language cookie
+        languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
       };
     });
   }
@@ -265,8 +278,42 @@ export class PublicStorefrontService {
     });
   }
 
+  // Step 29d.4: the saved items page (wishlist). The same shown listings as every card (published,
+  // the shop's prices and stock now), so a draft or a deleted listing is simply not found and the
+  // page drops its id. Plain cards: the page draws no size chips. The answer keeps the order asked
+  // (the device's order, newest saved first), never the database's
+  lookup(host: string | undefined, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
+    return this.shopDb.read(host, async (tx, shop) => {
+      // Any id that is not a uuid can't be a listing, and must not reach a ::uuid cast (a 500)
+      const ids = request.ids.filter((id) => uuidSchema.safeParse(id).success);
+      const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return {
+        items: ids.flatMap((id) => {
+          const row = byId.get(id);
+          return row === undefined ? [] : [listingOf(row, shop, this.mediaUrl)];
+        }),
+      };
+    });
+  }
+
+  // Step 29d.3: the rules plus the slots a shopper may still pick, which only this answer needs:
+  // the quote and the payment routes read the rules alone, so they never count orders
   checkoutSettings(host: string | undefined): Promise<ShopCheckoutSettings> {
-    return this.shopDb.read(host, (tx, shop) => checkoutSettingsOf(tx, shop));
+    return this.shopDb.read(host, async (tx, shop) => {
+      const { deliverySlots, slotDays, timeZone, ...rules } = await checkoutSettingsOf(tx, shop);
+      const open = openSlots(deliverySlots, slotDays, timeZone, shop.now);
+      const first = open[0];
+      const last = open.at(-1);
+      // Counted only when some slot is open and one of them has a limit: a shop with no capacity
+      // set never runs the count, and Classic (no slots at all) runs nothing
+      const counted =
+        first !== undefined && last !== undefined && open.some((o) => o.slot.capacity !== null);
+      const taken = counted
+        ? await slotTaken(tx, first.date, last.date)
+        : new Map<string, number>();
+      return { ...rules, slots: slotChoicesOf(open, taken) };
+    });
   }
 
   textPage(host: string | undefined, slug: ShopTextPageSlug): Promise<ShopTextPage> {
@@ -569,28 +616,76 @@ export async function quotedListings(
   return listings;
 }
 
-// The checkout's settings, also what the quote applies. Step 27a: exported for placing an order
-export async function checkoutSettingsOf(
-  tx: Transaction,
-  shop: ShopScope,
-): Promise<ShopCheckoutSettings> {
+// Step 29d.3: what the checkout's rules hold besides the answer's fields. The saved slots, not the
+// open choices: placing an order checks one slot again against its capacity, and the answer
+// works the choices out from these (checkoutSettings above)
+export interface CheckoutRules extends Omit<ShopCheckoutSettings, 'slots'> {
+  // Empty unless the design has delivery_slots (decision E2)
+  deliverySlots: ShopDeliverySlot[];
+  slotDays: number;
+  // The workspace's, which is the shop's: slots are wall-clock hours there
+  timeZone: string;
+}
+
+// A slot whose zones are all gone is offered nowhere, and a zone id that is not the shop's any
+// more is left out of it. The settings' save keeps them in step (settings.service.ts); this is the
+// net under it, because jsonb holds whatever was written
+function liveSlots(slots: readonly ShopDeliverySlot[], zoneIds: ReadonlySet<string>) {
+  return slots.flatMap((slot) => {
+    const zones = slot.zoneIds.filter((id) => zoneIds.has(id));
+    return zones.length === 0 ? [] : [{ ...slot, zoneIds: zones }];
+  });
+}
+
+// The checkout's settings, also what the quote applies. Step 27a: exported for placing an order.
+// Step 29d.3: with the design's extras, each only when the shop's design has its feature
+// (decision E2), so a Classic shop gets exactly the answer it had before 29d, and a shop that goes
+// back from Bento to Classic is never refused for a slot its checkout cannot ask
+export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Promise<CheckoutRules> {
   const [settings] = await tx
     .select({
       zones: storefrontSettings.deliveryZones,
       paymentMethods: storefrontSettings.paymentMethods,
       freeDeliveryFrom: storefrontSettings.freeDeliveryFrom,
       minimumOrder: storefrontSettings.minimumOrder,
+      design: storefrontSettings.design,
+      onlineChannels: storefrontSettings.onlineChannels,
+      deliverySlots: storefrontSettings.deliverySlots,
+      slotDays: storefrontSettings.slotDays,
+      timeZone: tenantSettings.timezone,
     })
     .from(storefrontSettings)
+    .leftJoin(tenantSettings, eq(tenantSettings.tenantId, storefrontSettings.tenantId))
     .where(eq(storefrontSettings.tenantId, shop.tenantId));
   if (settings === undefined) throw storefrontNotFound();
+  // A launched shop has one to six (storefront_settings_launch_check and zones_check); each
+  // zone's shape is checked here, because jsonb holds whatever was written
+  const zones = z.array(shopDeliveryZoneSchema).parse(settings.zones);
+  const paymentMethods = offeredMethods(settings.paymentMethods, await onlineReady(tx));
+  const design = shopDesignIdOf(settings.design);
+  // The buttons only while Pay online is offered: they are Pay online, split
+  const onlineChannels: ShopOnlineChannel[] =
+    designHas(design, 'online_channels') && paymentMethods.includes('online')
+      ? settings.onlineChannels
+      : [];
+  // A slot of a shape this code does not read (written by a newer version) is dropped, not a
+  // failed checkout: the same tolerance as the badges
+  const saved = designHas(design, 'delivery_slots')
+    ? settings.deliverySlots.flatMap((slot) => {
+        const parsed = shopDeliverySlotSchema.safeParse(slot);
+        return parsed.success ? [parsed.data] : [];
+      })
+    : [];
   return {
-    // A launched shop has one to six (storefront_settings_launch_check and zones_check); each
-    // zone's shape is checked here, because jsonb holds whatever was written
-    zones: z.array(shopDeliveryZoneSchema).parse(settings.zones),
-    paymentMethods: offeredMethods(settings.paymentMethods, await onlineReady(tx)),
+    zones,
+    paymentMethods,
     freeDeliveryFrom: settings.freeDeliveryFrom,
     minimumOrder: settings.minimumOrder,
+    onlineChannels,
+    deliverySlots: liveSlots(saved, new Set(zones.map((zone) => zone.id))),
+    slotDays: settings.slotDays,
+    // A workspace has its settings row from its first day; the default is only for TypeScript
+    timeZone: settings.timeZone ?? DEFAULT_SETTINGS.timezone,
   };
 }
 

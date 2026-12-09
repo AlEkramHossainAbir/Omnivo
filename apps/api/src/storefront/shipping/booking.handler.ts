@@ -30,6 +30,8 @@ import {
   isApiProvider,
   type ParcelRequest,
 } from '../../shipping/courier.js';
+import { slotOf } from '../orders/order-view.js';
+import { bookingNote } from './booking-note.js';
 import { openKeys } from './courier-keys.js';
 
 // What one try ended with: booked, or a failure with our code and the courier's sentence. A
@@ -201,7 +203,9 @@ export class ShipmentBookingHandler implements EventHandler<'storefront.shipment
           // Postgres's "578.0000" as the courier's two decimals; the amount is to the paisa
           // already (28a.2's amounts check)
           codAmount: parcel.codAmount.replace(/^(\d+)\.(\d{2})\d*$/, '$1.$2'),
-          note: `${String(count)} ${count === 1 ? 'item' : 'items'}`,
+          // Step 29d.7 (decision E4): with the delivery time the shopper picked, so the rider
+          // knows when to come (booking-note.ts)
+          note: bookingNote(count, slotOf(order)),
         },
       };
     });

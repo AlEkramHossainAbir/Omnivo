@@ -1,5 +1,10 @@
 ---
-import type { PublicShop, ShopCategory, ShopTextPageSlug } from '@omnivo/contracts';
+import type {
+  PublicShop,
+  ShopCategory,
+  ShopCheckoutSettings,
+  ShopTextPageSlug,
+} from '@omnivo/contracts';
 
 import type { ShopLocale } from '../../lib/locale';
 import Logo from './Logo.astro';
@@ -9,16 +14,18 @@ import Logo from './Logo.astro';
 // column on a phone, in that order; side by side from 860px.
 // Not persisted: it is drawn with each page, so a category the tenant added a minute ago shows after
 // the next click.
-// "We take" (the ways to pay) comes in 29d with the bKash, Nagad and card marks: the frame has no
-// checkout settings to say whether the shop takes online payment, and a column that names a way
-// the shop does not take would be wrong.
+// Step 29d.7 (decision E8): "We take", the ways to pay, as words from the checkout settings the
+// frame now loads (Layout.astro): Cash on Delivery, then bKash · Nagad · Card when the shop shows
+// them as buttons, else "Pay online". Words, not logos: HugeIcons has none, and a brand's logo is
+// not ours to draw.
 interface Props {
   shop: PublicShop;
   locale: ShopLocale;
   categories: ShopCategory[];
+  checkout: ShopCheckoutSettings;
 }
 
-const { shop, locale, categories } = Astro.props;
+const { shop, locale, categories, checkout } = Astro.props;
 const { t } = locale;
 const year = new Date().getFullYear();
 
@@ -38,6 +45,15 @@ const helpLinks = [
   { href: '/track', label: t('shop.bento.track') },
 ];
 
+// In the checkout's order. The channels only come with `online` (the API sends none without it)
+const ways = checkout.paymentMethods.map((method) =>
+  method === 'cod'
+    ? t('shop.bento.cod')
+    : checkout.onlineChannels.length > 0
+      ? checkout.onlineChannels.map((channel) => t(`shop.checkout.channels.${channel}`)).join(' · ')
+      : t('shop.bento.payOnline'),
+);
+
 // tel: takes digits and a leading + only; "+880 1786 120356" is for the eye (as ProductInfo.astro)
 const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
 ---
@@ -46,7 +62,7 @@ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
   {/* data-on-brand: the base layer's focus outline turns accent here, as on Classic's brand header,
       because a brand outline would not show on the brand block */}
   <footer data-on-brand class="rounded-t-[30px] bg-brand px-6 py-8 text-white md:p-14">
-    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
       <div>
         <a
           href="/"
@@ -101,6 +117,17 @@ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
           ))}
         </ul>
       </nav>
+
+      <section aria-labelledby="bento-footer-pay">
+        <h2 id="bento-footer-pay" class="text-[15px] font-bold">
+          {t('shop.bento.weTake')}
+        </h2>
+        <ul class="mt-3 grid gap-2 text-[14px] leading-6 text-white/85">
+          {ways.map((way) => (
+            <li>{way}</li>
+          ))}
+        </ul>
+      </section>
     </div>
 
     {/* White at 75%, not the spec's 70%: on Classic's default teal (a Bento shop that kept the

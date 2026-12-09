@@ -4,14 +4,17 @@ import {
   addMoney,
   type CreateStorefrontSettingsInput,
   defaultLineDescription,
+  type ShopDeliverySlot,
   type ShopDeliveryZone,
   type ShopPaymentMethod,
+  SHOP_SLOT_DAYS_DEFAULT,
   shopDesignIdOf,
   type StorefrontReadiness,
   type StorefrontSettings,
   type StorefrontSetup,
   storefrontSubdomainSchema,
   type UpdateStorefrontSettingsInput,
+  bySlotTime,
 } from '@omnivo/contracts';
 import {
   products,
@@ -78,14 +81,69 @@ function zoneIds(input: SettingsInput['deliveryZones'], before: readonly ShopDel
   });
 }
 
+// Step 29d.3: the slots as the form sent them. A saved slot keeps its id, a new one gets one, the
+// way zoneIds() does it (an order checks its slot by id, so a slot whose hours change stays the
+// same slot). Every zone a slot names must be one of the zones this save keeps: the editor offers
+// only saved zones, so another id is a stale form or a zone deleted in this same save, said on the
+// slot's zone box. Kept by start time, the order every screen lists them in
+function slotIds(
+  input: NonNullable<SettingsInput['deliverySlots']>,
+  before: readonly ShopDeliverySlot[],
+  zones: readonly ShopDeliveryZone[],
+): ShopDeliverySlot[] {
+  const saved = new Set(before.map((slot) => slot.id));
+  const zoneIdsKept = new Set(zones.map((zone) => zone.id));
+  const used = new Set<string>();
+  const slots = input.map((slot, index): ShopDeliverySlot => {
+    if (slot.zoneIds.some((id) => !zoneIdsKept.has(id))) {
+      throw new AppError(422, 'storefront_slot_zone_unknown', "Pick the slot's zones again.", {
+        fieldErrors: {
+          [`deliverySlots.${String(index)}.zoneIds`]: ['storefront_slot_zone_unknown'],
+        },
+      });
+    }
+    let id = slot.id !== null && saved.has(slot.id) && !used.has(slot.id) ? slot.id : null;
+    while (id === null || used.has(id)) id = `slot-${randomBytes(4).toString('hex')}`;
+    used.add(id);
+    return {
+      id,
+      from: slot.from,
+      to: slot.to,
+      zoneIds: slot.zoneIds,
+      cutoffMinutes: slot.cutoffMinutes,
+      capacity: slot.capacity,
+    };
+  });
+  return slots.sort(bySlotTime);
+}
+
+// Step 29d.3: the saved slots when the form left them out (a Classic shop's form, or a tab opened
+// before 29d): unchanged, except that a zone this save deleted leaves every slot, and a slot left
+// with no zone goes. Refusing would stop a Classic shop's staff, who never see the slots, from
+// deleting a zone
+function keptSlots(
+  before: readonly ShopDeliverySlot[],
+  zones: readonly ShopDeliveryZone[],
+): ShopDeliverySlot[] {
+  const zoneIdsKept = new Set(zones.map((zone) => zone.id));
+  return before.flatMap((slot) => {
+    const zoneIds = slot.zoneIds.filter((id) => zoneIdsKept.has(id));
+    return zoneIds.length === 0 ? [] : [{ ...slot, zoneIds }];
+  });
+}
+
 // What the table keeps, from the form. The name in NFC (26f, decision 34): the shop's search folds
 // to NFC, so a Bangla word typed in its other form would miss. Step 27b: the delivery charge's
-// service as both its ids, which checkDelivery() looked up (the table's FK names the pair)
+// service as both its ids, which checkDelivery() looked up (the table's FK names the pair).
+// Step 29d.3: `before` is the whole saved row (null on the first save), because each of 29d's four
+// fields left out of the form keeps its saved value (settingsFieldsSchema)
 function columnsOf(
   input: SettingsInput,
-  before: readonly ShopDeliveryZone[],
+  before: SettingsRow | null,
   delivery: { productId: string; variantId: string } | null,
 ) {
+  const zones = zoneIds(input.deliveryZones, before?.deliveryZones ?? []);
+  const savedSlots = before?.deliverySlots ?? [];
   return {
     subdomain: input.subdomain,
     name: input.name.normalize('NFC'),
@@ -97,13 +155,27 @@ function columnsOf(
     xUrl: input.xUrl,
     linkedinUrl: input.linkedinUrl,
     defaultWarehouseId: input.defaultWarehouseId,
-    deliveryZones: zoneIds(input.deliveryZones, before),
+    deliveryZones: zones,
     freeDeliveryFrom: input.freeDeliveryFrom,
     minimumOrder: input.minimumOrder,
     paymentMethods: input.paymentMethods,
     deliveryProductId: delivery?.productId ?? null,
     deliveryVariantId: delivery?.variantId ?? null,
+    onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
+    deliverySlots:
+      input.deliverySlots === undefined
+        ? keptSlots(savedSlots, zones)
+        : slotIds(input.deliverySlots, savedSlots, zones),
+    slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
+    secondLanguageOn: input.secondLanguageOn ?? before?.secondLanguageOn ?? false,
   };
+}
+
+// A slot in the audit's words: "18:00–20:00 zone-1a2b, zone-3c4d, closes 120 min before, 40 a
+// day". The zones by id: a zone's name can change, and the audit shows what was saved
+function slotText(slot: ShopDeliverySlot): string {
+  const limit = slot.capacity === null ? 'no limit' : `${String(slot.capacity)} a day`;
+  return `${slot.from}–${slot.to} ${slot.zoneIds.join(', ')}, closes ${String(slot.cutoffMinutes)} min before, ${limit}`;
 }
 
 // The audit's view of the settings: plain values only (AuditValue), so the lists become text.
@@ -128,6 +200,11 @@ function snapshot(row: SettingsRow) {
     minimumOrder: money(row.minimumOrder),
     paymentMethods: row.paymentMethods.join(', '),
     deliveryVariantId: row.deliveryVariantId,
+    // Step 29d.3
+    onlineChannels: row.onlineChannels.join(', '),
+    deliverySlots: row.deliverySlots.map(slotText).join('; '),
+    slotDays: row.slotDays,
+    secondLanguageOn: row.secondLanguageOn,
   };
 }
 
@@ -201,7 +278,7 @@ export class StorefrontSettingsService {
           .insert(storefrontSettings)
           .values({
             tenantId: getTenantId(),
-            ...columnsOf(input, [], delivery),
+            ...columnsOf(input, null, delivery),
             updatedBy: currentPrincipal().userId,
           })
           // A second first save (two tabs, a double click): the row is there already. Not an
@@ -251,7 +328,7 @@ export class StorefrontSettingsService {
         const [after] = await tx
           .update(storefrontSettings)
           .set({
-            ...columnsOf(input, before.deliveryZones, delivery),
+            ...columnsOf(input, before, delivery),
             version: sql`${storefrontSettings.version} + 1`,
             updatedBy: currentPrincipal().userId,
           })
@@ -474,6 +551,12 @@ export class StorefrontSettingsService {
       minimumOrder: row.minimumOrder,
       paymentMethods: row.paymentMethods,
       deliveryVariantId: row.deliveryVariantId,
+      // Step 29d.3: whatever the design, so the form sends them back unchanged. The editors show
+      // only when the design has the feature (29d.5); the shop gets them only then (E2)
+      onlineChannels: row.onlineChannels,
+      deliverySlots: row.deliverySlots,
+      slotDays: row.slotDays,
+      secondLanguageOn: row.secondLanguageOn,
       launchedAt: row.launchedAt?.toISOString() ?? null,
       // Step 29a: an id this code does not know is Classic (storefront-designs.ts)
       design: shopDesignIdOf(row.design),

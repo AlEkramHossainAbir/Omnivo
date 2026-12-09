@@ -6,6 +6,7 @@ import { homeNeeds } from '../designs/needs';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -17,7 +18,7 @@ const shop = await source.shop();
 // Classic shop's home page makes the same calls as before step 29
 const needs = homeNeeds(shop.design);
 const [locale, categories, home, checkout] = await Promise.all([
-  shopLocale(shop.language),
+  shopLocale(pageLanguage(shop, Astro.request)),
   source.categories(),
   // Step 29b.6: a design with size chips gets one card per product, as on its other pages
   source.home({ group: designHas(shop.design.id, 'variant_chips') }),

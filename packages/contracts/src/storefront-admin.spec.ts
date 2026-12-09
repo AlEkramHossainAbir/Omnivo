@@ -13,6 +13,7 @@ import {
   updateStorefrontCategoryInputSchema,
   updateStorefrontListingInputSchema,
   updateStorefrontSettingsInputSchema,
+  storefrontSettingsSchema,
   type StorefrontListingFormValues,
 } from './storefront-admin.js';
 
@@ -225,6 +226,102 @@ const SETTINGS = {
   paymentMethods: ['cod'],
   deliveryVariantId: '',
 } as const;
+
+// Step 29d
+describe("the shop settings' design extras", () => {
+  const SLOT = {
+    id: null,
+    from: '18:00',
+    to: '20:00',
+    zoneIds: ['inside-dhaka'],
+    cutoffMinutes: 120,
+    capacity: null,
+  };
+
+  it('leaves out what the form did not send, so the API keeps what is saved', () => {
+    const parsed = updateStorefrontSettingsInputSchema.parse({ ...SETTINGS, version: 3 });
+    expect(parsed).not.toHaveProperty('onlineChannels');
+    expect(parsed).not.toHaveProperty('deliverySlots');
+    expect(parsed).not.toHaveProperty('slotDays');
+    expect(parsed).not.toHaveProperty('secondLanguageOn');
+  });
+
+  it('keeps the channels once each, in the shop order', () => {
+    const parsed = createStorefrontSettingsInputSchema.parse({
+      ...SETTINGS,
+      onlineChannels: ['card', 'bkash', 'card'],
+    });
+    expect(parsed.onlineChannels).toEqual(['bkash', 'card']);
+  });
+
+  it('takes a new slot with its zones once each', () => {
+    const parsed = createStorefrontSettingsInputSchema.parse({
+      ...SETTINGS,
+      deliverySlots: [{ ...SLOT, zoneIds: ['inside-dhaka', 'inside-dhaka'] }],
+      slotDays: 3,
+    });
+    expect(parsed.deliverySlots).toEqual([SLOT]);
+    expect(parsed.slotDays).toBe(3);
+  });
+
+  it('refuses a slot that ends before it starts, or has no zone, on its own box', () => {
+    const result = createStorefrontSettingsInputSchema.safeParse({
+      ...SETTINGS,
+      deliverySlots: [
+        { ...SLOT, from: '20:00', to: '18:00' },
+        { ...SLOT, zoneIds: [] },
+      ],
+    });
+    expect(errorsOf(result)).toEqual({
+      'deliverySlots.0.to': ['storefront_slot_times'],
+      'deliverySlots.1.zoneIds': ['storefront_slot_zone_required'],
+    });
+  });
+
+  it('refuses a ninth slot and more than a week of days', () => {
+    const slots = Array.from({ length: 9 }, () => SLOT);
+    expect(
+      errorsOf(
+        createStorefrontSettingsInputSchema.safeParse({ ...SETTINGS, deliverySlots: slots }),
+      ),
+    ).toEqual({ deliverySlots: ['too_long'] });
+    expect(
+      createStorefrontSettingsInputSchema.safeParse({ ...SETTINGS, slotDays: 8 }).success,
+    ).toBe(false);
+  });
+
+  it('reads an answer from before 29d with nothing saved', () => {
+    const answer = storefrontSettingsSchema.parse({
+      subdomain: 'nirvor',
+      shopUrl: 'https://nirvor.omnivosoft.com',
+      name: 'Nirvor Pharmacy',
+      language: 'bn',
+      hotline: '09612-345678',
+      address: 'House 12, Road 3, Zindabazar, Sylhet',
+      facebookUrl: null,
+      instagramUrl: null,
+      xUrl: null,
+      linkedinUrl: null,
+      defaultWarehouseId: null,
+      deliveryZones: [],
+      freeDeliveryFrom: null,
+      minimumOrder: null,
+      paymentMethods: ['cod'],
+      deliveryVariantId: null,
+      launchedAt: null,
+      design: 'classic',
+      readiness: { warehouse: false, zone: false, listing: false },
+      version: 1,
+      updatedAt: '2026-12-08T04:00:00.000Z',
+    });
+    expect(answer).toMatchObject({
+      onlineChannels: [],
+      deliverySlots: [],
+      slotDays: 2,
+      secondLanguageOn: false,
+    });
+  });
+});
 
 describe('the shop settings', () => {
   it('turns every empty box into null', () => {

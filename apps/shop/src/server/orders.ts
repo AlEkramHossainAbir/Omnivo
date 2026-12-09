@@ -41,6 +41,11 @@ const REFUSALS = {
   shop_payment_settled: [409, 'The order is paid, or it is cash on delivery now.'],
   // Step 24a: the API's answer while the shop's workspace takes no new orders
   shop_not_taking_orders: [422, 'The shop is not taking orders now.'],
+  // Step 29d.6: the API's statuses (shop-orders.service.ts). Closed and full are 409, like a changed
+  // price: the same request can work with another time picked
+  shop_slot_required: [422, 'Pick a delivery time.'],
+  shop_slot_closed: [409, 'This delivery time is not open any more.'],
+  shop_slot_full: [409, 'This delivery time is full.'],
 } as const satisfies Record<ShopRefusalCode, readonly [ProblemStatus, string]>;
 
 // Step 27d: exported for the payment routes (server/payments.ts), which answer the same way

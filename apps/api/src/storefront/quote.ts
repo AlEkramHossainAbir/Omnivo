@@ -35,10 +35,13 @@ export interface QuotedListing {
 //
 // `listings` has only what the shop shows now: a listing that is unpublished, deleted, archived in
 // the ERP or without a price is not in it, and its line is 'unavailable'.
+//
+// Step 29d.3: only the three rules it applies, so the checkout's rules (CheckoutRules, which keep
+// the saved slots in place of the answer's choices) fit as well as a checkout answer
 export function quoteCart(
   request: ShopCartQuoteRequest,
   listings: ReadonlyMap<string, QuotedListing>,
-  settings: ShopCheckoutSettings,
+  settings: Pick<ShopCheckoutSettings, 'zones' | 'freeDeliveryFrom' | 'minimumOrder'>,
   { coupon: found, today }: QuoteCoupon,
 ): ShopCartQuote {
   const lines = request.lines.map((line): ShopCartQuoteLine => {

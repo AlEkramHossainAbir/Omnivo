@@ -2,6 +2,7 @@ import type { ShopCartQuote } from '@omnivo/contracts';
 import { atom, onMount } from 'nanostores';
 
 import { $cart, removeFromCart, type CartLine } from '../../lib/cart';
+import { $deliveryZone } from '../../lib/delivery-zone';
 import { fetchQuote } from '../../lib/quote';
 import { cartKey } from './basket';
 
@@ -59,7 +60,8 @@ async function load(): Promise<void> {
 
   let quote: ShopCartQuote;
   try {
-    quote = await fetchQuote(lines, mine.signal);
+    // Step 29d.7: with the delivery area the header picked, so the answer has its charge
+    quote = await fetchQuote(lines, mine.signal, $deliveryZone.get());
   } catch (error) {
     if (mine.signal.aborted) return;
     console.error(error);
@@ -114,8 +116,14 @@ onMount($basketQuote, () => {
   // subscribe, not listen: it runs at once with the cart as it is, so the first answer is asked
   // for without waiting for a change
   const stop = $cart.subscribe(cartChanged);
+  // Step 29d.7: a new delivery area changes the charge, not the cart: the same cart is priced again.
+  // listen, not subscribe: the zone as it is now is already in the first request
+  const stopZone = $deliveryZone.listen(() => {
+    askAgain();
+  });
   return () => {
     stop();
+    stopZone();
     stopAsking();
     // Nobody saw the prices for a while: the next listener asks again, and never trusts this one
     quotedKey = '';

@@ -1,5 +1,6 @@
 import {
   addressKey,
+  designHas,
   SHOP_TRACK_TRIES,
   SHOP_TRACK_WINDOW_MINUTES,
   shopDesignIdOf,
@@ -7,9 +8,15 @@ import {
 } from '@omnivo/contracts';
 
 import type { ShopSource } from '../types';
-import { bentoCategories, bentoHome, bentoListings, bentoProductPage } from './bento';
+import { bentoCategories, bentoHome, bentoListings, bentoProductPage, withAltName } from './bento';
 import { listListings, type BrowseContext } from './browse';
-import { mockCheckoutSettings, mockCoupons } from './checkout';
+import {
+  type MockCheckout,
+  mockCheckoutAnswer,
+  mockCheckoutFor,
+  mockCheckoutSettings,
+  mockCoupons,
+} from './checkout';
 import { mockDemoOrders } from './demo-orders';
 import { mockHomeOf } from './home';
 import { createOrderBook, MOCK_CODE, type MockDemoOrder } from './orders';
@@ -48,10 +55,14 @@ export const mockBrowseContext: BrowseContext = {
 // Step 26c: a mock source with its own order book and clock. The shop uses one (mockSource below);
 // a test makes its own, so its orders and its time are its own and no test sees another's orders.
 // Step 26e: `demo` are the orders its book starts with. A test passes them only when it tracks
-// orders, so the checkout's tests still get W-000001 for their first order
+// orders, so the checkout's tests still get W-000001 for their first order.
+// Step 29d.6: `checkout` is what its checkout offers and its order book checks: Classic's by
+// default (no buttons, no times); designedMockSource() gives a Bento shop its own, and a test of a
+// full slot passes slots with a capacity
 export function createMockSource(
   now: () => Date = () => new Date(),
   demo: readonly MockDemoOrder[] = [],
+  checkout: MockCheckout = mockCheckoutFor('classic'),
 ): ShopSource {
   const orders = createOrderBook(now, demo);
   // Step 27c: each quote counts the coupon's orders in this source's own book
@@ -73,20 +84,20 @@ export function createMockSource(
     product: (slug) => Promise.resolve(mockProductPage(slug, now())),
     quote: (request) => Promise.resolve(quoteCart(request, context())),
     listings: (query) => Promise.resolve(listListings(query, mockBrowseContext)),
+    // Step 29d.7: as the API answers it, the published listings in the order asked. The mock's
+    // catalog has only published ones, so an id not in it is the deleted one
+    lookup: (ids) =>
+      Promise.resolve(ids.flatMap((id) => mockCatalog.find((listing) => listing.id === id) ?? [])),
 
-    checkoutSettings: () => Promise.resolve(mockCheckoutSettings),
+    // Step 29d.6: the open slots at this moment, marked full by this book's own orders
+    checkoutSettings: () =>
+      Promise.resolve(mockCheckoutAnswer(checkout, now(), orders.slotTaken())),
     // The order is priced again here from its own lines, zone and coupon, never from anything the
     // browser says it costs (decision 10). The shopper's address is not used: the mock has no order
     // limits (data/mock/orders.ts)
     placeOrder: (request, _address, origin) =>
       Promise.resolve(
-        orders.place(
-          request,
-          quoteCart(request, context()),
-          mockCheckoutSettings,
-          mockCoupons,
-          origin,
-        ),
+        orders.place(request, quoteCart(request, context()), checkout, mockCoupons, origin),
       ),
     codeWait: (token) => Promise.resolve(orders.codeWait(token)),
     verifyCode: (token, code) => Promise.resolve(orders.verify(token, code)),
@@ -97,10 +108,10 @@ export function createMockSource(
     // Step 27d: paying online, against the fake gateway (decision 8). The shop's settings decide
     // which buttons /checkout/paid offers, as the API's do
     settlePayment: (request) => Promise.resolve(orders.settle(request)),
-    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, mockCheckoutSettings)),
+    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, checkout.settings)),
     retryPayment: (token, origin) =>
-      Promise.resolve(orders.retry(token, mockCheckoutSettings, origin)),
-    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, mockCheckoutSettings)),
+      Promise.resolve(orders.retry(token, checkout.settings, origin)),
+    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, checkout.settings)),
 
     // Step 26e
     tracking: (token) => Promise.resolve(orders.trackByLink(token)),
@@ -142,6 +153,15 @@ export function createMockSource(
 // with the demo orders (step 26e), so tracking has something to show after every restart
 export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders);
 
+// Step 29d.6: the shop server's own mock (data/source.ts), in the design it was started with
+// (SHOP_MOCK_DESIGN). A new order book, not mockSource's: a book checks orders with its design's
+// checkout (Bento's times and buttons), so a Bento server needs one made with Bento's. Unset or
+// empty is the mock's own design, as in withMockDesign
+export function designedMockSource(design: string | undefined): ShopSource {
+  const id = design === undefined || design === '' ? mockShop.design.id : shopDesignIdOf(design);
+  return withMockDesign(createMockSource(undefined, mockDemoOrders, mockCheckoutFor(id)), design);
+}
+
 // Step 29a: the same source with its shop in another design (SHOP_MOCK_DESIGN, data/source.ts).
 // Unset or empty keeps the mock's own design; an id this code does not know is Classic, as the API
 // reads one (shopDesignIdOf)
@@ -151,7 +171,13 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
   const designed: ShopSource = {
     ...source,
     // Step 29b: the design's default settings, as the API sends a shop with no settings row
-    shop: async () => ({ ...(await source.shop()), design: shopDesignOf(id, {}) }),
+    // Step 29d.7: with the language switch on when the design has it, as a tenant who turned it on
+    // would see it (the API sends it only for such a design, decision E2's rule)
+    shop: async () => ({
+      ...(await source.shop()),
+      design: shopDesignOf(id, {}),
+      languageSwitch: designHas(id, 'language_switch'),
+    }),
   };
   if (id !== 'bento') return designed;
   // Step 29c.4: a Bento shop gets the shared data only Bento draws (bento.ts), so its pages show
@@ -162,5 +188,7 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
     home: async (params) => bentoHome(await source.home(params)),
     listings: async (query) => bentoListings(await source.listings(query)),
     product: async (slug) => bentoProductPage(await source.product(slug)),
+    // Step 29d.7: the saved page's cards with their second names, like the list's
+    lookup: async (ids) => (await source.lookup(ids)).map(withAltName),
   };
 }

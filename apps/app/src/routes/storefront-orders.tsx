@@ -1,6 +1,7 @@
 import { Download04Icon, Search01Icon, ShoppingBag01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
+  type CourierExportRow,
   routes,
   STOREFRONT_ORDER_VIEWS,
   type StorefrontOrderSort,
@@ -34,6 +35,7 @@ import { ApiRequestError, call } from '../lib/api';
 import { useCan } from '../lib/permissions';
 import { storefrontSetupQuery } from '../lib/storefront';
 import { courierCsv, type OrderFilter, storefrontOrdersQuery } from '../lib/storefront-orders';
+import { slotText } from '../lib/storefront-slots';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
@@ -68,10 +70,22 @@ function ExportButton() {
         toast(t('storefront.orders.exportEmpty'));
         return;
       }
-      const items = (count: number) =>
-        t('storefront.orders.items', { count, formatted: format.number(count) });
+      // The rider's line: "3 items", and from step 29d.7 the delivery time the shopper picked
+      // (decision E4), in the words of the person who exports
+      const note = (row: CourierExportRow) => {
+        const items = t('storefront.orders.items', {
+          count: row.itemCount,
+          formatted: format.number(row.itemCount),
+        });
+        return row.deliverySlot === null
+          ? items
+          : t('storefront.orders.exportNoteSlot', {
+              items,
+              slot: slotText(row.deliverySlot, format),
+            });
+      };
       // The local day in the name, so two exports of one day sort together
-      saveCsv(`courier-orders-${toIsoDate(new Date())}.csv`, courierCsv(rows, items));
+      saveCsv(`courier-orders-${toIsoDate(new Date())}.csv`, courierCsv(rows, note));
       const done = t('storefront.orders.exported', {
         count: rows.length,
         formatted: format.number(rows.length),

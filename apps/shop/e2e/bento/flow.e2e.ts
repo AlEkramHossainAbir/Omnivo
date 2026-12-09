@@ -35,7 +35,7 @@ async function ready(page: Page, tag: string): Promise<void> {
 }
 
 // Two shampoos (৳458, over the mock shop's ৳300 minimum) and the sheet filled in, up to its button
-async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Pay online', phone: string) {
+async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Nagad', phone: string) {
   await page.goto(SHAMPOO.path);
   await page.getByRole('button', { name: 'Add to basket' }).click();
   await page.getByRole('button', { name: /^One more/ }).click();
@@ -46,6 +46,12 @@ async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Pay onlin
   await main.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
   await main.getByRole('textbox', { name: 'Delivery address' }).fill('House 12, Road 5, Dhanmondi');
   await main.getByRole('radio', { name: /Inside Dhaka/ }).check();
+  // The mock Bento shop has delivery times (29d.6). Tomorrow's morning, because today's may have
+  // closed by the hour the test runs
+  await main
+    .getByRole('group', { name: 'Tomorrow' })
+    .getByRole('radio', { name: /^10:00/ })
+    .check();
   await main.getByRole('radio', { name: new RegExp(payment) }).check();
   await main
     .getByRole('checkbox', { name: 'I agree with the Terms and Conditions' })
@@ -125,10 +131,14 @@ test('closing the dialog any way is "Continue shopping", with no page load', asy
 test('paying online: the gateway is a page load, and the payment opens the dialog', async ({
   page,
 }) => {
-  const place = await fillCheckout(page, 'Pay online', '1911223344');
+  const place = await fillCheckout(page, 'Nagad', '1911223344');
   await place.click();
-  // The gateway's page is another site's in real life: a page load, never a swap
-  await expect(page).toHaveURL(/\/checkout\/fake-gateway\?tranId=[A-Z0-9]{20}&amount=538/);
+  // The gateway's page is another site's in real life: a page load, never a swap. The button the
+  // shopper pressed goes with it, and the test page says so (29d.6)
+  await expect(page).toHaveURL(
+    /\/checkout\/fake-gateway\?tranId=[A-Z0-9]{20}&amount=538(\.0+)?&channel=nagad/,
+  );
+  await expect(page.getByRole('main')).toContainText('Opened fromNagad');
   await page.getByRole('button', { name: 'Fail the payment' }).click();
 
   await expect(page).toHaveURL('/checkout/paid');

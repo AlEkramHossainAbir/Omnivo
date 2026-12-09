@@ -63,6 +63,15 @@ export class PublicStorefrontController {
     return this.storefront.quote(host, body);
   }
 
+  @Endpoint(routes.publicStorefront.lookup)
+  @Header('Cache-Control', 'no-store')
+  lookup(
+    { body }: RouteInput<Routes['lookup']>,
+    @ShopHost() host: string | undefined,
+  ): Promise<RouteResponse<Routes['lookup']>> {
+    return this.storefront.lookup(host, body);
+  }
+
   @Endpoint(routes.publicStorefront.checkoutSettings)
   @Header('Cache-Control', 'no-store')
   checkoutSettings(

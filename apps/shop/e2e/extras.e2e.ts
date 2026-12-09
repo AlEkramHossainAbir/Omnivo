@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+
+// Step 29d.8: a Classic shop has none of 29d's shopper extras (the guide's § 10), and must not get
+// any of them by asking. A file of its own, so the Classic files from 26e stay as they were.
+
+test('a Classic shop has no saved items page and no hearts', async ({ page, request }) => {
+  const response = await page.goto('/saved');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+
+  await page.goto('/c/all');
+  await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Saved items/ })).toHaveCount(0);
+
+  const cards = await request.post('/saved/cards', {
+    data: { ids: ['any'] },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(cards.status()).toBe(404);
+});
+
+test('a Classic shop has no language switch, and the language route sets nothing', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('button', { name: /^Read this shop in/ })).toHaveCount(0);
+
+  // A form posted by hand: back to the page, with no cookie (the shop has no switch)
+  const answer = await request.post('/api/language', {
+    form: { language: 'bn', back: '/c/all' },
+    headers: { Origin: new URL(page.url()).origin },
+    maxRedirects: 0,
+  });
+  expect(answer.status()).toBe(303);
+  expect(answer.headers().location).toBe('/c/all');
+  expect(answer.headers()['set-cookie']).toBeUndefined();
+});

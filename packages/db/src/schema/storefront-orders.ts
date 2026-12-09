@@ -10,6 +10,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -40,6 +41,9 @@ import { warehouses } from './warehouses.js';
 
 // A SHA-256 or HMAC-SHA256 in lower-case hex, as document_shares keeps its token's hash
 const HASH_PATTERN = '^[0-9a-f]{64}$';
+
+// Step 29d: a slot's hour, "18:00" (shopSlotHourSchema's rule, with [0-9] for \d)
+const SLOT_HOUR_PATTERN = '^([01][0-9]|2[0-3]):00$';
 
 // One order. It is "pending" while it waits for the phone code: then it has the code's columns and
 // no number. The right code confirms it (decision 2): it gets its number and its tracking token,
@@ -125,6 +129,19 @@ export const storefrontOrders = pgTable(
     documentError: text('document_error'),
     // What the member typed when cancelling, for the staff only (decision 19)
     cancelReason: text('cancel_reason'),
+    // Step 29d (delivery_slots): the slot the shopper picked, copied when the order is placed, so
+    // a slot the tenant changes or deletes later never changes an old order. The shop's local day
+    // and the hours ("18:00", "20:00"), not a label: every screen says it in its own language
+    // ("Tue 8 Dec, 6 – 8 pm", "মঙ্গল ৮ ডিসে, সন্ধ্যা ৬টা – রাত ৮টা"). NULL = no slot (a zone
+    // without slots, or a design without them)
+    deliverySlotDate: date('delivery_slot_date', { mode: 'string' }),
+    deliverySlotFrom: text('delivery_slot_from'),
+    deliverySlotTo: text('delivery_slot_to'),
+    // The moment the slot stopped taking orders (its start minus its cut-off, in the shop's time
+    // zone), worked out by the API when the order is placed. An online order whose payment comes
+    // after it keeps its slot (decision E6), and the ERP shows it as late: confirmed_at >
+    // delivery_slot_closes_at. Copied for the hours' reason: the cut-off may change later
+    deliverySlotClosesAt: timestamp('delivery_slot_closes_at', { withTimezone: true }),
   },
   (table) => [
     // The target of the lines' and the holds' FKs. A constraint, not a uniqueIndex like the other
@@ -208,6 +225,23 @@ export const storefrontOrders = pgTable(
         AND (${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)
         AND (${table.status} = 'returned') = (${table.returnedAt} IS NOT NULL)`,
     ),
+    // Step 29d: the slot's four columns go together, and its hours are whole hours, in order on
+    // one day (storefrontSlotInputSchema's rule). "HH:00" strings sort in time order, so < works
+    // on text
+    check(
+      'storefront_orders_slot_check',
+      sql`num_nonnulls(${table.deliverySlotDate}, ${table.deliverySlotFrom}, ${table.deliverySlotTo}, ${table.deliverySlotClosesAt}) IN (0, 4)
+        AND (${table.deliverySlotFrom} IS NULL OR (
+          ${table.deliverySlotFrom} ~ '${sql.raw(SLOT_HOUR_PATTERN)}'
+          AND ${table.deliverySlotTo} ~ '${sql.raw(SLOT_HOUR_PATTERN)}'
+          AND ${table.deliverySlotFrom} < ${table.deliverySlotTo}))`,
+    ),
+    // Step 29d: a slot's capacity (decision E5) is a count of one shop's orders for one day and
+    // hour, made inside every order's transaction. Partial: most orders have no slot, and the
+    // index then holds only the ones that do
+    index('storefront_orders_slot_idx')
+      .on(table.tenantId, table.deliverySlotDate, table.deliverySlotFrom)
+      .where(sql`${table.deliverySlotDate} IS NOT NULL`),
     // Step 27b: the list's tabs ("New" = confirmed) and the nav's count, newest first. Partial:
     // the ERP never shows a pending order (decision 13), and the pending ones come and go
     index('storefront_orders_list_idx')

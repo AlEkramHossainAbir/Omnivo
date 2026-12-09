@@ -2,6 +2,7 @@
 import PaidBody from '../../designs/PaidBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 import type { PaymentWaitWordKey } from '../../lib/payment-wait-element';
 import { checkoutToken, clearCheckoutCookie, ordersCookie } from '../../server/cookies';
 
@@ -26,7 +27,7 @@ if (wait === null) return Astro.redirect('/checkout/verify');
 
 // Step 26d.4: the categories for the header's drawer
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 if (wait.state === 'paid') {

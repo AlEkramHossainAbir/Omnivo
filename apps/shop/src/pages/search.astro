@@ -3,6 +3,7 @@ import ListBody from '../designs/ListBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { loadListing } from '../lib/listing-page';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -17,7 +18,7 @@ const load = await loadListing(null, Astro.url.searchParams, source);
 if (load.kind !== 'found') return Astro.redirect(load.kind === 'restart' ? load.href : '/c/all');
 
 const { shop, query, page, categories } = load;
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 const title = t('shop.listing.searchTitle', { q: query.q ?? '' });
 ---

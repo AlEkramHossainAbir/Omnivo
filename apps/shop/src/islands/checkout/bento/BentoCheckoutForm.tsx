@@ -10,42 +10,62 @@ import {
   Loading03Icon,
   MinusSignIcon,
   ShoppingBasket01Icon,
+  SmartPhone01Icon,
   SquareIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
-import type { ShopCartQuote, ShopCouponResult, ShopPaymentMethod } from '@omnivo/contracts';
+import type {
+  ShopCartQuote,
+  ShopCouponResult,
+  ShopOnlineChannel,
+  ShopPaymentMethod,
+  ShopSlotChoice,
+} from '@omnivo/contracts';
 import type { Language } from '@omnivo/i18n';
 import { navigate } from 'astro:transitions/client';
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
 import { MAX_QUANTITY, removeFromCart, stepInCart } from '../../../lib/cart';
-import { discountText, errorText, fill, shortBy } from '../checkout';
+import { discountText, errorText, fill, type PaymentChoice, shortBy, slotValue } from '../checkout';
 import type { ShownLine } from '../CheckoutLines';
 import { useCheckout } from '../use-checkout';
 import type { CheckoutChoice, CheckoutWords } from '../words';
 import { withCountryCode } from './phone';
-import type { BentoCheckoutWords, BentoZoneRow } from './words';
+import type { BentoCheckoutWords, BentoPaymentRow, BentoSlotWords, BentoZoneRow } from './words';
 
 // Step 29c.6: Bento's checkout (CLAUDE.md → Bento design → Checkout; spec § 3.4). The /checkout
 // page drawn as one sheet, not a modal: the lines with a stepper, Your details, Delivery area as
 // rows, Payment, the promo pill, the totals on `soft`, the terms and "Place order ৳…".
 // Everything it does comes from islands/checkout/use-checkout.ts, the hook Classic's form uses too:
 // this file is only markup. The words come as props from the page (no i18next in the browser).
-// 29d adds the delivery time and the bKash, Nagad and card buttons here.
+// Step 29d.6: the delivery time under the area (only when the picked area has times), and Pay
+// online as the shop's bKash, Nagad and Card buttons when it shows them.
 interface BentoCheckoutFormProps {
   words: CheckoutWords;
   bento: BentoCheckoutWords;
   zones: BentoZoneRow[];
+  // The methods, for the hook's first pick; the rows the shopper sees are paymentRows
   payments: CheckoutChoice<ShopPaymentMethod>[];
+  paymentRows: BentoPaymentRow[];
+  channels: ShopOnlineChannel[];
+  slots: ShopSlotChoice[];
+  slotWords: Record<string, BentoSlotWords>;
+  // Step 29d.7: the header's delivery area, checked against the zones (pages/checkout.astro)
+  zoneId: string | null;
   minimumOrder: string | null;
   language: Language;
   numberLocale: string;
 }
 
-const PAYMENT_ICONS: Record<ShopPaymentMethod, IconSvgElement> = {
+// One mark per row. A phone for the two wallets (HugeIcons has no bKash or Nagad mark, and a
+// brand's logo is not ours to draw: decision E8's reason), a card for Card and one Pay online
+const PAYMENT_ICONS: Record<PaymentChoice, IconSvgElement> = {
   cod: Cash01Icon,
   online: CreditCardIcon,
+  bkash: SmartPhone01Icon,
+  nagad: SmartPhone01Icon,
+  card: CreditCardIcon,
 };
 
 // The sheet (spec § 2.5) at the 848px width of a page with an order on it
@@ -64,6 +84,11 @@ export default function BentoCheckoutForm({
   bento,
   zones,
   payments,
+  paymentRows,
+  channels,
+  slots,
+  slotWords,
+  zoneId,
   minimumOrder,
   language,
   numberLocale,
@@ -86,6 +111,8 @@ export default function BentoCheckoutForm({
     frozen,
     termsAccepted,
     paymentMethod,
+    payment,
+    slots: zoneSlots,
     coupon,
     submit,
     submitError,
@@ -93,7 +120,16 @@ export default function BentoCheckoutForm({
     busy,
     canOrder,
     removedText,
-  } = useCheckout({ words, payments, language, numberLocale, go: goInShop });
+  } = useCheckout({
+    words,
+    payments,
+    language,
+    numberLocale,
+    go: goInShop,
+    channels,
+    slots,
+    zoneId,
+  });
   const id = useId();
 
   if (empty) return <EmptyBasket words={words} bento={bento} />;
@@ -187,22 +223,38 @@ export default function BentoCheckoutForm({
 
         <ChoiceRows
           legend={bento.area}
-          field={register('zoneId')}
+          radio={() => register('zoneId')}
           error={errorOf(errors.zoneId?.message)}
           rows={zones.map((zone) => ({ id: zone.id, label: zone.name, end: zone.charge }))}
           hint={words.freeDeliveryFrom}
         />
 
+        {/* Step 29d.6: only once an area with times is picked. The times are the API's, for the
+            next days in the shop's time zone; a full one stays in its place, disabled */}
+        {zoneSlots.length > 0 && (
+          <SlotRows
+            legend={bento.time}
+            slots={zoneSlots}
+            slotWords={slotWords}
+            full={bento.full}
+            field={register('deliverySlot')}
+            error={errorOf(errors.deliverySlot?.message)}
+          />
+        )}
+
+        {/* Step 29d.6: the rows set two fields (the method and the button), so they are controlled
+            radios, not one registered field. One name, so the arrow keys still move between them */}
         <ChoiceRows
           legend={bento.payment}
-          field={register('paymentMethod')}
+          radio={(row) => ({
+            name: `${id}-payment`,
+            checked: payment.choice === row.id,
+            onChange: () => {
+              payment.choose(row.id);
+            },
+          })}
           error={errorOf(errors.paymentMethod?.message)}
-          rows={payments.map((payment) => ({
-            id: payment.id,
-            label: payment.label,
-            line: payment.id === 'cod' ? bento.codLine : bento.onlineLine,
-            icon: PAYMENT_ICONS[payment.id],
-          }))}
+          rows={paymentRows.map((row) => ({ ...row, icon: PAYMENT_ICONS[row.id] }))}
           // Step 27d: where the shopper pays, before they press the button that takes them there
           hint={paymentMethod === 'online' ? words.onlineHint : null}
         />
@@ -342,25 +394,84 @@ function Field({ label, error, prefix, hint, ...input }: FieldProps) {
 
 // Option C's slot rows: one row per choice, the whole row a <label> around a real radio, so the
 // arrow keys move between them and a screen reader says "1 of 2"
-interface ChoiceRow {
-  id: string;
+interface ChoiceRow<T extends string = string> {
+  id: T;
   label: string;
   // Under the label (the payment's way): 13px muted
   line?: string;
-  // On the right (the area's charge)
+  // On the right (the area's charge, or "Full")
   end?: string;
   icon?: IconSvgElement;
+  // Step 29d.6: a full delivery time, shown and not pickable
+  disabled?: boolean;
 }
 
-interface ChoiceRowsProps {
+// One row. `input` is what the radio needs besides its value: a registered field's name, onChange,
+// onBlur and ref, or (Step 29d.6, the payment rows) a name, checked and onChange of its own
+function RadioRow<T extends string>({
+  row,
+  input,
+}: {
+  row: ChoiceRow<T>;
+  input: ComponentProps<'input'>;
+}) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-card px-4 py-3 transition-colors duration-150 hover:border-brand has-checked:border-brand has-checked:bg-soft has-disabled:cursor-not-allowed has-disabled:border-field has-disabled:bg-soft has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+      {/* A 20px circle: the brand dot when picked, with a ring of the card's white */}
+      <input
+        type="radio"
+        value={row.id}
+        disabled={row.disabled}
+        className="size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted bg-card checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3.5px_var(--color-card)] focus-visible:outline-none"
+        {...input}
+      />
+      {row.icon !== undefined && (
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-brand">
+          <HugeiconsIcon icon={row.icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[15px] font-semibold text-ink tabular-nums">{row.label}</span>
+        {row.line !== undefined && <span className="text-[13px] text-muted">{row.line}</span>}
+      </span>
+      {row.end !== undefined && (
+        <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">{row.end}</span>
+      )}
+    </label>
+  );
+}
+
+// The hint and the error under a group of rows
+function RowsFooter({
+  hint,
+  error,
+  errorId,
+}: {
+  hint: string | null;
+  error: string | undefined;
+  errorId: string;
+}) {
+  return (
+    <>
+      {hint !== null && <p className="mt-2.5 text-[14px] text-muted">{hint}</p>}
+      {error !== undefined && (
+        <div className="mt-2.5">
+          <BentoError id={errorId} text={error} />
+        </div>
+      )}
+    </>
+  );
+}
+
+interface ChoiceRowsProps<T extends string> {
   legend: string;
-  rows: ChoiceRow[];
-  field: UseFormRegisterReturn;
+  rows: ChoiceRow<T>[];
+  radio: (row: ChoiceRow<T>) => ComponentProps<'input'>;
   error: string | undefined;
   hint: string | null;
 }
 
-function ChoiceRows({ legend, rows, field, error, hint }: ChoiceRowsProps) {
+function ChoiceRows<T extends string>({ legend, rows, radio, error, hint }: ChoiceRowsProps<T>) {
   const id = useId();
   const errorId = `${id}-error`;
   return (
@@ -368,40 +479,66 @@ function ChoiceRows({ legend, rows, field, error, hint }: ChoiceRowsProps) {
       <legend className={SECTION_TITLE}>{legend}</legend>
       <div className="mt-3 grid gap-2.5 md:grid-cols-2">
         {rows.map((row) => (
-          <label
-            key={row.id}
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-card px-4 py-3 transition-colors duration-150 hover:border-brand has-checked:border-brand has-checked:bg-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
-          >
-            {/* A 20px circle: the brand dot when picked, with a ring of the card's white */}
-            <input
-              type="radio"
-              value={row.id}
-              className="size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted bg-card checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3.5px_var(--color-card)] focus-visible:outline-none"
-              {...field}
-            />
-            {row.icon !== undefined && (
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-brand">
-                <HugeiconsIcon icon={row.icon} size={18} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-            )}
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[15px] font-semibold text-ink">{row.label}</span>
-              {row.line !== undefined && <span className="text-[13px] text-muted">{row.line}</span>}
-            </span>
-            {row.end !== undefined && (
-              <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">
-                {row.end}
-              </span>
-            )}
-          </label>
+          <RadioRow key={row.id} row={row} input={radio(row)} />
         ))}
       </div>
-      {hint !== null && <p className="mt-2.5 text-[14px] text-muted">{hint}</p>}
-      {error !== undefined && (
-        <div className="mt-2.5">
-          <BentoError id={errorId} text={error} />
-        </div>
-      )}
+      <RowsFooter hint={hint} error={error} errorId={errorId} />
+    </fieldset>
+  );
+}
+
+// Step 29d.6: the delivery times, one group per day ("Today", "Tomorrow", "Thu 10 Dec") in the
+// answer's order (by day, then by hour). One registered field across the groups: one time is picked
+interface SlotRowsProps {
+  legend: string;
+  slots: ShopSlotChoice[];
+  slotWords: Record<string, BentoSlotWords>;
+  full: string;
+  field: UseFormRegisterReturn;
+  error: string | undefined;
+}
+
+function SlotRows({ legend, slots, slotWords, full, field, error }: SlotRowsProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  // The days in their order, each with its times. A Map keeps the order it was filled in
+  const days = new Map<string, ShopSlotChoice[]>();
+  for (const slot of slots) days.set(slot.date, [...(days.get(slot.date) ?? []), slot]);
+  return (
+    <fieldset aria-describedby={error === undefined ? undefined : errorId}>
+      <legend className={SECTION_TITLE}>{legend}</legend>
+      <div className="mt-3 flex flex-col gap-4">
+        {[...days].map(([date, times]) => {
+          // Every time of a day has the same day's words; the first one's are enough
+          const first = times[0];
+          const day = first === undefined ? date : (slotWords[slotValue(first)]?.day ?? date);
+          return (
+            <div key={date} role="group" aria-labelledby={`${id}-${date}`}>
+              <p id={`${id}-${date}`} className="text-[14px] font-semibold text-muted">
+                {day}
+              </p>
+              <div className="mt-2 grid gap-2.5 md:grid-cols-2">
+                {times.map((slot) => {
+                  const value = slotValue(slot);
+                  return (
+                    <RadioRow
+                      key={value}
+                      row={{
+                        id: value,
+                        // A time with no words (an answer newer than the page) says its hours
+                        label: slotWords[value]?.hours ?? `${slot.from} – ${slot.to}`,
+                        ...(slot.full ? { end: full, disabled: true } : {}),
+                      }}
+                      input={field}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <RowsFooter hint={null} error={error} errorId={errorId} />
     </fieldset>
   );
 }

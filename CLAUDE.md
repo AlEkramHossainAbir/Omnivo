@@ -376,7 +376,7 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c built 2026-12-08, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, the rest not yet):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -2095,6 +2095,9 @@ the hash is kept; any wrong token is 401, an unknown parcel 200, and a body is n
 15-minute poll of the parcels on their way. Every step goes into the append-only `storefront_shipment_events` once
 (`event_key`). Picked up moves the order to Shipped (and texts the shopper), delivered to Delivered (the invoice). The
 real Steadfast API has not been run yet: book one parcel with a real account before the first live shop.
+**Open point (29d, decision E3):** the bKash, Nagad and Card buttons send SSLCommerz's `multi_card_name` from one map in
+`sslcommerz-gateway.ts` (`bkash`, `nagad`, `visacard,mastercard,amexcard`), not checked yet: there is no SSLCommerz
+account. Check them on the sandbox before the first live shop shows the buttons.
 The rider's cash (step 28b) goes into the courier account's COD account (an account that holds money, "Cash with
 Steadfast"; empty = typed by hand, as before). At Delivered, from the courier's news or from "Mark delivered", the
 invoice is posted and then a posted money receipt (method `courier`, in `RECEIPT_METHODS` only, never offered by the
@@ -2526,7 +2529,7 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a, 29b and 29c built, 29d–29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a–29d built, 29e and 29f not yet)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
@@ -2593,6 +2596,32 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   `extra_badges`; with `variant_chips` a size's page has a canonical to `options[0]`. The `bento` Playwright project
   (`apps/shop/e2e/bento/`, port 4332, desktop only for now) runs in the same `test:e2e`. The Appearance route's chunk is
   at 164.5 of its 165 KB budget: anything new on that page is a lazy chunk (the design cards and the tile dialog are).
+- **Checkout extras as built (29d, 2026-12-08):** migrations `0104`–`0106`, guide § 10. Shop settings
+  `online_channels`, `delivery_slots` (at most 8: whole hours in the workspace's time zone, zones, a cut-off, an
+  optional capacity a day; ids `slot-<hex>`), `slot_days` (1–7) and `second_language_on`, each edited only in a
+  design with its feature (`online_channels`, `delivery_slots`, `language_switch`), and the header's
+  `delivery_area` and `wishlist` (Bento only). A hidden editor's field is left out of the save, which keeps what is
+  saved (never sent back: a slot naming a deleted zone would be refused). The API asks for a slot and takes a
+  channel only when the design has the feature, else ignores them (E2), so a shop back on Classic never has an order
+  refused. A channel is not a payment method: the order stays `online`, the try keeps it
+  (`storefront_payments.channel`, a retry too), and Cash on Delivery with a channel is refused. A slot's rules are pure
+  functions in `packages/contracts/src/storefront-slots.ts` (the shop's mock uses them too); the order copies the day,
+  the hours and when it closed (`delivery_slot_closes_at`), and a trigger keeps them (`storefront_orders_slot_kept`).
+  A capacity is counted under an advisory lock per shop, day and hours (`lockSlot()`); the checkout's "Full" comes
+  from `storefront_slot_taken()` (`SECURITY DEFINER`: `omnivo_public` can't read orders). Refusals `shop_slot_required`
+  (422), `shop_slot_closed` and `shop_slot_full` (409). An order confirmed after its slot closed (a late payment)
+  keeps it, `late` in `warn` on the ERP's order page (E6). The time shows on the ERP's order page, the Packed dialog,
+  the parcel label, the courier CSV's Note and the Steadfast booking's `note` (English), the shop's order and tracking
+  pages, never in the SMS (E4). The language is the httpOnly cookie `omnivo_shop_lang` (a year), set by the shop's
+  `POST /api/language` (303 back to a same-site path), read only while the shop's `languageSwitch` is on; the switch is
+  a full page load (E7). The delivery area is the cookie `omnivo_shop_zone`, written by the header's script and read by
+  the server only when it names one of the shop's zones (E9). Saved items are listing ids in `localStorage`
+  (`omnivo.shop.saved`, at most 50); `/saved` (404 without `wishlist`, `noindex`) gets its cards as HTML from the POST
+  partial `/saved/cards`, which asks `POST /public/v1/listings/lookup`; an id the shop no longer shows leaves the
+  device. Known limits: with `slotDays` 1 a zone whose times all closed today refuses the order (`shop_slot_required`),
+  and a zone whose every time is full still asks for one. Tests: API `orders/checkout-extras.int.spec.ts`, shop
+  `e2e/bento/header.e2e.ts` and `e2e/extras.e2e.ts` (Classic has none of it), app
+  `e2e/storefront-checkout-extras.e2e.ts`. The Appearance chunk is at 164.8 KB.
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 
@@ -2671,6 +2700,13 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   free-delivery bar come from the quote, which gets `freeDeliveryFrom` and `freeDeliveryLeft` (additive, defaults).
   The phone grid is 2 columns. Order numbers use Outfit `tabular-nums`, not Geist Mono. Flow pages sit in the sheet
   (560px forms, 848px orders and text pages) with no rail and no cart bar; the no-shop page stays the shared one.
+- **Extras (29d):** the header's right side has the delivery area (from `md`: "Delivery area" or the zone's name, a
+  popover of the zones with their charges; once a zone is picked the cart bar says "৳1,320 with delivery" and the
+  checkout starts with it), the language button (only with the switch on, the other language named in its own script)
+  and a heart link to `/saved` with a count badge. Every card's heart sits top right (`aria-pressed`, "Save …"), the
+  badges under it. `/saved` is the list page's grid with an empty state ("Nothing saved yet") and a Retry. The
+  checkout's Delivery time lists each day's times as radio rows (a full one disabled, "Full"); the footer says "We
+  take" in words (E8). The fake gateway's page shows "Opened from".
 
 ## Website / Landing page
 

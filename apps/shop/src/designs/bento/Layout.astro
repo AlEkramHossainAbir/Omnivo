@@ -2,8 +2,10 @@
 import '../../styles/shop.css';
 import './bento.css';
 
+import { designHas } from '@omnivo/contracts';
 import { ClientRouter } from 'astro:transitions';
 
+import { zoneOf } from '../../lib/delivery-zone';
 import type { LayoutProps } from '../types';
 import CartBar from './CartBar.astro';
 import CartDrawer from './CartDrawer.astro';
@@ -23,6 +25,16 @@ const { t } = locale;
 // The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
 // contract checks that), so nothing else can be written into this style attribute
 const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+
+// Step 29d.7: the checkout settings for the frame: the header's delivery area menu (the zones and
+// their charges) and the footer's "We take". Asked here, in the frame, so no page has to pass them
+// down. A GET the shop's answer cache keeps (30 seconds), so a click to the next page costs no
+// request; the checkout page asks for the same answer and gets the cached one
+const checkout = await Astro.locals.source.checkoutSettings();
+// The zone the shopper's cookie names, when it is one of the shop's (E9: else nothing picked)
+const zoneId = designHas(shop.design.id, 'delivery_area')
+  ? (zoneOf(Astro.request.headers.get('Cookie'), checkout.zones)?.id ?? null)
+  : null;
 ---
 
 <!doctype html>
@@ -45,11 +57,11 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
     >
       {t('shop.skipToContent')}
     </a>
-    <Header shop={shop} locale={locale} search={search} />
+    <Header shop={shop} locale={locale} search={search} zones={checkout.zones} zoneId={zoneId} />
     <main id="main" class="bento-container">
       <slot />
     </main>
-    <Footer shop={shop} locale={locale} categories={categories} />
+    <Footer shop={shop} locale={locale} categories={categories} checkout={checkout} />
     {/* Step 29c.6: the cart bar and the cart drawer, persisted like the header. Direct children of
         <body>: bento.css gives the page room at the bottom while the bar shows (body:has(> …)) */}
     <CartBar locale={locale} />
@@ -69,6 +81,7 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
       import { startCardControls } from './card-controls';
       import { startListControls } from './list-controls';
       import { startIntentPrefetch } from './prefetch-intent';
+      import { startSavedControls } from './saved-controls';
 
       // A module script runs once per visit (the router never loads it again), so everything here
       // is a listener on `document` that serves every page (spec § 1.4)
@@ -78,6 +91,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
       startCardControls();
       // Step 29c.5: the list page's "Load more", Back to a list, and the filter chips' focus
       startListControls();
+      // Step 29d.7: the cards' hearts on every page (the saved items, saved.ts)
+      startSavedControls();
 
       // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
       // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a

@@ -178,10 +178,22 @@ export class ShopPaymentsService {
             'The shop does not take this payment now.',
           );
         }
+        // Step 29d.3 (10.1): the new try opens on the same button as the last one. The shopper
+        // tapped bKash; a failed bKash payment is tried again on bKash, and the gateway's page
+        // still lets them pick another way there
+        const channel = payments.at(-1)?.channel ?? null;
         const [payment] = await tx
           .insert(storefrontPayments)
           .values(
-            tryValues(shop.tenantId, order.id, payments.length + 1, order.total, account, shop.now),
+            tryValues(
+              shop.tenantId,
+              order.id,
+              payments.length + 1,
+              order.total,
+              account,
+              shop.now,
+              channel,
+            ),
           )
           .returning();
         if (payment === undefined) throw new Error('The payment try was not written');

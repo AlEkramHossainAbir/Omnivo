@@ -5,6 +5,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
 import type { OrderBodyProps } from '../types';
 import { orderTimeline } from '../../lib/order-timeline';
 import { spacedPhone } from '../../lib/phone';
+import { orderSlotText } from '../../lib/slot-text';
 import Sheet from './Sheet.astro';
 import Steps from './Steps.astro';
 
@@ -30,6 +31,10 @@ const details = [
   { label: t('shop.bento.checkout.address'), value: order.address },
   { label: t('shop.bento.checkout.area'), value: order.zoneName },
   { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+  // Step 29d.6: the time the shop said it would come, after the area it comes to
+  ...(order.deliverySlot === null
+    ? []
+    : [{ label: t('shop.order.slot'), value: orderSlotText(locale, order.deliverySlot) }]),
 ];
 const heading = 'text-[18px] leading-6 font-extrabold text-ink';
 ---

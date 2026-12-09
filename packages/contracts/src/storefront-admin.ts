@@ -13,7 +13,19 @@ import {
   storefrontSaleSchema,
   storefrontSectionsSchema,
 } from './storefront-content.js';
-import { SHOP_BADGES, SHOP_PAYMENT_METHODS, shopDeliveryZoneSchema } from './storefront.js';
+import {
+  SHOP_BADGES,
+  SHOP_ONLINE_CHANNELS,
+  SHOP_PAYMENT_METHODS,
+  SHOP_SLOT_CAPACITY_MAX,
+  SHOP_SLOT_CUTOFF_MAX,
+  SHOP_SLOT_DAYS_DEFAULT,
+  SHOP_SLOT_DAYS_MAX,
+  SHOP_SLOTS_MAX,
+  shopDeliverySlotSchema,
+  shopDeliveryZoneSchema,
+  shopSlotHourSchema,
+} from './storefront.js';
 import {
   SHOP_CATEGORY_ICONS,
   SHOP_DESIGN_DEFAULT,
@@ -176,6 +188,31 @@ export const storefrontZoneInputSchema = z.object({
 // Six fit the checkout's radio cards on one screen (shopCheckoutSettingsSchema has the same limit)
 export const STOREFRONT_ZONES_MAX = 6;
 
+// Step 29d (delivery_slots): one slot as the ERP's editor sends it. Like a zone, null = a new slot
+// and the API names it. Its zones are saved zones' ids: a zone added in the same save has no id
+// yet, so the editor lists only saved zones (and the API refuses an id that is not one,
+// storefront_slot_zone_unknown). The numbers come from number boxes the form turns into numbers
+export const storefrontSlotInputSchema = z
+  .object({
+    id: z.string().regex(ZONE_ID).nullable(),
+    from: shopSlotHourSchema,
+    to: shopSlotHourSchema,
+    zoneIds: z
+      .array(z.string().regex(ZONE_ID))
+      .min(1, errorCode('storefront_slot_zone_required'))
+      .max(STOREFRONT_ZONES_MAX)
+      .transform((ids) => [...new Set(ids)]),
+    cutoffMinutes: z.number().int().min(0).max(SHOP_SLOT_CUTOFF_MAX),
+    // null = no limit
+    capacity: z.number().int().min(1).max(SHOP_SLOT_CAPACITY_MAX).nullable(),
+  })
+  // "HH:00" strings compare in time order, so no Date is needed. A slot ends after it starts, on
+  // the same day: an overnight slot would belong to two dates, and no shop delivers at 2 am
+  .refine((slot) => slot.from < slot.to, {
+    path: ['to'],
+    message: errorCode('storefront_slot_times'),
+  });
+
 // Free delivery from / minimum order: '' = none (NULL). Zero is refused: "free from ৳0" is a free
 // zone (charge ৳0), and "a minimum of ৳0" is no minimum, each with its own clearer box
 const optionalAmountSchema = priceSchema.refine(
@@ -223,6 +260,20 @@ const settingsFieldsSchema = z.object({
     .min(1, errorCode('storefront_payment_required'))
     .transform((methods) => [...new Set(methods)]),
   deliveryVariantId: deliveryVariantIdSchema,
+  // Step 29d: each of the four is left out = keep what is saved. The editors show only when the
+  // shop's design has the feature, so a Classic shop's form never sends them, and a form from an
+  // ERP tab opened before 29d cannot wipe them. A save sends them only when the person could see
+  // them. They do nothing while the design lacks the feature (decision E2), but they stay saved
+  onlineChannels: z
+    .array(z.enum(SHOP_ONLINE_CHANNELS))
+    .transform((channels) => SHOP_ONLINE_CHANNELS.filter((channel) => channels.includes(channel)))
+    .optional(),
+  deliverySlots: z
+    .array(storefrontSlotInputSchema)
+    .max(SHOP_SLOTS_MAX, errorCode('too_long'))
+    .optional(),
+  slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).optional(),
+  secondLanguageOn: z.boolean().optional(),
 });
 
 // Two zones with one name would be two radio cards nobody can tell apart. Compared without case
@@ -288,6 +339,12 @@ export const storefrontSettingsSchema = z.object({
   // Step 27b: the delivery charge's service. null until the first order makes one ("Delivery
   // charge") or the tenant picks one
   deliveryVariantId: z.uuid().nullable(),
+  // Step 29d: what the design's extras saved, in SHOP_ONLINE_CHANNELS' order and by start time.
+  // Answered whatever the design, so the form can send them back unchanged
+  onlineChannels: z.array(z.enum(SHOP_ONLINE_CHANNELS)).default([]),
+  deliverySlots: z.array(shopDeliverySlotSchema).max(SHOP_SLOTS_MAX).default([]),
+  slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).default(SHOP_SLOT_DAYS_DEFAULT),
+  secondLanguageOn: z.boolean().default(false),
   // null = not open yet: the address answers "No shop has this address"
   launchedAt: z.iso.datetime().nullable(),
   // Step 29a: the shop's design, read only until step 29e's Design card. The Storefront pages ask

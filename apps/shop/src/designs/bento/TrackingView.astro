@@ -6,6 +6,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
 
 import type { ShopLocale } from '../../lib/locale';
 import { orderTimeline } from '../../lib/order-timeline';
+import { orderSlotText } from '../../lib/slot-text';
 import { parcelViews, paymentLine } from '../../lib/tracking-view';
 import Steps from './Steps.astro';
 
@@ -56,6 +57,12 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
       </p>
     )}
     {payment === 'paidOnline' && <p class="text-[15px] text-body">{t('shop.track.paidOnline')}</p>}
+    {/* Step 29d.6: a day and hours name no person, so a forwarded link may show them */}
+    {tracking.deliverySlot !== null && (
+      <p class="text-[15px] text-body">
+        {t('shop.track.slot', { when: orderSlotText(locale, tracking.deliverySlot) })}
+      </p>
+    )}
   </div>
 
   <section class="flex flex-col gap-4">

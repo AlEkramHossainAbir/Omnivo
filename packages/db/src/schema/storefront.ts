@@ -1,7 +1,11 @@
 import {
   LANGUAGE_CODES,
   SHOP_DESIGN_ID_PATTERN,
+  SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
+  SHOP_SLOT_DAYS_DEFAULT,
+  SHOP_SLOT_DAYS_MAX,
+  SHOP_SLOTS_MAX,
   SHOP_TEXT_PAGES,
   STOREFRONT_IMAGE_FAILURES,
   STOREFRONT_IMAGE_MAX_PIXELS,
@@ -10,13 +14,16 @@ import {
   STOREFRONT_IMAGE_MIN_SIDE,
   STOREFRONT_SALE_KINDS,
   type ShopBadge,
+  type ShopDeliverySlot,
   type ShopDeliveryZone,
+  type ShopOnlineChannel,
   type ShopPaymentMethod,
   type StorefrontImage,
   type StorefrontSection,
 } from '@omnivo/contracts';
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -136,6 +143,27 @@ export const storefrontSettings = pgTable(
     spotlightListingId: uuid('spotlight_listing_id'),
     // The words above it ("Best seller"). NULL = the design's own word
     spotlightEyebrow: text('spotlight_eyebrow'),
+    // Step 29d (online_channels): "Pay online" as separate buttons (bKash, Nagad, Card), in
+    // SHOP_ONLINE_CHANNELS' order. Empty = the one "Pay online" button, as before. A text[] like
+    // payment_methods, not jsonb: it is a short list of fixed words, and the check below can test
+    // it with one operator. Kept while the design lacks the feature (decision E2), so a shop that
+    // goes back to Bento finds its buttons again
+    onlineChannels: text('online_channels', { enum: SHOP_ONLINE_CHANNELS })
+      .array()
+      .$type<ShopOnlineChannel[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    // Step 29d (delivery_slots): the shop's delivery time slots (shopDeliverySlotSchema), at most
+    // SHOP_SLOTS_MAX. A jsonb array like delivery_zones, for the same reason: a short list edited
+    // as one and read whole by the checkout. Which zones and hours a slot has is the API's check
+    // (its zones must be saved zones, its hours in order); the database checks only the shape
+    deliverySlots: jsonb('delivery_slots').$type<ShopDeliverySlot[]>().notNull().default([]),
+    // How many days ahead the checkout offers slots: 2 = today and tomorrow
+    slotDays: smallint('slot_days').notNull().default(SHOP_SLOT_DAYS_DEFAULT),
+    // Step 29d (language_switch): the header offers the other language (the one that is not
+    // `language`). Off by default: a shop that writes its pages in one language only would show
+    // half its words in the other
+    secondLanguageOn: boolean('second_language_on').notNull().default(false),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,
@@ -206,6 +234,22 @@ export const storefrontSettings = pgTable(
     check(
       'storefront_settings_spotlight_eyebrow_check',
       sql`char_length(${table.spotlightEyebrow}) BETWEEN 1 AND 30`,
+    ),
+    // Step 29d: only the channels the contracts know. `<@` is "every item is in this list", so
+    // an empty array passes. Duplicates are not checked: the API writes the list in
+    // SHOP_ONLINE_CHANNELS' order with each channel once (storefrontSettingsInputSchema)
+    check(
+      'storefront_settings_online_channels_check',
+      sql`${table.onlineChannels} <@ ARRAY[${sql.raw(SHOP_ONLINE_CHANNELS.map((c) => `'${c}'`).join(', '))}]::text[]`,
+    ),
+    // arrayLength() for the reason above its definition
+    check(
+      'storefront_settings_slots_check',
+      sql`jsonb_typeof(${table.deliverySlots}) = 'array' AND ${arrayLength(table.deliverySlots)} <= ${sql.raw(String(SHOP_SLOTS_MAX))}`,
+    ),
+    check(
+      'storefront_settings_slot_days_check',
+      sql`${table.slotDays} BETWEEN 1 AND ${sql.raw(String(SHOP_SLOT_DAYS_MAX))}`,
     ),
     foreignKey({
       name: 'storefront_settings_logo_fk',

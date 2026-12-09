@@ -93,6 +93,7 @@ function demoOrder(input: DemoInput): MockDemoOrder {
       // The zone was given, so the quote has its charge; `?? '0'` only satisfies the type
       deliveryCharge: quote.deliveryCharge ?? '0',
       total: quote.total,
+      deliverySlot: null,
     },
     shipments: input.shipments,
     trackingToken: input.trackingToken,

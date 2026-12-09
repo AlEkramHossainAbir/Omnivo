@@ -1,0 +1,23 @@
+---
+import BentoSavedBody from './bento/SavedBody.astro';
+import type { SavedBodyProps } from './types';
+
+// Step 29d.7 (wishlist): /saved in the shop's design. Only a design with `wishlist` has the page
+// (pages/saved.astro answers 404 for the others), so Classic draws nothing here; the switch still
+// names every design, so a new one with hearts fails the type check until it gets its body.
+type Props = SavedBodyProps;
+
+const props = Astro.props;
+const design = props.shop.design.id;
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no saved page for the design ${String(missing)}`);
+  }
+}
+---
+
+{design === 'bento' && <BentoSavedBody {...props} />}

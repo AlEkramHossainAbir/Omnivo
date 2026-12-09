@@ -1,0 +1,22 @@
+---
+import BentoSavedCards from './bento/SavedCards.astro';
+import type { SavedCardsProps } from './types';
+
+// Step 29d.7: the saved page's cards in the shop's design (pages/saved/cards.astro), the same
+// dispatch as SavedBody.astro
+type Props = SavedCardsProps;
+
+const props = Astro.props;
+const design = props.shop.design.id;
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no saved cards for the design ${String(missing)}`);
+  }
+}
+---
+
+{design === 'bento' && <BentoSavedCards {...props} />}

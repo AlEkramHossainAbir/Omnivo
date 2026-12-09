@@ -100742,6 +100742,10 @@
                           ]
                         }
                       ]
+                    },
+                    "languageSwitch": {
+                      "default": false,
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -100754,7 +100758,8 @@
                     "address",
                     "social",
                     "pages",
-                    "design"
+                    "design",
+                    "languageSwitch"
                   ]
                 }
               }
@@ -103444,6 +103449,309 @@
         }
       }
     },
+    "/public/v1/listings/lookup": {
+      "post": {
+        "operationId": "publicStorefront.lookup",
+        "tags": [
+          "publicStorefront"
+        ],
+        "summary": "The published listings of a list of ids, in the order asked (no login)",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "slug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "altName": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "packSize": {
+                            "type": "string"
+                          },
+                          "images": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string",
+                                  "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                                },
+                                "alt": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "alt"
+                              ]
+                            }
+                          },
+                          "price": {
+                            "type": "string"
+                          },
+                          "compareAtPrice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "saleUntil": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "discount": {
+                            "anyOf": [
+                              {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "amount"
+                                      },
+                                      "value": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "percent"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 99
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "most_picked",
+                                "new",
+                                "buy_one_get_one",
+                                "organic",
+                                "seasonal"
+                              ]
+                            }
+                          },
+                          "inStock": {
+                            "type": "boolean"
+                          },
+                          "categoryId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "options": {
+                            "default": [],
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "listingId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "slug": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "price": {
+                                  "type": "string"
+                                },
+                                "compareAtPrice": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "discount": {
+                                  "anyOf": [
+                                    {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "amount"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "percent"
+                                            },
+                                            "value": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 99
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "inStock": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "listingId",
+                                "slug",
+                                "label",
+                                "price",
+                                "compareAtPrice",
+                                "discount",
+                                "inStock"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "slug",
+                          "name",
+                          "altName",
+                          "packSize",
+                          "images",
+                          "price",
+                          "compareAtPrice",
+                          "saleUntil",
+                          "discount",
+                          "badges",
+                          "inStock",
+                          "categoryId",
+                          "options"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/public/v1/checkout-settings": {
       "get": {
         "operationId": "publicStorefront.checkoutSettings",
@@ -103510,13 +103818,80 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "onlineChannels": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "bkash",
+                          "nagad",
+                          "card"
+                        ]
+                      }
+                    },
+                    "slots": {
+                      "default": [],
+                      "maxItems": 56,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "dayOffset": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "slotId": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "zoneIds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "full": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "dayOffset",
+                          "slotId",
+                          "from",
+                          "to",
+                          "zoneIds",
+                          "full"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "zones",
                     "paymentMethods",
                     "freeDeliveryFrom",
-                    "minimumOrder"
+                    "minimumOrder",
+                    "onlineChannels",
+                    "slots"
                   ]
                 }
               }
@@ -103672,6 +104047,32 @@
                     "enum": [
                       "cod",
                       "online"
+                    ]
+                  },
+                  "onlineChannel": {
+                    "type": "string",
+                    "enum": [
+                      "bkash",
+                      "nagad",
+                      "card"
+                    ]
+                  },
+                  "deliverySlot": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "slotId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,32}$"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "slotId"
                     ]
                   },
                   "termsAccepted": {
@@ -104205,6 +104606,37 @@
                     },
                     "total": {
                       "type": "string"
+                    },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -104222,7 +104654,8 @@
                     "discount",
                     "couponCode",
                     "deliveryCharge",
-                    "total"
+                    "total",
+                    "deliverySlot"
                   ]
                 }
               }
@@ -104427,6 +104860,37 @@
                           "events"
                         ]
                       }
+                    },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -104437,7 +104901,8 @@
                     "itemCount",
                     "total",
                     "paymentMethod",
-                    "shipments"
+                    "shipments",
+                    "deliverySlot"
                   ]
                 }
               }
@@ -104645,6 +105110,37 @@
                           "events"
                         ]
                       }
+                    },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -104655,7 +105151,8 @@
                     "itemCount",
                     "total",
                     "paymentMethod",
-                    "shipments"
+                    "shipments",
+                    "deliverySlot"
                   ]
                 }
               }
@@ -105169,6 +105666,84 @@
                                 }
                               ]
                             },
+                            "onlineChannels": {
+                              "default": [],
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              }
+                            },
+                            "deliverySlots": {
+                              "default": [],
+                              "maxItems": 8,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9-]{1,32}$"
+                                  },
+                                  "from": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):00$"
+                                  },
+                                  "to": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):00$"
+                                  },
+                                  "zoneIds": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 32
+                                    }
+                                  },
+                                  "cutoffMinutes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 720
+                                  },
+                                  "capacity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 500
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "from",
+                                  "to",
+                                  "zoneIds",
+                                  "cutoffMinutes",
+                                  "capacity"
+                                ]
+                              }
+                            },
+                            "slotDays": {
+                              "default": 2,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 7
+                            },
+                            "secondLanguageOn": {
+                              "default": false,
+                              "type": "boolean"
+                            },
                             "launchedAt": {
                               "anyOf": [
                                 {
@@ -105236,6 +105811,10 @@
                             "minimumOrder",
                             "paymentMethods",
                             "deliveryVariantId",
+                            "onlineChannels",
+                            "deliverySlots",
+                            "slotDays",
+                            "secondLanguageOn",
                             "launchedAt",
                             "design",
                             "readiness",
@@ -105500,6 +106079,87 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "onlineChannels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "bkash",
+                        "nagad",
+                        "card"
+                      ]
+                    }
+                  },
+                  "deliverySlots": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-z0-9-]{1,32}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):00$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):00$"
+                        },
+                        "zoneIds": {
+                          "minItems": 1,
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          }
+                        },
+                        "cutoffMinutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 720
+                        },
+                        "capacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "from",
+                        "to",
+                        "zoneIds",
+                        "cutoffMinutes",
+                        "capacity"
+                      ]
+                    }
+                  },
+                  "slotDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "secondLanguageOn": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -105649,6 +106309,84 @@
                         }
                       ]
                     },
+                    "onlineChannels": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "bkash",
+                          "nagad",
+                          "card"
+                        ]
+                      }
+                    },
+                    "deliverySlots": {
+                      "default": [],
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "zoneIds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "cutoffMinutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 720
+                          },
+                          "capacity": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "from",
+                          "to",
+                          "zoneIds",
+                          "cutoffMinutes",
+                          "capacity"
+                        ]
+                      }
+                    },
+                    "slotDays": {
+                      "default": 2,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "secondLanguageOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -105716,6 +106454,10 @@
                     "minimumOrder",
                     "paymentMethods",
                     "deliveryVariantId",
+                    "onlineChannels",
+                    "deliverySlots",
+                    "slotDays",
+                    "secondLanguageOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -105920,6 +106662,87 @@
                       }
                     ]
                   },
+                  "onlineChannels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "bkash",
+                        "nagad",
+                        "card"
+                      ]
+                    }
+                  },
+                  "deliverySlots": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-z0-9-]{1,32}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):00$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):00$"
+                        },
+                        "zoneIds": {
+                          "minItems": 1,
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          }
+                        },
+                        "cutoffMinutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 720
+                        },
+                        "capacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "from",
+                        "to",
+                        "zoneIds",
+                        "cutoffMinutes",
+                        "capacity"
+                      ]
+                    }
+                  },
+                  "slotDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "secondLanguageOn": {
+                    "type": "boolean"
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -106074,6 +106897,84 @@
                         }
                       ]
                     },
+                    "onlineChannels": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "bkash",
+                          "nagad",
+                          "card"
+                        ]
+                      }
+                    },
+                    "deliverySlots": {
+                      "default": [],
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "zoneIds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "cutoffMinutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 720
+                          },
+                          "capacity": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "from",
+                          "to",
+                          "zoneIds",
+                          "cutoffMinutes",
+                          "capacity"
+                        ]
+                      }
+                    },
+                    "slotDays": {
+                      "default": 2,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "secondLanguageOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -106141,6 +107042,10 @@
                     "minimumOrder",
                     "paymentMethods",
                     "deliveryVariantId",
+                    "onlineChannels",
+                    "deliverySlots",
+                    "slotDays",
+                    "secondLanguageOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -106319,6 +107224,84 @@
                         }
                       ]
                     },
+                    "onlineChannels": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "bkash",
+                          "nagad",
+                          "card"
+                        ]
+                      }
+                    },
+                    "deliverySlots": {
+                      "default": [],
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]{1,32}$"
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):00$"
+                          },
+                          "zoneIds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "cutoffMinutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 720
+                          },
+                          "capacity": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "from",
+                          "to",
+                          "zoneIds",
+                          "cutoffMinutes",
+                          "capacity"
+                        ]
+                      }
+                    },
+                    "slotDays": {
+                      "default": 2,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "secondLanguageOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -106386,6 +107369,10 @@
                     "minimumOrder",
                     "paymentMethods",
                     "deliveryVariantId",
+                    "onlineChannels",
+                    "deliverySlots",
+                    "slotDays",
+                    "secondLanguageOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -115085,6 +116072,37 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "deliverySlot": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "from": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):00$"
+                                  },
+                                  "to": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):00$"
+                                  }
+                                },
+                                "required": [
+                                  "date",
+                                  "from",
+                                  "to"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -115094,7 +116112,8 @@
                           "address",
                           "phone",
                           "amount",
-                          "itemCount"
+                          "itemCount",
+                          "deliverySlot"
                         ]
                       }
                     },
@@ -116141,6 +117160,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -116158,6 +117180,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -116363,6 +117388,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -116969,6 +118010,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -116986,6 +118030,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -117174,6 +118221,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -117848,6 +118896,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -117865,6 +118916,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -118631,6 +119685,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -118648,6 +119705,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -118912,6 +119972,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -118954,6 +120049,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -119923,6 +121019,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -119940,6 +121039,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -120145,6 +121247,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -120751,6 +121869,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -120768,6 +121889,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -120956,6 +122080,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -121630,6 +122755,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -121647,6 +122775,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -122413,6 +123544,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -122430,6 +123564,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -122694,6 +123831,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -122736,6 +123908,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -123975,6 +125148,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -123992,6 +125168,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -124197,6 +125376,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -124803,6 +125998,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -124820,6 +126018,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -125008,6 +126209,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -125682,6 +126884,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -125699,6 +126904,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -126465,6 +127673,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -126482,6 +127693,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -126746,6 +127960,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -126788,6 +128037,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -127757,6 +129007,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -127774,6 +129027,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -127979,6 +129235,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -128585,6 +129857,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -128602,6 +129877,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -128790,6 +130068,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -129464,6 +130743,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -129481,6 +130763,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -130247,6 +131532,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -130264,6 +131552,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -130528,6 +131819,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -130570,6 +131896,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -131549,6 +132876,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -131566,6 +132896,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -131771,6 +133104,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -132377,6 +133726,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -132394,6 +133746,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -132582,6 +133937,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -133256,6 +134612,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -133273,6 +134632,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -134039,6 +135401,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -134056,6 +135421,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -134320,6 +135688,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -134362,6 +135765,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -135343,6 +136747,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -135360,6 +136767,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -135565,6 +136975,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -136171,6 +137597,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -136188,6 +137617,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -136376,6 +137808,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -137050,6 +138483,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -137067,6 +138503,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -137833,6 +139272,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -137850,6 +139292,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -138114,6 +139559,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -138156,6 +139636,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -139135,6 +140616,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -139152,6 +140636,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -139357,6 +140844,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -139963,6 +141466,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -139980,6 +141486,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -140168,6 +141677,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -140842,6 +142352,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -140859,6 +142372,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -141625,6 +143141,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -141642,6 +143161,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -141906,6 +143428,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -141948,6 +143505,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -142929,6 +144487,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -142946,6 +144507,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -143151,6 +144715,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -143757,6 +145337,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -143774,6 +145357,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -143962,6 +145548,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -144636,6 +146223,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -144653,6 +146243,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -145419,6 +147012,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -145436,6 +147032,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -145700,6 +147299,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -145742,6 +147376,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -146717,6 +148352,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -146734,6 +148372,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -146939,6 +148580,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -147545,6 +149202,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -147562,6 +149222,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -147750,6 +149413,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -148424,6 +150088,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -148441,6 +150108,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -149207,6 +150877,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -149224,6 +150897,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -149488,6 +151164,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -149530,6 +151241,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -150705,6 +152417,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -150722,6 +152437,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -150927,6 +152645,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -151533,6 +153267,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -151550,6 +153287,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -151738,6 +153478,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -152412,6 +154153,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -152429,6 +154173,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -153195,6 +154942,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -153212,6 +154962,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -153476,6 +155229,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -153518,6 +155306,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -154499,6 +156288,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -154516,6 +156308,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -154721,6 +156516,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -155327,6 +157138,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -155344,6 +157158,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -155532,6 +157349,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -156206,6 +158024,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -156223,6 +158044,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -156989,6 +158813,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -157006,6 +158833,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -157270,6 +159100,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -157312,6 +159177,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]
@@ -158291,6 +160157,9 @@
                             "shop_order_limit",
                             "shop_code_expired",
                             "shop_code_sends_used",
+                            "shop_slot_required",
+                            "shop_slot_closed",
+                            "shop_slot_full",
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
@@ -158308,6 +160177,9 @@
                             "storefront_slug_taken",
                             "storefront_zone_name_taken",
                             "storefront_payment_required",
+                            "storefront_slot_times",
+                            "storefront_slot_zone_required",
+                            "storefront_slot_zone_unknown",
                             "storefront_warehouse_invalid",
                             "storefront_not_set_up",
                             "storefront_set_up_already",
@@ -158513,6 +160385,22 @@
                               "paid",
                               "failed",
                               "cancelled"
+                            ]
+                          },
+                          "channel": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "bkash",
+                                  "nagad",
+                                  "card"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "amount": {
@@ -159119,6 +161007,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -159136,6 +161027,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -159324,6 +161218,7 @@
                           "id",
                           "tranId",
                           "status",
+                          "channel",
                           "amount",
                           "startedAt",
                           "settledAt",
@@ -159998,6 +161893,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -160015,6 +161913,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -160781,6 +162682,9 @@
                                   "shop_order_limit",
                                   "shop_code_expired",
                                   "shop_code_sends_used",
+                                  "shop_slot_required",
+                                  "shop_slot_closed",
+                                  "shop_slot_full",
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
@@ -160798,6 +162702,9 @@
                                   "storefront_slug_taken",
                                   "storefront_zone_name_taken",
                                   "storefront_payment_required",
+                                  "storefront_slot_times",
+                                  "storefront_slot_zone_required",
+                                  "storefront_slot_zone_unknown",
                                   "storefront_warehouse_invalid",
                                   "storefront_not_set_up",
                                   "storefront_set_up_already",
@@ -161062,6 +162969,41 @@
                         ]
                       }
                     },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "late": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to",
+                            "late"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -161104,6 +163046,7 @@
                     "payments",
                     "codAmount",
                     "shipments",
+                    "deliverySlot",
                     "version",
                     "updatedAt"
                   ]

@@ -50,6 +50,8 @@ const SETTINGS: ShopCheckoutSettings = {
   paymentMethods: ['cod'],
   freeDeliveryFrom: '1000.0000',
   minimumOrder: '300.0000',
+  onlineChannels: [],
+  slots: [],
 };
 
 // Step 27c: a cart that names no coupon, or one the shop does not have

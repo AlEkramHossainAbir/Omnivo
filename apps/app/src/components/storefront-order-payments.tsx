@@ -193,6 +193,13 @@ function PaymentRow({
         <Fact label={t('storefront.order.payments.tranId')}>
           <span className="font-mono">{payment.tranId}</span>
         </Fact>
+        {/* Step 29d.5: the button the shopper tapped, so a member can tell "chose bKash, paid by
+            card" from SSLCommerz's own words in Paid with. On every try: a failed one says it too */}
+        {payment.channel !== null && (
+          <Fact label={t('storefront.order.payments.channel')}>
+            {t(`storefront.channels.${payment.channel}`)}
+          </Fact>
+        )}
         {paid && payment.cardType !== null && (
           <Fact label={t('storefront.order.payments.cardType')}>{payment.cardType}</Fact>
         )}

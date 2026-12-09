@@ -33,6 +33,7 @@ const many = { count: 2, replace: { count: '{{count}}' } };
   data-label-items-one={t('shop.bento.basket.items', count)}
   data-label-items-other={t('shop.bento.basket.items', many)}
   data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
+  data-label-with-delivery={t('shop.bento.withDelivery', { amount: '{{amount}}' })}
   class="fixed inset-x-3 bottom-3 z-40 mx-auto block max-w-[720px] md:inset-x-4 md:bottom-4"
 >
   <div class="flex items-center gap-3 rounded-[26px] bg-brand p-2.5 text-white shadow-bento">
@@ -206,7 +207,15 @@ const many = { count: 2, replace: { count: '{{count}}' } };
       const { quote, fresh } = state;
       amountBox.hidden = false;
       amountBox.toggleAttribute('data-stale', !fresh);
-      part(this, '[data-bar-amount]').textContent = shopMoney(quote.subtotal, this.#language);
+      // Step 29d.7: with a delivery area picked (the quote then has its charge), the amount is what
+      // the shopper pays, delivery in, and says so; without one, the items alone (decision E9)
+      part(this, '[data-bar-amount]').textContent =
+        quote.deliveryCharge === null
+          ? shopMoney(quote.subtotal, this.#language)
+          : (this.dataset.labelWithDelivery ?? '').replace(
+              '{{amount}}',
+              shopMoney(quote.total, this.#language),
+            );
 
       const progress = freeDeliveryProgress(quote);
       progressBox.hidden = progress === null;

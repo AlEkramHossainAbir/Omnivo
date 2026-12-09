@@ -61,13 +61,19 @@ export class QuoteFailedError extends Error {
   override name = 'QuoteFailedError';
 }
 
-export async function fetchQuote(lines: CartLine[], signal: AbortSignal): Promise<ShopCartQuote> {
+// Step 29d.7: `zoneId`, Bento's delivery area (lib/delivery-zone.ts), so the cart bar's answer has
+// the zone's charge. Classic's drawer sends none, as before
+export async function fetchQuote(
+  lines: CartLine[],
+  signal: AbortSignal,
+  zoneId: string | null = null,
+): Promise<ShopCartQuote> {
   // An AbortError (the shopper changed the cart again, or closed the drawer) is passed on as it
   // is: the drawer ignores it, because a newer request is already on its way or nobody is looking
   const response = await fetch('/api/cart/quote', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ lines }),
+    body: JSON.stringify(zoneId === null ? { lines } : { lines, zoneId }),
     signal,
   });
   if (!response.ok) {

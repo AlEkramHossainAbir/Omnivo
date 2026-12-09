@@ -5,7 +5,12 @@ import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
 import CheckoutForm from '../islands/checkout/CheckoutForm';
 import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
 import BentoCheckoutForm from '../islands/checkout/bento/BentoCheckoutForm';
-import { bentoCheckoutWords, bentoZoneRows } from '../islands/checkout/bento/words';
+import {
+  bentoCheckoutWords,
+  bentoPaymentRows,
+  bentoSlotWords,
+  bentoZoneRows,
+} from '../islands/checkout/bento/words';
 import BentoOrderConfirmedDialog from './bento/OrderConfirmedDialog.astro';
 import type { CheckoutBodyProps } from './types';
 
@@ -16,7 +21,7 @@ import type { CheckoutBodyProps } from './types';
 // Both islands run the same hook (islands/checkout/use-checkout.ts); only their markup differs.
 type Props = CheckoutBodyProps;
 
-const { shop, locale, settings } = Astro.props;
+const { shop, locale, settings, zoneId } = Astro.props;
 const design = shop.design.id;
 // The `never` line fails the type check when a design is added to SHOP_DESIGN_IDS and this file is
 // not told about it, as the switch in the other dispatchers does
@@ -43,6 +48,11 @@ const choices = checkoutChoices(locale, settings);
     bento={bentoCheckoutWords(locale)}
     zones={bentoZoneRows(locale, settings)}
     payments={choices.payments}
+    paymentRows={bentoPaymentRows(locale, settings)}
+    channels={settings.onlineChannels}
+    slots={settings.slots}
+    slotWords={bentoSlotWords(locale, settings)}
+    zoneId={zoneId}
     minimumOrder={settings.minimumOrder}
     language={locale.language}
     numberLocale={numberLocale(locale.language)}

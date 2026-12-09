@@ -3,11 +3,13 @@ import {
   contractErrorMap,
   type Problem,
   type ShopCartQuote,
+  type ShopOnlineChannel,
   type ShopPaymentMethod,
+  type ShopSlotChoice,
 } from '@omnivo/contracts';
 import type { Language } from '@omnivo/i18n';
 import { formatNumber } from '@omnivo/i18n/format';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { removeFromCart, type CartLine } from '../../lib/cart';
@@ -17,11 +19,17 @@ import { placeOrder } from './api';
 import {
   changedPrices,
   checkoutFormSchema,
+  choiceOf,
   errorText,
   fill,
   orderRequest,
   parseCouponCode,
+  type PaymentChoice,
+  paymentOf,
   refusalErrors,
+  slotOf,
+  slotValue,
+  zoneSlots,
   type CheckoutFormInput,
   type CheckoutFormValues,
 } from './checkout';
@@ -46,7 +54,17 @@ interface CheckoutOptions {
   // the default is a page load; Bento's island passes the router's navigate(), so the phone code
   // swaps in. The gateway's own page is always a page load: the router cannot follow another site
   go?: (href: string) => void;
+  // Step 29d.6: the shop's Pay online buttons and its open times (the checkout settings answer).
+  // Empty for a design without them, so Classic's form, which passes neither, works as before
+  channels?: readonly ShopOnlineChannel[];
+  slots?: readonly ShopSlotChoice[];
+  // Step 29d.7: the delivery area the shopper picked in Bento's header (its cookie, checked against
+  // the zones by the page), so the form starts with it. null: nothing picked, as before
+  zoneId?: string | null;
 }
+
+const NO_CHANNELS: readonly ShopOnlineChannel[] = [];
+const NO_SLOTS: readonly ShopSlotChoice[] = [];
 
 // A page load to another page of the shop: Classic's way, and the default of `go`
 function loadPage(href: string): void {
@@ -66,6 +84,9 @@ export function useCheckout({
   language,
   numberLocale,
   go = loadPage,
+  channels = NO_CHANNELS,
+  slots = NO_SLOTS,
+  zoneId: pickedZone = null,
 }: CheckoutOptions) {
   const money = (value: string): string => shopMoney(value, language);
   const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
@@ -79,16 +100,24 @@ export function useCheckout({
       name: '',
       phone: '',
       address: '',
-      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge
-      zoneId: '',
+      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge.
+      // Step 29d.7: unless the shopper picked one in the header; that is their own choice
+      zoneId: pickedZone ?? '',
       // The first method the shop takes; the cards are the same price, so a default costs nothing
       paymentMethod: payments[0]?.id ?? 'cod',
+      // Step 29d.6: when that first method is Pay online split into buttons, its first button, so
+      // one row shows picked (the rows are the buttons; there is no plain Pay online to pick)
+      onlineChannel: payments[0]?.id === 'online' ? (channels[0] ?? '') : '',
+      // No time is picked for the shopper either: the zone decides which ones there are
+      deliverySlot: '',
       termsAccepted: false,
     },
   });
   const {
     handleSubmit,
     setError,
+    setValue,
+    clearErrors,
     control,
     formState: { errors, isSubmitting },
   } = form;
@@ -96,6 +125,23 @@ export function useCheckout({
   const termsAccepted = useWatch({ control, name: 'termsAccepted' });
   // Step 27d: the hint under the payment cards, and the button's words on the way to the gateway
   const paymentMethod = useWatch({ control, name: 'paymentMethod' });
+  // Step 29d.6
+  const onlineChannel = useWatch({ control, name: 'onlineChannel' });
+  const deliverySlot = useWatch({ control, name: 'deliverySlot' });
+  // The times an order was refused for since the page loaded: the page's answer is not asked again,
+  // so a time that closed or filled meanwhile is taken out (closed) or shown full here
+  const [refusedSlots, setRefusedSlots] = useState<ReadonlyMap<string, 'closed' | 'full'>>(
+    () => new Map(),
+  );
+  const shownSlots = zoneSlots(slots, zoneId, refusedSlots);
+  // The picked time is no longer one to pick: another zone was chosen, or the time was refused.
+  // Emptied, so the order never goes with a time the screen does not show picked
+  const slotStillShown =
+    deliverySlot === '' ||
+    shownSlots.some((slot) => !slot.full && slotValue(slot) === deliverySlot);
+  useEffect(() => {
+    if (!slotStillShown) setValue('deliverySlot', '');
+  }, [slotStillShown, setValue]);
 
   const cart = useCart();
   // The promo box's text, and the code sent with every quote since Apply (decision 2)
@@ -188,6 +234,14 @@ export function useCheckout({
     } else if (problem.code === 'shop_order_below_minimum' || problem.code === 'shop_cart_empty') {
       refresh();
     }
+    // Step 29d.6: the time was taken out or filled while the shopper typed. Its error shows under the
+    // times (refusalErrors above); this takes it out of the list, so another one is picked
+    if (fields[0]?.field === 'deliverySlot') form.setFocus('deliverySlot');
+    if (problem.code === 'shop_slot_closed' || problem.code === 'shop_slot_full') {
+      const refused = form.getValues('deliverySlot');
+      const why = problem.code === 'shop_slot_closed' ? 'closed' : 'full';
+      setRefusedSlots((before) => new Map(before).set(refused, why));
+    }
     const minimum = problem.params?.minimum;
     // Step 27a: shop_order_limit's wait, in the shop's digits ("১২ মিনিট" in Bangla)
     const minutes = problem.params?.minutes;
@@ -203,6 +257,15 @@ export function useCheckout({
 
   const submit = handleSubmit(async (values) => {
     if (lines === null || quote === null || !canOrder) return;
+    // Step 29d.6: a zone with times needs one picked. Asked here, not in the form's schema: which
+    // zones have times is the shop's answer, which the schema cannot see. The API asks it again
+    if (shownSlots.length > 0 && slotOf(values.deliverySlot) === null) {
+      setError('deliverySlot', { type: 'required', message: 'shop_slot_required' });
+      // setError's shouldFocus does nothing for radios (react-hook-form focuses a field's own ref,
+      // and a radio group has one ref per radio); setFocus takes the group's first radio
+      form.setFocus('deliverySlot');
+      return;
+    }
     const request = orderRequest(values, lines, couponCode, quote);
     if (request === null) return;
     setSubmitError(null);
@@ -275,6 +338,19 @@ export function useCheckout({
     frozen: placed !== null,
     termsAccepted,
     paymentMethod,
+    // Step 29d.6: the payment row that shows picked, and picking one (Bento's rows set both fields)
+    payment: {
+      choice: choiceOf(paymentMethod, onlineChannel),
+      choose(choice: PaymentChoice): void {
+        const { paymentMethod: method, onlineChannel: channel } = paymentOf(choice);
+        setValue('paymentMethod', method, { shouldDirty: true });
+        setValue('onlineChannel', channel, { shouldDirty: true });
+        clearErrors('paymentMethod');
+      },
+    },
+    // Step 29d.6: the picked zone's times, and the one picked ('' = none)
+    slots: shownSlots,
+    deliverySlot,
     coupon: {
       text: couponText,
       change: changeCouponText,

@@ -3,6 +3,7 @@ import {
   type PaymentGatewayMode,
   type PaymentGatewayProvider,
   type PaymentGatewayTestProblem,
+  type ShopOnlineChannel,
 } from '@omnivo/contracts';
 
 // Step 27d: what the API needs from a payment gateway, with nothing about shops in it (decision
@@ -35,6 +36,9 @@ export interface PaymentPageRequest {
   // Left out: the shop's page (SHOP_FAKE_GATEWAY_PATH) on the return address's host. A
   // subscription payment returns to the API, which has no page, so it names the app's
   fakePageUrl?: string;
+  // Step 29d.3: the way to pay the page opens on (a shop's bKash, Nagad or Card button). Left out
+  // or null: the gateway's own list of every way. A subscription payment never sends one
+  channel?: ShopOnlineChannel | null;
 }
 
 // rejected: the gateway answered and refused (the store id or password is wrong, the store is

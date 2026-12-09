@@ -6,7 +6,7 @@ import { defineRoute } from './http.js';
 import { priceSchema } from './money.js';
 import { documentRefSchema } from './sales.js';
 import { optionalIdSchema } from './stock.js';
-import { SHOP_COURIERS, SHOP_SHIPMENT_STATUSES } from './storefront.js';
+import { SHOP_COURIERS, SHOP_SHIPMENT_STATUSES, shopOrderSlotSchema } from './storefront.js';
 import { accountChoiceSchema } from './storefront-payments.js';
 
 // Step 28a: couriers (system design §14.6). The shop's own courier accounts, as the ERP's
@@ -328,6 +328,9 @@ export const courierExportRowSchema = z.object({
   amount: z.string(),
   // "3 items", for the rider; never the products (the courier does not need them)
   itemCount: z.number().int().min(1),
+  // Step 29d.7 (decision E4): the delivery time the shopper picked, for the CSV's Note. A default,
+  // so an app newer than its API reads the older answer as "no time"
+  deliverySlot: shopOrderSlotSchema.nullable().default(null),
 });
 export const courierExportSchema = z.object({
   rows: z.array(courierExportRowSchema).max(COURIER_EXPORT_MAX_ROWS),

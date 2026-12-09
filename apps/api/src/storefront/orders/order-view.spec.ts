@@ -59,6 +59,11 @@ function order(overrides: Partial<OrderRow> = {}): OrderRow {
     salesReturnId: null,
     documentError: null,
     cancelReason: null,
+    // Step 29d: no delivery slot; 29d.3's tests pass one through overrides
+    deliverySlotDate: null,
+    deliverySlotFrom: null,
+    deliverySlotTo: null,
+    deliverySlotClosesAt: null,
     ...overrides,
   };
 }
@@ -124,6 +129,8 @@ describe('order view', () => {
       total: '578.0000',
       paymentMethod: 'cod',
       shipments: [],
+      // Step 29d: a day and hours, never a person's details
+      deliverySlot: null,
     });
   });
 

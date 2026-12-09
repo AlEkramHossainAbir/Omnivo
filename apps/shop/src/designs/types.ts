@@ -111,6 +111,9 @@ export interface CheckoutBodyProps {
   shop: PublicShop;
   locale: ShopLocale;
   settings: ShopCheckoutSettings;
+  // Step 29d.7: the delivery area the header's cookie names among settings.zones, null when none
+  // (or the design has no delivery area button). Only a design that draws the button reads it
+  zoneId: string | null;
 }
 
 // Step 29c.7: the flow pages (docs/step-29c-bento-pages.en.md § 4). Each page still finds its order
@@ -195,4 +198,20 @@ export interface NotFoundBodyProps {
   shop: PublicShop;
   locale: ShopLocale;
   categories: ShopCategory[];
+}
+
+// Step 29d.7 (wishlist): /saved. The page has no data of its own: the list is on the device, and the
+// body's script asks /saved/cards for its cards (SavedCards below)
+export interface SavedBodyProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  categories: ShopCategory[];
+}
+
+// The cards the saved page's script fetches, in the order asked
+export interface SavedCardsProps {
+  shop: PublicShop;
+  locale: ShopLocale;
+  categories: ShopCategory[];
+  listings: ShopListing[];
 }

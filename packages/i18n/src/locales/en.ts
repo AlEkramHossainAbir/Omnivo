@@ -5361,6 +5361,8 @@ export const en = {
     // Step 27d: how an order that is placed was paid (the orders list's column, the order
     // page). An online order is confirmed only once its money arrives, so it is always paid
     orderPayments: { cod: 'Cash on Delivery', online: 'Paid online' },
+    // Step 29d.5: the Pay online buttons (SHOP_ONLINE_CHANNELS), as the shop names them
+    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
     moveUp: 'Move up',
     moveDown: 'Move down',
     // Step 26g.6: the save bar under a long form, while it has changes (the mockup's bar)
@@ -5513,6 +5515,48 @@ export const en = {
         '{{from}} stops working as soon as you save, and so do the links to it on Facebook or in an SMS. Nothing sends shoppers on to {{to}}.',
       moveConfirm: 'Change the address',
       loadFailed: "Couldn't load the shop settings. Refresh the page to try again.",
+      // Step 29d.5 (language_switch): language = the other language, in its own script
+      secondLanguage: 'Let shoppers switch the shop to {{language}}',
+      secondLanguageHint:
+        'A button in the shop’s header. Product and category names stay as you typed them.',
+      // Step 29d.5 (online_channels): Pay online split into buttons
+      channels: 'Show Pay online as separate buttons',
+      channelsHint:
+        'Each button opens SSLCommerz’s page on that way to pay. None ticked shows one Pay online button. Tick Pay online first.',
+    },
+    // Step 29d.5 (delivery_slots): Shop settings → Delivery times, only in a design with a slot
+    // picker. Times are whole hours in the workspace's time zone
+    slots: {
+      title: 'Delivery times',
+      subtitle:
+        'For the zones you deliver yourself: couriers do not promise a time, so leave their zones out.',
+      slotDays: 'Days the checkout offers',
+      slotDaysHint: 'A time closes when its day is too near, or the slot is full.',
+      // count = days, today included; formatted = count in the page's digits
+      days_one: 'Today only',
+      days_other: '{{formatted}} days, from today',
+      none: 'No delivery time yet. The checkout asks for none.',
+      noZones: 'Save a delivery zone first. A time belongs to saved zones.',
+      // number = the slot's place, from 1
+      number: 'Time {{number}}',
+      remove: 'Remove time {{number}}',
+      from: 'From',
+      to: 'To',
+      closes: 'Closes',
+      // How long before the time starts it closes: 0, then whole hours, else minutes.
+      // formatted = count in the page's digits
+      cutoffStart: 'When it starts',
+      cutoffMinutes_one: '{{formatted}} minute before',
+      cutoffMinutes_other: '{{formatted}} minutes before',
+      cutoffHours_one: '{{formatted}} hour before',
+      cutoffHours_other: '{{formatted}} hours before',
+      capacity: 'Orders a day',
+      capacityHint: 'Empty means no limit.',
+      zones: 'For these zones',
+      zonesHint: 'A zone added on this page shows here once it is saved.',
+      add: 'Add delivery time',
+      // max = SHOP_SLOTS_MAX in the page's digits
+      max: 'Up to {{max}}.',
     },
     // The checklist card on the settings page, until the shop is open (decision 1)
     launch: {
@@ -6619,6 +6663,9 @@ export const en = {
       exportedMore:
         'More orders wait than one file holds. Book these with the courier, then export again.',
       exportEmpty: 'No packed order waits for a courier.',
+      // Step 29d.7: the CSV's Note with the delivery time. items = "3 items",
+      // slot = "8 Dec 2026, 18:00–20:00"
+      exportNoteSlot: '{{items}} · Deliver on {{slot}}',
       loadFailed: "Couldn't load the shop orders. Refresh the page to try again.",
     },
     // Step 27b: one order's page (/storefront/orders/$orderId): the next step's button, the
@@ -6744,6 +6791,9 @@ export const en = {
       customer: 'Customer in Omnivo',
       // Decision 2: until the sales order is made, no customer is picked
       customerNotYet: 'Found by the phone with the sales order',
+      // Step 29d.5: the delivery slot, and decision E6's warning
+      slot: 'Delivery time',
+      slotLate: 'The payment came after this time closed. Call the shopper to agree on a time.',
       // The documents card (decision 9: a number links only for someone who may read that kind)
       documentsTitle: 'Documents',
       documentsHint: 'What the order made in the books and the stock',
@@ -6792,6 +6842,8 @@ export const en = {
           cancelled: 'Cancelled',
         },
         tranId: 'Transaction ID',
+        // Step 29d.5: the Pay online button the shopper tapped (storefront.channels)
+        channel: 'Chosen at checkout',
         started: 'Started {{date}}',
         settled: 'Answered {{date}}',
         amount: 'Amount',
@@ -6905,6 +6957,8 @@ export const en = {
         collect: 'Collect {{amount}}',
         paid: 'Paid. Collect nothing.',
         courierLine: '{{courier}} · {{code}}',
+        // Step 29d.7: slot = "8 Dec 2026, 18:00–20:00"
+        slot: 'Deliver on {{slot}}',
       },
       // The Packed dialog (decisions 5, 14, 15, 32)
       packing: {
@@ -6913,6 +6967,8 @@ export const en = {
           'The challan takes these goods out of {{warehouse}}. Check the batches, or type or scan the serial numbers.',
         // The line's header: quantity = "3 pcs"
         needs: 'Needs {{quantity}}',
+        // Step 29d.5: slot = "8 Dec 2026, 18:00–20:00"
+        slot: 'Deliver on {{slot}}',
         // An untracked product: one pick, nothing to choose
         untracked: 'No batch or serial number to pick.',
         batch: 'Batch',
@@ -9595,6 +9651,9 @@ export const en = {
     shop_order_limit: 'Too many orders from here. Wait {{minutes}} minutes, then try again.',
     shop_code_expired: 'This code has expired. Ask for a new code.',
     shop_code_sends_used: 'No more codes can be sent for this order. Place the order again.',
+    shop_slot_required: 'Pick a delivery time.',
+    shop_slot_closed: 'This delivery time is closed now. Pick another one.',
+    shop_slot_full: 'This delivery time is full. Pick another one.',
     shop_order_no_format: 'Type the order number from the SMS, like W-000123.',
     shop_track_not_found: 'No order has this number and mobile number. Check both, then try again.',
     shop_track_too_many: 'Too many tries. Wait {{minutes}} minutes, then try again.',
@@ -9619,6 +9678,9 @@ export const en = {
     storefront_slug_taken: 'Something else in the shop has this link name. Change it a little.',
     storefront_zone_name_taken: 'Two zones have this name. Give each zone its own name.',
     storefront_payment_required: 'Tick at least one way to pay.',
+    storefront_slot_times: 'The slot must end after it starts, on the same day.',
+    storefront_slot_zone_required: 'Tick at least one zone for this slot.',
+    storefront_slot_zone_unknown: 'Save the new zone first, then add it to a slot.',
     storefront_warehouse_invalid: 'Pick an active warehouse from the list.',
     storefront_not_set_up: 'The shop is not set up yet. Save its settings first.',
     storefront_set_up_already:

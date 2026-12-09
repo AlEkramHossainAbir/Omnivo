@@ -1,4 +1,9 @@
-import { fakeGatewayParamsSchema, fakeValId, type FakeGatewayOutcome } from '@omnivo/contracts';
+import {
+  fakeGatewayParamsSchema,
+  type FakeGatewayParams,
+  fakeValId,
+  type FakeGatewayOutcome,
+} from '@omnivo/contracts';
 
 import type { PlacedOrder, ShopSource } from '../types';
 
@@ -7,13 +12,14 @@ import type { PlacedOrder, ShopSource } from '../types';
 // val_id to the return path, which settles the try. The tests of the mock, of the routes and of
 // tracking pay this way, so each one says only what it checks.
 
-// The try and the amount on a payment page's address
-export function fakePageOf(paymentUrl: string | null): { tranId: string; amount: string } {
+// The try and the amount on a payment page's address. Step 29d.6: and the button it was opened with
+export function fakePageOf(paymentUrl: string | null): FakeGatewayParams {
   if (paymentUrl === null) throw new Error('No payment page opened');
   const url = new URL(paymentUrl);
   return fakeGatewayParamsSchema.parse({
     tranId: url.searchParams.get('tranId'),
     amount: url.searchParams.get('amount'),
+    channel: url.searchParams.get('channel'),
   });
 }
 

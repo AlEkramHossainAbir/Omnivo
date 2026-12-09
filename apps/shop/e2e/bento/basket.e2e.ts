@@ -170,6 +170,14 @@ test('the checkout sheet takes a number after +880 and goes to the phone code', 
     .press('Space');
   await expect(place).toBeEnabled();
   await expectNoSideScroll(page);
+  // No delivery time yet (the mock Bento shop has them, 29d.6): refused on the spot, and the focus
+  // goes to the first time, so a keyboard shopper lands where the fix is
+  await place.click();
+  const times = main.getByRole('group', { name: 'Tomorrow' });
+  await expect(main).toContainText('Pick a delivery time.');
+  await expect(main.locator('input[name="deliverySlot"]').first()).toBeFocused();
+  await times.getByRole('radio', { name: /^10:00/ }).check();
+  await expect(main).not.toContainText('Pick a delivery time.');
   await place.click();
 
   await expect(page).toHaveURL('/checkout/verify');
@@ -206,7 +214,8 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Basket, 1 item' }).click();
     const drawer = page.getByRole('dialog', { name: 'Your basket' });
     await expect(drawer).toContainText('Subtotal৳229');
-    expect((await drawer.boundingBox())?.width).toBe(390);
+    // Close to 390, not equal: the drawer's entrance (translate) can leave a sub-pixel width
+    expect((await drawer.boundingBox())?.width).toBeCloseTo(390, 0);
     await drawer.getByRole('link', { name: 'Checkout' }).click();
 
     await expect(page).toHaveURL('/checkout');

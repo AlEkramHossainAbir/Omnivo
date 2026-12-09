@@ -44,7 +44,7 @@ const LISTING_ALT_NAMES: Record<string, string> = {
   'himalaya-vitamin-c-face-wash-100ml': 'ভিটামিন সি ফেস ওয়াশ',
 };
 
-function withAltName<T extends ShopListing>(listing: T): T {
+export function withAltName<T extends ShopListing>(listing: T): T {
   const altName = LISTING_ALT_NAMES[listing.slug];
   return altName === undefined ? listing : { ...listing, altName };
 }

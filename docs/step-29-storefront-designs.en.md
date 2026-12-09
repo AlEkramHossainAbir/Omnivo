@@ -29153,6 +29153,11219 @@ prefetch, stale answers on the shop's server). Build 29c from that file.
 
 Each item is a shop setting that is off by default, so a Classic shop's checkout is unchanged.
 
+### 10.0 Decisions (2026-12-08, E1–E10, all agreed)
+
+- **E1 Parts:** one guide: 29d.0 Classic guard pictures, 29d.1 contracts, 29d.2 DB, 29d.3 API (channels and slots),
+  29d.4 API (the listings lookup) and tests, 29d.5 ERP editors, 29d.6 Bento's checkout (channels and slots), 29d.7
+  Bento's header (delivery area, language, saved items) and `/saved`, 29d.8 e2e tests and the finish run.
+- **E2 A design without the feature:** the API asks for a slot, and takes a channel, only when the shop's design has
+  `delivery_slots` / `online_channels`. Otherwise it ignores the saved slots and channels, never refuses. Without this
+  rule, a shop that goes back from Bento to Classic would have every Classic order refused (Classic's checkout has no
+  slot picker).
+- **E3 SSLCommerz codes:** there is no SSLCommerz account yet, so the `multi_card_name` codes can't be checked on the
+  sandbox. They live in one map in the gateway with a "not checked yet" comment (like the Steadfast payout preset),
+  and CLAUDE.md lists it as an open point. The fake gateway's test page shows the channel.
+- **E4 Where the slot shows:** everything in 10.2's list except the SMS (a longer Bangla SMS costs more segments).
+- **E5 Slot capacity:** yes, counted inside the order's transaction under an advisory lock; a full slot is
+  `shop_slot_full`.
+- **E6 Payment after the slot closed:** the order keeps its slot, shown in `warn` on the ERP's order page.
+- **E7 Language switch:** a full page load (`data-astro-reload`). The 10-second browser cache already has `Vary:
+  Cookie`, so a page drawn in the old language never comes back.
+- **E8 "We take" in Bento's footer:** words ("bKash · Nagad · Card"), not logos: HugeIcons has none, and a brand's
+  logo is not ours to draw.
+- **E9 No area cookie yet:** nothing is picked, the button says "Delivery area", and the cart bar shows the subtotal
+  and the free-delivery bar with no charge.
+- **E10 Workflow:** the usual one; clone branch `guide-29d` from `fde3c6f`.
+
+<!-- PART 29d.0 -->
+
+#### 29d.0: the Classic guard's pictures
+
+> Done on 2026-12-08 in a copy of the repo on `fde3c6f` (29c). The pictures taken in 29b.0 still matched all 18
+> pages, so they were kept. No code changed.
+
+Run `pnpm --filter @omnivo/shop test:guard` before any 29d change. All 18 pictures must pass. If they are missing (a
+new machine), take them with `--update-snapshots` on the commit before 29d, never after a 29d change.
+
+<!-- PART 29d.1 -->
+
+#### 29d.1: the contracts
+
+> Built and checked on 2026-12-08 on top of `fde3c6f`. Checked: the type check of contracts, i18n, db, shop, app and
+> api; ESLint and Prettier on every changed file; the unit tests of contracts (883), shop (365), i18n (21), api (340)
+> and app (309); `openapi.json` regenerated and checked. Broken on purpose, one at a time, and each caught by a test:
+> the checkout answer's `onlineChannels` without its default; the answer's channel filter taken out; a slot's
+> "ends after it starts" check taken out; the settings form's `onlineChannels` given a default of `[]`.
+
+This part writes the shapes that every later part uses: the bKash, Nagad and card buttons, the delivery slots, the
+language switch and the saved items lookup. Nothing a shopper or a staff member sees changes yet. The API and the
+mocks answer "nothing saved" for every new field until 29d.3 (API) and 29d.5–29d.6 (mocks) fill them in.
+
+Two rules shape every new field:
+
+- **An answer gets a default.** The shop server and the API are deployed one after the other, so for a minute a new
+  shop reads an old API's answer. Every new field in an answer (`languageSwitch`, `onlineChannels`, `slots`,
+  `deliverySlot`, `channel`) has a default, so that old answer still reads. A Classic shop also gets exactly the
+  default, which is how nirvorshop sees no change.
+- **A settings field the form may leave out is optional, not defaulted.** The ERP's editors for these four settings
+  show only when the shop's design has the feature. A Classic shop's form never sends them, and neither does an ERP
+  tab opened before 29d. If the schema gave them a default of `[]`, that save would wipe what a Bento shop had saved.
+  Left out means "keep what is saved"; the API (29d.3) does that.
+
+##### The shop's contract
+
+`packages/contracts/src/storefront.ts`:
+
+```diff
+@@ -73,6 +73,11 @@ export const publicShopSchema = z.object({
+   pages: z.array(z.enum(SHOP_TEXT_PAGES)),
+   // Step 29a: the design the shop draws (storefront-designs.ts). Missing or unknown = Classic
+   design: shopDesignSchema,
++  // Step 29d (language_switch): the header offers the other language (the one that is not
++  // `language`). The API sends true only when the shop turned it on AND its design has the
++  // feature, so a design without the button never reads a language cookie. Default false: an API
++  // from before 29d (a deploy in progress) means no switch
++  languageSwitch: z.boolean().default(false),
+ });
+ 
+ export const shopCategorySchema = z.object({
+@@ -496,6 +501,88 @@ export type ShopCouponResult = z.infer<typeof shopCouponResultSchema>;
+ // every order already, and it never was the words.
+ export const SHOP_PAYMENT_METHODS = ['cod', 'online'] as const;
+ 
++// Step 29d (online_channels): "Pay online" split into buttons, so a shopper who pays with bKash
++// taps bKash and SSLCommerz's page opens on it. A channel is not a payment method: the order is
++// still `online` (one gateway, one money account, one receipt), and the channel only says which
++// page the gateway opens first. The shop shows them in this order
++export const SHOP_ONLINE_CHANNELS = ['bkash', 'nagad', 'card'] as const;
++export type ShopOnlineChannel = (typeof SHOP_ONLINE_CHANNELS)[number];
++
++function isShopOnlineChannel(value: unknown): boolean {
++  return typeof value === 'string' && (SHOP_ONLINE_CHANNELS as readonly string[]).includes(value);
++}
++
++// The channels in an answer. A channel this shop app does not know (a newer API adds one) is
++// dropped, never a failed answer: one broken parse would take down every shop on the server. A
++// preprocess, not a transform, so openapi.json still lists the channels (as the badges do)
++const shopOnlineChannelsAnswerSchema = z.preprocess(
++  (value) => (Array.isArray(value) ? value.filter(isShopOnlineChannel) : value),
++  z.array(z.enum(SHOP_ONLINE_CHANNELS)),
++);
++
++// Step 29d (delivery_slots): delivery time slots, for the zones the shop delivers itself
++// (couriers do not promise a time). A slot is a range of whole hours in the shop's time zone,
++// written "HH:00" ("18:00"), never a Date: "6 pm in Dhaka" is a wall-clock time, the same every
++// day, and the API turns it into dates only when it works out what is open now
++export const SHOP_SLOTS_MAX = 8;
++// How many days ahead the checkout offers slots: today and tomorrow by default, at most a week
++export const SHOP_SLOT_DAYS_DEFAULT = 2;
++export const SHOP_SLOT_DAYS_MAX = 7;
++// A slot closes this long before it starts: at most 12 hours, because a later cut-off would close
++// tomorrow morning's slots before the shop opens today
++export const SHOP_SLOT_CUTOFF_MAX = 720;
++// Orders one slot takes on one day. null = no limit
++export const SHOP_SLOT_CAPACITY_MAX = 500;
++
++// "00:00" to "23:00": whole hours only. Half hours would double the editor's list for no shop we
++// know, and a whole hour is easy to say in both languages ("6 pm", "সন্ধ্যা ৬টা")
++export const shopSlotHourSchema = z.string().regex(/^([01]\d|2[0-3]):00$/);
++// A slot keeps its id when it is renamed or its hours change, like a zone, so an order made from
++// it can still be checked against it
++export const shopSlotIdSchema = z.string().regex(/^[a-z0-9-]{1,32}$/);
++
++// A slot as the shop saved it (storefront_settings.delivery_slots). The ERP's editor reads it;
++// the shop never does (it gets the open choices below)
++export const shopDeliverySlotSchema = z.object({
++  id: shopSlotIdSchema,
++  from: shopSlotHourSchema,
++  to: shopSlotHourSchema,
++  // The zones it is offered for: a slot for "Inside Dhaka" means nothing to a parcel for Sylhet
++  zoneIds: z.array(zoneIdSchema).min(1),
++  cutoffMinutes: z.number().int().min(0).max(SHOP_SLOT_CUTOFF_MAX),
++  capacity: z.number().int().min(1).max(SHOP_SLOT_CAPACITY_MAX).nullable(),
++});
++
++// One slot on one day that a shopper may still pick, worked out by the API in the shop's time
++// zone, so the shop does no time-zone math:
++// - date: the shop's local day of the slot ("2026-12-08")
++// - dayOffset: 0 today, 1 tomorrow, then the date's weekday. The shop says "Today" and "Tomorrow"
++//   from it instead of comparing dates with its own clock
++// - full: every place is taken. Shown, disabled, so the shopper sees why 6 – 8 pm is missing; a
++//   slot past its cut-off is left out
++export const shopSlotChoiceSchema = z.object({
++  date: z.iso.date(),
++  dayOffset: z
++    .number()
++    .int()
++    .min(0)
++    .max(SHOP_SLOT_DAYS_MAX - 1),
++  slotId: shopSlotIdSchema,
++  from: shopSlotHourSchema,
++  to: shopSlotHourSchema,
++  zoneIds: z.array(zoneIdSchema).min(1),
++  full: z.boolean(),
++});
++
++// The slot an order was placed for. The hours are copied onto the order, so a slot changed or
++// deleted later never changes an old order's day. Every screen draws it in its own language from
++// these three ("Tue 8 Dec, 6 – 8 pm")
++export const shopOrderSlotSchema = z.object({
++  date: z.iso.date(),
++  from: shopSlotHourSchema,
++  to: shopSlotHourSchema,
++});
++
+ // A delivery zone the shop delivers to, with its charge ("Inside Dhaka — ৳80")
+ export const shopDeliveryZoneSchema = z.object({
+   id: zoneIdSchema,
+@@ -515,6 +602,16 @@ export const shopCheckoutSettingsSchema = z.object({
+   // subtotal (the items before the coupon), so a coupon never takes free delivery away
+   freeDeliveryFrom: shopMoneySchema.nullable(),
+   minimumOrder: shopMoneySchema.nullable(),
++  // Step 29d: both empty unless the shop's design has the feature (decision E2), so Classic's
++  // checkout gets exactly the answer it had. The channels only when `online` is offered too.
++  // Defaults, so an answer from an API before 29d still reads
++  onlineChannels: shopOnlineChannelsAnswerSchema.default([]),
++  // The open slots of every zone for the next slot_days days, by day then by hour. The checkout
++  // shows the chosen zone's ones; a zone with none asks for no slot
++  slots: z
++    .array(shopSlotChoiceSchema)
++    .max(SHOP_SLOTS_MAX * SHOP_SLOT_DAYS_MAX)
++    .default([]),
+ });
+ 
+ const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
+@@ -556,6 +653,14 @@ export const shopOrderRequestSchema = z.object({
+     .min(10, errorCode('shop_address_too_short'))
+     .max(300, errorCode('too_long')),
+   paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
++  // Step 29d: the button the shopper tapped (bKash, Nagad, Card). Only with paymentMethod online,
++  // and only a channel the shop offers; the API refuses anything else (shop_payment_unavailable).
++  // Not checked here: whether it is offered is the shop's setting, which only the API reads
++  onlineChannel: z.enum(SHOP_ONLINE_CHANNELS).optional(),
++  // Step 29d: the slot picked, when the zone has any (the API refuses an order without one then,
++  // shop_slot_required, and checks again in the order's transaction that it is still open and
++  // not full). The day and the id, never the hours: the API copies the hours from the slot
++  deliverySlot: z.object({ date: z.iso.date(), slotId: shopSlotIdSchema }).optional(),
+   termsAccepted: z.literal(true, errorCode('shop_terms_required')),
+   expectedTotal: shopMoneySchema,
+ });
+@@ -852,6 +957,8 @@ export const shopOrderSchema = z.object({
+   couponCode: shopCouponCodeSchema.nullable(),
+   deliveryCharge: shopMoneySchema,
+   total: shopMoneySchema,
++  // Step 29d: the slot it was placed for. null = none (no slots, or a design without them)
++  deliverySlot: shopOrderSlotSchema.nullable().default(null),
+ });
+ 
+ export type ShopPaymentMethod = (typeof SHOP_PAYMENT_METHODS)[number];
+@@ -1086,6 +1193,9 @@ export const shopTrackingSchema = z.object({
+   paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
+   // Oldest first. Empty until the shop books the parcel with a courier
+   shipments: z.array(shopShipmentSchema).max(5),
++  // Step 29d: when the shop said it would come. A day and hours name no person, so the tracking
++  // link (which can be forwarded) may show it
++  deliverySlot: shopOrderSlotSchema.nullable().default(null),
+ });
+ 
+ // The footer's four pages: SHOP_TEXT_PAGES, near the top (publicShopSchema lists the written ones)
+@@ -1242,6 +1352,29 @@ export const publicOrderPlacedSchema = z.object({
+ 
+ export type PublicOrderPlaced = z.infer<typeof publicOrderPlacedSchema>;
+ 
++// Step 29d (wishlist): the saved items page (/saved). The device keeps listing ids (at most
++// SHOP_SAVED_MAX, the browser's saved.ts has the same number), and the page asks for their cards.
++// Ids only: what is saved never leaves the device with a name or a phone. The same id twice is
++// asked once, in its first place, so a hand-edited list cannot ask for one card 50 times
++export const SHOP_SAVED_MAX = 50;
++export const shopListingLookupRequestSchema = z.object({
++  ids: z
++    .array(listingIdSchema)
++    .min(1)
++    .max(SHOP_SAVED_MAX)
++    .transform((ids) => [...new Set(ids)]),
++});
++// The published ones, in the order asked. A listing taken out of the shop or deleted is left out,
++// and the page drops its id from the device
++export const shopListingLookupSchema = z.object({
++  items: z.array(shopListingSchema).max(SHOP_SAVED_MAX),
++});
++export type ShopListingLookupRequest = z.infer<typeof shopListingLookupRequestSchema>;
++export type ShopListingLookup = z.infer<typeof shopListingLookupSchema>;
++export type ShopDeliverySlot = z.infer<typeof shopDeliverySlotSchema>;
++export type ShopSlotChoice = z.infer<typeof shopSlotChoiceSchema>;
++export type ShopOrderSlot = z.infer<typeof shopOrderSlotSchema>;
++
+ // Orders, the phone code and tracking (step 27a) are under auth: 'shop', the read routes under
+ // 'public'. The quote stays public: the cart drawer needs today's prices and stock, and it only
+ // reads.
+```
+
+Why it is written this way:
+
+- **`languageSwitch` in the shop answer, not `secondLanguageOn`.** The shop must not decide whether the design has
+  the feature; the API sends `true` only when the setting is on AND the design has `language_switch`. So a shop that
+  goes back to Classic with the setting still on shows no button and never reads the language cookie.
+- **`SHOP_ONLINE_CHANNELS` is not a new payment method.** The order stays `online`: one gateway account, one money
+  account, one receipt, the same refunds. The channel only tells SSLCommerz which page to open first. Making
+  `bkash` a fourth method would have touched every report, filter and pill that knows `cod | online`.
+- **`shopOnlineChannelsAnswerSchema` drops an unknown channel.** If a later version adds `rocket` and the API is
+  deployed first, a strict enum would fail the whole checkout settings answer, and with it every checkout on that
+  server. The badges (29a) use the same preprocess, and for the same reason it is a preprocess and not a transform:
+  `openapi.json` still lists the three values.
+- **Hours are `"HH:00"` strings, never `Date`s.** "6 pm in Dhaka" is the same wall-clock time every day. A `Date`
+  would carry a time zone and a day it does not have. `"HH:00"` strings also compare in time order as text, so
+  "ends after it starts" needs no parsing. Whole hours only: the editor's list stays short, and every hour is easy to
+  say in both languages.
+- **`SHOP_SLOT_CUTOFF_MAX` is 12 hours.** A longer cut-off for a morning slot would close it the evening before,
+  before the shop has seen the day's orders. 12 hours covers "order by 9 pm for tomorrow 9 am".
+- **`shopSlotChoiceSchema` carries `dayOffset` and `full`.** The API works out the open slots in the shop's time
+  zone. With `dayOffset` (0 today, 1 tomorrow) the shop says "Today" and "Tomorrow" without comparing dates with its
+  own clock, which may be in another zone. A full slot is sent with `full: true` so the picker can show it disabled
+  ("Full"), and the shopper understands why 6 – 8 pm is missing; a slot past its cut-off is simply left out.
+- **`shopOrderSlotSchema` keeps the date and the two hours, not a label.** The guide's first plan (10.2) stored a
+  label like "Today, 6 – 8 pm". That label would be in one language and would say "Today" forever. With the three
+  parts, each screen draws it in its own language: the ERP in the member's, the shop in the shopper's, the parcel
+  label and the courier note in the shop's.
+- **`onlineChannel` and `deliverySlot` in the order request are optional, and not cross-checked here.** Whether a
+  channel is offered, and whether the chosen zone has slots, are the shop's settings and the design's features, which
+  only the API reads (decision E2: ignored, never refused, when the design lacks the feature). The request sends the
+  slot's day and id only, never its hours: the API copies the hours from the saved slot, so a browser cannot place an
+  order "for 3 am".
+- **The order and tracking answers get `deliverySlot`.** A day and two hours name no person, so the tracking link
+  (which can be forwarded) may show them.
+- **`shopListingLookupRequestSchema` removes repeated ids.** The device's saved list is in `localStorage`, which a
+  shopper (or a broken script) can edit. Without the `Set`, one id written 50 times would ask for the same card 50
+  times. The order of first appearance is kept, because the page shows the saved items in the order they were
+  saved.
+- **The lookup answers cards (`shopListingSchema`), not products.** The saved page draws the same grid card as the
+  category page; the product page's description and SEO fields would only make the answer bigger.
+- **The lookup route itself is not here.** The API's `contract.spec.ts` checks that the API serves exactly the routes
+  in the contracts, so the route is added in 29d.4 with its handler. The schemas are here so 29d.3 and 29d.4 share
+  them.
+
+##### The ERP's contracts
+
+`packages/contracts/src/storefront-admin.ts`:
+
+```diff
+@@ -13,7 +13,19 @@ import {
+   storefrontSaleSchema,
+   storefrontSectionsSchema,
+ } from './storefront-content.js';
+-import { SHOP_BADGES, SHOP_PAYMENT_METHODS, shopDeliveryZoneSchema } from './storefront.js';
++import {
++  SHOP_BADGES,
++  SHOP_ONLINE_CHANNELS,
++  SHOP_PAYMENT_METHODS,
++  SHOP_SLOT_CAPACITY_MAX,
++  SHOP_SLOT_CUTOFF_MAX,
++  SHOP_SLOT_DAYS_DEFAULT,
++  SHOP_SLOT_DAYS_MAX,
++  SHOP_SLOTS_MAX,
++  shopDeliverySlotSchema,
++  shopDeliveryZoneSchema,
++  shopSlotHourSchema,
++} from './storefront.js';
+ import {
+   SHOP_CATEGORY_ICONS,
+   SHOP_DESIGN_DEFAULT,
+@@ -176,6 +188,31 @@ export const storefrontZoneInputSchema = z.object({
+ // Six fit the checkout's radio cards on one screen (shopCheckoutSettingsSchema has the same limit)
+ export const STOREFRONT_ZONES_MAX = 6;
+ 
++// Step 29d (delivery_slots): one slot as the ERP's editor sends it. Like a zone, null = a new slot
++// and the API names it. Its zones are saved zones' ids: a zone added in the same save has no id
++// yet, so the editor lists only saved zones (and the API refuses an id that is not one,
++// storefront_slot_zone_unknown). The numbers come from number boxes the form turns into numbers
++export const storefrontSlotInputSchema = z
++  .object({
++    id: z.string().regex(ZONE_ID).nullable(),
++    from: shopSlotHourSchema,
++    to: shopSlotHourSchema,
++    zoneIds: z
++      .array(z.string().regex(ZONE_ID))
++      .min(1, errorCode('storefront_slot_zone_required'))
++      .max(STOREFRONT_ZONES_MAX)
++      .transform((ids) => [...new Set(ids)]),
++    cutoffMinutes: z.number().int().min(0).max(SHOP_SLOT_CUTOFF_MAX),
++    // null = no limit
++    capacity: z.number().int().min(1).max(SHOP_SLOT_CAPACITY_MAX).nullable(),
++  })
++  // "HH:00" strings compare in time order, so no Date is needed. A slot ends after it starts, on
++  // the same day: an overnight slot would belong to two dates, and no shop delivers at 2 am
++  .refine((slot) => slot.from < slot.to, {
++    path: ['to'],
++    message: errorCode('storefront_slot_times'),
++  });
++
+ // Free delivery from / minimum order: '' = none (NULL). Zero is refused: "free from ৳0" is a free
+ // zone (charge ৳0), and "a minimum of ৳0" is no minimum, each with its own clearer box
+ const optionalAmountSchema = priceSchema.refine(
+@@ -223,6 +260,20 @@ const settingsFieldsSchema = z.object({
+     .min(1, errorCode('storefront_payment_required'))
+     .transform((methods) => [...new Set(methods)]),
+   deliveryVariantId: deliveryVariantIdSchema,
++  // Step 29d: each of the four is left out = keep what is saved. The editors show only when the
++  // shop's design has the feature, so a Classic shop's form never sends them, and a form from an
++  // ERP tab opened before 29d cannot wipe them. A save sends them only when the person could see
++  // them. They do nothing while the design lacks the feature (decision E2), but they stay saved
++  onlineChannels: z
++    .array(z.enum(SHOP_ONLINE_CHANNELS))
++    .transform((channels) => SHOP_ONLINE_CHANNELS.filter((channel) => channels.includes(channel)))
++    .optional(),
++  deliverySlots: z
++    .array(storefrontSlotInputSchema)
++    .max(SHOP_SLOTS_MAX, errorCode('too_long'))
++    .optional(),
++  slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).optional(),
++  secondLanguageOn: z.boolean().optional(),
+ });
+ 
+ // Two zones with one name would be two radio cards nobody can tell apart. Compared without case
+@@ -288,6 +339,12 @@ export const storefrontSettingsSchema = z.object({
+   // Step 27b: the delivery charge's service. null until the first order makes one ("Delivery
+   // charge") or the tenant picks one
+   deliveryVariantId: z.uuid().nullable(),
++  // Step 29d: what the design's extras saved, in SHOP_ONLINE_CHANNELS' order and by start time.
++  // Answered whatever the design, so the form can send them back unchanged
++  onlineChannels: z.array(z.enum(SHOP_ONLINE_CHANNELS)).default([]),
++  deliverySlots: z.array(shopDeliverySlotSchema).max(SHOP_SLOTS_MAX).default([]),
++  slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).default(SHOP_SLOT_DAYS_DEFAULT),
++  secondLanguageOn: z.boolean().default(false),
+   // null = not open yet: the address answers "No shop has this address"
+   launchedAt: z.iso.datetime().nullable(),
+   // Step 29a: the shop's design, read only until step 29e's Design card. The Storefront pages ask
+```
+
+- **`storefrontSlotInputSchema.id` is null for a new slot,** like a zone: the API names it, and keeps the name when
+  the hours change, so an order that names the slot can still be checked against it.
+- **`zoneIds` uses the zone's own pattern and must be saved zones.** A zone typed in the same save has no id yet. The
+  editor (29d.5) therefore lists only saved zones, and the API refuses an id that is not one
+  (`storefront_slot_zone_unknown`). The `Set` drops a zone ticked twice.
+- **The `refine` puts its error on `to`,** the box the person changes to fix it. Overnight slots are refused: a slot
+  from 22:00 to 02:00 would belong to two dates, and no shop we know delivers at 2 am.
+- **`onlineChannels` is put in `SHOP_ONLINE_CHANNELS`' order.** Ticking Card, then bKash, saves `['bkash', 'card']`,
+  so the shop's buttons always come in one order and the audit log shows no change when nothing changed.
+- **The four settings fields are `.optional()`,** for the reason in this part's introduction. The settings answer
+  gives them defaults instead, so the form can always send back what it read.
+
+`packages/contracts/src/storefront-orders.ts`:
+
+```diff
+@@ -25,10 +25,12 @@ import { storefrontImageViewSchema } from './storefront-admin.js';
+ import {
+   SHOP_CART_MAX_LINES,
+   SHOP_CART_MAX_QUANTITY,
++  SHOP_ONLINE_CHANNELS,
+   SHOP_ORDER_STATUSES,
+   SHOP_PAYMENT_METHODS,
+   SHOP_PAYMENT_STATUSES,
+   SHOP_PAYMENT_TRIES,
++  shopOrderSlotSchema,
+ } from './storefront.js';
+ 
+ // Step 27b: the ERP's side of the shop's orders. storefront.ts is what the shop's server sends and
+@@ -139,6 +141,8 @@ export const storefrontOrderPaymentSchema = z.object({
+   // Our id for the try, sent to the gateway as tran_id (shopPaymentTranIdSchema)
+   tranId: z.string(),
+   status: z.enum(SHOP_PAYMENT_STATUSES),
++  // Step 29d: the button the shopper tapped (bKash, Nagad, Card); null = the one "Pay online"
++  channel: z.enum(SHOP_ONLINE_CHANNELS).nullable().default(null),
+   // The order's total when the try started: what the gateway was asked to take
+   amount: z.string(),
+   startedAt: z.iso.datetime(),
+@@ -196,6 +200,10 @@ export const storefrontOrderSchema = storefrontOrderSummarySchema.extend({
+   // one only when an earlier one was cancelled or failed and the order was booked again: at most
+   // one is on its way at a time (isOpenShipment)
+   shipments: z.array(storefrontShipmentSchema).max(5),
++  // Step 29d: the slot the shopper picked; null = none. `late`: an online order whose payment
++  // arrived after the slot's cut-off (decision E6). It keeps its slot, and the page shows the line
++  // in warn, so the staff call the shopper instead of promising a time that has passed
++  deliverySlot: shopOrderSlotSchema.extend({ late: z.boolean() }).nullable().default(null),
+   version: z.number().int(),
+   updatedAt: z.iso.datetime(),
+ });
+```
+
+- **`channel` on a payment try,** so the Payments card can say "Tapped bKash" next to what SSLCommerz said
+  (`cardType`). The two can differ: SSLCommerz's page lets the shopper switch to a card after tapping bKash.
+- **`late` on the order's slot (decision E6).** An online order is confirmed when its payment arrives, which can be
+  after the slot's cut-off. The order keeps its slot (taking it away would surprise the shopper who chose it), and
+  the ERP shows the line in `warn` so the staff call the shopper instead of promising a time that has passed.
+
+##### The error codes and their words
+
+`packages/contracts/src/errors.ts`:
+
+```diff
+@@ -639,6 +639,11 @@ export const ERROR_CODES = [
+   'shop_order_limit',
+   'shop_code_expired',
+   'shop_code_sends_used',
++  // Step 29d: the delivery slot. The zone has slots and none was picked, the slot picked is past
++  // its cut-off (or no longer offered), every place in it is taken
++  'shop_slot_required',
++  'shop_slot_closed',
++  'shop_slot_full',
+   // Step 26e: the /track form. An order number in another shape, no order with this number and
+   // phone (one code for both: the form never says which of the two is wrong), and too many tries
+   // from one connection (the problem's params.minutes says how long to wait)
+@@ -668,6 +673,11 @@ export const ERROR_CODES = [
+   // shop" before the checklist is done (params say nothing: the page shows the checklist)
+   'storefront_zone_name_taken',
+   'storefront_payment_required',
++  // Step 29d: a slot that ends before it starts, one with no zone ticked, one with a zone that is
++  // not saved (a zone added in the same save has no id yet)
++  'storefront_slot_times',
++  'storefront_slot_zone_required',
++  'storefront_slot_zone_unknown',
+   'storefront_warehouse_invalid',
+   'storefront_not_set_up',
+   'storefront_set_up_already',
+```
+
+`packages/i18n/src/locales/en.ts` and `bn.ts`:
+
+```diff
+@@ -9595,6 +9595,9 @@ export const en = {
+     shop_order_limit: 'Too many orders from here. Wait {{minutes}} minutes, then try again.',
+     shop_code_expired: 'This code has expired. Ask for a new code.',
+     shop_code_sends_used: 'No more codes can be sent for this order. Place the order again.',
++    shop_slot_required: 'Pick a delivery time.',
++    shop_slot_closed: 'This delivery time is closed now. Pick another one.',
++    shop_slot_full: 'This delivery time is full. Pick another one.',
+     shop_order_no_format: 'Type the order number from the SMS, like W-000123.',
+     shop_track_not_found: 'No order has this number and mobile number. Check both, then try again.',
+     shop_track_too_many: 'Too many tries. Wait {{minutes}} minutes, then try again.',
+@@ -9619,6 +9622,9 @@ export const en = {
+     storefront_slug_taken: 'Something else in the shop has this link name. Change it a little.',
+     storefront_zone_name_taken: 'Two zones have this name. Give each zone its own name.',
+     storefront_payment_required: 'Tick at least one way to pay.',
++    storefront_slot_times: 'The slot must end after it starts, on the same day.',
++    storefront_slot_zone_required: 'Tick at least one zone for this slot.',
++    storefront_slot_zone_unknown: 'Save the new zone first, then add it to a slot.',
+     storefront_warehouse_invalid: 'Pick an active warehouse from the list.',
+     storefront_not_set_up: 'The shop is not set up yet. Save its settings first.',
+     storefront_set_up_already:
+```
+
+```diff
+@@ -8846,6 +8846,9 @@ export const bn: Messages = {
+       'এখান থেকে অনেকগুলো অর্ডার হয়েছে। {{minutes}} মিনিট অপেক্ষা করে আবার চেষ্টা করুন।',
+     shop_code_expired: 'এই কোডের মেয়াদ শেষ। নতুন কোড চান।',
+     shop_code_sends_used: 'এই অর্ডারের জন্য আর কোড পাঠানো যাবে না। আবার অর্ডার দিন।',
++    shop_slot_required: 'ডেলিভারির সময় বেছে নিন।',
++    shop_slot_closed: 'এই ডেলিভারির সময় এখন বন্ধ। অন্য একটি বেছে নিন।',
++    shop_slot_full: 'এই ডেলিভারির সময়ে আর জায়গা নেই। অন্য একটি বেছে নিন।',
+     shop_order_no_format: 'SMS-এর অর্ডার নম্বরটি লিখুন, যেমন W-000123।',
+     shop_track_not_found:
+       'এই নম্বর আর মোবাইল নম্বরের কোনো অর্ডার নেই। দুটোই দেখে আবার চেষ্টা করুন।',
+@@ -8870,6 +8873,9 @@ export const bn: Messages = {
+     storefront_slug_taken: 'শপের আরেকটা জিনিসের এই লিংকের নাম আছে। একটু বদলে দিন।',
+     storefront_zone_name_taken: 'দুইটা এলাকার একই নাম। প্রতিটা এলাকার আলাদা নাম দিন।',
+     storefront_payment_required: 'অন্তত একটা পেমেন্টের উপায়ে টিক দিন।',
++    storefront_slot_times: 'শেষের সময় শুরুর পরে হতে হবে, একই দিনে।',
++    storefront_slot_zone_required: 'এই সময়ের জন্য অন্তত একটা এলাকায় টিক দিন।',
++    storefront_slot_zone_unknown: 'আগে নতুন এলাকাটা সেভ করুন, তারপর সময়ে যোগ করুন।',
+     storefront_warehouse_invalid: 'তালিকা থেকে একটা চালু গুদাম বাছুন।',
+     storefront_not_set_up: 'শপ এখনো সেট আপ হয়নি। আগে এর সেটিংস সেভ করুন।',
+     storefront_set_up_already:
+```
+
+The words go in now, not with the screens: `en.ts` is checked against `ErrorCode` with `satisfies`, so a code
+without its words fails the type check at once. `shop_slot_closed` covers both a slot past its cut-off and one the
+shop deleted while the shopper typed: for the shopper both mean "pick another time".
+
+##### "Nothing saved yet" in the API and the mocks
+
+Every answer type now has the new fields, so the code that builds those answers needs them too, or it stops type
+checking. Until the later parts fill them in, each one answers what a shop with nothing saved answers. Each line
+says which part replaces it.
+
+The API:
+
+```diff
+@@ -6,6 +6,7 @@ import {
+   defaultLineDescription,
+   type ShopDeliveryZone,
+   type ShopPaymentMethod,
++  SHOP_SLOT_DAYS_DEFAULT,
+   shopDesignIdOf,
+   type StorefrontReadiness,
+   type StorefrontSettings,
+@@ -474,6 +475,11 @@ export class StorefrontSettingsService {
+       minimumOrder: row.minimumOrder,
+       paymentMethods: row.paymentMethods,
+       deliveryVariantId: row.deliveryVariantId,
++      // Step 29d.1: nothing saved yet. 29d.2 adds the columns and 29d.3 answers them
++      onlineChannels: [],
++      deliverySlots: [],
++      slotDays: SHOP_SLOT_DAYS_DEFAULT,
++      secondLanguageOn: false,
+       launchedAt: row.launchedAt?.toISOString() ?? null,
+       // Step 29a: an id this code does not know is Classic (storefront-designs.ts)
+       design: shopDesignIdOf(row.design),
+```
+
+```diff
+@@ -148,6 +148,8 @@ export class PublicStorefrontService {
+         // shopDesignOf parses the row with the design's schema and its .catch, so a shape an older
+         // or a newer version wrote is the defaults too, never a failed answer for every page
+         design: shopDesignOf(designId, designRow?.settings ?? {}),
++        // Step 29d.1: no switch until 29d.3 reads the shop's setting
++        languageSwitch: false,
+       };
+     });
+   }
+@@ -591,6 +593,9 @@ export async function checkoutSettingsOf(
+     paymentMethods: offeredMethods(settings.paymentMethods, await onlineReady(tx)),
+     freeDeliveryFrom: settings.freeDeliveryFrom,
+     minimumOrder: settings.minimumOrder,
++    // Step 29d.1: none until 29d.3 (the design's features decide them there)
++    onlineChannels: [],
++    slots: [],
+   };
+ }
+ 
+```
+
+```diff
+@@ -85,6 +85,8 @@ export function orderOf(
+     couponCode: order.couponCode,
+     deliveryCharge: order.deliveryCharge,
+     total: order.total,
++    // Step 29d.1: no order has a slot until 29d.3
++    deliverySlot: null,
+   };
+ }
+ 
+@@ -115,5 +117,7 @@ export function trackingOf(
+     total: order.total,
+     paymentMethod: order.paymentMethod,
+     shipments: [...shipments],
++    // Step 29d.1: no order has a slot until 29d.3
++    deliverySlot: null,
+   };
+ }
+```
+
+```diff
+@@ -1263,6 +1263,8 @@ export class StorefrontOrdersService {
+         id: payment.id,
+         tranId: payment.tranId,
+         status: payment.status,
++        // Step 29d.1: no try has a channel until 29d.3
++        channel: null,
+         amount: payment.amount,
+         startedAt: payment.startedAt.toISOString(),
+         settledAt: payment.settledAt?.toISOString() ?? null,
+@@ -1286,6 +1288,8 @@ export class StorefrontOrdersService {
+           .map(({ payment }) => payment.amount),
+       ),
+       shipments,
++      // Step 29d.1: no order has a slot until 29d.3
++      deliverySlot: null,
+       version: order.version,
+       updatedAt: order.updatedAt.toISOString(),
+     };
+```
+
+The shop's mock (`trackingOf` copies the order's slot rather than writing `null`, so 29d.6 only has to set it on the
+order):
+
+```diff
+@@ -27,6 +27,8 @@ export const mockShop = {
+   // so the e2e tests can run one server per design. Step 29b: with its settings, built the way the
+   // API builds them
+   design: shopDesignOf('classic', {}),
++  // Step 29d.1: no language switch until 29d.7 gives the mock one
++  languageSwitch: false,
+ } satisfies PublicShop;
+ 
+ const categoryRows = [
+```
+
+```diff
+@@ -12,6 +12,9 @@ export const mockCheckoutSettings = {
+   freeDeliveryFrom: '1000',
+   // Low enough that one face wash and a tea pack reach it, high enough that a test can go under it
+   minimumOrder: '300',
++  // Step 29d.1: none until 29d.6 gives the mock channels and slots
++  onlineChannels: [],
++  slots: [],
+ } satisfies ShopCheckoutSettings;
+ 
+ // Step 27c: the mock's coupons, as the API's quote reads them (ShopCouponRule in the contracts),
+```
+
+```diff
+@@ -102,6 +102,7 @@ function trackingOf({ order, shipments }: MockOrder): ShopTracking {
+     total: order.total,
+     paymentMethod: order.paymentMethod,
+     shipments: structuredClone(shipments),
++    deliverySlot: structuredClone(order.deliverySlot),
+   };
+ }
+ 
+@@ -334,6 +335,8 @@ export function createOrderBook(
+         couponCode: quote.coupon.status === 'applied' ? quote.coupon.code : null,
+         deliveryCharge,
+         total: quote.total,
++        // Step 29d.1: no slot until 29d.6
++        deliverySlot: null,
+       };
+       const entry: MockOrder = {
+         token,
+```
+
+```diff
+@@ -93,6 +93,7 @@ function demoOrder(input: DemoInput): MockDemoOrder {
+       // The zone was given, so the quote has its charge; `?? '0'` only satisfies the type
+       deliveryCharge: quote.deliveryCharge ?? '0',
+       total: quote.total,
++      deliverySlot: null,
+     },
+     shipments: input.shipments,
+     trackingToken: input.trackingToken,
+```
+
+The ERP's mock (MSW):
+
+```diff
+@@ -7,6 +7,7 @@ import {
+   type CreateStorefrontUploadInput,
+   type ErrorCode,
+   listingPricing,
++  SHOP_SLOT_DAYS_DEFAULT,
+   type ShopDeliveryZone,
+   slugFromName,
+   STOREFRONT_IMAGE_MAX_PIXELS,
+@@ -215,6 +216,11 @@ export function createShop(
+   checkOnline(data, input.paymentMethods, []);
+   const shop: MockShop = {
+     ...fieldsOf(input, []),
++    // Step 29d.1: nothing saved yet, as the API answers until 29d.3 (29d.5 keeps what is sent)
++    onlineChannels: [],
++    deliverySlots: [],
++    slotDays: SHOP_SLOT_DAYS_DEFAULT,
++    secondLanguageOn: false,
+     launchedAt: null,
+     // Step 29a: every new shop starts on Classic, as the DB's default does
+     design: 'classic',
+```
+
+```diff
+@@ -7,6 +7,7 @@ import {
+   type PaymentGatewayTestProblem,
+   type PayoutCsvMap,
+   type ShipmentStatus,
++  SHOP_SLOT_DAYS_DEFAULT,
+   type ShopCourier,
+   type ShopDesignId,
+   type ShopCouponRule,
+@@ -464,6 +465,11 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
+     minimumOrder: null,
+     paymentMethods: payments,
+     deliveryVariantId: null,
++    // Step 29d.1: nothing saved yet
++    onlineChannels: [],
++    deliverySlots: [],
++    slotDays: SHOP_SLOT_DAYS_DEFAULT,
++    secondLanguageOn: false,
+     launchedAt: daysAgo(12),
+     // Step 29a: the demo shop draws Classic, like every shop until it picks another design.
+     // Step 29b: a test of the design editors asks for Bento (fixtures.ts → MOCK_SHOP_DESIGN_KEY)
+```
+
+```diff
+@@ -275,6 +275,8 @@ export function toShopOrder(data: WorkspaceData, order: MockShopOrder): Storefro
+     // Step 28a
+     codAmount: codAmountOf(order),
+     shipments: shipmentsOf(data, order),
++    // Step 29d.1: no slot until 29d.5
++    deliverySlot: null,
+     version: order.version,
+     updatedAt: order.updatedAt,
+   };
+```
+
+```diff
+@@ -228,6 +228,8 @@ export function toPayment(data: WorkspaceData, payment: MockShopPayment): Storef
+     id: payment.id,
+     tranId: payment.tranId,
+     status: payment.status,
++    // Step 29d.1: no channel until 29d.5
++    channel: null,
+     amount: payment.amount,
+     startedAt: payment.startedAt,
+     settledAt: payment.settledAt,
+```
+
+##### The tests
+
+`packages/contracts/src/storefront.spec.ts`:
+
+```diff
+@@ -28,6 +28,11 @@ import {
+   shopCartQuoteRequestSchema,
+   shopCartQuoteSchema,
+   shopCheckoutSettingsSchema,
++  SHOP_SAVED_MAX,
++  shopDeliverySlotSchema,
++  shopListingLookupRequestSchema,
++  shopListingLookupSchema,
++  shopSlotChoiceSchema,
+   shopHomeSchema,
+   shopImageSchema,
+   SHOP_PAGE_SIZE,
+@@ -85,8 +90,13 @@ describe('public shop', () => {
+     design: { id: 'classic', settings: {} },
+   };
+ 
++  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch
+   it('takes the workspace time zone', () => {
+-    expect(publicShopSchema.parse(SHOP)).toEqual(SHOP);
++    expect(publicShopSchema.parse(SHOP)).toEqual({ ...SHOP, languageSwitch: false });
++  });
++
++  it('keeps the language switch the API turned on', () => {
++    expect(publicShopSchema.parse({ ...SHOP, languageSwitch: true }).languageSwitch).toBe(true);
+   });
+ 
+   // A made-up zone would make every date on the shop throw a RangeError in Intl
+@@ -322,8 +332,38 @@ describe('checkout settings', () => {
+     minimumOrder: null,
+   };
+ 
++  // Step 29d: an answer from before 29d (and every Classic shop's) has no channels and no slots
+   it('reads the zones and the payment methods', () => {
+-    expect(shopCheckoutSettingsSchema.parse(SETTINGS)).toEqual(SETTINGS);
++    expect(shopCheckoutSettingsSchema.parse(SETTINGS)).toEqual({
++      ...SETTINGS,
++      onlineChannels: [],
++      slots: [],
++    });
++  });
++
++  // Step 29d: a newer API may add a channel; this shop drops it instead of failing every checkout
++  it('keeps the channels it knows and drops one it does not', () => {
++    const parsed = shopCheckoutSettingsSchema.parse({
++      ...SETTINGS,
++      onlineChannels: ['bkash', 'rocket', 'card'],
++    });
++    expect(parsed.onlineChannels).toEqual(['bkash', 'card']);
++  });
++
++  it('reads an open slot and a full one', () => {
++    const today = {
++      date: '2026-12-08',
++      dayOffset: 0,
++      slotId: 'evening',
++      from: '18:00',
++      to: '20:00',
++      zoneIds: ['inside_dhaka'],
++      full: false,
++    };
++    const tomorrow = { ...today, date: '2026-12-09', dayOffset: 1, full: true };
++    expect(
++      shopCheckoutSettingsSchema.parse({ ...SETTINGS, slots: [today, tomorrow] }).slots,
++    ).toEqual([today, tomorrow]);
+   });
+ 
+   it('refuses a shop that delivers nowhere', () => {
+@@ -392,6 +432,94 @@ describe('order request', () => {
+       false,
+     );
+   });
++
++  // Step 29d: a channel is a button inside Pay online, never a method of its own. With Cash on
++  // Delivery it is the API that refuses it (whether a channel is offered is the shop's setting)
++  it('takes the channel the shopper tapped, and no channel it has no word for', () => {
++    const online = { ...ORDER, paymentMethod: 'online', onlineChannel: 'bkash' };
++    expect(shopOrderRequestSchema.parse(online).onlineChannel).toBe('bkash');
++    expect(shopOrderRequestSchema.safeParse({ ...online, onlineChannel: 'rocket' }).success).toBe(
++      false,
++    );
++  });
++
++  it('takes a slot by its day and id, never its hours', () => {
++    const parsed = shopOrderRequestSchema.parse({
++      ...ORDER,
++      deliverySlot: { date: '2026-12-08', slotId: 'evening', from: '06:00' },
++    });
++    expect(parsed.deliverySlot).toEqual({ date: '2026-12-08', slotId: 'evening' });
++  });
++
++  it.each([
++    ['a day that is not a date', { date: '8 Dec', slotId: 'evening' }],
++    ['an id with capitals', { date: '2026-12-08', slotId: 'Evening' }],
++  ])('refuses a slot with %s', (_, deliverySlot) => {
++    expect(shopOrderRequestSchema.safeParse({ ...ORDER, deliverySlot }).success).toBe(false);
++  });
++});
++
++// Step 29d
++describe('delivery slots', () => {
++  const SLOT = {
++    id: 'evening',
++    from: '18:00',
++    to: '20:00',
++    zoneIds: ['inside_dhaka'],
++    cutoffMinutes: 120,
++    capacity: 30,
++  };
++
++  it('reads a saved slot', () => {
++    expect(shopDeliverySlotSchema.parse(SLOT)).toEqual(SLOT);
++    expect(shopDeliverySlotSchema.parse({ ...SLOT, capacity: null }).capacity).toBeNull();
++  });
++
++  it.each([
++    ['half an hour', { from: '18:30' }],
++    ['an hour past the day', { to: '24:00' }],
++    ['no zone', { zoneIds: [] }],
++    ['a cut-off over 12 hours', { cutoffMinutes: 721 }],
++    ['a capacity of none', { capacity: 0 }],
++  ])('refuses %s', (_, change) => {
++    expect(shopDeliverySlotSchema.safeParse({ ...SLOT, ...change }).success).toBe(false);
++  });
++
++  it('offers a choice for today or a later day of the week only', () => {
++    const choice = {
++      date: '2026-12-14',
++      dayOffset: 6,
++      slotId: 'evening',
++      from: '18:00',
++      to: '20:00',
++      zoneIds: ['inside_dhaka'],
++      full: false,
++    };
++    expect(shopSlotChoiceSchema.parse(choice)).toEqual(choice);
++    expect(shopSlotChoiceSchema.safeParse({ ...choice, dayOffset: 7 }).success).toBe(false);
++  });
++});
++
++// Step 29d
++describe('saved items lookup', () => {
++  it('asks for each listing once, in its first place', () => {
++    expect(shopListingLookupRequestSchema.parse({ ids: [TEA, NEEM, TEA] })).toEqual({
++      ids: [TEA, NEEM],
++    });
++  });
++
++  it('refuses no ids and more than the device keeps', () => {
++    expect(shopListingLookupRequestSchema.safeParse({ ids: [] }).success).toBe(false);
++    const many = Array.from({ length: SHOP_SAVED_MAX + 1 }, (_, index) => `lst-${String(index)}`);
++    expect(shopListingLookupRequestSchema.safeParse({ ids: many }).success).toBe(false);
++  });
++
++  // A card is what the grid draws; the product page's extra fields are not sent
++  it('answers cards', () => {
++    expect(shopListingLookupSchema.parse({ items: [NEEM_PRODUCT] }).items[0]).not.toHaveProperty(
++      'descriptionHtml',
++    );
++  });
+ });
+ 
+ describe('order placed', () => {
+@@ -480,7 +608,10 @@ describe('order', () => {
+       deliveryCharge: '120',
+       total: '578.0000',
+     };
+-    expect(shopOrderSchema.parse(order)).toEqual(order);
++    // Step 29d: an order from before 29d has no slot
++    expect(shopOrderSchema.parse(order)).toEqual({ ...order, deliverySlot: null });
++    const slot = { date: '2026-12-08', from: '18:00', to: '20:00' };
++    expect(shopOrderSchema.parse({ ...order, deliverySlot: slot }).deliverySlot).toEqual(slot);
+   });
+ });
+ 
+@@ -640,7 +771,7 @@ describe('tracking', () => {
+   };
+ 
+   it('reads an order on its way with the courier', () => {
+-    expect(shopTrackingSchema.parse(TRACKING)).toEqual(TRACKING);
++    expect(shopTrackingSchema.parse(TRACKING)).toEqual({ ...TRACKING, deliverySlot: null });
+   });
+ 
+   it('reads an order the shop has not given to a courier yet', () => {
+```
+
+Five tests that compared an answer with `toEqual` now expect the new field's default next to it. That is the point
+of those tests: an answer written before 29d (no `languageSwitch`, no `onlineChannels`, no `deliverySlot`) still
+reads, with the default. The new tests check that an unknown channel is dropped while known ones stay, that a slot
+in the request keeps only its day and id (the `from` the test adds is dropped), and that a saved list with a repeated
+id asks for it once.
+
+`packages/contracts/src/storefront-admin.spec.ts`:
+
+```diff
+@@ -13,6 +13,7 @@ import {
+   updateStorefrontCategoryInputSchema,
+   updateStorefrontListingInputSchema,
+   updateStorefrontSettingsInputSchema,
++  storefrontSettingsSchema,
+   type StorefrontListingFormValues,
+ } from './storefront-admin.js';
+ 
+@@ -226,6 +227,102 @@ const SETTINGS = {
+   deliveryVariantId: '',
+ } as const;
+ 
++// Step 29d
++describe("the shop settings' design extras", () => {
++  const SLOT = {
++    id: null,
++    from: '18:00',
++    to: '20:00',
++    zoneIds: ['inside-dhaka'],
++    cutoffMinutes: 120,
++    capacity: null,
++  };
++
++  it('leaves out what the form did not send, so the API keeps what is saved', () => {
++    const parsed = updateStorefrontSettingsInputSchema.parse({ ...SETTINGS, version: 3 });
++    expect(parsed).not.toHaveProperty('onlineChannels');
++    expect(parsed).not.toHaveProperty('deliverySlots');
++    expect(parsed).not.toHaveProperty('slotDays');
++    expect(parsed).not.toHaveProperty('secondLanguageOn');
++  });
++
++  it('keeps the channels once each, in the shop order', () => {
++    const parsed = createStorefrontSettingsInputSchema.parse({
++      ...SETTINGS,
++      onlineChannels: ['card', 'bkash', 'card'],
++    });
++    expect(parsed.onlineChannels).toEqual(['bkash', 'card']);
++  });
++
++  it('takes a new slot with its zones once each', () => {
++    const parsed = createStorefrontSettingsInputSchema.parse({
++      ...SETTINGS,
++      deliverySlots: [{ ...SLOT, zoneIds: ['inside-dhaka', 'inside-dhaka'] }],
++      slotDays: 3,
++    });
++    expect(parsed.deliverySlots).toEqual([SLOT]);
++    expect(parsed.slotDays).toBe(3);
++  });
++
++  it('refuses a slot that ends before it starts, or has no zone, on its own box', () => {
++    const result = createStorefrontSettingsInputSchema.safeParse({
++      ...SETTINGS,
++      deliverySlots: [
++        { ...SLOT, from: '20:00', to: '18:00' },
++        { ...SLOT, zoneIds: [] },
++      ],
++    });
++    expect(errorsOf(result)).toEqual({
++      'deliverySlots.0.to': ['storefront_slot_times'],
++      'deliverySlots.1.zoneIds': ['storefront_slot_zone_required'],
++    });
++  });
++
++  it('refuses a ninth slot and more than a week of days', () => {
++    const slots = Array.from({ length: 9 }, () => SLOT);
++    expect(
++      errorsOf(
++        createStorefrontSettingsInputSchema.safeParse({ ...SETTINGS, deliverySlots: slots }),
++      ),
++    ).toEqual({ deliverySlots: ['too_long'] });
++    expect(
++      createStorefrontSettingsInputSchema.safeParse({ ...SETTINGS, slotDays: 8 }).success,
++    ).toBe(false);
++  });
++
++  it('reads an answer from before 29d with nothing saved', () => {
++    const answer = storefrontSettingsSchema.parse({
++      subdomain: 'nirvor',
++      shopUrl: 'https://nirvor.omnivosoft.com',
++      name: 'Nirvor Pharmacy',
++      language: 'bn',
++      hotline: '09612-345678',
++      address: 'House 12, Road 3, Zindabazar, Sylhet',
++      facebookUrl: null,
++      instagramUrl: null,
++      xUrl: null,
++      linkedinUrl: null,
++      defaultWarehouseId: null,
++      deliveryZones: [],
++      freeDeliveryFrom: null,
++      minimumOrder: null,
++      paymentMethods: ['cod'],
++      deliveryVariantId: null,
++      launchedAt: null,
++      design: 'classic',
++      readiness: { warehouse: false, zone: false, listing: false },
++      version: 1,
++      updatedAt: '2026-12-08T04:00:00.000Z',
++    });
++    expect(answer).toMatchObject({
++      onlineChannels: [],
++      deliverySlots: [],
++      slotDays: 2,
++      secondLanguageOn: false,
++    });
++  });
++});
++
+ describe('the shop settings', () => {
+   it('turns every empty box into null', () => {
+     expect(createStorefrontSettingsInputSchema.parse(SETTINGS)).toMatchObject({
+```
+
+The first test is the safety net for the "optional, not defaulted" rule: a form that sends none of the four fields
+parses with none of them, so the API cannot mistake it for "empty the slots".
+
+`packages/contracts/src/storefront-orders.spec.ts`, the API's `order-view.spec.ts`, the API's `quote.spec.ts` and
+the shop's `checkout.spec.ts` only add the new fields to their fixtures:
+
+```diff
+@@ -223,8 +223,10 @@ describe('a payment try', () => {
+     receiptError: null,
+   };
+ 
++  // Step 29d: a try from before 29d has no channel (the one "Pay online")
+   it("keeps the gateway's answer and the receipt it made", () => {
+-    expect(storefrontOrderPaymentSchema.parse(PAID)).toEqual(PAID);
++    expect(storefrontOrderPaymentSchema.parse(PAID)).toEqual({ ...PAID, channel: null });
++    expect(storefrontOrderPaymentSchema.parse({ ...PAID, channel: 'nagad' }).channel).toBe('nagad');
+   });
+ 
+   it('says why the receipt could not be made, with an error code', () => {
+```
+
+```diff
+@@ -124,6 +124,8 @@ describe('order view', () => {
+       total: '578.0000',
+       paymentMethod: 'cod',
+       shipments: [],
++      // Step 29d: a day and hours, never a person's details
++      deliverySlot: null,
+     });
+   });
+ 
+```
+
+```diff
+@@ -50,6 +50,8 @@ const SETTINGS: ShopCheckoutSettings = {
+   paymentMethods: ['cod'],
+   freeDeliveryFrom: '1000.0000',
+   minimumOrder: '300.0000',
++  onlineChannels: [],
++  slots: [],
+ };
+ 
+ // Step 27c: a cart that names no coupon, or one the shop does not have
+```
+
+```diff
+@@ -61,6 +61,8 @@ const words = checkoutWords(await shopLocale('en'), {
+   paymentMethods: ['cod'],
+   freeDeliveryFrom: null,
+   minimumOrder: null,
++  onlineChannels: [],
++  slots: [],
+ });
+ 
+ const values: CheckoutFormValues = {
+```
+
+##### The API description
+
+The answers changed, so regenerate `packages/contracts/openapi.json` (about 1,600 lines are added, because each order
+route repeats the order's shape):
+
+```sh
+pnpm --filter @omnivo/contracts gen:openapi
+```
+
+##### 29d.1 checks
+
+```sh
+pnpm --filter @omnivo/contracts --filter @omnivo/i18n build
+pnpm --filter @omnivo/contracts typecheck && pnpm --filter @omnivo/i18n typecheck
+pnpm --filter @omnivo/db typecheck && pnpm --filter @omnivo/shop typecheck
+pnpm --filter @omnivo/app typecheck && pnpm --filter @omnivo/api typecheck
+pnpm --filter @omnivo/contracts test && pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/i18n test && pnpm --filter @omnivo/api test && pnpm --filter @omnivo/app test
+pnpm --filter @omnivo/contracts test:openapi
+pnpm format
+```
+
+Then the Classic guard (`pnpm --filter @omnivo/shop test:guard`): nothing a shopper sees may change.
+
+#### 29d.2: the database
+
+Two migrations: `0104` is what drizzle writes from the schema files (the new columns, their checks and one index),
+and `0105` is the part drizzle cannot write (two trigger rules). No grant is needed. The shop reads
+`storefront_settings` whole (0064), and the shop's order routes insert and read `storefront_orders` and
+`storefront_payments` whole (0071, 0076), so the new columns are open to them at once. Every new column has a default
+or may be empty, so the API that runs while the migration runs (the old code) keeps working: it never names the new
+columns, and the database fills them in.
+
+One change from 10.2: the order keeps its slot as a day and two hours (`delivery_slot_date`, `delivery_slot_from`,
+`delivery_slot_to`), not as a ready-made label, so every screen says it in its own language. A fourth column,
+`delivery_slot_closes_at`, is the moment the slot stopped taking orders. With it, "the payment came late" (decision
+E6) is one comparison, `confirmed_at > delivery_slot_closes_at`, and it stays right even if the tenant changes the
+slot's cut-off later.
+
+##### The shop's settings
+
+```diff
+@@ -1,7 +1,11 @@
+ import {
+   LANGUAGE_CODES,
+   SHOP_DESIGN_ID_PATTERN,
++  SHOP_ONLINE_CHANNELS,
+   SHOP_PAYMENT_METHODS,
++  SHOP_SLOT_DAYS_DEFAULT,
++  SHOP_SLOT_DAYS_MAX,
++  SHOP_SLOTS_MAX,
+   SHOP_TEXT_PAGES,
+   STOREFRONT_IMAGE_FAILURES,
+   STOREFRONT_IMAGE_MAX_PIXELS,
+@@ -10,13 +14,16 @@ import {
+   STOREFRONT_IMAGE_MIN_SIDE,
+   STOREFRONT_SALE_KINDS,
+   type ShopBadge,
++  type ShopDeliverySlot,
+   type ShopDeliveryZone,
++  type ShopOnlineChannel,
+   type ShopPaymentMethod,
+   type StorefrontImage,
+   type StorefrontSection,
+ } from '@omnivo/contracts';
+ import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+ import {
++  boolean,
+   check,
+   foreignKey,
+   index,
+@@ -136,6 +143,27 @@ export const storefrontSettings = pgTable(
+     spotlightListingId: uuid('spotlight_listing_id'),
+     // The words above it ("Best seller"). NULL = the design's own word
+     spotlightEyebrow: text('spotlight_eyebrow'),
++    // Step 29d (online_channels): "Pay online" as separate buttons (bKash, Nagad, Card), in
++    // SHOP_ONLINE_CHANNELS' order. Empty = the one "Pay online" button, as before. A text[] like
++    // payment_methods, not jsonb: it is a short list of fixed words, and the check below can test
++    // it with one operator. Kept while the design lacks the feature (decision E2), so a shop that
++    // goes back to Bento finds its buttons again
++    onlineChannels: text('online_channels', { enum: SHOP_ONLINE_CHANNELS })
++      .array()
++      .$type<ShopOnlineChannel[]>()
++      .notNull()
++      .default(sql`'{}'::text[]`),
++    // Step 29d (delivery_slots): the shop's delivery time slots (shopDeliverySlotSchema), at most
++    // SHOP_SLOTS_MAX. A jsonb array like delivery_zones, for the same reason: a short list edited
++    // as one and read whole by the checkout. Which zones and hours a slot has is the API's check
++    // (its zones must be saved zones, its hours in order); the database checks only the shape
++    deliverySlots: jsonb('delivery_slots').$type<ShopDeliverySlot[]>().notNull().default([]),
++    // How many days ahead the checkout offers slots: 2 = today and tomorrow
++    slotDays: smallint('slot_days').notNull().default(SHOP_SLOT_DAYS_DEFAULT),
++    // Step 29d (language_switch): the header offers the other language (the one that is not
++    // `language`). Off by default: a shop that writes its pages in one language only would show
++    // half its words in the other
++    secondLanguageOn: boolean('second_language_on').notNull().default(false),
+     launchedAt: timestamp('launched_at', { withTimezone: true }),
+     createdAt: baseColumns().createdAt,
+     updatedAt: baseColumns().updatedAt,
+@@ -207,6 +235,22 @@ export const storefrontSettings = pgTable(
+       'storefront_settings_spotlight_eyebrow_check',
+       sql`char_length(${table.spotlightEyebrow}) BETWEEN 1 AND 30`,
+     ),
++    // Step 29d: only the channels the contracts know. `<@` is "every item is in this list", so
++    // an empty array passes. Duplicates are not checked: the API writes the list in
++    // SHOP_ONLINE_CHANNELS' order with each channel once (storefrontSettingsInputSchema)
++    check(
++      'storefront_settings_online_channels_check',
++      sql`${table.onlineChannels} <@ ARRAY[${sql.raw(SHOP_ONLINE_CHANNELS.map((c) => `'${c}'`).join(', '))}]::text[]`,
++    ),
++    // arrayLength() for the reason above its definition
++    check(
++      'storefront_settings_slots_check',
++      sql`jsonb_typeof(${table.deliverySlots}) = 'array' AND ${arrayLength(table.deliverySlots)} <= ${sql.raw(String(SHOP_SLOTS_MAX))}`,
++    ),
++    check(
++      'storefront_settings_slot_days_check',
++      sql`${table.slotDays} BETWEEN 1 AND ${sql.raw(String(SHOP_SLOT_DAYS_MAX))}`,
++    ),
+     foreignKey({
+       name: 'storefront_settings_logo_fk',
+       columns: [table.tenantId, table.logoImageId],
+```
+
+- `online_channels` is a `text[]`, like `payment_methods`: a short list of fixed words. The check uses `<@` ("every
+  item is in this list"), so an empty list passes and means the one "Pay online" button, as before. It does not
+  refuse the same channel twice; the API writes each channel once, in `SHOP_ONLINE_CHANNELS`' order.
+- `delivery_slots` is a `jsonb` array, for the same reason as `delivery_zones`: a short list that is edited as one
+  and read whole. The database checks only that it is an array of at most 8. Whether a slot's zones are saved zones
+  and its hours are in order is the API's check (29d.3), because SQL cannot read the contract's rules for each item.
+  The length goes through `arrayLength()`: `jsonb_array_length()` of an object throws instead of answering false, and
+  Postgres may run the two sides of an `AND` in any order.
+- All four are kept while the design lacks the feature (decision E2). A shop that goes from Bento to Classic and back
+  finds its buttons and slots again.
+- `second_language_on` is off by default: a shop that writes its pages in one language would show half its words in
+  the other.
+
+##### The payment try's channel
+
+```diff
+@@ -2,6 +2,7 @@ import {
+   PAYMENT_GATEWAY_MODES,
+   PAYMENT_GATEWAY_PROVIDERS,
+   PAYMENT_GATEWAY_TEST_PROBLEMS,
++  SHOP_ONLINE_CHANNELS,
+   SHOP_PAYMENT_STATUSES,
+   SHOP_PAYMENT_TRIES,
+ } from '@omnivo/contracts';
+@@ -151,6 +152,11 @@ export const storefrontPayments = pgTable(
+     // The order's total when the try started: what the gateway was asked to take, and what its
+     // answer must say (decision 2)
+     amount: numeric('amount', { precision: 19, scale: 4 }).notNull(),
++    // Step 29d (online_channels): the button the shopper tapped (bKash, Nagad, Card), which the
++    // gateway's page opened on. NULL = the one "Pay online" button. On the try and not on the
++    // order: "Try again" copies it from the last try, and the order page's Payments card shows it
++    // per try. Fixed once written, like the amount (0105's guard)
++    channel: text('channel', { enum: SHOP_ONLINE_CHANNELS }),
+     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+     // When the gateway's answer was recorded (paid, failed or cancelled)
+     settledAt: timestamp('settled_at', { withTimezone: true }),
+@@ -204,6 +210,12 @@ export const storefrontPayments = pgTable(
+         AND ${table.provider} IN (${sqlList(PAYMENT_GATEWAY_PROVIDERS)})
+         AND ${table.mode} IN (${sqlList(PAYMENT_GATEWAY_MODES)})`,
+     ),
++    // Step 29d: its own check, not one more AND in the one above, so 0104 adds it without
++    // dropping and re-checking that one on every payment row
++    check(
++      'storefront_payments_channel_check',
++      sql`${table.channel} IS NULL OR ${table.channel} IN (${sqlList(SHOP_ONLINE_CHANNELS)})`,
++    ),
+     check(
+       'storefront_payments_try_no_check',
+       sql`${table.tryNo} BETWEEN 1 AND ${sql.raw(String(SHOP_PAYMENT_TRIES))}`,
+```
+
+The channel lives on the try, not on the order. "Try again" copies it from the last try, and the ERP's Payments card
+shows it per try. The check is its own constraint and not one more `AND` in `storefront_payments_values_check`:
+changing that one would mean dropping it and checking it again on every payment row.
+
+##### The order's slot
+
+```diff
+@@ -10,6 +10,7 @@ import {
+ import { sql } from 'drizzle-orm';
+ import {
+   check,
++  date,
+   foreignKey,
+   index,
+   integer,
+@@ -41,6 +42,9 @@ import { warehouses } from './warehouses.js';
+ // A SHA-256 or HMAC-SHA256 in lower-case hex, as document_shares keeps its token's hash
+ const HASH_PATTERN = '^[0-9a-f]{64}$';
+ 
++// Step 29d: a slot's hour, "18:00" (shopSlotHourSchema's rule, with [0-9] for \d)
++const SLOT_HOUR_PATTERN = '^([01][0-9]|2[0-3]):00$';
++
+ // One order. It is "pending" while it waits for the phone code: then it has the code's columns and
+ // no number. The right code confirms it (decision 2): it gets its number and its tracking token,
+ // and the code's columns are emptied. A pending order is never kept: five wrong codes delete it at
+@@ -125,6 +129,19 @@ export const storefrontOrders = pgTable(
+     documentError: text('document_error'),
+     // What the member typed when cancelling, for the staff only (decision 19)
+     cancelReason: text('cancel_reason'),
++    // Step 29d (delivery_slots): the slot the shopper picked, copied when the order is placed, so
++    // a slot the tenant changes or deletes later never changes an old order. The shop's local day
++    // and the hours ("18:00", "20:00"), not a label: every screen says it in its own language
++    // ("Tue 8 Dec, 6 – 8 pm", "মঙ্গল ৮ ডিসে, সন্ধ্যা ৬টা – রাত ৮টা"). NULL = no slot (a zone
++    // without slots, or a design without them)
++    deliverySlotDate: date('delivery_slot_date', { mode: 'string' }),
++    deliverySlotFrom: text('delivery_slot_from'),
++    deliverySlotTo: text('delivery_slot_to'),
++    // The moment the slot stopped taking orders (its start minus its cut-off, in the shop's time
++    // zone), worked out by the API when the order is placed. An online order whose payment comes
++    // after it keeps its slot (decision E6), and the ERP shows it as late: confirmed_at >
++    // delivery_slot_closes_at. Copied for the hours' reason: the cut-off may change later
++    deliverySlotClosesAt: timestamp('delivery_slot_closes_at', { withTimezone: true }),
+   },
+   (table) => [
+     // The target of the lines' and the holds' FKs. A constraint, not a uniqueIndex like the other
+@@ -208,6 +225,23 @@ export const storefrontOrders = pgTable(
+         AND (${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)
+         AND (${table.status} = 'returned') = (${table.returnedAt} IS NOT NULL)`,
+     ),
++    // Step 29d: the slot's four columns go together, and its hours are whole hours, in order on
++    // one day (storefrontSlotInputSchema's rule). "HH:00" strings sort in time order, so < works
++    // on text
++    check(
++      'storefront_orders_slot_check',
++      sql`num_nonnulls(${table.deliverySlotDate}, ${table.deliverySlotFrom}, ${table.deliverySlotTo}, ${table.deliverySlotClosesAt}) IN (0, 4)
++        AND (${table.deliverySlotFrom} IS NULL OR (
++          ${table.deliverySlotFrom} ~ '${sql.raw(SLOT_HOUR_PATTERN)}'
++          AND ${table.deliverySlotTo} ~ '${sql.raw(SLOT_HOUR_PATTERN)}'
++          AND ${table.deliverySlotFrom} < ${table.deliverySlotTo}))`,
++    ),
++    // Step 29d: a slot's capacity (decision E5) is a count of one shop's orders for one day and
++    // hour, made inside every order's transaction. Partial: most orders have no slot, and the
++    // index then holds only the ones that do
++    index('storefront_orders_slot_idx')
++      .on(table.tenantId, table.deliverySlotDate, table.deliverySlotFrom)
++      .where(sql`${table.deliverySlotDate} IS NOT NULL`),
+     // Step 27b: the list's tabs ("New" = confirmed) and the nav's count, newest first. Partial:
+     // the ERP never shows a pending order (decision 13), and the pending ones come and go
+     index('storefront_orders_list_idx')
+```
+
+- `SLOT_HOUR_PATTERN` is `shopSlotHourSchema`'s rule with `[0-9]` in place of `\d`, so the SQL literal needs no
+  backslash.
+- `storefront_orders_slot_check`: the four columns are all set or all empty (`num_nonnulls(…) IN (0, 4)`), so an
+  order can never have a day without hours. The hours are compared as text: `"HH:00"` strings have the same length
+  and sort in time order, so `from < to` means "ends after it starts, on the same day".
+- `storefront_orders_slot_idx` serves the capacity count (decision E5): 29d.3 counts one shop's orders for one day
+  and hour inside every order's transaction. It is partial (`WHERE delivery_slot_date IS NOT NULL`), so the many
+  orders with no slot never enter it. It starts with `tenant_id`, like every tenant query's index.
+
+##### What drizzle writes
+
+```sh
+pnpm --filter @omnivo/contracts build
+MIGRATOR_DATABASE_URL=postgres://x:x@localhost:1/x pnpm --filter @omnivo/db exec drizzle-kit generate --name storefront-checkout-extras
+MIGRATOR_DATABASE_URL=postgres://x:x@localhost:1/x pnpm --filter @omnivo/db exec drizzle-kit generate --custom --name storefront-checkout-extras-rules
+```
+
+Build the contracts first: the schema files read `SHOP_ONLINE_CHANNELS` and the slot numbers from its `dist/`, and an
+old `dist/` makes a migration without them. `drizzle-kit generate` needs some database address to start, never a
+real one (it only compares the schema files with the last snapshot). It also writes `meta/0104_snapshot.json`,
+`0105_snapshot.json` and the journal; those are not shown here. The first file:
+
+```sql
+ALTER TABLE "storefront_settings" ADD COLUMN "online_channels" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD COLUMN "delivery_slots" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD COLUMN "slot_days" smallint DEFAULT 2 NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD COLUMN "second_language_on" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_orders" ADD COLUMN "delivery_slot_date" date;--> statement-breakpoint
+ALTER TABLE "storefront_orders" ADD COLUMN "delivery_slot_from" text;--> statement-breakpoint
+ALTER TABLE "storefront_orders" ADD COLUMN "delivery_slot_to" text;--> statement-breakpoint
+ALTER TABLE "storefront_orders" ADD COLUMN "delivery_slot_closes_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "storefront_payments" ADD COLUMN "channel" text;--> statement-breakpoint
+CREATE INDEX "storefront_orders_slot_idx" ON "storefront_orders" USING btree ("tenant_id","delivery_slot_date","delivery_slot_from") WHERE "storefront_orders"."delivery_slot_date" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD CONSTRAINT "storefront_settings_online_channels_check" CHECK ("storefront_settings"."online_channels" <@ ARRAY['bkash', 'nagad', 'card']::text[]);--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD CONSTRAINT "storefront_settings_slots_check" CHECK (jsonb_typeof("storefront_settings"."delivery_slots") = 'array' AND CASE WHEN jsonb_typeof("storefront_settings"."delivery_slots") = 'array' THEN jsonb_array_length("storefront_settings"."delivery_slots") END <= 8);--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD CONSTRAINT "storefront_settings_slot_days_check" CHECK ("storefront_settings"."slot_days" BETWEEN 1 AND 7);--> statement-breakpoint
+ALTER TABLE "storefront_orders" ADD CONSTRAINT "storefront_orders_slot_check" CHECK (num_nonnulls("storefront_orders"."delivery_slot_date", "storefront_orders"."delivery_slot_from", "storefront_orders"."delivery_slot_to", "storefront_orders"."delivery_slot_closes_at") IN (0, 4)
+        AND ("storefront_orders"."delivery_slot_from" IS NULL OR (
+          "storefront_orders"."delivery_slot_from" ~ '^([01][0-9]|2[0-3]):00$'
+          AND "storefront_orders"."delivery_slot_to" ~ '^([01][0-9]|2[0-3]):00$'
+          AND "storefront_orders"."delivery_slot_from" < "storefront_orders"."delivery_slot_to")));--> statement-breakpoint
+ALTER TABLE "storefront_payments" ADD CONSTRAINT "storefront_payments_channel_check" CHECK ("storefront_payments"."channel" IS NULL OR "storefront_payments"."channel" IN ('bkash', 'nagad', 'card'));
+```
+
+`ADD COLUMN … DEFAULT … NOT NULL` with a fixed default does not rewrite the table on Postgres 11 and later: the
+default is kept once, in the catalog. So the migration takes only a short lock, even on a shop with many orders.
+
+##### The rules drizzle cannot write
+
+Replace the generated custom file with:
+
+```sql
+-- Custom SQL migration file, put your code below! --
+-- Step 29d: the rules for 0104's columns that a CHECK cannot write, because they compare a row
+-- before and after an UPDATE. No grant is needed: omnivo_public reads storefront_settings whole
+-- (0064), and omnivo_shop inserts and reads storefront_orders and storefront_payments whole
+-- (0071, 0076), so the new columns are open to them already. omnivo_shop's UPDATE grants are
+-- lists of columns, and the new ones are in none of them: the shop's server can write a slot and
+-- a channel only when it makes the row.
+
+-- 1) A try's channel never changes, like its amount: it is what the gateway's page was asked to
+--    open, and "Try again" copies it from this try. 0076's guard again, with channel added to the
+--    fixed columns (storefront_payments_fixed); the rest of the function is unchanged. CREATE OR
+--    REPLACE keeps the trigger that calls it. The old API never writes channel, so it runs under
+--    this function as it did under 0076's
+CREATE OR REPLACE FUNCTION storefront_payments_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.status = 'paid' THEN
+      RAISE EXCEPTION 'payment % was paid, so it is kept', OLD.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_payments_paid_kept';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF (NEW.tenant_id, NEW.id, NEW.order_id, NEW.try_no, NEW.tran_id, NEW.provider, NEW.mode,
+      NEW.amount, NEW.started_at, NEW.channel)
+     IS DISTINCT FROM (OLD.tenant_id, OLD.id, OLD.order_id, OLD.try_no, OLD.tran_id, OLD.provider,
+      OLD.mode, OLD.amount, OLD.started_at, OLD.channel) THEN
+    RAISE EXCEPTION 'payment % keeps its order, number, id, gateway, amount and channel', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_payments_fixed';
+  END IF;
+  IF OLD.status = 'paid'
+     AND (NEW.status, NEW.settled_at, NEW.val_id, NEW.card_type, NEW.bank_tran_id, NEW.store_amount)
+       IS DISTINCT FROM (OLD.status, OLD.settled_at, OLD.val_id, OLD.card_type, OLD.bank_tran_id,
+         OLD.store_amount) THEN
+    RAISE EXCEPTION 'payment % was paid, so it is kept', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_payments_paid_kept';
+  END IF;
+  IF OLD.receipt_id IS NOT NULL AND NEW.receipt_id IS DISTINCT FROM OLD.receipt_id THEN
+    RAISE EXCEPTION 'payment % keeps its receipt', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_payments_receipt_kept';
+  END IF;
+  IF NEW.status = 'started' AND OLD.status <> 'started' THEN
+    RAISE EXCEPTION 'payment % was answered, so it cannot start again', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_payments_not_restarted';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- 2) An order keeps the slot it was placed for (decision E6). The shopper was told this day and
+--    these hours by the confirmation page, and the capacity count of that slot already holds
+--    the order: a slot moved later would leave one slot over its limit and the other short of a
+--    place. A late payment keeps the slot too, and the ERP shows it as late instead. omnivo_shop
+--    has no UPDATE grant on these columns, but omnivo_app may write every column, so the rule is
+--    the database's, as with the payment method in 0076 (storefront_orders_slot_kept).
+--    "UPDATE OF" these columns only, so the trigger does not run on every status change. A later
+--    "change the delivery time" feature replaces this trigger with its own rule
+CREATE FUNCTION storefront_orders_slot_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF (NEW.delivery_slot_date, NEW.delivery_slot_from, NEW.delivery_slot_to,
+      NEW.delivery_slot_closes_at)
+     IS DISTINCT FROM (OLD.delivery_slot_date, OLD.delivery_slot_from, OLD.delivery_slot_to,
+      OLD.delivery_slot_closes_at) THEN
+    RAISE EXCEPTION 'order % keeps its delivery slot', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_orders_slot_kept';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER storefront_orders_slot_guard
+  BEFORE UPDATE OF delivery_slot_date, delivery_slot_from, delivery_slot_to,
+    delivery_slot_closes_at ON storefront_orders
+  FOR EACH ROW EXECUTE FUNCTION storefront_orders_slot_guard();
+```
+
+- **The channel never changes.** It is what the gateway's page was asked to open, and "Try again" copies it, so a try
+  that changed its channel later would make the record lie. The rule goes into 0076's `storefront_payments_guard()`
+  as one more fixed column. `CREATE OR REPLACE` keeps the trigger that calls the function; only the two column lists
+  and the message change, and the rest is 0076's body word for word. The old API never writes `channel`, so it runs
+  under the new function exactly as before.
+- **The slot never moves** (decision E6). The shopper was told this day and these hours, and the slot's capacity
+  count already holds the order: moving it later would leave one slot over its limit. The shop's role has no
+  `UPDATE` grant on these columns, but `omnivo_app` may write every column, so the rule must be the database's, like
+  the payment method's in 0076. `BEFORE UPDATE OF` the four columns, so the trigger does not run on every status
+  change. Setting a column to the value it already has passes (`IS DISTINCT FROM`), so an `UPDATE` that writes the
+  whole row still works.
+
+##### The test fixture
+
+The type of an order row now has four more fields, so the order view's test fixture names them:
+
+```diff
+@@ -59,6 +59,11 @@ function order(overrides: Partial<OrderRow> = {}): OrderRow {
+     salesReturnId: null,
+     documentError: null,
+     cancelReason: null,
++    // Step 29d: no delivery slot; 29d.3's tests pass one through overrides
++    deliverySlotDate: null,
++    deliverySlotFrom: null,
++    deliverySlotTo: null,
++    deliverySlotClosesAt: null,
+     ...overrides,
+   };
+ }
+```
+
+##### 29d.2 checks
+
+```sh
+pnpm --filter @omnivo/contracts build && pnpm --filter @omnivo/db build
+pnpm --filter @omnivo/db typecheck && pnpm --filter @omnivo/api typecheck
+pnpm --filter @omnivo/shop typecheck && pnpm --filter @omnivo/app typecheck
+pnpm --filter @omnivo/api test
+MIGRATOR_DATABASE_URL=postgres://x:x@localhost:1/x pnpm --filter @omnivo/db exec drizzle-kit generate   # "No schema changes"
+pnpm format
+pnpm db:migrate
+```
+
+What was checked on a throwaway Postgres 17 (every migration from 0001, as the migrator): an existing shop gets the
+defaults (no channels, no slots, 2 days, no switch); an unknown channel, a non-array or 9 slots, and 0 or 8 days are
+refused by their checks; an order with three of the four slot columns, with `18:30`, with `24:00` or with the hours
+the wrong way round is refused; changing a slot (or emptying it) is refused with `storefront_orders_slot_kept`,
+while confirming the order still works; an unknown channel on a try is refused, and changing a try's channel with
+`storefront_payments_fixed`, while a try's status still moves; as `omnivo_public` the shop reads the new settings;
+as `omnivo_shop` it counts a slot's orders and inserts a try with a channel, but may not update a slot or a channel.
+And on purpose: with each trigger or check removed, the change it stops goes through.
+
+#### 29d.3: the API (payment buttons and delivery slots)
+
+This part makes the API keep and use what 29d.1 described and 29d.2 stored: the ERP's settings save and answer the
+four new fields, the shop's checkout answer offers the buttons and the open slots, placing an order checks the
+button and the slot (and the slot's capacity), "Try again" keeps the button, SSLCommerz's page opens on it, and the
+order views show the slot. Every "Step 29d.1: … until 29d.3" placeholder goes.
+
+The rule over all of it is decision E2: the API offers the buttons, and asks for a slot, only when the shop's design
+has `online_channels` / `delivery_slots`. A shop whose design lacks them keeps what it saved, but its checkout answer
+is exactly the one from before 29d, and a slot or a button its order sends is let go, never refused. That is what
+keeps a shop that goes back from Bento to Classic taking orders.
+
+One thing was missing from 29d.2, so this part adds a small migration: the checkout's answer must say when a slot is
+full, and that answer is read as `omnivo_public`, which may not read `storefront_orders` (a shopper's name and phone
+are in it). So the database counts, in a `SECURITY DEFINER` function, the way `storefront_online_ready()` answers
+whether the gateway is ready.
+
+##### Migration 0106: counting a slot's orders
+
+```sh
+MIGRATOR_DATABASE_URL=postgres://x:x@localhost:1/x pnpm --filter @omnivo/db exec drizzle-kit generate --custom --name storefront-slot-taken
+```
+
+It writes `meta/0106_snapshot.json` and the journal entry (not shown). Replace the generated file with:
+
+```sql
+-- Custom SQL migration file, put your code below! --
+-- Step 29d.3: how many orders each delivery slot has taken, for the slot's capacity (decision E5).
+-- The checkout's answer marks a full slot, and it is read as omnivo_public, which may not read
+-- storefront_orders (a shopper's name and phone are in it). So the database counts, in a
+-- SECURITY DEFINER function like 0076's storefront_online_ready(), and answers numbers only:
+-- the day, the hours and a count, never an order.
+--
+-- The order's transaction asks the same function (as omnivo_shop, through omnivo_public) after
+-- its advisory lock, so the checkout and the order count in one way.
+--
+-- - Every status but cancelled counts. A pending order (waiting for its phone code or its
+--   payment) holds its stock, so it holds its place too: else two shoppers could pass the check,
+--   and both confirm into the last place. A pending order that never confirms is deleted after
+--   60 minutes, and its place comes back with it. A returned order went out in its slot, so it
+--   took the place.
+-- - By the day and both hours, not by a slot id (an order keeps no id, only its hours). Two slots
+--   with the same hours are one window for the rider, so they share the count.
+-- - Only the current workspace's (app.tenant_id), like storefront_online_ready(): the function
+--   runs as its owner, which RLS does not stop, so the tenant is in the WHERE.
+-- - STABLE: the same answer within one statement. storefront_orders_slot_idx (0104) serves it.
+CREATE FUNCTION storefront_slot_taken(p_first date, p_last date)
+  RETURNS TABLE (slot_date date, slot_from text, slot_to text, taken integer)
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public
+AS $$
+  SELECT o.delivery_slot_date, o.delivery_slot_from, o.delivery_slot_to, count(*)::integer
+  FROM storefront_orders o
+  WHERE o.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+    AND o.delivery_slot_date BETWEEN p_first AND p_last
+    AND o.status <> 'cancelled'
+  GROUP BY o.delivery_slot_date, o.delivery_slot_from, o.delivery_slot_to
+$$;
+
+-- The shop's pages and the order routes (omnivo_public, and omnivo_shop through it). Not
+-- omnivo_app: the ERP reads the orders themselves. Every role may run a new function (PUBLIC), so
+-- that right goes first
+REVOKE EXECUTE ON FUNCTION storefront_slot_taken(date, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION storefront_slot_taken(date, date) TO omnivo_public;
+```
+
+- **Numbers only.** The function answers a day, two hours and a count. It can't leak an order, so it is safe to give
+  to the shop's pages, which must never read the orders.
+- **Pending orders count.** A pending order holds its stock while it waits for its phone code or its payment, so it
+  holds its slot place too. If it did not count, two shoppers could both pass the check and then both confirm into
+  the last place. A pending order that never confirms is deleted after 60 minutes, and its place comes back.
+- **By the day and both hours, not by a slot id.** The order keeps no slot id (29d.2 copies the hours), so the count
+  can only be by hours. Two slots with the same hours are one time window for the rider, so they share the count.
+  Each slot still compares the shared count with its own capacity.
+- **The tenant is in the `WHERE`.** A `SECURITY DEFINER` function runs as its owner, which row-level security does
+  not stop. Without the `WHERE`, a shop would count every shop's orders. With no `app.tenant_id` set, the `NULLIF`
+  makes the tenant `NULL`, so the answer is empty, never every shop's counts.
+- **Only `omnivo_public`.** The order routes run as `omnivo_shop`, which is a member of `omnivo_public`, so they may
+  run it too. `REVOKE … FROM PUBLIC` comes first because every role may run a new function by default.
+
+##### `atHourIn` from the contracts
+
+A slot is "18:00 in the shop's time zone". To know whether it has closed, the API must turn that wall clock into a
+moment. The report schedules already have the function that does this (step 21c), so it is exported instead of
+written a second time:
+
+```diff
+@@ -99,7 +99,9 @@ function zoneOffset(instant: number, timeZone: string): number {
+ // The moment a wall clock in a time zone shows this date and whole hour. The offset is read twice:
+ // the first guess can land on the other side of a clock change. An hour that a clock change skips
+ // or repeats resolves to one of its neighbours, which is good enough for a report email.
+-function atHourIn(isoDate: string, hour: number, timeZone: string): Date {
++// Step 29d.3: exported for the shop's delivery slots (apps/api/src/storefront/slots.ts). Bangladesh
++// has no clock change, so the neighbour rule never moves a slot there
++export function atHourIn(isoDate: string, hour: number, timeZone: string): Date {
+   const wall = Date.UTC(
+     Number(isoDate.slice(0, 4)),
+     Number(isoDate.slice(5, 7)) - 1,
+```
+
+##### The slot math
+
+A new file holds the rules for slots: which are still open, when one closes, whether one is full, and the two
+database calls (the count and the lock). The pure part takes the clock as a parameter, so the unit test can stand at
+any moment.
+
+```ts
+import {
+  atHourIn,
+  shiftIsoDate,
+  type ShopDeliverySlot,
+  type ShopSlotChoice,
+  todayIn,
+} from '@omnivo/contracts';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type { Transaction } from '../common/tenant/with-tenant.js';
+
+// Step 29d.3: delivery time slots (decision E5 and 10.2). The pure part works out which slots are
+// still open from the shop's saved slots, its time zone and one clock; the database part counts
+// the orders each one took. The checkout's answer and placing an order both use it, so the shop
+// never offers a slot the order would refuse, except one that closed or filled in between.
+
+// One slot on one day that has not closed yet
+export interface OpenSlot {
+  slot: ShopDeliverySlot;
+  // The shop's local day ("2026-12-08") and how far it is from today (0 today, 1 tomorrow)
+  date: string;
+  dayOffset: number;
+  // The moment it stops taking orders: its start in the shop's time zone, less its cut-off
+  closesAt: Date;
+}
+
+// The order the checkout lists them in: by start, then by end. "HH:00" strings sort in time order
+export function bySlotTime(a: ShopDeliverySlot, b: ShopDeliverySlot): number {
+  if (a.from !== b.from) return a.from < b.from ? -1 : 1;
+  if (a.to !== b.to) return a.to < b.to ? -1 : 1;
+  return 0;
+}
+
+// When a slot on one day closes. atHourIn turns the wall clock of the shop's zone into a moment,
+// so a server in UTC and a shop in Dhaka agree on "6 pm"
+export function slotClosesAt(date: string, slot: ShopDeliverySlot, timeZone: string): Date {
+  const start = atHourIn(date, Number(slot.from.slice(0, 2)), timeZone);
+  return new Date(start.getTime() - slot.cutoffMinutes * 60_000);
+}
+
+// Every slot of the next `slotDays` days (today first) that `now` has not closed. A closed slot is
+// left out, never shown disabled: a shopper cannot do anything about the past. "Today" is the
+// shop's today (todayIn), so at 1 am in Dhaka (7 pm UTC the day before) today is already the new
+// day, as the shopper sees it
+export function openSlots(
+  slots: readonly ShopDeliverySlot[],
+  slotDays: number,
+  timeZone: string,
+  now: Date,
+): OpenSlot[] {
+  const today = todayIn(timeZone, now);
+  const sorted = [...slots].sort(bySlotTime);
+  const open: OpenSlot[] = [];
+  for (let dayOffset = 0; dayOffset < slotDays; dayOffset += 1) {
+    const date = shiftIsoDate(today, dayOffset);
+    for (const slot of sorted) {
+      const closesAt = slotClosesAt(date, slot, timeZone);
+      // At the very moment it closes it is closed: "orders until 4 pm" takes none at 4 pm
+      if (now < closesAt) open.push({ slot, date, dayOffset, closesAt });
+    }
+  }
+  return open;
+}
+
+// The key a count is filed under: the day and both hours, like the order keeps them
+export function slotKey(date: string, from: string, to: string): string {
+  return `${date} ${from}-${to}`;
+}
+
+// Whether a slot has no place left. null capacity = no limit
+export function slotFull(slot: ShopDeliverySlot, taken: number): boolean {
+  return slot.capacity !== null && taken >= slot.capacity;
+}
+
+// The checkout's choices: the open slots with whether each is full
+export function slotChoicesOf(
+  open: readonly OpenSlot[],
+  taken: ReadonlyMap<string, number>,
+): ShopSlotChoice[] {
+  return open.map(({ slot, date, dayOffset }) => ({
+    date,
+    dayOffset,
+    slotId: slot.id,
+    from: slot.from,
+    to: slot.to,
+    zoneIds: slot.zoneIds,
+    full: slotFull(slot, taken.get(slotKey(date, slot.from, slot.to)) ?? 0),
+  }));
+}
+
+const takenRowSchema = z.object({
+  // Cast to text in the query, so the key is the ISO day ("2026-12-08") whatever the driver does
+  // with a date column
+  slot_date: z.string(),
+  slot_from: z.string(),
+  slot_to: z.string(),
+  taken: z.number().int(),
+});
+
+// The orders each slot took between two days, both included, from 0106's function: the shop's
+// roles may not read the orders themselves. An empty range asks nothing
+export async function slotTaken(
+  tx: Transaction,
+  first: string,
+  last: string,
+): Promise<Map<string, number>> {
+  const rows = z
+    .array(takenRowSchema)
+    .parse(
+      await tx.execute(
+        sql`SELECT slot_date::text AS slot_date, slot_from, slot_to, taken FROM storefront_slot_taken(${first}::date, ${last}::date)`,
+      ),
+    );
+  return new Map(
+    rows.map((row) => [slotKey(row.slot_date, row.slot_from, row.slot_to), row.taken]),
+  );
+}
+
+// One shop's place in one slot on one day, for the length of the order's transaction (decision
+// E5). Two shoppers who pick the last place wait here for each other, and the second counts the
+// first one's order. By the day and hours, like the count: two slots with the same hours share
+// one window, so they share the lock too
+export async function lockSlot(
+  tx: Transaction,
+  tenantId: string,
+  date: string,
+  slot: ShopDeliverySlot,
+): Promise<void> {
+  const key = `storefront_slot:${tenantId}:${slotKey(date, slot.from, slot.to)}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+```
+
+- `slotClosesAt`: the slot's start in the shop's zone, less its cut-off. A server in UTC and a shop in Dhaka then
+  agree on "6 pm".
+- `openSlots`: today is the **shop's** today (`todayIn`). At 1:30 am in Dhaka it is still the day before in UTC; a
+  server-day "today" would offer yesterday's evening slot. A slot is left out at the very moment it closes (`now <
+  closesAt`, not `<=`): "orders until 4 pm" takes none at 4 pm. A closed slot is left out, not shown disabled,
+  because the shopper can do nothing about the past. A full one is shown disabled, so the shopper sees why it is
+  missing.
+- `slotKey`: the count is filed under the day and both hours, the same key the database groups by.
+- `slotTaken`: the day is cast to text in the query, so the key is the ISO day whatever the driver does with a
+  `date` column. The rows are parsed with Zod, because `tx.execute` returns untyped rows.
+- `lockSlot`: an advisory lock per shop, day and hours, held until the order's transaction ends. Two shoppers who
+  pick the last place wait for each other here, and the second one's count sees the first one's order. The key is
+  the same as the count's, so two slots with the same hours share the lock as they share the count.
+
+The test:
+
+```ts
+import type { ShopDeliverySlot } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { openSlots, slotChoicesOf, slotClosesAt, slotKey } from './slots.js';
+
+const DHAKA = 'Asia/Dhaka'; // UTC+6, no clock change
+
+function slot(over: Partial<ShopDeliverySlot> = {}): ShopDeliverySlot {
+  return {
+    id: 'evening',
+    from: '18:00',
+    to: '20:00',
+    zoneIds: ['inside-dhaka'],
+    cutoffMinutes: 120,
+    capacity: null,
+    ...over,
+  };
+}
+
+describe('slotClosesAt', () => {
+  it('is the start in the shop time zone less the cut-off', () => {
+    // 18:00 in Dhaka is 12:00 UTC; two hours before is 10:00 UTC
+    expect(slotClosesAt('2026-12-08', slot(), DHAKA).toISOString()).toBe(
+      '2026-12-08T10:00:00.000Z',
+    );
+  });
+});
+
+describe('openSlots', () => {
+  it('lists today and tomorrow by day, then by start time', () => {
+    const morning = slot({ id: 'morning', from: '10:00', to: '12:00', cutoffMinutes: 0 });
+    // 08:00 in Dhaka: both of today's slots are still open
+    const open = openSlots([slot(), morning], 2, DHAKA, new Date('2026-12-08T02:00:00Z'));
+    expect(open.map((o) => `${String(o.dayOffset)} ${o.date} ${o.slot.id}`)).toEqual([
+      '0 2026-12-08 morning',
+      '0 2026-12-08 evening',
+      '1 2026-12-09 morning',
+      '1 2026-12-09 evening',
+    ]);
+  });
+
+  it('leaves out a slot at the moment it closes', () => {
+    // 16:00 in Dhaka is the evening slot's cut-off: closed, so only tomorrow's is left
+    const open = openSlots([slot()], 2, DHAKA, new Date('2026-12-08T10:00:00Z'));
+    expect(open.map((o) => o.date)).toEqual(['2026-12-09']);
+    // A minute earlier it is open
+    const before = openSlots([slot()], 2, DHAKA, new Date('2026-12-08T09:59:00Z'));
+    expect(before.map((o) => o.date)).toEqual(['2026-12-08', '2026-12-09']);
+  });
+
+  it("counts today in the shop's time zone, not UTC", () => {
+    // 19:30 UTC on the 7th is 01:30 on the 8th in Dhaka: today is the 8th there
+    const open = openSlots([slot()], 1, DHAKA, new Date('2026-12-07T19:30:00Z'));
+    expect(open.map((o) => `${String(o.dayOffset)} ${o.date}`)).toEqual(['0 2026-12-08']);
+  });
+});
+
+describe('slotChoicesOf', () => {
+  it('marks a slot full once its orders reach the capacity, and never one with no limit', () => {
+    const limited = slot({ capacity: 2 });
+    const open = openSlots(
+      [limited, slot({ id: 'free', from: '20:00', to: '22:00' })],
+      1,
+      DHAKA,
+      new Date('2026-12-08T02:00:00Z'),
+    );
+    const taken = new Map([
+      [slotKey('2026-12-08', '18:00', '20:00'), 2],
+      [slotKey('2026-12-08', '20:00', '22:00'), 40],
+    ]);
+    expect(slotChoicesOf(open, taken).map((c) => [c.slotId, c.full])).toEqual([
+      ['evening', true],
+      ['free', false],
+    ]);
+    // One place left
+    expect(
+      slotChoicesOf(open, new Map([[slotKey('2026-12-08', '18:00', '20:00'), 1]]))[0]?.full,
+    ).toBe(false);
+  });
+});
+```
+
+The cases are the ones that are easy to get wrong: the time-zone shift (18:00 in Dhaka is 12:00 UTC), the minute a
+slot closes, "today" at 1:30 am Dhaka time, and full against no limit.
+
+##### The ERP's settings: saving and answering the four fields
+
+```diff
+@@ -4,6 +4,7 @@ import {
+   addMoney,
+   type CreateStorefrontSettingsInput,
+   defaultLineDescription,
++  type ShopDeliverySlot,
+   type ShopDeliveryZone,
+   type ShopPaymentMethod,
+   SHOP_SLOT_DAYS_DEFAULT,
+@@ -33,6 +34,7 @@ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { onlineReady } from '../online-ready.js';
+ import { shopUrl } from '../shop-url.js';
++import { bySlotTime } from '../slots.js';
+ 
+ type SettingsRow = typeof storefrontSettings.$inferSelect;
+ type SettingsInput = CreateStorefrontSettingsInput;
+@@ -79,14 +81,69 @@ function zoneIds(input: SettingsInput['deliveryZones'], before: readonly ShopDel
+   });
+ }
+ 
++// Step 29d.3: the slots as the form sent them. A saved slot keeps its id, a new one gets one, the
++// way zoneIds() does it (an order checks its slot by id, so a slot whose hours change stays the
++// same slot). Every zone a slot names must be one of the zones this save keeps: the editor offers
++// only saved zones, so another id is a stale form or a zone deleted in this same save, said on the
++// slot's zone box. Kept by start time, the order every screen lists them in
++function slotIds(
++  input: NonNullable<SettingsInput['deliverySlots']>,
++  before: readonly ShopDeliverySlot[],
++  zones: readonly ShopDeliveryZone[],
++): ShopDeliverySlot[] {
++  const saved = new Set(before.map((slot) => slot.id));
++  const zoneIdsKept = new Set(zones.map((zone) => zone.id));
++  const used = new Set<string>();
++  const slots = input.map((slot, index): ShopDeliverySlot => {
++    if (slot.zoneIds.some((id) => !zoneIdsKept.has(id))) {
++      throw new AppError(422, 'storefront_slot_zone_unknown', "Pick the slot's zones again.", {
++        fieldErrors: {
++          [`deliverySlots.${String(index)}.zoneIds`]: ['storefront_slot_zone_unknown'],
++        },
++      });
++    }
++    let id = slot.id !== null && saved.has(slot.id) && !used.has(slot.id) ? slot.id : null;
++    while (id === null || used.has(id)) id = `slot-${randomBytes(4).toString('hex')}`;
++    used.add(id);
++    return {
++      id,
++      from: slot.from,
++      to: slot.to,
++      zoneIds: slot.zoneIds,
++      cutoffMinutes: slot.cutoffMinutes,
++      capacity: slot.capacity,
++    };
++  });
++  return slots.sort(bySlotTime);
++}
++
++// Step 29d.3: the saved slots when the form left them out (a Classic shop's form, or a tab opened
++// before 29d): unchanged, except that a zone this save deleted leaves every slot, and a slot left
++// with no zone goes. Refusing would stop a Classic shop's staff, who never see the slots, from
++// deleting a zone
++function keptSlots(
++  before: readonly ShopDeliverySlot[],
++  zones: readonly ShopDeliveryZone[],
++): ShopDeliverySlot[] {
++  const zoneIdsKept = new Set(zones.map((zone) => zone.id));
++  return before.flatMap((slot) => {
++    const zoneIds = slot.zoneIds.filter((id) => zoneIdsKept.has(id));
++    return zoneIds.length === 0 ? [] : [{ ...slot, zoneIds }];
++  });
++}
++
+ // What the table keeps, from the form. The name in NFC (26f, decision 34): the shop's search folds
+ // to NFC, so a Bangla word typed in its other form would miss. Step 27b: the delivery charge's
+-// service as both its ids, which checkDelivery() looked up (the table's FK names the pair)
++// service as both its ids, which checkDelivery() looked up (the table's FK names the pair).
++// Step 29d.3: `before` is the whole saved row (null on the first save), because each of 29d's four
++// fields left out of the form keeps its saved value (settingsFieldsSchema)
+ function columnsOf(
+   input: SettingsInput,
+-  before: readonly ShopDeliveryZone[],
++  before: SettingsRow | null,
+   delivery: { productId: string; variantId: string } | null,
+ ) {
++  const zones = zoneIds(input.deliveryZones, before?.deliveryZones ?? []);
++  const savedSlots = before?.deliverySlots ?? [];
+   return {
+     subdomain: input.subdomain,
+     name: input.name.normalize('NFC'),
+@@ -98,15 +155,29 @@ function columnsOf(
+     xUrl: input.xUrl,
+     linkedinUrl: input.linkedinUrl,
+     defaultWarehouseId: input.defaultWarehouseId,
+-    deliveryZones: zoneIds(input.deliveryZones, before),
++    deliveryZones: zones,
+     freeDeliveryFrom: input.freeDeliveryFrom,
+     minimumOrder: input.minimumOrder,
+     paymentMethods: input.paymentMethods,
+     deliveryProductId: delivery?.productId ?? null,
+     deliveryVariantId: delivery?.variantId ?? null,
++    onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
++    deliverySlots:
++      input.deliverySlots === undefined
++        ? keptSlots(savedSlots, zones)
++        : slotIds(input.deliverySlots, savedSlots, zones),
++    slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
++    secondLanguageOn: input.secondLanguageOn ?? before?.secondLanguageOn ?? false,
+   };
+ }
+ 
++// A slot in the audit's words: "18:00–20:00 zone-1a2b, zone-3c4d, closes 120 min before, 40 a
++// day". The zones by id: a zone's name can change, and the audit shows what was saved
++function slotText(slot: ShopDeliverySlot): string {
++  const limit = slot.capacity === null ? 'no limit' : `${String(slot.capacity)} a day`;
++  return `${slot.from}–${slot.to} ${slot.zoneIds.join(', ')}, closes ${String(slot.cutoffMinutes)} min before, ${limit}`;
++}
++
+ // The audit's view of the settings: plain values only (AuditValue), so the lists become text.
+ // Each amount as Postgres writes it, so "1000" and "1000.0000" are not a change
+ function snapshot(row: SettingsRow) {
+@@ -129,6 +200,11 @@ function snapshot(row: SettingsRow) {
+     minimumOrder: money(row.minimumOrder),
+     paymentMethods: row.paymentMethods.join(', '),
+     deliveryVariantId: row.deliveryVariantId,
++    // Step 29d.3
++    onlineChannels: row.onlineChannels.join(', '),
++    deliverySlots: row.deliverySlots.map(slotText).join('; '),
++    slotDays: row.slotDays,
++    secondLanguageOn: row.secondLanguageOn,
+   };
+ }
+ 
+@@ -202,7 +278,7 @@ export class StorefrontSettingsService {
+           .insert(storefrontSettings)
+           .values({
+             tenantId: getTenantId(),
+-            ...columnsOf(input, [], delivery),
++            ...columnsOf(input, null, delivery),
+             updatedBy: currentPrincipal().userId,
+           })
+           // A second first save (two tabs, a double click): the row is there already. Not an
+@@ -252,7 +328,7 @@ export class StorefrontSettingsService {
+         const [after] = await tx
+           .update(storefrontSettings)
+           .set({
+-            ...columnsOf(input, before.deliveryZones, delivery),
++            ...columnsOf(input, before, delivery),
+             version: sql`${storefrontSettings.version} + 1`,
+             updatedBy: currentPrincipal().userId,
+           })
+@@ -475,11 +551,12 @@ export class StorefrontSettingsService {
+       minimumOrder: row.minimumOrder,
+       paymentMethods: row.paymentMethods,
+       deliveryVariantId: row.deliveryVariantId,
+-      // Step 29d.1: nothing saved yet. 29d.2 adds the columns and 29d.3 answers them
+-      onlineChannels: [],
+-      deliverySlots: [],
+-      slotDays: SHOP_SLOT_DAYS_DEFAULT,
+-      secondLanguageOn: false,
++      // Step 29d.3: whatever the design, so the form sends them back unchanged. The editors show
++      // only when the design has the feature (29d.5); the shop gets them only then (E2)
++      onlineChannels: row.onlineChannels,
++      deliverySlots: row.deliverySlots,
++      slotDays: row.slotDays,
++      secondLanguageOn: row.secondLanguageOn,
+       launchedAt: row.launchedAt?.toISOString() ?? null,
+       // Step 29a: an id this code does not know is Classic (storefront-designs.ts)
+       design: shopDesignIdOf(row.design),
+```
+
+- **Left out = keep.** 29d.1 made the four fields optional in the save, because a Classic shop's form never sends
+  them (their editors show only for a design with the feature, 29d.5), and an ERP tab opened before 29d does not know
+  them. So `columnsOf` now takes the whole saved row, and each field falls back to the saved value, then to the
+  default on the first save.
+- **Slot ids, like zone ids.** A saved slot keeps its id; a new one (or an id the shop never had) gets
+  `slot-<8 hex>`. An order is checked against its slot by id, so a slot whose hours change stays the same slot.
+- **A slot's zones must be zones this save keeps.** The editor lists only saved zones (a zone added in the same save
+  has no id yet). Another id is a stale form, or a zone deleted in this same save; the save is refused with
+  `storefront_slot_zone_unknown` on that slot's zone box (`deliverySlots.2.zoneIds`). Refusing is better than quietly
+  dropping the zone: the person would not see that the slot changed.
+- **But a form without slots never refuses for them.** When the form leaves the slots out (a Classic shop), a zone
+  deleted in that save simply leaves every slot, and a slot left with no zone goes (`keptSlots`). Refusing there would
+  stop a Classic shop's staff, who never see the slots, from deleting a zone.
+- **By start time.** The slots are saved sorted, the order every screen lists them in.
+- **The audit.** The snapshot gets the four fields as text (`AuditValue` takes plain values only). A slot's zones are
+  written by id, because a zone's name can change and the audit shows what was saved.
+- **The answer gives them whatever the design**, so the form can send them back unchanged. Only the shop gets them
+  filtered by the design.
+
+##### The shop's checkout answer and the language switch
+
+```diff
+@@ -1,6 +1,7 @@
+ import { Inject, Injectable } from '@nestjs/common';
+ import {
+   DEFAULT_SETTINGS,
++  designHas,
+   listingQueryFromParams,
+   renderSections,
+   sectionsSummary,
+@@ -8,6 +9,7 @@ import {
+   SHOP_TEXT_PAGES,
+   SHOP_TILES_MAX,
+   shopCategorySchema,
++  shopDeliverySlotSchema,
+   shopDeliveryZoneSchema,
+   shopDesignIdOf,
+   shopDesignOf,
+@@ -19,12 +21,14 @@ import {
+   type ShopCategory,
+   type ShopCheckoutSettings,
+   type ShopCollection,
++  type ShopDeliverySlot,
+   type HeroBanner,
+   type ShopHome,
+   type ShopHomeBlock,
+   type ShopImage,
+   type ShopListing,
+   type ShopListingPage,
++  type ShopOnlineChannel,
+   type ShopPaymentMethod,
+   type ShopProductPage,
+   type ShopTextPage,
+@@ -66,6 +70,7 @@ import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js'
+ import { onlineReady } from './online-ready.js';
+ import { quoteCart, type QuotedListing } from './quote.js';
+ import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
++import { openSlots, slotChoicesOf, slotTaken } from './slots.js';
+ 
+ type BannerRow = typeof storefrontBanners.$inferSelect;
+ 
+@@ -148,8 +153,10 @@ export class PublicStorefrontService {
+         // shopDesignOf parses the row with the design's schema and its .catch, so a shape an older
+         // or a newer version wrote is the defaults too, never a failed answer for every page
+         design: shopDesignOf(designId, designRow?.settings ?? {}),
+-        // Step 29d.1: no switch until 29d.3 reads the shop's setting
+-        languageSwitch: false,
++        // Step 29d.3: only when the design draws the button (decision E2's rule): a shop that
++        // turned it on under Bento and went back to Classic keeps the setting, and Classic never
++        // reads a language cookie
++        languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
+       };
+     });
+   }
+@@ -267,8 +274,23 @@ export class PublicStorefrontService {
+     });
+   }
+ 
++  // Step 29d.3: the rules plus the slots a shopper may still pick, which only this answer needs:
++  // the quote and the payment routes read the rules alone, so they never count orders
+   checkoutSettings(host: string | undefined): Promise<ShopCheckoutSettings> {
+-    return this.shopDb.read(host, (tx, shop) => checkoutSettingsOf(tx, shop));
++    return this.shopDb.read(host, async (tx, shop) => {
++      const { deliverySlots, slotDays, timeZone, ...rules } = await checkoutSettingsOf(tx, shop);
++      const open = openSlots(deliverySlots, slotDays, timeZone, shop.now);
++      const first = open[0];
++      const last = open.at(-1);
++      // Counted only when some slot is open and one of them has a limit: a shop with no capacity
++      // set never runs the count, and Classic (no slots at all) runs nothing
++      const counted =
++        first !== undefined && last !== undefined && open.some((o) => o.slot.capacity !== null);
++      const taken = counted
++        ? await slotTaken(tx, first.date, last.date)
++        : new Map<string, number>();
++      return { ...rules, slots: slotChoicesOf(open, taken) };
++    });
+   }
+ 
+   textPage(host: string | undefined, slug: ShopTextPageSlug): Promise<ShopTextPage> {
+@@ -571,31 +593,76 @@ export async function quotedListings(
+   return listings;
+ }
+ 
+-// The checkout's settings, also what the quote applies. Step 27a: exported for placing an order
+-export async function checkoutSettingsOf(
+-  tx: Transaction,
+-  shop: ShopScope,
+-): Promise<ShopCheckoutSettings> {
++// Step 29d.3: what the checkout's rules hold besides the answer's fields. The saved slots, not the
++// open choices: placing an order checks one slot again against its capacity, and the answer
++// works the choices out from these (checkoutSettings above)
++export interface CheckoutRules extends Omit<ShopCheckoutSettings, 'slots'> {
++  // Empty unless the design has delivery_slots (decision E2)
++  deliverySlots: ShopDeliverySlot[];
++  slotDays: number;
++  // The workspace's, which is the shop's: slots are wall-clock hours there
++  timeZone: string;
++}
++
++// A slot whose zones are all gone is offered nowhere, and a zone id that is not the shop's any
++// more is left out of it. The settings' save keeps them in step (settings.service.ts); this is the
++// net under it, because jsonb holds whatever was written
++function liveSlots(slots: readonly ShopDeliverySlot[], zoneIds: ReadonlySet<string>) {
++  return slots.flatMap((slot) => {
++    const zones = slot.zoneIds.filter((id) => zoneIds.has(id));
++    return zones.length === 0 ? [] : [{ ...slot, zoneIds: zones }];
++  });
++}
++
++// The checkout's settings, also what the quote applies. Step 27a: exported for placing an order.
++// Step 29d.3: with the design's extras, each only when the shop's design has its feature
++// (decision E2), so a Classic shop gets exactly the answer it had before 29d, and a shop that goes
++// back from Bento to Classic is never refused for a slot its checkout cannot ask
++export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Promise<CheckoutRules> {
+   const [settings] = await tx
+     .select({
+       zones: storefrontSettings.deliveryZones,
+       paymentMethods: storefrontSettings.paymentMethods,
+       freeDeliveryFrom: storefrontSettings.freeDeliveryFrom,
+       minimumOrder: storefrontSettings.minimumOrder,
++      design: storefrontSettings.design,
++      onlineChannels: storefrontSettings.onlineChannels,
++      deliverySlots: storefrontSettings.deliverySlots,
++      slotDays: storefrontSettings.slotDays,
++      timeZone: tenantSettings.timezone,
+     })
+     .from(storefrontSettings)
++    .leftJoin(tenantSettings, eq(tenantSettings.tenantId, storefrontSettings.tenantId))
+     .where(eq(storefrontSettings.tenantId, shop.tenantId));
+   if (settings === undefined) throw storefrontNotFound();
++  // A launched shop has one to six (storefront_settings_launch_check and zones_check); each
++  // zone's shape is checked here, because jsonb holds whatever was written
++  const zones = z.array(shopDeliveryZoneSchema).parse(settings.zones);
++  const paymentMethods = offeredMethods(settings.paymentMethods, await onlineReady(tx));
++  const design = shopDesignIdOf(settings.design);
++  // The buttons only while Pay online is offered: they are Pay online, split
++  const onlineChannels: ShopOnlineChannel[] =
++    designHas(design, 'online_channels') && paymentMethods.includes('online')
++      ? settings.onlineChannels
++      : [];
++  // A slot of a shape this code does not read (written by a newer version) is dropped, not a
++  // failed checkout: the same tolerance as the badges
++  const saved = designHas(design, 'delivery_slots')
++    ? settings.deliverySlots.flatMap((slot) => {
++        const parsed = shopDeliverySlotSchema.safeParse(slot);
++        return parsed.success ? [parsed.data] : [];
++      })
++    : [];
+   return {
+-    // A launched shop has one to six (storefront_settings_launch_check and zones_check); each
+-    // zone's shape is checked here, because jsonb holds whatever was written
+-    zones: z.array(shopDeliveryZoneSchema).parse(settings.zones),
+-    paymentMethods: offeredMethods(settings.paymentMethods, await onlineReady(tx)),
++    zones,
++    paymentMethods,
+     freeDeliveryFrom: settings.freeDeliveryFrom,
+     minimumOrder: settings.minimumOrder,
+-    // Step 29d.1: none until 29d.3 (the design's features decide them there)
+-    onlineChannels: [],
+-    slots: [],
++    onlineChannels,
++    deliverySlots: liveSlots(saved, new Set(zones.map((zone) => zone.id))),
++    slotDays: settings.slotDays,
++    // A workspace has its settings row from its first day; the default is only for TypeScript
++    timeZone: settings.timeZone ?? DEFAULT_SETTINGS.timezone,
+   };
+ }
+ 
+```
+
+- **`languageSwitch`** is true only when the shop turned it on and its design draws the button. A shop that turned it
+  on under Bento and went back to Classic keeps the setting, and Classic never reads a language cookie.
+- **`checkoutSettingsOf` now returns `CheckoutRules`.** Its callers (the quote, placing an order, "Try again", "Pay on
+  delivery" and the payment views) need the rules, not the slot choices. So the rules keep the saved slots, the
+  number of days and the time zone, and only the checkout answer works the choices out. The quote, which runs 250 ms
+  after every cart change, never counts orders.
+- **Each extra only with its feature** (E2). Without `online_channels` the buttons are `[]`; without `delivery_slots`
+  the slots are `[]`. The buttons also need Pay online to be offered (they are Pay online, split): an unready gateway
+  takes the buttons away with it.
+- **A slot of an unknown shape is dropped**, not a failed checkout, with `safeParse`, the same tolerance as the
+  badges. jsonb holds whatever was written, and a newer version may have written more.
+- **`liveSlots`**: a zone id that is not the shop's any more is left out of a slot, and a slot with no zone left goes.
+  The settings' save keeps them in step already; this is the net under it.
+- **The time zone** is the workspace's (`tenant_settings.timezone`, which `omnivo_public` may read, as the shop
+  answer does).
+- **The answer counts only when it must**: some slot is open and one of them has a capacity. A shop with no limits
+  never runs the count, and a Classic shop runs nothing new.
+
+`quoteCart` took the whole `ShopCheckoutSettings`. It reads three of its fields, so its parameter now names those
+three, and the rules fit it as well as a checkout answer does:
+
+```diff
+@@ -35,10 +35,13 @@ export interface QuotedListing {
+ //
+ // `listings` has only what the shop shows now: a listing that is unpublished, deleted, archived in
+ // the ERP or without a price is not in it, and its line is 'unavailable'.
++//
++// Step 29d.3: only the three rules it applies, so the checkout's rules (CheckoutRules, which keep
++// the saved slots in place of the answer's choices) fit as well as a checkout answer
+ export function quoteCart(
+   request: ShopCartQuoteRequest,
+   listings: ReadonlyMap<string, QuotedListing>,
+-  settings: ShopCheckoutSettings,
++  settings: Pick<ShopCheckoutSettings, 'zones' | 'freeDeliveryFrom' | 'minimumOrder'>,
+   { coupon: found, today }: QuoteCoupon,
+ ): ShopCartQuote {
+   const lines = request.lines.map((line): ShopCartQuoteLine => {
+```
+
+##### Placing an order: the button and the slot
+
+```diff
+@@ -15,6 +15,7 @@ import {
+   type ShopCodeWait,
+   type ShopOrder,
+   type ShopOrderConfirmed,
++  type ShopOnlineChannel,
+   type ShopOrderRequest,
+   type ShopTracking,
+   type ShopTrackRequest,
+@@ -40,11 +41,16 @@ import { codeSms, confirmedSms } from '../../sms/shop-sms.js';
+ import { SmsQueue } from '../../sms/sms-queue.js';
+ import { lockedCoupon, markOrdered, usedByPhone } from '../coupon-sql.js';
+ import { GatewayAccounts } from '../gateway-accounts.js';
+-import { checkoutSettingsOf, quotedListings } from '../public-storefront.service.js';
++import {
++  type CheckoutRules,
++  checkoutSettingsOf,
++  quotedListings,
++} from '../public-storefront.service.js';
+ import { quoteCart } from '../quote.js';
+ import { shopShipmentsOf } from '../shipping/shop-shipments.js';
+ import { ShopDb, type ShopScope } from '../shop-db.js';
+ import { shopUrl } from '../shop-url.js';
++import { lockSlot, type OpenSlot, openSlots, slotFull, slotKey, slotTaken } from '../slots.js';
+ import { confirmPendingOrder } from './confirm-order.js';
+ import { codeHash, codeMatches, newCode, newToken, tokenHash } from './order-secrets.js';
+ import { orderOf, type OrderRow, trackingOf } from './order-view.js';
+@@ -77,6 +83,52 @@ export function refused(
+   return new AppError(status, code, detail, params === undefined ? {} : { params });
+ }
+ 
++// Step 29d.3 (10.1): the button the shopper tapped, or null for the one "Pay online" page. A
++// channel is Pay online split, so one with Cash on Delivery is a broken request. While the shop
++// shows no buttons (its design has no online_channels, decision E2, or it unticked them since the
++// page loaded) a channel is let go: the gateway's own page offers every way to pay. Once it shows
++// buttons, one it does not show is refused, because the shopper picked something the shop does
++// not offer
++function pickedChannel(rules: CheckoutRules, request: ShopOrderRequest): ShopOnlineChannel | null {
++  const channel = request.onlineChannel;
++  if (channel === undefined) return null;
++  if (request.paymentMethod !== 'online') {
++    throw refused(422, 'shop_payment_unavailable', 'A payment button needs Pay online.');
++  }
++  if (rules.onlineChannels.length === 0) return null;
++  if (!rules.onlineChannels.includes(channel)) {
++    throw refused(422, 'shop_payment_unavailable', 'The shop does not show this payment button.');
++  }
++  return channel;
++}
++
++// Step 29d.3 (10.2): the slot the order is placed for, or null when its zone has none. The rules
++// hold slots only when the design has delivery_slots (decision E2), so a Classic shop never asks
++// for one and a slot sent to it is let go. A zone with slots needs one. The slot must still be
++// open now (ShopDb's clock): a slot that closed while the shopper typed, or one deleted or moved
++// to another zone since the page loaded, is closed for this order. Whether it is full is asked
++// later, under its lock (placeOrder)
++function pickedSlot(
++  rules: CheckoutRules,
++  zoneId: string,
++  request: ShopOrderRequest,
++  now: Date,
++): OpenSlot | null {
++  const zoneSlots = rules.deliverySlots.filter((slot) => slot.zoneIds.includes(zoneId));
++  if (zoneSlots.length === 0) return null;
++  const picked = request.deliverySlot;
++  if (picked === undefined) {
++    throw refused(422, 'shop_slot_required', 'Pick a delivery time.');
++  }
++  const open = openSlots(zoneSlots, rules.slotDays, rules.timeZone, now).find(
++    (candidate) => candidate.date === picked.date && candidate.slot.id === picked.slotId,
++  );
++  if (open === undefined) {
++    throw refused(409, 'shop_slot_closed', 'This delivery time is not open any more.');
++  }
++  return open;
++}
++
+ function noOrder(): AppError {
+   return refused(404, 'shop_code_no_order', 'No order waits for a code under this token.');
+ }
+@@ -218,6 +270,10 @@ export class ShopOrdersService {
+           'The shop does not take this payment method.',
+         );
+       }
++      // Step 29d.3: the channel and the slot, before any lock: both can be refused from the
++      // settings alone
++      const channel = pickedChannel(settings, request);
++      const slot = pickedSlot(settings, zone.id, request, scope.now);
+ 
+       // Lock the cart's variants, in one order for everyone (by id), so two orders that share two
+       // variants can never each hold one lock and wait for the other's. The listings are read
+@@ -242,6 +298,17 @@ export class ShopOrdersService {
+       // Step 27c: then the coupon's row, and its uses counted after the lock (lockedCoupon says
+       // why in two statements). A second shopper with the same code waits here for the first
+       const found = await lockedCoupon(tx, scope, request.couponCode);
++      // Step 29d.3 (decision E5): then the slot's place, last, so every order takes its locks in
++      // one order (variants, coupon, slot) and two never wait for each other in a circle. Counted
++      // after the lock: an order that took the last place a moment ago has committed by now, and
++      // the count sees it. Without a capacity there is nothing to count
++      if (slot !== null && slot.slot.capacity !== null) {
++        await lockSlot(tx, scope.tenantId, slot.date, slot.slot);
++        const taken = await slotTaken(tx, slot.date, slot.date);
++        if (slotFull(slot.slot, taken.get(slotKey(slot.date, slot.slot.from, slot.slot.to)) ?? 0)) {
++          throw refused(409, 'shop_slot_full', 'This delivery time is full.');
++        }
++      }
+ 
+       // The order is priced by the quote's own function from the rows a quote reads, so it is
+       // exactly what the checkout showed, or it is refused
+@@ -306,6 +373,16 @@ export class ShopOrdersService {
+           // The zone was found, so the quote has its charge; `?? '0'` only satisfies the type
+           deliveryCharge: quote.deliveryCharge ?? '0',
+           total: quote.total,
++          // Step 29d.3: the slot's day and hours, copied (a slot changed later never changes this
++          // order), and the moment it closed, for the ERP's "late" (decision E6)
++          ...(slot === null
++            ? {}
++            : {
++                deliverySlotDate: slot.date,
++                deliverySlotFrom: slot.slot.from,
++                deliverySlotTo: slot.slot.to,
++                deliverySlotClosesAt: slot.closesAt,
++              }),
+           orderTokenHash,
+           // Step 27d: an online order waits for its payment, not for a code, so it has none of the
+           // five code columns (storefront_orders_pending_check, 27d.2)
+@@ -373,7 +450,9 @@ export class ShopOrdersService {
+           ? []
+           : await tx
+               .insert(storefrontPayments)
+-              .values(tryValues(scope.tenantId, order.id, 1, quote.total, account, scope.now))
++              .values(
++                tryValues(scope.tenantId, order.id, 1, quote.total, account, scope.now, channel),
++              )
+               .returning();
+       return {
+         words: await shopWords(tx, scope),
+```
+
+- **`pickedChannel`.** A button with Cash on Delivery is a broken request: refused with `shop_payment_unavailable`.
+  While the shop shows no buttons (its design lacks the feature, or it unticked them after the page loaded), a button
+  is let go: the gateway's own page offers every way to pay. Once the shop shows buttons, one it does not show is
+  refused, because the shopper picked something the shop does not offer.
+- **`pickedSlot`** runs before any lock, because it needs only the settings and the clock. A zone without slots (or a
+  design without them) asks for none, and a slot sent anyway is let go. A zone with slots needs one
+  (`shop_slot_required`, 422). The slot must still be open by ShopDb's clock, the one clock of the whole order; a slot
+  that closed while the shopper typed, or one deleted or moved to another zone since the page loaded, is
+  `shop_slot_closed` (409, like `shop_order_changed`: the state moved, the checkout should load again).
+- **The capacity, under its lock, last.** Every order takes its locks in one order: variants, coupon, slot. Two
+  orders can then never wait for each other in a circle. The count runs after the lock, so an order that took the
+  last place a moment ago has committed by then and is counted. A slot with no capacity takes no lock and runs no
+  count. A full slot is `shop_slot_full` (409).
+- **What the order keeps**: the day, the hours (copied, so a slot changed later never changes this order) and the
+  moment the slot closed, for the ERP's "late". The first payment try gets the button.
+
+##### "Try again" keeps the button, and the page opens on it
+
+```diff
+@@ -1,7 +1,11 @@
+ import { randomInt } from 'node:crypto';
+ 
+ import { Inject, Injectable } from '@nestjs/common';
+-import { SHOP_PAYMENT_NOTICE_PATH, SHOP_PAYMENT_RETURN_PATH } from '@omnivo/contracts';
++import {
++  SHOP_PAYMENT_NOTICE_PATH,
++  SHOP_PAYMENT_RETURN_PATH,
++  type ShopOnlineChannel,
++} from '@omnivo/contracts';
+ import { storefrontPayments } from '@omnivo/db';
+ import { and, eq } from 'drizzle-orm';
+ 
+@@ -23,7 +27,8 @@ export function newTranId(): string {
+ }
+ 
+ // A try's row as placing an order and "Try again" write it. The account's provider and mode are
+-// copied, so the answer is asked where the page was opened (27d.2's mine 20)
++// copied, so the answer is asked where the page was opened (27d.2's mine 20). Step 29d.3: and the
++// button the shopper tapped (null = "Pay online"); "Try again" passes the last try's
+ export function tryValues(
+   tenantId: string,
+   orderId: string,
+@@ -31,6 +36,7 @@ export function tryValues(
+   amount: string,
+   account: OpenGatewayAccount,
+   now: Date,
++  channel: ShopOnlineChannel | null,
+ ): typeof storefrontPayments.$inferInsert {
+   return {
+     tenantId,
+@@ -40,6 +46,7 @@ export function tryValues(
+     provider: account.provider,
+     mode: account.mode,
+     amount,
++    channel,
+     startedAt: now,
+   };
+ }
+@@ -70,7 +77,7 @@ export class PaymentPages {
+     host: string | undefined,
+     subdomain: string,
+     account: OpenGatewayAccount,
+-    payment: { id: string; tranId: string; amount: string },
++    payment: { id: string; tranId: string; amount: string; channel: ShopOnlineChannel | null },
+     order: PageOrder,
+   ): Promise<string | null> {
+     // On the shop's own address (decision 2): the gateway posts the browser back there, and the
+@@ -88,6 +95,8 @@ export class PaymentPages {
+       },
+       description: `Order from ${order.shopName}`,
+       items: order.items,
++      // Step 29d.3: the page opens on the try's button (null = SSLCommerz's own list)
++      channel: payment.channel,
+     });
+     if (page.ok) return page.url;
+     // Only while it is still started: an answer that came in the meantime (it cannot, with no
+```
+
+```diff
+@@ -178,10 +178,22 @@ export class ShopPaymentsService {
+             'The shop does not take this payment now.',
+           );
+         }
++        // Step 29d.3 (10.1): the new try opens on the same button as the last one. The shopper
++        // tapped bKash; a failed bKash payment is tried again on bKash, and the gateway's page
++        // still lets them pick another way there
++        const channel = payments.at(-1)?.channel ?? null;
+         const [payment] = await tx
+           .insert(storefrontPayments)
+           .values(
+-            tryValues(shop.tenantId, order.id, payments.length + 1, order.total, account, shop.now),
++            tryValues(
++              shop.tenantId,
++              order.id,
++              payments.length + 1,
++              order.total,
++              account,
++              shop.now,
++              channel,
++            ),
+           )
+           .returning();
+         if (payment === undefined) throw new Error('The payment try was not written');
+```
+
+`tryValues` takes the channel as a required parameter (not optional), so no caller can forget it. "Try again" copies
+the last try's: the shopper tapped bKash, so the new page opens on bKash too, and SSLCommerz's page still lets them
+pick another way. "Pay on delivery" needs nothing: the order stops being an online order.
+
+##### The gateways
+
+```diff
+@@ -3,6 +3,7 @@ import {
+   type PaymentGatewayMode,
+   type PaymentGatewayProvider,
+   type PaymentGatewayTestProblem,
++  type ShopOnlineChannel,
+ } from '@omnivo/contracts';
+ 
+ // Step 27d: what the API needs from a payment gateway, with nothing about shops in it (decision
+@@ -35,6 +36,9 @@ export interface PaymentPageRequest {
+   // Left out: the shop's page (SHOP_FAKE_GATEWAY_PATH) on the return address's host. A
+   // subscription payment returns to the API, which has no page, so it names the app's
+   fakePageUrl?: string;
++  // Step 29d.3: the way to pay the page opens on (a shop's bKash, Nagad or Card button). Left out
++  // or null: the gateway's own list of every way. A subscription payment never sends one
++  channel?: ShopOnlineChannel | null;
+ }
+ 
+ // rejected: the gateway answered and refused (the store id or password is wrong, the store is
+```
+
+The gateway layer knows nothing about shops, but a page request may now say which way to pay it opens on. A
+subscription payment never sends one.
+
+```diff
+@@ -1,7 +1,7 @@
+ import { randomBytes } from 'node:crypto';
+ 
+ import { Logger } from '@nestjs/common';
+-import { shopPaymentUrlSchema } from '@omnivo/contracts';
++import { shopPaymentUrlSchema, type ShopOnlineChannel } from '@omnivo/contracts';
+ import { z } from 'zod';
+ 
+ import {
+@@ -64,6 +64,17 @@ function twoDecimals(amount: string): string {
+   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;
+ }
+ 
++// Step 29d.3 (decision E3): SSLCommerz's multi_card_name for each of the shop's buttons, which
++// makes its page open on that way to pay (a comma list shows only those). NOT CHECKED YET: there is
++// no SSLCommerz store to try them on, so these are the names its v4 document lists, and the first
++// payment on the real sandbox must confirm that bKash and Nagad open on their own pages (CLAUDE.md
++// lists this as an open point). A wrong name costs nothing worse than SSLCommerz's full list
++const MULTI_CARD_NAMES: Record<ShopOnlineChannel, string> = {
++  bkash: 'bkash',
++  nagad: 'nagad',
++  card: 'visacard,mastercard,amexcard',
++};
++
+ // VALID: paid, first look. VALIDATED: paid, and asked about before (the return and the IPN both
+ // ask, so the second one sees this). Both are money that arrived
+ const PAID = new Set(['VALID', 'VALIDATED']);
+@@ -133,6 +144,8 @@ export class SslcommerzGateway implements PaymentGateway {
+       product_category: 'General',
+       product_profile: 'general',
+     });
++    // Only with a button: without the field SSLCommerz shows every way to pay, as before 29d
++    if (request.channel != null) form.set('multi_card_name', MULTI_CARD_NAMES[request.channel]);
+     const answer = await this.call(`${ADDRESSES[account.mode]}/gwprocess/v4/api.php`, {
+       method: 'POST',
+       body: form,
+```
+
+`multi_card_name` is SSLCommerz's field for this. **The names are not checked yet** (decision E3): there is no
+SSLCommerz store to try them on, so they are the names from its v4 document, kept in one map with a comment. A wrong
+name costs nothing worse than SSLCommerz's full list. Without a button the field is not sent at all, so a Classic
+shop's request is the one from before 29d. CLAUDE.md lists the check as an open point (29d.8).
+
+```diff
+@@ -33,7 +33,11 @@ export class FakeGateway implements PaymentGateway {
+       request.fakePageUrl === undefined
+         ? new URL(SHOP_FAKE_GATEWAY_PATH, request.returnUrl)
+         : new URL(request.fakePageUrl);
+-    url.search = new URLSearchParams({ tranId: request.tranId, amount: request.amount }).toString();
++    const search = new URLSearchParams({ tranId: request.tranId, amount: request.amount });
++    // Step 29d.3 (decision E3): the test page says which button opened it, so the channel can be
++    // seen working without an SSLCommerz store
++    if (request.channel != null) search.set('channel', request.channel);
++    url.search = search.toString();
+     return Promise.resolve({ ok: true, url: url.toString() });
+   }
+ 
+```
+
+The fake gateway puts the button on its test page's address (`?channel=nagad`), so the button can be seen working
+without an SSLCommerz store. The shop's test page shows it from 29d.6, with Bento's checkout.
+
+```diff
+@@ -76,6 +76,21 @@ describe('SSLCommerz gateway (step 27d.3)', () => {
+     expect(form.get('ipn_url')).toBe(REQUEST.noticeUrl);
+     expect(form.get('cus_add1')).toBe('House 12 Road 4');
+     expect(form.get('cus_email')).toMatch(/\.invalid$/);
++    // Step 29d.3: no button, no multi_card_name: SSLCommerz shows every way to pay
++    expect(form.has('multi_card_name')).toBe(false);
++  });
++
++  it("opens on the shop's button with multi_card_name (step 29d.3, codes not checked yet)", async () => {
++    const page = { status: 'SUCCESS', GatewayPageURL: 'https://sandbox.sslcommerz.com/x' };
++    const sent = async (channel: 'bkash' | 'nagad' | 'card') => {
++      const { calls, fetchFn } = answering(page);
++      await new SslcommerzGateway(fetchFn).openPage(ACCOUNT, { ...REQUEST, channel });
++      const form = calls[0]?.init?.body;
++      return form instanceof URLSearchParams ? form.get('multi_card_name') : null;
++    };
++    expect(await sent('bkash')).toBe('bkash');
++    expect(await sent('nagad')).toBe('nagad');
++    expect(await sent('card')).toBe('visacard,mastercard,amexcard');
+   });
+ 
+   it('says rejected when SSLCommerz refuses, and unreachable when it does not answer', async () => {
+@@ -196,6 +211,12 @@ describe('fake gateway (step 27d.3)', () => {
+     expect(url.pathname).toBe(SHOP_FAKE_GATEWAY_PATH);
+     expect(url.searchParams.get('tranId')).toBe(TRAN);
+     expect(url.searchParams.get('amount')).toBe('578.0000');
++    expect(url.searchParams.has('channel')).toBe(false);
++  });
++
++  it('tells its test page which button opened it (step 29d.3)', async () => {
++    const page = await fake.openPage(ACCOUNT, { ...REQUEST, channel: 'nagad' });
++    expect(page.ok && new URL(page.url).searchParams.get('channel')).toBe('nagad');
+   });
+ 
+   it('pays what its val_id says, less a 2.5% fee, and knows nothing by tran_id', async () => {
+```
+
+##### The order views
+
+```diff
+@@ -3,6 +3,7 @@ import {
+   SHOP_ORDER_STATUSES,
+   storefrontImageSchema,
+   type ShopOrder,
++  type ShopOrderSlot,
+   type ShopOrderStatus,
+   type ShopShipment,
+   type ShopTracking,
+@@ -19,6 +20,25 @@ import { shopImage } from '../media.js';
+ export type OrderRow = typeof storefrontOrders.$inferSelect;
+ export type OrderLineRow = typeof storefrontOrderLines.$inferSelect;
+ 
++// Step 29d.3: the order's slot as every screen gets it, or null. The four columns are set together
++// or not at all (storefront_orders_slot_check); the test of all three keeps TypeScript sure
++export function slotOf(order: OrderRow): ShopOrderSlot | null {
++  const { deliverySlotDate: date, deliverySlotFrom: from, deliverySlotTo: to } = order;
++  return date === null || from === null || to === null ? null : { date, from, to };
++}
++
++// Step 29d.3 (decision E6): the ERP's slot, with whether the order was confirmed after the slot
++// closed (an online payment that came late, or a phone code typed late). It keeps its slot; the
++// order page shows the line in warn, so the staff call the shopper. A pending order is not late
++// yet: it is not an order the staff see
++export function erpSlotOf(order: OrderRow): (ShopOrderSlot & { late: boolean }) | null {
++  const slot = slotOf(order);
++  if (slot === null) return null;
++  const closesAt = order.deliverySlotClosesAt;
++  const late = closesAt !== null && order.confirmedAt !== null && order.confirmedAt > closesAt;
++  return { ...slot, late };
++}
++
+ // Each status and the column that says when the order reached it. A Record over the statuses, so a
+ // status added to the contract without its column here does not compile
+ const STEP_AT = {
+@@ -85,8 +105,7 @@ export function orderOf(
+     couponCode: order.couponCode,
+     deliveryCharge: order.deliveryCharge,
+     total: order.total,
+-    // Step 29d.1: no order has a slot until 29d.3
+-    deliverySlot: null,
++    deliverySlot: slotOf(order),
+   };
+ }
+ 
+@@ -117,7 +136,7 @@ export function trackingOf(
+     total: order.total,
+     paymentMethod: order.paymentMethod,
+     shipments: [...shipments],
+-    // Step 29d.1: no order has a slot until 29d.3
+-    deliverySlot: null,
++    // A day and hours name no person, so the forwarded link may show them
++    deliverySlot: slotOf(order),
+   };
+ }
+```
+
+```diff
+@@ -91,7 +91,7 @@ import {
+   shopToday,
+   stepInvalid,
+ } from './order-moves.js';
+-import { codAmountOf, historyOf, type OrderRow } from './order-view.js';
++import { codAmountOf, erpSlotOf, historyOf, type OrderRow } from './order-view.js';
+ import { ShopCodReceipts } from '../shipping/cod-receipts.js';
+ import {
+   cancelShipments,
+@@ -1263,8 +1263,7 @@ export class StorefrontOrdersService {
+         id: payment.id,
+         tranId: payment.tranId,
+         status: payment.status,
+-        // Step 29d.1: no try has a channel until 29d.3
+-        channel: null,
++        channel: payment.channel,
+         amount: payment.amount,
+         startedAt: payment.startedAt.toISOString(),
+         settledAt: payment.settledAt?.toISOString() ?? null,
+@@ -1288,8 +1287,7 @@ export class StorefrontOrdersService {
+           .map(({ payment }) => payment.amount),
+       ),
+       shipments,
+-      // Step 29d.1: no order has a slot until 29d.3
+-      deliverySlot: null,
++      deliverySlot: erpSlotOf(order),
+       version: order.version,
+       updatedAt: order.updatedAt.toISOString(),
+     };
+```
+
+- `slotOf` gives the shop's order page and the tracking link the day and hours. A day and hours name no person, so
+  the tracking link, which can be forwarded, may show them.
+- `erpSlotOf` adds `late` for the ERP (decision E6): the order was confirmed after its slot closed (an online payment
+  that came late, or a phone code typed late). It keeps its slot; the ERP's order page shows the line in `warn`, so
+  the staff call the shopper instead of promising a time that has passed. A pending order is never late: the staff do
+  not see it.
+- The ERP's Payments card gets each try's button.
+
+##### 29d.3 checks
+
+```sh
+pnpm --filter @omnivo/contracts build && pnpm --filter @omnivo/db build
+pnpm --filter @omnivo/contracts typecheck && pnpm --filter @omnivo/api typecheck
+pnpm --filter @omnivo/shop typecheck && pnpm --filter @omnivo/db typecheck
+pnpm exec eslint apps/api/src/storefront apps/api/src/payments packages/contracts/src/report-schedules.ts
+pnpm --filter @omnivo/contracts test && pnpm --filter @omnivo/api test
+pnpm format
+pnpm db:migrate
+```
+
+What was checked on a throwaway Postgres 17 (every migration from 0001): as `omnivo_public`, the function counts
+one shop's orders per day and hours, leaves out a cancelled order and another shop's orders, and includes both ends of
+the range; `omnivo_shop` gets the same numbers; with no workspace set it answers nothing; `omnivo_public` still may
+not read `storefront_orders`; `omnivo_app` and `omnivo_worker` may not run the function. On purpose: counting
+cancelled orders, dropping the tenant from the `WHERE`, and granting the function to `omnivo_app` each make a check
+fail; so does closing a slot at `<=` in `openSlots`. The API's integration tests of placing orders with slots and
+buttons (refusals, the race for the last place, the copied hours) are 29d.4.
+
+#### 29d.4: the saved items lookup, and the API's tests
+
+The last API part. It adds the one public route the saved items page needs (10.4), then tests everything 29d.1–29d.4
+built against the real stack: the ERP's settings form, the checkout's answer, and placing orders with a payment button
+and a delivery slot. After this part the API side of 29d is finished; 29d.5 starts on the ERP's screens.
+
+##### The route
+
+`packages/contracts/src/storefront.ts` (the request and answer schemas came in 29d.1; this adds the route that uses
+them):
+
+```diff
+@@ -1432,6 +1432,17 @@ export const publicStorefrontRoutes = {
+     body: shopCartQuoteRequestSchema,
+     response: shopCartQuoteSchema,
+   }),
++  // Step 29d.4: the saved items page's cards. A POST, not a GET with ids in the address: 50 ids
++  // make an address too long for some proxies, and the list is the shopper's own
++  lookup: defineRoute({
++    method: 'POST',
++    path: '/public/v1/listings/lookup',
++    summary: 'The published listings of a list of ids, in the order asked (no login)',
++    auth: 'public',
++    status: 200,
++    body: shopListingLookupRequestSchema,
++    response: shopListingLookupSchema,
++  }),
+   checkoutSettings: defineRoute({
+     method: 'GET',
+     path: '/public/v1/checkout-settings',
+```
+
+- **A POST, not a GET.** The device keeps up to 50 ids. Fifty uuids in a query string are about 1,900 characters,
+  which some proxies cut. The list is also the shopper's own: a query string ends up in access logs, a body does not.
+  Nothing is written, so the route is still a read, like the quote (also a POST).
+- **`auth: 'public'`, not `'shop'`.** The route only reads published listings, the same cards any category page
+  shows to anyone. The `'shop'` routes are the ones that place an order, send an SMS or answer with an order.
+
+`packages/contracts/src/storefront.spec.ts`:
+
+```diff
+@@ -929,6 +929,9 @@ describe("the shop server's order routes (step 27a.1)", () => {
+         'quote',
+         'shop',
+         'textPage',
++        // Step 29d.4: the saved items page's cards. It only reads published listings, like the
++        // category pages, and the ids a shopper saved say nothing about who they are
++        'lookup',
+       ].sort(),
+     );
+     expect(SHOP_KEY_HEADER).toBe('x-shop-key');
+```
+
+This test lists every public route by name on purpose: a new route has to be put on one list or the other by a
+person who thought about it. Without this line the test fails, which is what it is for.
+
+`apps/api/src/storefront/public-storefront.controller.ts`:
+
+```diff
+@@ -63,6 +63,15 @@ export class PublicStorefrontController {
+     return this.storefront.quote(host, body);
+   }
+ 
++  @Endpoint(routes.publicStorefront.lookup)
++  @Header('Cache-Control', 'no-store')
++  lookup(
++    { body }: RouteInput<Routes['lookup']>,
++    @ShopHost() host: string | undefined,
++  ): Promise<RouteResponse<Routes['lookup']>> {
++    return this.storefront.lookup(host, body);
++  }
++
+   @Endpoint(routes.publicStorefront.checkoutSettings)
+   @Header('Cache-Control', 'no-store')
+   checkoutSettings(
+```
+
+`no-store`, like every other `/public/v1` answer (the 26f.3 decision): a cache in front of the API keys an answer by
+its address, not by the `X-Shop-Host` header, so it could give one shop's cards to another shop.
+
+`apps/api/src/storefront/public-storefront.service.ts`:
+
+```diff
+@@ -27,6 +27,8 @@ import {
+   type ShopHomeBlock,
+   type ShopImage,
+   type ShopListing,
++  type ShopListingLookup,
++  type ShopListingLookupRequest,
+   type ShopListingPage,
+   type ShopOnlineChannel,
+   type ShopPaymentMethod,
+@@ -274,6 +276,25 @@ export class PublicStorefrontService {
+     });
+   }
+ 
++  // Step 29d.4: the saved items page (wishlist). The same shown listings as every card (published,
++  // the shop's prices and stock now), so a draft or a deleted listing is simply not found and the
++  // page drops its id. Plain cards: the page draws no size chips. The answer keeps the order asked
++  // (the device's order, newest saved first), never the database's
++  lookup(host: string | undefined, request: ShopListingLookupRequest): Promise<ShopListingLookup> {
++    return this.shopDb.read(host, async (tx, shop) => {
++      // Any id that is not a uuid can't be a listing, and must not reach a ::uuid cast (a 500)
++      const ids = request.ids.filter((id) => uuidSchema.safeParse(id).success);
++      const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
++      const byId = new Map(rows.map((row) => [row.id, row]));
++      return {
++        items: ids.flatMap((id) => {
++          const row = byId.get(id);
++          return row === undefined ? [] : [listingOf(row, shop, this.mediaUrl)];
++        }),
++      };
++    });
++  }
++
+   // Step 29d.3: the rules plus the slots a shopper may still pick, which only this answer needs:
+   // the quote and the payment routes read the rules alone, so they never count orders
+   checkoutSettings(host: string | undefined): Promise<ShopCheckoutSettings> {
+```
+
+- **The same `selectListings` as every card.** So a lookup card has the shop's price, sale and stock at this moment,
+  and a draft, a deleted listing or one whose product was archived is simply not found. The shop's page then drops
+  that id from the device, so the list cleans itself.
+- **Ids that are not uuids are dropped first.** `listingIdSchema` only checks the length (the cart uses the same
+  schema, and the mock shop has ids like `l-neem`). An id that is not a uuid would reach the `::uuid` cast in `idIn`
+  and turn into a 500. `quotedListings` does the same for the cart.
+- **The order asked, not the database's.** The rows come back in whatever order Postgres finds them. The answer is
+  built by walking the ids, so the page shows the newest saved first, as the device keeps them. Duplicates were
+  already removed by the request schema (29d.1), so a card is never shown twice.
+- **Plain cards (`listingOf`), no size chips.** The saved page shows exactly what was saved: one size of a product,
+  not the product with all its sizes.
+
+The route is new, so regenerate the API description:
+
+```sh
+pnpm --filter @omnivo/contracts build
+pnpm --filter @omnivo/contracts gen:openapi
+```
+
+```diff
+@@ -103449,6 +103449,309 @@
+         }
+       }
+     },
++    "/public/v1/listings/lookup": {
++      "post": {
++        "operationId": "publicStorefront.lookup",
++        "tags": [
++          "publicStorefront"
++        ],
++        "summary": "The published listings of a list of ids, in the order asked (no login)",
++        "security": [],
++        "parameters": [],
++        "requestBody": {
++          "required": true,
++          "content": {
++            "application/json": {
++              "schema": {
++                "type": "object",
++                "properties": {
++                  "ids": {
++                    "minItems": 1,
++                    "maxItems": 50,
++                    "type": "array",
++                    "items": {
++                      "type": "string",
++                      "minLength": 1,
++                      "maxLength": 64
++                    }
++                  }
++                },
++                "required": [
++                  "ids"
++                ]
++              }
++            }
++          }
++        },
++        "responses": {
++          "200": {
++            "description": "Success",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "object",
++                  "properties": {
++                    "items": {
++                      "maxItems": 50,
++                      "type": "array",
++                      "items": {
++                        "type": "object",
++                        "properties": {
++                          "id": {
++                            "type": "string",
++                            "minLength": 1
++                          },
++                          "slug": {
++                            "type": "string",
++                            "minLength": 1
++                          },
++                          "name": {
++                            "type": "string",
++                            "minLength": 1
++                          },
++                          "altName": {
++                            "default": null,
++                            "anyOf": [
++                              {
++                                "type": "string",
++                                "minLength": 1
++                              },
++                              {
++                                "type": "null"
++                              }
++                            ]
++                          },
++                          "packSize": {
++                            "type": "string"
++                          },
++                          "images": {
++                            "minItems": 1,
++                            "type": "array",
++                            "items": {
++                              "type": "object",
++                              "properties": {
++                                "url": {
++                                  "type": "string",
++                                  "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
++                                },
++                                "alt": {
++                                  "type": "string",
++                                  "minLength": 1
++                                }
++                              },
++                              "required": [
++                                "url",
++                                "alt"
++                              ]
++                            }
++                          },
++                          "price": {
++                            "type": "string"
++                          },
++                          "compareAtPrice": {
++                            "type": [
++                              "string",
++                              "null"
++                            ]
++                          },
++                          "saleUntil": {
++                            "anyOf": [
++                              {
++                                "type": "string",
++                                "format": "date-time",
++                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
++                              },
++                              {
++                                "type": "null"
++                              }
++                            ]
++                          },
++                          "discount": {
++                            "anyOf": [
++                              {
++                                "oneOf": [
++                                  {
++                                    "type": "object",
++                                    "properties": {
++                                      "kind": {
++                                        "type": "string",
++                                        "const": "amount"
++                                      },
++                                      "value": {
++                                        "type": "string"
++                                      }
++                                    },
++                                    "required": [
++                                      "kind",
++                                      "value"
++                                    ]
++                                  },
++                                  {
++                                    "type": "object",
++                                    "properties": {
++                                      "kind": {
++                                        "type": "string",
++                                        "const": "percent"
++                                      },
++                                      "value": {
++                                        "type": "integer",
++                                        "minimum": 1,
++                                        "maximum": 99
++                                      }
++                                    },
++                                    "required": [
++                                      "kind",
++                                      "value"
++                                    ]
++                                  }
++                                ]
++                              },
++                              {
++                                "type": "null"
++                              }
++                            ]
++                          },
++                          "badges": {
++                            "type": "array",
++                            "items": {
++                              "type": "string",
++                              "enum": [
++                                "most_picked",
++                                "new",
++                                "buy_one_get_one",
++                                "organic",
++                                "seasonal"
++                              ]
++                            }
++                          },
++                          "inStock": {
++                            "type": "boolean"
++                          },
++                          "categoryId": {
++                            "type": "string",
++                            "minLength": 1
++                          },
++                          "options": {
++                            "default": [],
++                            "maxItems": 8,
++                            "type": "array",
++                            "items": {
++                              "type": "object",
++                              "properties": {
++                                "listingId": {
++                                  "type": "string",
++                                  "minLength": 1
++                                },
++                                "slug": {
++                                  "type": "string",
++                                  "minLength": 1
++                                },
++                                "label": {
++                                  "type": "string",
++                                  "minLength": 1
++                                },
++                                "price": {
++                                  "type": "string"
++                                },
++                                "compareAtPrice": {
++                                  "type": [
++                                    "string",
++                                    "null"
++                                  ]
++                                },
++                                "discount": {
++                                  "anyOf": [
++                                    {
++                                      "oneOf": [
++                                        {
++                                          "type": "object",
++                                          "properties": {
++                                            "kind": {
++                                              "type": "string",
++                                              "const": "amount"
++                                            },
++                                            "value": {
++                                              "type": "string"
++                                            }
++                                          },
++                                          "required": [
++                                            "kind",
++                                            "value"
++                                          ]
++                                        },
++                                        {
++                                          "type": "object",
++                                          "properties": {
++                                            "kind": {
++                                              "type": "string",
++                                              "const": "percent"
++                                            },
++                                            "value": {
++                                              "type": "integer",
++                                              "minimum": 1,
++                                              "maximum": 99
++                                            }
++                                          },
++                                          "required": [
++                                            "kind",
++                                            "value"
++                                          ]
++                                        }
++                                      ]
++                                    },
++                                    {
++                                      "type": "null"
++                                    }
++                                  ]
++                                },
++                                "inStock": {
++                                  "type": "boolean"
++                                }
++                              },
++                              "required": [
++                                "listingId",
++                                "slug",
++                                "label",
++                                "price",
++                                "compareAtPrice",
++                                "discount",
++                                "inStock"
++                              ]
++                            }
++                          }
++                        },
++                        "required": [
++                          "id",
++                          "slug",
++                          "name",
++                          "altName",
++                          "packSize",
++                          "images",
++                          "price",
++                          "compareAtPrice",
++                          "saleUntil",
++                          "discount",
++                          "badges",
++                          "inStock",
++                          "categoryId",
++                          "options"
++                        ]
++                      }
++                    }
++                  },
++                  "required": [
++                    "items"
++                  ]
++                }
++              }
++            }
++          },
++          "default": {
++            "$ref": "#/components/responses/Problem"
++          }
++        }
++      }
++    },
+     "/public/v1/checkout-settings": {
+       "get": {
+         "operationId": "publicStorefront.checkoutSettings",
+```
+
+##### The integration tests
+
+One new file, `apps/api/src/storefront/orders/checkout-extras.int.spec.ts`. It is shown in parts, each followed by
+what it does and why.
+
+```ts
+import type { INestApplicationContext } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  accountListSchema,
+  accountSchema,
+  atHourIn,
+  DEFAULT_SETTINGS,
+  fakeValId,
+  problemSchema,
+  publicOrderPlacedSchema,
+  type ShopDesignId,
+  type ShopOrderRequestInput,
+  shiftIsoDate,
+  shopCheckoutSettingsSchema,
+  shopListingLookupSchema,
+  shopOrderSchema,
+  shopPaymentRetrySchema,
+  shopTrackingSchema,
+  type StorefrontSettings,
+  type StorefrontSettingsFormValues,
+  storefrontOrderSchema,
+  storefrontSetupSchema,
+  todayIn,
+} from '@omnivo/contracts';
+import postgres from 'postgres';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import type { Config } from '../../config.js';
+import {
+  createTestApp,
+  createTestWorker,
+  eventually,
+  testConfig,
+  testWorkerConfig,
+} from '../../testing/app.js';
+import {
+  startMail,
+  startPostgres,
+  startRedis,
+  type TestMail,
+  type TestPostgres,
+  type TestRedis,
+} from '../../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../../testing/http.js';
+import {
+  addShopProduct,
+  clientAddress,
+  codeFor,
+  deliveryServiceUpdate,
+  type OrderShop,
+  orderRequest,
+  orderShop,
+  phoneOf,
+  shopHeaders,
+  shopPost,
+  trackingTokenFor,
+} from '../../testing/shop-orders.js';
+import { addListing, createProduct } from '../../testing/storefront.js';
+
+// Step 29d.4: the checkout's extras against the real stack: the settings form that saves them, the
+// checkout's answer that offers them, placing an order with a payment button and a delivery slot
+// (refused, copied, counted against the slot's capacity), and the saved items page's lookup. The
+// extras work only for a design that has their feature (decision E2), so most tests switch the
+// shop to Bento first, and one shows that Classic ignores everything that is saved. Every order
+// has its own phone and shopper address: the limits count them across the file.
+let pg: TestPostgres;
+let redis: TestRedis;
+let mail: TestMail;
+let config: Config;
+let app: NestFastifyApplication;
+// The workspace's setup, the phone codes and the confirm SMS are the worker's jobs
+let worker: INestApplicationContext;
+let sql: postgres.Sql;
+let owner: SignedIn;
+let shop: OrderShop;
+// The launch's zone gets an id of the form's shape at the first save (deliveryServiceUpdate says
+// why); a slot can name only such an id
+let zoneId = '';
+// The shop's day and tomorrow, in the workspace's time zone (Asia/Dhaka, the default). Tomorrow's
+// 10 am is always still open, whatever time the test runs, so the tests that need an open slot
+// use tomorrow's; yesterday's is always closed
+const timeZone = DEFAULT_SETTINGS.timezone;
+let tomorrow = '';
+let yesterday = '';
+
+const refusalSchema = problemSchema.pick({ code: true, fieldErrors: true });
+
+function send(method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) {
+  return app.inject({
+    method,
+    url,
+    headers: bearer(owner.accessToken),
+    ...(payload === undefined ? {} : { payload }),
+  });
+}
+
+async function refused(res: Promise<{ statusCode: number; body: string }>, status: number) {
+  const answer = await res;
+  expect(answer.statusCode, answer.body).toBe(status);
+  return refusalSchema.parse(JSON.parse(answer.body));
+}
+
+async function settings(): Promise<StorefrontSettings> {
+  const setup = storefrontSetupSchema.parse((await send('GET', '/storefront/settings')).json());
+  if (setup.shop === null) throw new Error('the shop is not set up');
+  return setup.shop;
+}
+```
+
+- **`order(n)` and `place(n)`.** Every test places orders, and the shop's phone and address limits count across
+  the file, so every order uses its own `n`: its own phone and its own shopper address (the helpers are in the next
+  part).
+- **`tomorrow` and `yesterday` in the shop's time zone.** Slots are wall-clock hours in Dhaka. Tomorrow's 10 am is
+  always still open, whatever time the test runs, and yesterday's is always closed. A test never depends on whether
+  today's 10 am has passed, so the file does not fail in the evening.
+
+```ts
+
+// The Shop settings form as the page sends it, with these fields changed. Without `extra` it is a
+// form that never showed 29d's editors (a Classic shop's, or a tab opened before 29d)
+async function saveSettings(
+  extra: Partial<StorefrontSettingsFormValues> = {},
+): Promise<{ statusCode: number; body: string }> {
+  const shop = await settings();
+  return send('PUT', '/storefront/settings', {
+    ...deliveryServiceUpdate(shop, shop.deliveryVariantId ?? ''),
+    ...extra,
+  });
+}
+
+// Read and sent again until it goes through: the worker writes the row too (the first order with
+// a delivery charge names its service, 27b), and a save in between is a version_conflict, as it
+// would be for a person with the page open
+async function saved(extra: Partial<StorefrontSettingsFormValues> = {}) {
+  await eventually(async () => {
+    const res = await saveSettings(extra);
+    expect(res.statusCode, res.body).toBe(200);
+  });
+  return settings();
+}
+
+// No route chooses a design before step 29e, so the test writes the column, as 29e's Design card
+// will. The API reads it on every request (no cache in between)
+async function useDesign(design: ShopDesignId): Promise<void> {
+  await sql`UPDATE storefront_settings SET design = ${design} WHERE tenant_id = ${shop.tenantId}`;
+}
+
+// One slot as the editor sends it: a new one (id null) for the shop's zone, closing 2 hours
+// before it starts, with no limit unless one is given
+function slotInput(from: string, to: string, extra: { id?: string; capacity?: number } = {}) {
+  return {
+    id: extra.id ?? null,
+    from,
+    to,
+    zoneIds: [zoneId],
+    cutoffMinutes: 120,
+    capacity: extra.capacity ?? null,
+  };
+}
+
+async function checkout() {
+  const res = await app.inject({
+    method: 'GET',
+    url: '/public/v1/checkout-settings',
+    headers: { 'x-shop-host': shop.host },
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  return shopCheckoutSettingsSchema.parse(res.json());
+}
+
+// The saved slot with these hours: its id is the API's
+async function slotId(from: string): Promise<string> {
+  const found = (await settings()).deliverySlots.find((slot) => slot.from === from);
+  if (found === undefined) throw new Error(`no slot from ${from}`);
+  return found.id;
+}
+
+// Two face washes (৳229 each) and the ৳80 delivery charge, by shopper n
+function order(n: number, extra: Partial<ShopOrderRequestInput> = {}): ShopOrderRequestInput {
+  return { ...orderRequest(shop.listingId, 2, phoneOf(n), '538'), zoneId, ...extra };
+}
+
+function place(n: number, request: ShopOrderRequestInput) {
+  return shopPost(app, '/orders', shopHeaders(shop.host, clientAddress(n)), request);
+}
+
+async function placed(n: number, request: ShopOrderRequestInput) {
+  const res = await place(n, request);
+  expect(res.statusCode, res.body).toBe(201);
+  return publicOrderPlacedSchema.parse(res.json());
+}
+
+// A Cash on Delivery order placed and confirmed with its phone code: its number and token
+async function confirmed(n: number, request: ShopOrderRequestInput) {
+  const { token } = await placed(n, request);
+  const { code } = await codeFor(mail.apiUrl, phoneOf(n));
+  const res = await shopPost(app, '/orders/verify', shopHeaders(shop.host, clientAddress(n)), {
+    token,
+    code,
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  const { orderNo } = z.object({ orderNo: z.string() }).parse(res.json());
+  return { token, orderNo };
+}
+
+// The payment page's address as a URL: the fake gateway's page carries the try and the channel
+function pageOf(paymentUrl: string | null): URL {
+  if (paymentUrl === null) throw new Error('no payment page');
+  return new URL(paymentUrl);
+}
+
+const orderRowSchema = z.object({
+  id: z.string(),
+  slot_date: z.string().nullable(),
+  slot_from: z.string().nullable(),
+  slot_to: z.string().nullable(),
+  closes_at: z.date().nullable(),
+});
+
+async function orderRowOf(phone: string) {
+  const [row, ...more] = z.array(orderRowSchema).parse(
+    await sql`
+      SELECT id::text, delivery_slot_date::text AS slot_date, delivery_slot_from AS slot_from,
+             delivery_slot_to AS slot_to, delivery_slot_closes_at AS closes_at
+      FROM storefront_orders WHERE tenant_id = ${shop.tenantId} AND phone = ${phone}`,
+  );
+  if (row === undefined || more.length > 0) throw new Error(`not one order from ${phone}`);
+  return row;
+}
+
+async function erpOrder(phone: string) {
+  const { id } = await orderRowOf(phone);
+  const res = await send('GET', `/storefront/orders/${id}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return storefrontOrderSchema.parse(res.json());
+}
+
+// An order's tries, oldest first, from the table: the Shop orders page lists an online order only
+// once it is paid, so these unpaid ones are not there yet
+async function triesOf(phone: string) {
+  return z.array(z.object({ status: z.string(), channel: z.string().nullable() })).parse(
+    await sql`
+      SELECT p.status, p.channel FROM storefront_payments p
+      JOIN storefront_orders o ON o.tenant_id = p.tenant_id AND o.id = p.order_id
+      WHERE o.tenant_id = ${shop.tenantId} AND o.phone = ${phone}
+      ORDER BY p.try_no`,
+  );
+}
+```
+
+- **`saved()` tries again until the save goes through.** The worker writes the settings row too: the first order with
+  a delivery charge names the charge's service (27b). A save in between gets `version_conflict`, exactly as a person
+  with the page open would. The first version of this file had no retry, and the slot test failed with 409 after its
+  order was confirmed. Retrying the whole read-and-save (not only the PUT) sends the new version.
+- **`useDesign()` writes the column.** No route chooses a design before 29e. The API reads the design on every request
+  (`checkoutSettingsOf`), so the next request sees it.
+- **`triesOf()` reads the table.** The Shop orders page lists an online order only once it is paid, so an unpaid
+  order's tries are read from `storefront_payments` directly.
+- **`slotInput()` closes 2 hours before the slot.** A non-zero cut-off checks that `closesAt` is the start less the
+  cut-off, not the start itself.
+
+```ts
+beforeAll(async () => {
+  [pg, redis, mail] = await Promise.all([startPostgres(), startRedis(), startMail()]);
+  config = testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url });
+  app = await createTestApp(config);
+  worker = await createTestWorker(
+    testWorkerConfig({
+      databaseUrl: pg.appUrl,
+      workerDatabaseUrl: pg.workerUrl,
+      redisUrl: redis.url,
+      mailUrl: mail.smtpUrl,
+    }),
+  );
+  sql = postgres(pg.superuserUrl, { max: 2 });
+  owner = await signUp(app, {
+    companyName: 'Sunan Mart',
+    workspaceSlug: 'sunan',
+    fullName: 'Farhana Rahman',
+    email: 'farhana@sunanmart.com',
+    password: 'Sunan-mart-2026',
+  });
+  shop = await orderShop(app, sql, owner, { slug: 'sunan', name: 'Sunan Mart', stock: 500 });
+
+  // Pay online needs a saved gateway (27d): Cash in hand for the money, an expense account of the
+  // test's own for the fee
+  const chart = accountListSchema.parse((await send('GET', '/accounts')).json()).items;
+  const cash = chart.find((account) => account.code === '1110');
+  const expenses = chart.find(
+    (account) => account.type === 'expense' && account.isGroup && account.parentId !== null,
+  );
+  if (cash === undefined || expenses === undefined) throw new Error('no 1110 or no group');
+  const fee = await send('POST', '/accounts', {
+    parentId: expenses.id,
+    code: '5999',
+    name: 'Online payment charges',
+    isGroup: false,
+    holdsMoney: false,
+    description: '',
+  });
+  expect(fee.statusCode, fee.body).toBe(201);
+  const gateway = await send('POST', '/storefront/payment-gateway', {
+    storeId: 'sunan67412bc',
+    password: 'Sunan-store-2026',
+    mode: 'sandbox',
+    moneyAccountId: cash.id,
+    feeAccountId: accountSchema.parse(fee.json()).id,
+  });
+  expect(gateway.statusCode, gateway.body).toBe(201);
+  const first = await saved({ paymentMethods: ['cod', 'online'] });
+  zoneId = first.deliveryZones[0]?.id ?? '';
+
+  const today = todayIn(timeZone, new Date());
+  tomorrow = shiftIsoDate(today, 1);
+  yesterday = shiftIsoDate(today, -1);
+}, 240_000);
+
+afterAll(async () => {
+  await worker.close();
+  await app.close();
+  await sql.end();
+  await Promise.all([pg.container.stop(), redis.container.stop(), mail.container.stop()]);
+});
+
+// Every test starts from Bento with nothing saved, and sets up only what it needs
+beforeEach(async () => {
+  await useDesign('bento');
+  await saved({ onlineChannels: [], deliverySlots: [], slotDays: 2, secondLanguageOn: false });
+});
+```
+
+- **A shop of its own (Sunan Mart), with 500 pieces in stock**, so no test runs out of face wash.
+- **A real Payment card.** The buttons are Pay online split up, so Pay online must be offered, and that needs a saved
+  gateway (27d). The fake gateway (the default outside production) answers.
+- **The first save gives the zone a usable id.** `launchShop` writes `inside_dhaka`, which the form's rule refuses
+  (an underscore), so the first save gives the zone a new id. A slot can only name a saved zone's id, so `zoneId` is
+  read after that save.
+- **`beforeEach` resets the shop to Bento with nothing saved.** Each test then sets up only what it needs, and a
+  failing test does not leave buttons or slots behind for the next one.
+
+```ts
+describe('the settings form', () => {
+  it('names new slots, keeps them by start time, and keeps every extra a form leaves out', async () => {
+    const form = await saved({
+      onlineChannels: ['card', 'bkash'],
+      // The evening slot first, as a person may add them
+      deliverySlots: [slotInput('18:00', '20:00'), slotInput('10:00', '12:00', { capacity: 40 })],
+      slotDays: 3,
+      secondLanguageOn: true,
+    });
+    // In SHOP_ONLINE_CHANNELS' order, whatever order they were ticked in
+    expect(form.onlineChannels).toEqual(['bkash', 'card']);
+    expect(form.deliverySlots.map((slot) => [slot.from, slot.capacity])).toEqual([
+      ['10:00', 40],
+      ['18:00', null],
+    ]);
+    for (const slot of form.deliverySlots) expect(slot.id).toMatch(/^slot-[0-9a-f]{8}$/);
+    expect(form.slotDays).toBe(3);
+    expect(form.secondLanguageOn).toBe(true);
+
+    // A form without 29d's editors changes none of them
+    const kept = await saved();
+    expect(kept.onlineChannels).toEqual(form.onlineChannels);
+    expect(kept.deliverySlots).toEqual(form.deliverySlots);
+    expect(kept.slotDays).toBe(3);
+    expect(kept.secondLanguageOn).toBe(true);
+
+    // A slot whose hours change stays the same slot (an order checks its slot by id)
+    const morning = await slotId('10:00');
+    const moved = await saved({
+      deliverySlots: [slotInput('09:00', '11:00', { id: morning }), slotInput('18:00', '20:00')],
+    });
+    expect(moved.deliverySlots.find((slot) => slot.from === '09:00')?.id).toBe(morning);
+
+    // The audit row names the slots by their hours, never only by an id
+    const [audit] = z.array(z.object({ text: z.string() })).parse(
+      await sql`
+        SELECT payload::text AS text FROM audit_logs
+        WHERE tenant_id = ${shop.tenantId} AND entity_type = 'storefront'
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+    );
+    expect(audit?.text).toContain('09:00–11:00');
+  });
+
+  it('refuses a slot that ends before it starts, and one naming a zone that is not saved', async () => {
+    expect(
+      await refused(saveSettings({ deliverySlots: [slotInput('12:00', '10:00')] }), 400),
+    ).toMatchObject({ fieldErrors: { 'deliverySlots.0.to': ['storefront_slot_times'] } });
+    expect(
+      await refused(
+        saveSettings({
+          deliverySlots: [{ ...slotInput('10:00', '12:00'), zoneIds: ['zone-gone'] }],
+        }),
+        422,
+      ),
+    ).toEqual({
+      code: 'storefront_slot_zone_unknown',
+      fieldErrors: { 'deliverySlots.0.zoneIds': ['storefront_slot_zone_unknown'] },
+    });
+    expect((await settings()).deliverySlots).toEqual([]);
+  });
+
+  it('a zone deleted by a form without slots leaves every slot, and a slot left with none goes', async () => {
+    const before = await settings();
+    const withTwo = await saved({
+      deliveryZones: [...before.deliveryZones, { id: null, name: 'Outside Dhaka', charge: '120' }],
+    });
+    const outside = withTwo.deliveryZones.find((zone) => zone.name === 'Outside Dhaka')?.id ?? '';
+    await saved({
+      deliverySlots: [
+        { ...slotInput('10:00', '12:00'), zoneIds: [zoneId, outside] },
+        { ...slotInput('14:00', '16:00'), zoneIds: [outside] },
+      ],
+    });
+
+    // The form of a Classic shop's staff: no slots in it, and Outside Dhaka deleted
+    const after = await saved({ deliveryZones: before.deliveryZones });
+    expect(after.deliverySlots.map((slot) => [slot.from, slot.zoneIds])).toEqual([
+      ['10:00', [zoneId]],
+    ]);
+  });
+});
+```
+
+The settings form (29d.3's `settings.service.ts`):
+
+- **New slots get ids, and the list is kept by start time.** The evening slot is sent first; the answer starts with
+  the morning one. The ids have the `slot-` shape, so the shop's checks accept them.
+- **A form that leaves the four fields out keeps them.** This is the form of a Classic shop's staff, or of a tab
+  opened before 29d. Without this rule, saving the shop's phone number from such a form would delete every slot.
+- **A slot whose hours change keeps its id.** An order checks its slot by id, so a shopper with the checkout open
+  while the hours change gets the slot's new hours checked, not "closed".
+- **The audit names the hours.** The audit row is for a person reading it later; an id alone tells them nothing.
+- **Refusals land on the right box.** A slot that ends before it starts is the contract's check (400, under
+  `to`); a zone that is not saved is the API's (422, under the slot's zone box), because only the API knows the
+  saved zones.
+- **Deleting a zone from a Classic form.** The slot that also had the other zone keeps that one; the slot that had
+  only the deleted zone goes. Refusing the save instead would stop a Classic shop's staff, who never see slots, from
+  deleting a zone.
+
+```ts
+describe("the checkout's answer", () => {
+  it('Classic gets no buttons and no slots, although they are saved', async () => {
+    await saved({ onlineChannels: ['bkash'], deliverySlots: [slotInput('10:00', '12:00')] });
+    await useDesign('classic');
+    const answer = await checkout();
+    expect(answer.paymentMethods).toEqual(['cod', 'online']);
+    expect(answer.onlineChannels).toEqual([]);
+    expect(answer.slots).toEqual([]);
+  });
+
+  it("Bento gets the buttons and each open slot by the shop's day", async () => {
+    await saved({
+      onlineChannels: ['nagad', 'bkash'],
+      deliverySlots: [slotInput('10:00', '12:00')],
+      slotDays: 2,
+    });
+    const answer = await checkout();
+    expect(answer.onlineChannels).toEqual(['bkash', 'nagad']);
+    // Today's 10 am may have closed already (it depends on when the test runs); tomorrow's is open
+    expect(answer.slots.filter((slot) => slot.dayOffset === 1)).toEqual([
+      {
+        date: tomorrow,
+        dayOffset: 1,
+        slotId: await slotId('10:00'),
+        from: '10:00',
+        to: '12:00',
+        zoneIds: [zoneId],
+        full: false,
+      },
+    ]);
+    // Never more days than slotDays
+    expect(answer.slots.every((slot) => slot.dayOffset <= 1)).toBe(true);
+  });
+
+  it('no buttons while Pay online is not offered', async () => {
+    await saved({ onlineChannels: ['bkash'], paymentMethods: ['cod'] });
+    expect((await checkout()).onlineChannels).toEqual([]);
+    await saved({ paymentMethods: ['cod', 'online'] });
+    expect((await checkout()).onlineChannels).toEqual(['bkash']);
+  });
+});
+```
+
+The checkout's answer:
+
+- **Classic gets nothing, with both saved** (decision E2). This is the rule that keeps a shop that goes back from
+  Bento to Classic working: its checkout has no slot picker and no buttons.
+- **Bento's slots are dated by the shop's day.** Only tomorrow's choice is compared, because today's may already be
+  closed. No choice is further away than `slotDays` allows.
+- **No buttons without Pay online.** The buttons are Pay online, split; with Pay online unticked there is nothing to
+  split.
+
+```ts
+describe('placing an order with a payment button', () => {
+  it('refuses a button with Cash on Delivery, and one the shop does not show', async () => {
+    await saved({ onlineChannels: ['bkash'] });
+    expect((await refused(place(1, order(1, { onlineChannel: 'bkash' })), 422)).code).toBe(
+      'shop_payment_unavailable',
+    );
+    expect(
+      (await refused(place(2, order(2, { paymentMethod: 'online', onlineChannel: 'nagad' })), 422))
+        .code,
+    ).toBe('shop_payment_unavailable');
+  });
+
+  it('a shop that shows no buttons lets a button go, and opens the one page', async () => {
+    await saved({ onlineChannels: ['bkash'] });
+    await useDesign('classic');
+    const { answer } = await placed(
+      3,
+      order(3, { paymentMethod: 'online', onlineChannel: 'nagad' }),
+    );
+    if (answer.next !== 'pay') throw new Error(`the order answered ${answer.next}`);
+    expect(pageOf(answer.paymentUrl).searchParams.has('channel')).toBe(false);
+    expect(await triesOf(phoneOf(3))).toEqual([{ status: 'started', channel: null }]);
+  });
+
+  it('sends the button to the gateway, and a retry keeps it', async () => {
+    await saved({ onlineChannels: ['bkash', 'nagad'] });
+    const { answer, token } = await placed(
+      4,
+      order(4, { paymentMethod: 'online', onlineChannel: 'bkash' }),
+    );
+    if (answer.next !== 'pay') throw new Error(`the order answered ${answer.next}`);
+    const page = pageOf(answer.paymentUrl);
+    expect(page.searchParams.get('channel')).toBe('bkash');
+
+    // The bank refuses it; "Try again" opens bKash again, not the page of every method
+    const tranId = page.searchParams.get('tranId') ?? '';
+    const headers = shopHeaders(shop.host, clientAddress(4));
+    const failed = await shopPost(app, '/payments/settle', headers, {
+      tranId,
+      valId: fakeValId(tranId, { outcome: 'failed' }),
+    });
+    expect(failed.statusCode, failed.body).toBe(200);
+    const retried = await shopPost(app, '/orders/payment/retry', headers, { token });
+    expect(retried.statusCode, retried.body).toBe(200);
+    const again = pageOf(shopPaymentRetrySchema.parse(retried.json()).paymentUrl);
+    expect(again.searchParams.get('channel')).toBe('bkash');
+    expect(again.searchParams.get('tranId')).not.toBe(tranId);
+
+    expect(await triesOf(phoneOf(4))).toEqual([
+      { status: 'failed', channel: 'bkash' },
+      { status: 'started', channel: 'bkash' },
+    ]);
+  });
+});
+```
+
+Placing an order with a payment button:
+
+- **Cash on Delivery with a button is refused, and so is a button the shop does not show.** Both are
+  `shop_payment_unavailable`: the shop's own words for "this way to pay is not offered".
+- **A shop that shows no buttons lets a button go.** A Classic shop with buttons saved (or a Bento shop that
+  unticked them while the shopper's page was open) gets an order with no channel, and the page of every method opens.
+  Refusing would fail a checkout the shopper did nothing wrong in.
+- **The button reaches the gateway, and "Try again" keeps it.** The fake gateway puts the channel on its page's
+  address, so the test reads it there. The failed try and the new one both say bKash.
+
+```ts
+describe('placing an order with a delivery slot', () => {
+  it('asks for a slot while the zone has one, and refuses one that is closed or gone', async () => {
+    await saved({ deliverySlots: [slotInput('10:00', '12:00')] });
+    const id = await slotId('10:00');
+    expect((await refused(place(10, order(10)), 422)).code).toBe('shop_slot_required');
+    expect(
+      (await refused(place(11, order(11, { deliverySlot: { date: yesterday, slotId: id } })), 409))
+        .code,
+    ).toBe('shop_slot_closed');
+    expect(
+      (
+        await refused(
+          place(12, order(12, { deliverySlot: { date: tomorrow, slotId: 'slot-00000000' } })),
+          409,
+        )
+      ).code,
+    ).toBe('shop_slot_closed');
+    // Past the last day the checkout offers
+    expect(
+      (
+        await refused(
+          place(13, order(13, { deliverySlot: { date: shiftIsoDate(tomorrow, 5), slotId: id } })),
+          409,
+        )
+      ).code,
+    ).toBe('shop_slot_closed');
+  });
+
+  it('Classic never asks for a slot, and lets one go', async () => {
+    await saved({ deliverySlots: [slotInput('10:00', '12:00')] });
+    const id = await slotId('10:00');
+    await useDesign('classic');
+    await placed(14, order(14));
+    await placed(15, order(15, { deliverySlot: { date: tomorrow, slotId: id } }));
+    expect((await orderRowOf(phoneOf(15))).slot_date).toBeNull();
+  });
+
+  it('copies the day and the hours, which a later change of the slot never moves', async () => {
+    await saved({ deliverySlots: [slotInput('10:00', '12:00')] });
+    const id = await slotId('10:00');
+    const { token, orderNo } = await confirmed(
+      16,
+      order(16, { deliverySlot: { date: tomorrow, slotId: id } }),
+    );
+
+    const row = await orderRowOf(phoneOf(16));
+    expect(row).toMatchObject({ slot_date: tomorrow, slot_from: '10:00', slot_to: '12:00' });
+    // 10 am in Dhaka, less the slot's two hours
+    expect(row.closes_at?.toISOString()).toBe(
+      new Date(atHourIn(tomorrow, 10, timeZone).getTime() - 120 * 60_000).toISOString(),
+    );
+
+    // The same slot moved to the afternoon: the order keeps the morning it was promised
+    await saved({ deliverySlots: [slotInput('14:00', '16:00', { id })] });
+    const slot = { date: tomorrow, from: '10:00', to: '12:00' };
+    const headers = shopHeaders(shop.host, clientAddress(16));
+    const found = await shopPost(app, '/orders/find', headers, { token, orderNo });
+    expect(found.statusCode, found.body).toBe(200);
+    expect(shopOrderSchema.parse(found.json()).deliverySlot).toEqual(slot);
+    const tracking = await shopPost(app, '/tracking', headers, {
+      token: await trackingTokenFor(mail.apiUrl, phoneOf(16)),
+    });
+    expect(tracking.statusCode, tracking.body).toBe(200);
+    expect(shopTrackingSchema.parse(tracking.json()).deliverySlot).toEqual(slot);
+    expect((await erpOrder(phoneOf(16))).deliverySlot).toEqual({ ...slot, late: false });
+
+    // Confirmed after the slot closed (an online payment that came late): it keeps its slot, and
+    // the ERP says it is late (decision E6)
+    await sql`
+      UPDATE storefront_orders SET confirmed_at = delivery_slot_closes_at + interval '1 minute'
+      WHERE tenant_id = ${shop.tenantId} AND phone = ${phoneOf(16)}`;
+    expect((await erpOrder(phoneOf(16))).deliverySlot).toEqual({ ...slot, late: true });
+
+    // The database keeps the slot even from the API's own role (storefront_orders_slot_kept)
+    await expect(
+      sql`UPDATE storefront_orders SET delivery_slot_from = '14:00', delivery_slot_to = '16:00'
+          WHERE tenant_id = ${shop.tenantId} AND phone = ${phoneOf(16)}`,
+    ).rejects.toThrow(/keeps its delivery slot/);
+  });
+
+  it('takes one order for the last place when two come at once, then says the slot is full', async () => {
+    await saved({ deliverySlots: [slotInput('18:00', '20:00', { capacity: 1 })] });
+    const id = await slotId('18:00');
+    const deliverySlot = { date: tomorrow, slotId: id };
+    // Two different products, so the orders share no variant's lock: only the slot's own lock
+    // makes the second one wait and count the first. Same price, so the same total
+    const soap = await addShopProduct(app, sql, owner, shop, {
+      name: 'Neem Soap',
+      slug: 'neem-soap',
+      price: '229',
+      stock: 100,
+    });
+    const answers = await Promise.all([
+      place(20, order(20, { deliverySlot })),
+      place(21, {
+        ...order(21, { deliverySlot }),
+        lines: [{ listingId: soap.listingId, quantity: 2 }],
+      }),
+    ]);
+    expect(answers.map((res) => res.statusCode).sort()).toEqual([201, 409]);
+    const lost = answers.find((res) => res.statusCode === 409);
+    expect(refusalSchema.parse(lost?.json()).code).toBe('shop_slot_full');
+
+    await eventually(async () => {
+      const choice = (await checkout()).slots.find(
+        (slot) => slot.date === tomorrow && slot.slotId === id,
+      );
+      expect(choice?.full).toBe(true);
+    });
+  });
+});
+```
+
+Placing an order with a delivery slot:
+
+- **The refusals.** No slot for a zone that has slots is 422 `shop_slot_required` (the form is incomplete).
+  Yesterday's slot, an id that names no slot, and a day past the last one offered are all 409 `shop_slot_closed`
+  (the state moved, the checkout should load again).
+- **Classic never asks, and lets a slot go.** The order has no slot at all, not a half-filled one.
+- **The order copies the day and hours, and the moment the slot closes.** The slot is then moved to the afternoon;
+  the shopper's order page, the tracking link and the ERP still show the morning. The test compares `closes_at` with
+  `atHourIn` less the cut-off, the same function the API uses, so a server in UTC and the shop in Dhaka agree.
+- **`late`.** The test moves `confirmed_at` to after the slot closed (an online payment that came late) and the ERP
+  answers `late: true`. Then it tries to change the slot's hours as the superuser, and the trigger from 29d.2
+  (`storefront_orders_slot_kept`) refuses it.
+- **The race for the last place.** A slot with room for one order, and two orders sent at once. The two orders are
+  for **different products** on purpose: orders for the same product lock the same variant row and wait for each
+  other anyway, so the test would pass even with the slot's own lock removed. With different products, only
+  `lockSlot` makes the second order wait and count the first. One order is 201, the other `shop_slot_full`, and the
+  checkout then marks the choice as full.
+
+```ts
+describe('the saved items lookup', () => {
+  it('answers the published listings in the order asked, and leaves out the rest', async () => {
+    const tea = await addShopProduct(app, sql, owner, shop, {
+      name: 'Tulsi Green Tea',
+      slug: 'tulsi-green-tea',
+      price: '180',
+      stock: 0,
+    });
+    const draftProduct = await createProduct(app, owner, shop.unitId, 'Aloe Vera Gel', '320');
+    const draft = await addListing(sql, shop.tenantId, {
+      product: draftProduct,
+      categoryId: shop.categoryId,
+      slug: 'aloe-vera-gel',
+      publishedDaysAgo: null,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/public/v1/listings/lookup',
+      headers: { 'x-shop-host': shop.host },
+      payload: {
+        // Newest saved first on the device; the face wash twice, a draft, an unknown id and an id
+        // that is not a uuid
+        ids: [
+          tea.listingId,
+          draft,
+          shop.listingId,
+          '00000000-0000-4000-8000-000000000000',
+          'not-a-uuid',
+          tea.listingId,
+        ],
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const { items } = shopListingLookupSchema.parse(res.json());
+    expect(items.map((item) => [item.slug, item.inStock])).toEqual([
+      ['tulsi-green-tea', false],
+      ['neem-face-wash', true],
+    ]);
+  });
+
+  it('refuses an empty list and one longer than the device keeps', async () => {
+    const lookup = (ids: string[]) =>
+      app.inject({
+        method: 'POST',
+        url: '/public/v1/listings/lookup',
+        headers: { 'x-shop-host': shop.host },
+        payload: { ids },
+      });
+    expect((await lookup([])).statusCode).toBe(400);
+    expect((await lookup(Array.from({ length: 51 }, () => shop.listingId))).statusCode).toBe(400);
+    const noShop = await app.inject({
+      method: 'POST',
+      url: '/public/v1/listings/lookup',
+      headers: { 'x-shop-host': 'nobody.localhost:4331' },
+      payload: { ids: [shop.listingId] },
+    });
+    expect(noShop.statusCode).toBe(404);
+  });
+});
+```
+
+The lookup:
+
+- **One request with every case.** A listing with no stock (still a card, out of stock: a saved item that sold out
+  is still worth showing), a draft, an id that names nothing, an id that is not a uuid, and the face wash's id twice.
+  The answer is the two published listings, in the order asked.
+- **Its limits.** An empty list and 51 ids are 400 (the request schema), and a host with no shop is 404, as on every
+  public route.
+
+##### 29d.4 checks
+
+```sh
+pnpm --filter @omnivo/contracts build
+pnpm --filter @omnivo/contracts typecheck && pnpm --filter @omnivo/api typecheck
+pnpm exec eslint apps/api/src/storefront packages/contracts/src/storefront.ts packages/contracts/src/storefront.spec.ts
+pnpm --filter @omnivo/contracts test && pnpm --filter @omnivo/api test
+pnpm --filter @omnivo/contracts test:openapi
+cd apps/api && npx vitest run src/storefront --maxWorkers=2
+pnpm format
+```
+
+What was checked: the contracts (883) and API unit tests (347, including the check that every route has a handler);
+the new file (15 tests) with the storefront's other integration and tenant-leak files that 29d.3's code touches
+(public storefront, admin, shop orders, payments, storefront orders: 172 tests in 8 files). Broken on purpose, one at a
+time, and each caught by a test: removing `lockSlot` (both racing orders got in, twice in a row); answering the
+lookup in reverse order; letting a button through with Cash on Delivery.
+
+#### 29d.5: the ERP's editors
+
+The API has kept the four new settings since 29d.3, but nothing in the ERP could change them. This part adds the
+editors to Shop settings, and shows the two things an order now carries (its delivery time and the button the
+shopper tapped) on the shop order's page. Every editor shows only when the shop's design uses it, the 29b rule
+(`useDesignHas()`): a Classic shop's staff see exactly the page they saw before.
+
+What it adds, all on Shop settings:
+
+- **Name and address:** a checkbox "Let shoppers switch the shop to বাংলা" (`language_switch`).
+- **Payment:** a checkbox group "Show Pay online as separate buttons": bKash, Nagad, Card (`online_channels`).
+- **Delivery times:** a card of its own under Stock and delivery (`delivery_slots`): how many days the checkout
+  offers, then each time with From, To, Closes, Orders a day and its zones.
+
+And on the shop order's page: "Delivery time" in the Deliver to card (with a `warn` line when the money came after
+the time closed, decision E6), the time on the Packed dialog, and "Chosen at checkout" on each payment try.
+
+##### How a slot is written in the ERP
+
+`apps/app/src/lib/storefront-slots.ts` (new):
+
+```ts
+import type { ShopOrderSlot } from '@omnivo/contracts';
+
+// Step 29d.5: how the ERP writes a delivery slot. The shop says "Today, 6 – 8 pm" to a shopper;
+// the ERP is a business screen that writes every time with 24 hours ("10:42", formatTime), so a
+// slot is "18:00–20:00" here, in the page's digits.
+
+// The hours a slot may start or end at, as the API keeps them ("00:00" … "23:00")
+export const SLOT_HOURS = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, '0')}:00`,
+);
+
+// How long before its start a slot closes, as the editor offers it. The API takes any whole minute
+// from 0 to 720; these are the ones a shop asks for. A saved value not in the list (typed into the
+// API by hand) is added to the select, so the box never shows a value it has no choice for
+export const SLOT_CUTOFFS = [0, 30, 60, 120, 180, 240, 360, 720] as const;
+
+export function cutoffChoices(saved: number): number[] {
+  const choices: number[] = [...SLOT_CUTOFFS];
+  if (!choices.includes(saved)) choices.push(saved);
+  return choices.sort((a, b) => a - b);
+}
+
+interface SlotFormat {
+  date: (date: Date) => string;
+  time: (date: Date, timeZone: string) => string;
+}
+
+// "18:00" in the page's digits ("১৮:০০"). The hour is a wall-clock time with no day, so it is read
+// and written in UTC: the browser's own zone could move it (a laptop in another zone)
+export function slotHour(hour: string, format: SlotFormat): string {
+  return format.time(new Date(`2000-01-01T${hour}:00Z`), 'UTC');
+}
+
+// "18:00–20:00"
+export function slotHours(slot: Pick<ShopOrderSlot, 'from' | 'to'>, format: SlotFormat): string {
+  return `${slotHour(slot.from, format)}–${slotHour(slot.to, format)}`;
+}
+
+// "8 Dec 2026, 18:00–20:00". The date is the shop's own day (the API copied it), so it is read as a
+// local date with no time zone, the way the app reads every ISO date
+export function slotText(slot: ShopOrderSlot, format: SlotFormat): string {
+  return `${format.date(new Date(`${slot.date}T00:00:00`))}, ${slotHours(slot, format)}`;
+}
+```
+
+- **24 hours, not "6 pm".** The shop speaks to a shopper ("Today, 6 – 8 pm", 29d.6). The ERP is a business screen,
+  and every time in it is written with 24 hours (`formatTime`, "10:42"). A slot follows the rest of the ERP, so a
+  packer reads "18:00–20:00" next to "Placed 8 Dec 2026, 14:05" without switching between two styles.
+- **The hour is formatted in UTC.** `"18:00"` has no day and no zone: it is a wall-clock time. Built as
+  `2000-01-01T18:00:00Z` and written back in `'UTC'`, it comes out as 18:00 whatever zone the laptop is in. Built as
+  a local time and written in the workspace's zone, a laptop in Dubai would show 19:00.
+- **The date is read as a local date.** `new Date('2026-12-08T00:00:00')` (no `Z`) is midnight on the 8th where the
+  browser is, so `format.date` writes "8 Dec 2026". With a `Z` it is midnight in London, and a browser west of
+  London would write the 7th. The app reads every ISO date this way.
+- **`cutoffChoices`.** The API takes any whole minute from 0 to 720, but the editor offers eight. A value saved some
+  other way (the API called directly) is added to the list, so the select never shows a value it has no option for:
+  a native select with an unknown value silently shows its first option, and the next save would change the cut-off
+  without anyone touching it.
+
+`apps/app/src/lib/storefront-slots.spec.ts` (new) checks the hours in both languages' digits, the date, and the
+extra cut-off:
+
+```ts
+import { formatDate, formatTime } from '@omnivo/i18n/format';
+import { describe, expect, it } from 'vitest';
+
+import { cutoffChoices, SLOT_HOURS, slotHours, slotText } from './storefront-slots';
+
+// The same formatters useLocale() hands a page, in each language
+const en = {
+  date: (date: Date) => formatDate(date, 'en'),
+  time: (date: Date, timeZone: string) => formatTime(date, 'en', timeZone),
+};
+const bn = {
+  date: (date: Date) => formatDate(date, 'bn'),
+  time: (date: Date, timeZone: string) => formatTime(date, 'bn', timeZone),
+};
+
+describe('storefront slots', () => {
+  it('lists every whole hour of the day, as the API keeps them', () => {
+    expect(SLOT_HOURS).toHaveLength(24);
+    expect(SLOT_HOURS[0]).toBe('00:00');
+    expect(SLOT_HOURS[18]).toBe('18:00');
+    expect(SLOT_HOURS[23]).toBe('23:00');
+  });
+
+  it('writes the hours with 24 hours, in the page digits', () => {
+    expect(slotHours({ from: '18:00', to: '20:00' }, en)).toBe('18:00–20:00');
+    expect(slotHours({ from: '09:00', to: '11:00' }, bn)).toBe('০৯:০০–১১:০০');
+  });
+
+  it('writes the day as the app writes a date, whatever the browser zone', () => {
+    const slot = { date: '2026-12-08', from: '18:00', to: '20:00' };
+    expect(slotText(slot, en)).toBe('8 Dec 2026, 18:00–20:00');
+  });
+
+  it('offers the usual cut-offs, plus a saved one that is not among them', () => {
+    expect(cutoffChoices(60)).toEqual([0, 30, 60, 120, 180, 240, 360, 720]);
+    expect(cutoffChoices(45)).toEqual([0, 30, 45, 60, 120, 180, 240, 360, 720]);
+  });
+});
+```
+
+The test builds the formatters from `@omnivo/i18n/format`, the same functions `useLocale()` hands a page, so it
+needs no React.
+
+##### The form sends an extra only when its editor shows
+
+`apps/app/src/lib/storefront.ts` loses `settingsFormValues` (it moves into the settings page, below):
+
+```diff
+@@ -15,9 +15,7 @@ import {
+   type StorefrontListingSort,
+   type StorefrontSale,
+   storefrontSaleSchema,
+-  type StorefrontSettingsFormValues,
+   type StorefrontUpload,
+-  type StorefrontSetup,
+   todayIn,
+   updateStorefrontListingInputSchema,
+ } from '@omnivo/contracts';
+@@ -193,64 +191,6 @@ export function siblingPlace(
+   };
+ }
+ 
+-// ---------------------------------------------------------------------------------------------
+-// Settings
+-
+-// The form starts from the saved shop, or before the first save from what the API suggests (the
+-// workspace's slug, name, phone and address). version 1 for a new shop passes the update schema;
+-// the create route never reads it (the page strips it)
+-export function settingsFormValues(
+-  setup: StorefrontSetup,
+-  language: 'en' | 'bn',
+-): StorefrontSettingsFormValues {
+-  const shop = setup.shop;
+-  if (shop === null) {
+-    return {
+-      subdomain: setup.suggested.subdomain,
+-      name: setup.suggested.name,
+-      language,
+-      hotline: setup.suggested.hotline,
+-      address: setup.suggested.address,
+-      facebookUrl: '',
+-      instagramUrl: '',
+-      xUrl: '',
+-      linkedinUrl: '',
+-      defaultWarehouseId: '',
+-      // One empty zone to start from: no shop opens without one, and an empty row says what to type
+-      deliveryZones: [{ id: null, name: '', charge: '' }],
+-      freeDeliveryFrom: '',
+-      minimumOrder: '',
+-      paymentMethods: ['cod'],
+-      // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
+-      deliveryVariantId: '',
+-      version: 1,
+-    };
+-  }
+-  return {
+-    subdomain: shop.subdomain,
+-    name: shop.name,
+-    language: shop.language,
+-    hotline: shop.hotline,
+-    address: shop.address,
+-    facebookUrl: shop.facebookUrl ?? '',
+-    instagramUrl: shop.instagramUrl ?? '',
+-    xUrl: shop.xUrl ?? '',
+-    linkedinUrl: shop.linkedinUrl ?? '',
+-    defaultWarehouseId: shop.defaultWarehouseId ?? '',
+-    deliveryZones: shop.deliveryZones.map((zone) => ({
+-      id: zone.id,
+-      name: zone.name,
+-      charge: plainAmount(zone.charge),
+-    })),
+-    freeDeliveryFrom: plainAmount(shop.freeDeliveryFrom ?? ''),
+-    minimumOrder: plainAmount(shop.minimumOrder ?? ''),
+-    paymentMethods: shop.paymentMethods,
+-    // null (none picked yet) is the select's empty choice, ''
+-    deliveryVariantId: shop.deliveryVariantId ?? '',
+-    version: shop.version,
+-  };
+-}
+-
+ // The API keeps money with 4 decimals ("80.0000"); a box shows what a person would type ("80",
+ // "80.50"). Not rounding: only zeros at the end go
+ export function plainAmount(value: string): string {
+```
+
+Only Shop settings uses it, but `lib/storefront.ts` is shared by every Storefront page, and Rollup puts a shared
+file's code into a chunk that each of them loads. Shop appearance was exactly at its 165 KB budget, so the four new
+lines tipped it over (see the checks below). In the page, the function costs only the page.
+
+In the settings page (the whole diff is under "Shop settings" below), the form values and the save do this:
+
+- **The form starts from what is saved, whatever the design.** The four fields are in the form values of every
+  saved shop, so a Bento shop's editors start filled.
+- **`designFieldsOf` takes out the fields whose editor is hidden.** 29d.1 made each of the four optional on the
+  save: left out means "keep what is saved". So a Classic shop's save body is byte for byte what it was before 29d.
+  Sending the saved values back would look harmless, but it is not: if the member deletes a zone that a saved slot
+  names, the slot would go back to the API with a zone that is gone, and the API refuses it
+  (`storefront_slot_zone_unknown`) on a box the member cannot see. Left out, the API's `keptSlots()` (29d.3) drops
+  the deleted zone from the slots by itself.
+- **A new shop sends none of them.** Before the first save there is no shop and so no design: `useDesignHas()` is
+  `false`, and the first save makes a shop with the defaults.
+- **The generic type.** `designFieldsOf` works on the parsed values (`UpdateStorefrontSettingsInput`), and its
+  answer keeps every other field's type, so the `call()` body still type checks against the route's schema. A field
+  is left out by not spreading it (`...(shows.slots && { deliverySlots, slotDays })`), never by setting it to
+  `undefined`: the key would still be in the object.
+
+##### The delivery times card
+
+`apps/app/src/components/storefront-slots-card.tsx` (new):
+
+```tsx
+import { Clock01Icon, Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  SHOP_SLOT_DAYS_MAX,
+  SHOP_SLOTS_MAX,
+  type StorefrontSettingsFormValues,
+  type UpdateStorefrontSettingsInput,
+} from '@omnivo/contracts';
+import { useLocale } from '@omnivo/i18n';
+import {
+  Button,
+  Card,
+  CardHeader,
+  CheckboxGroup,
+  FormAlert,
+  IconButton,
+  SelectField,
+  TextField,
+} from '@omnivo/ui';
+import {
+  type Control,
+  Controller,
+  type FieldErrors,
+  useFieldArray,
+  type UseFormRegister,
+  useWatch,
+} from 'react-hook-form';
+
+import { rowPath } from '../lib/products';
+import { cutoffChoices, SLOT_HOURS, slotHour } from '../lib/storefront-slots';
+
+// Step 29d.5: Shop settings → Delivery times, only when the shop's design draws a slot picker
+// (delivery_slots). A slot is a range of whole hours the shop delivers in, for some of its zones,
+// closing a while before it starts, with an optional number of orders a day. Part of the settings
+// form (one save, one version), not a form of its own: a slot names zones, and a zone deleted in
+// the same save must leave the slot in the same request.
+
+type Values = StorefrontSettingsFormValues;
+
+// A new slot: late morning, closing an hour before, for no zone yet (the member ticks them: a slot
+// for a courier's zone would promise a time nobody keeps)
+const NEW_SLOT = {
+  id: null,
+  from: '10:00',
+  to: '12:00',
+  zoneIds: [],
+  cutoffMinutes: 60,
+  capacity: null,
+} satisfies NonNullable<Values['deliverySlots']>[number];
+
+// A number box's text as the form keeps it: empty is no limit (null), anything else a number the
+// schema checks (a whole number from 1 to 500)
+function capacityOf(value: unknown): number | null {
+  return value === '' || value === null || value === undefined ? null : Number(value);
+}
+
+export function SlotsCard({
+  control,
+  register,
+  errors,
+  zones,
+}: {
+  control: Control<Values, unknown, UpdateStorefrontSettingsInput>;
+  register: UseFormRegister<Values>;
+  errors: FieldErrors<Values>;
+  // The zones a slot may name: the saved ones still on the page, with the names typed now. A zone
+  // added on the page has no id until it is saved, so it is not offered (the API would refuse it)
+  zones: readonly { id: string; name: string }[];
+}) {
+  const { t, format } = useLocale();
+  const slots = useFieldArray({ control, name: 'deliverySlots' });
+  // The cut-off select adds a saved value it does not list, so it reads each slot's value
+  const cutoffs = useWatch({ control, name: 'deliverySlots' }) ?? [];
+  const hourOptions = SLOT_HOURS.map((hour) => ({ value: hour, label: slotHour(hour, format) }));
+  const dayOptions = Array.from({ length: SHOP_SLOT_DAYS_MAX }, (_, index) => ({
+    value: String(index + 1),
+    label: t('storefront.slots.days', {
+      count: index + 1,
+      formatted: format.number(index + 1),
+    }),
+  }));
+  const zoneOptions = zones.map((zone) => ({ value: zone.id, label: zone.name }));
+  // "When it starts", "2 hours before", "30 minutes before"
+  const cutoffLabel = (minutes: number) =>
+    minutes === 0
+      ? t('storefront.slots.cutoffStart')
+      : minutes % 60 === 0
+        ? t('storefront.slots.cutoffHours', {
+            count: minutes / 60,
+            formatted: format.number(minutes / 60),
+          })
+        : t('storefront.slots.cutoffMinutes', {
+            count: minutes,
+            formatted: format.number(minutes),
+          });
+
+  return (
+    <Card>
+      <CardHeader title={t('storefront.slots.title')} subtitle={t('storefront.slots.subtitle')} />
+      <div className="grid gap-5 p-5">
+        <SelectField
+          label={t('storefront.slots.slotDays')}
+          icon={Clock01Icon}
+          hint={t('storefront.slots.slotDaysHint')}
+          options={dayOptions}
+          {...register('slotDays', { setValueAs: Number })}
+          error={errors.slotDays?.message}
+        />
+        {zones.length === 0 && (
+          <p className="text-body-sm text-ink-2">{t('storefront.slots.noZones')}</p>
+        )}
+        {slots.fields.length === 0 && zones.length > 0 && (
+          <p className="text-body-sm text-ink-2">{t('storefront.slots.none')}</p>
+        )}
+        {slots.fields.map((slot, index) => {
+          const number = index + 1;
+          const saved = cutoffs[index]?.cutoffMinutes ?? NEW_SLOT.cutoffMinutes;
+          const cutoffOptions = cutoffChoices(saved).map((minutes) => ({
+            value: String(minutes),
+            label: cutoffLabel(minutes),
+          }));
+          const slotErrors = errors.deliverySlots?.[index];
+          return (
+            <div
+              key={slot.id}
+              role="group"
+              aria-label={t('storefront.slots.number', { number })}
+              className="grid gap-4 rounded-control border border-line p-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label font-medium text-ink-2">
+                  {t('storefront.slots.number', { number })}
+                </span>
+                <IconButton
+                  icon={Delete02Icon}
+                  label={t('storefront.slots.remove', { number })}
+                  onClick={() => {
+                    slots.remove(index);
+                  }}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4">
+                <SelectField
+                  label={t('storefront.slots.from')}
+                  options={hourOptions}
+                  {...register(rowPath('deliverySlots', index, 'from'))}
+                  error={slotErrors?.from?.message}
+                />
+                <SelectField
+                  label={t('storefront.slots.to')}
+                  options={hourOptions}
+                  {...register(rowPath('deliverySlots', index, 'to'))}
+                  error={slotErrors?.to?.message}
+                />
+                <SelectField
+                  label={t('storefront.slots.closes')}
+                  options={cutoffOptions}
+                  {...register(rowPath('deliverySlots', index, 'cutoffMinutes'), {
+                    setValueAs: Number,
+                  })}
+                  error={slotErrors?.cutoffMinutes?.message}
+                />
+                <TextField
+                  label={t('storefront.slots.capacity')}
+                  optional
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  hint={t('storefront.slots.capacityHint')}
+                  {...register(rowPath('deliverySlots', index, 'capacity'), {
+                    setValueAs: capacityOf,
+                  })}
+                  error={slotErrors?.capacity?.message}
+                />
+              </div>
+              <Controller
+                control={control}
+                name={rowPath('deliverySlots', index, 'zoneIds')}
+                render={({ field }) => (
+                  <CheckboxGroup
+                    legend={t('storefront.slots.zones')}
+                    options={zoneOptions}
+                    // The path runs through an optional array, so the type allows undefined
+                    value={field.value ?? []}
+                    onChange={(next) => {
+                      field.onChange(next);
+                    }}
+                    hint={t('storefront.slots.zonesHint')}
+                    error={slotErrors?.zoneIds?.message}
+                  />
+                )}
+              />
+            </div>
+          );
+        })}
+        {errors.deliverySlots?.root?.message !== undefined && (
+          <FormAlert message={errors.deliverySlots.root.message} />
+        )}
+        {zones.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={slots.fields.length >= SHOP_SLOTS_MAX}
+              onClick={() => {
+                slots.append({ ...NEW_SLOT, zoneIds: [] });
+              }}
+            >
+              <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
+              {t('storefront.slots.add')}
+            </Button>
+            <span className="text-label text-ink-3">
+              {t('storefront.slots.max', { max: format.number(SHOP_SLOTS_MAX) })}
+            </span>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+```
+
+- **Part of the settings form, not a form of its own.** A slot names zones, and zones are in the settings form. If
+  the slots saved separately, deleting a zone and its slots would be two saves with two versions, and the first one
+  could be refused for the second one's reason. One form, one save, one version.
+- **Only saved zones are offered.** A zone added on the page has no id until the save, and a slot names zones by id.
+  The hint says so ("A zone added on this page shows here once it is saved"). The names are the ones typed now, so a
+  renamed zone reads the same in both places.
+- **`NEW_SLOT` has no zone.** A slot for a courier's zone would promise a time no courier keeps (the card's subtitle
+  says it). Starting empty makes the member choose; saving a slot with no zone is the schema's
+  `storefront_slot_zone_required`, under the box.
+- **Numbers from native boxes.** A select's and an input's value is always a string, and the schema wants numbers.
+  `setValueAs: Number` turns the days and the cut-off back into numbers. Orders a day goes through `capacityOf`:
+  empty is `null` (no limit), anything else a number the schema checks (a whole number, 1 to 500).
+- **`useWatch` for the cut-off.** The select needs each slot's current cut-off to add it to the list
+  (`cutoffChoices`). `useWatch` re-renders only this card when a slot changes, not the whole settings form.
+- **The numbers in the words are formatted.** i18next writes `{{count}}` with ASCII digits, so a Bangla page would
+  say "2 ঘণ্টা আগে". Each text passes `formatted` (`format.number`), the pattern the rest of `en.ts` uses, and
+  `count` only to pick the plural.
+- **`value={field.value ?? []}`.** The zones' path runs through `deliverySlots`, which is optional in the form type
+  (29d.1), so react-hook-form types its value as possibly `undefined`. It never is while a slot exists; the `?? []`
+  is for the type.
+
+##### Shop settings
+
+`apps/app/src/routes/storefront-settings.tsx`:
+
+```diff
+@@ -22,10 +22,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
+ import {
+   contractErrorMap,
+   routes,
++  SHOP_ONLINE_CHANNELS,
+   SHOP_PAYMENT_METHODS,
+   STOREFRONT_ZONES_MAX,
+   type StorefrontPaymentGateway,
+   type StorefrontSettings,
++  type StorefrontSettingsFormValues,
+   type StorefrontSetup,
+   todayIn,
+   type UpdateStorefrontSettingsInput,
+@@ -36,6 +38,7 @@ import {
+   Button,
+   Card,
+   CardHeader,
++  Checkbox,
+   CheckboxGroup,
+   Dialog,
+   DialogClose,
+@@ -58,6 +61,7 @@ import { Controller, type Path, useFieldArray, useForm } from 'react-hook-form';
+ import { DocumentNotice } from '../components/document-notice';
+ import { PlanLockedNotice } from '../components/plan-parts';
+ import { GatewayCard } from '../components/storefront-gateway-card';
++import { SlotsCard } from '../components/storefront-slots-card';
+ import {
+   SaveBar,
+   ShopLine,
+@@ -70,11 +74,8 @@ import { applyApiError } from '../lib/field-errors';
+ import { usePlanFeature } from '../lib/plan';
+ import { rowPath } from '../lib/products';
+ import { warehousesQuery } from '../lib/queries';
+-import {
+-  settingsFormValues,
+-  storefrontPaymentSetupQuery,
+-  storefrontSetupQuery,
+-} from '../lib/storefront';
++import { plainAmount, storefrontPaymentSetupQuery, storefrontSetupQuery } from '../lib/storefront';
++import { useDesignHas } from '../lib/storefront-design';
+ import { useOnline } from '../lib/use-online';
+ import { useTenantId, useTimeZone } from '../lib/workspace';
+ 
+@@ -83,21 +84,115 @@ import { useTenantId, useTimeZone } from '../lib/workspace';
+ // the same form saves with the version (PUT). Beside it, the launch checklist until the shop is
+ // open, then the "The shop is open" card. Online only, like the whole menu.
+ 
++// Step 29d.5: here, not in lib/storefront.ts. Shop appearance loads that file too, and a shared
++// file's code goes into a chunk every page that imports it loads: Appearance's chunk is at its
++// budget (165 KB)
++// The form starts from the saved shop, or before the first save from what the API suggests (the
++// workspace's slug, name, phone and address). version 1 for a new shop passes the update schema;
++// the create route never reads it (the page strips it)
++function settingsFormValues(
++  setup: StorefrontSetup,
++  language: 'en' | 'bn',
++): StorefrontSettingsFormValues {
++  const shop = setup.shop;
++  if (shop === null) {
++    return {
++      subdomain: setup.suggested.subdomain,
++      name: setup.suggested.name,
++      language,
++      hotline: setup.suggested.hotline,
++      address: setup.suggested.address,
++      facebookUrl: '',
++      instagramUrl: '',
++      xUrl: '',
++      linkedinUrl: '',
++      defaultWarehouseId: '',
++      // One empty zone to start from: no shop opens without one, and an empty row says what to type
++      deliveryZones: [{ id: null, name: '', charge: '' }],
++      freeDeliveryFrom: '',
++      minimumOrder: '',
++      paymentMethods: ['cod'],
++      // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
++      deliveryVariantId: '',
++      version: 1,
++    };
++  }
++  return {
++    subdomain: shop.subdomain,
++    name: shop.name,
++    language: shop.language,
++    hotline: shop.hotline,
++    address: shop.address,
++    facebookUrl: shop.facebookUrl ?? '',
++    instagramUrl: shop.instagramUrl ?? '',
++    xUrl: shop.xUrl ?? '',
++    linkedinUrl: shop.linkedinUrl ?? '',
++    defaultWarehouseId: shop.defaultWarehouseId ?? '',
++    deliveryZones: shop.deliveryZones.map((zone) => ({
++      id: zone.id,
++      name: zone.name,
++      charge: plainAmount(zone.charge),
++    })),
++    freeDeliveryFrom: plainAmount(shop.freeDeliveryFrom ?? ''),
++    minimumOrder: plainAmount(shop.minimumOrder ?? ''),
++    paymentMethods: shop.paymentMethods,
++    // null (none picked yet) is the select's empty choice, ''
++    deliveryVariantId: shop.deliveryVariantId ?? '',
++    // Step 29d.5: what is saved, whatever the design. Shop settings sends each one back only when
++    // its editor shows (designFieldsOf), so a Classic shop's save leaves them out and the API keeps
++    // them
++    onlineChannels: shop.onlineChannels,
++    deliverySlots: shop.deliverySlots.map((slot) => ({ ...slot })),
++    slotDays: shop.slotDays,
++    secondLanguageOn: shop.secondLanguageOn,
++    version: shop.version,
++  };
++}
++
+ type SettingsValues = ReturnType<typeof settingsFormValues>;
+ 
+ const FORM_ID = 'storefront-settings';
+ const TOP_FIELDS = updateStorefrontSettingsInputSchema.keyof().options;
+ 
+ // The API names a zone's box in its field errors ("deliveryZones.1.name"), so the form knows those
+-// paths too, for as many zones as there are
+-function fieldNames(zoneCount: number): Path<SettingsValues>[] {
++// paths too, for as many zones as there are. Step 29d.5: and a slot's ("deliverySlots.0.zoneIds",
++// storefront_slot_zone_unknown when a zone it names went in another tab)
++function fieldNames(zoneCount: number, slotCount: number): Path<SettingsValues>[] {
+   const zones = Array.from({ length: zoneCount }, (_, index) => [
+     rowPath('deliveryZones', index, 'name'),
+     rowPath('deliveryZones', index, 'charge'),
+   ]).flat();
+-  return [...TOP_FIELDS, ...zones];
++  const slots = Array.from({ length: slotCount }, (_, index) => [
++    rowPath('deliverySlots', index, 'from'),
++    rowPath('deliverySlots', index, 'to'),
++    rowPath('deliverySlots', index, 'zoneIds'),
++    rowPath('deliverySlots', index, 'cutoffMinutes'),
++    rowPath('deliverySlots', index, 'capacity'),
++  ]).flat();
++  return [...TOP_FIELDS, ...zones, ...slots];
+ }
+ 
++type DesignFields = 'onlineChannels' | 'deliverySlots' | 'slotDays' | 'secondLanguageOn';
++
++// Step 29d.5: the save's body without the fields whose editor the page did not show. Left out
++// means "keep what is saved" (settingsFieldsSchema), so a Classic shop's save is the same body as
++// before 29d, and a zone deleted there drops out of the saved slots on the server (keptSlots)
++// instead of being refused on a slot nobody on the page can see
++function designFieldsOf<T extends Partial<Record<DesignFields, unknown>>>(
++  values: T,
++  shows: { channels: boolean; slots: boolean; language: boolean },
++): Omit<T, DesignFields> & Partial<Pick<T, DesignFields>> {
++  const { onlineChannels, deliverySlots, slotDays, secondLanguageOn, ...rest } = values;
++  return {
++    ...rest,
++    ...(shows.channels && { onlineChannels }),
++    ...(shows.slots && { deliverySlots, slotDays }),
++    ...(shows.language && { secondLanguageOn }),
++  };
++}
++// Here, not in lib/storefront.ts: Shop appearance loads that file too, and its chunk is at its
++// budget
++
+ function SettingsForm({
+   setup,
+   onlineReady,
+@@ -117,12 +212,21 @@ function SettingsForm({
+   const shop = setup.shop;
+   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
+   const [moving, setMoving] = useState<UpdateStorefrontSettingsInput | null>(null);
++  // Step 29d.5: the design's extras, each only when the shop's design draws it (decision E2: the
++  // API ignores them otherwise, so a box here would change nothing the shopper sees)
++  const shows = {
++    channels: useDesignHas('online_channels'),
++    slots: useDesignHas('delivery_slots'),
++    language: useDesignHas('language_switch'),
++  };
+   const {
+     register,
+     control,
+     handleSubmit,
+     reset,
+     setError,
++    getValues,
++    setValue,
+     watch,
+     formState: { errors, isSubmitting, isDirty },
+   } = useForm({
+@@ -137,8 +241,9 @@ function SettingsForm({
+ 
+   const save = async (values: UpdateStorefrontSettingsInput) => {
+     try {
+-      // The first save makes the shop: the create body has no version (its schema has none)
+-      const { version, ...fields } = values;
++      // The first save makes the shop: the create body has no version (its schema has none).
++      // Step 29d.5: an extra whose editor is hidden is left out, so the API keeps what is saved
++      const { version, ...fields } = designFieldsOf(values, shows);
+       const saved = shop
+         ? await call(routes.storefront.updateSettings, { body: { ...fields, version } })
+         : await call(routes.storefront.createSettings, { body: fields });
+@@ -146,7 +251,11 @@ function SettingsForm({
+       toast(t(shop ? 'storefront.settings.updated' : 'storefront.settings.created'));
+       onSaved(saved);
+     } catch (error) {
+-      applyApiError(error, fieldNames(values.deliveryZones.length), setError);
++      applyApiError(
++        error,
++        fieldNames(values.deliveryZones.length, values.deliverySlots?.length ?? 0),
++        setError,
++      );
+     }
+   };
+ 
+@@ -182,7 +291,21 @@ function SettingsForm({
+     })),
+   ];
+   const languageOptions = LANGUAGES.map((item) => ({ value: item.code, label: item.label }));
++  // Step 29d.5: the language the switch offers is the one the shop is not in, named in its own
++  // script ("বাংলা"), as the language select names it
++  const shopLanguage = watch('language');
++  const otherLanguage = LANGUAGES.find((item) => item.code !== shopLanguage)?.label ?? '';
+   const ticked = watch('paymentMethods');
++  const channelOptions = SHOP_ONLINE_CHANNELS.map((channel) => ({
++    value: channel,
++    label: t(`storefront.channels.${channel}`),
++    // The buttons split Pay online, so they wait for it. A ticked one stays enabled to untick
++    disabled: !ticked.includes('online') && !(watch('onlineChannels') ?? []).includes(channel),
++  }));
++  // The zones a slot may name: saved ones still on the page (a new one has no id yet)
++  const slotZones = watch('deliveryZones').flatMap((zone) =>
++    zone.id === null ? [] : [{ id: zone.id, name: zone.name.trim() || zone.id }],
++  );
+   // A box already ticked stays enabled even when the gateway is not ready (an account archived
+   // since): the member must be able to untick it. The API checks only a newly ticked one
+   const paymentOptions = SHOP_PAYMENT_METHODS.map((method) => ({
+@@ -229,6 +352,27 @@ function SettingsForm({
+             {...register('language')}
+             error={errors.language?.message}
+           />
++          {shows.language && (
++            <div className="grid gap-1.5 sm:col-span-2">
++              <Controller
++                control={control}
++                name="secondLanguageOn"
++                render={({ field }) => (
++                  <Checkbox
++                    id="storefront-second-language"
++                    label={t('storefront.settings.secondLanguage', { language: otherLanguage })}
++                    checked={field.value === true}
++                    onCheckedChange={(checked) => {
++                      field.onChange(checked === true);
++                    }}
++                  />
++                )}
++              />
++              <p className="pl-[27px] text-label text-ink-3">
++                {t('storefront.settings.secondLanguageHint')}
++              </p>
++            </div>
++          )}
+         </div>
+       </Card>
+ 
+@@ -355,7 +499,21 @@ function SettingsForm({
+                     // Lines the icon up with the boxes, under their labels
+                     className="mt-[26px] sm:col-start-3"
+                     onClick={() => {
++                      // Step 29d.5: a deleted zone leaves every slot that named it, so the save
++                      // does not send a slot for a zone that is gone (the API would refuse it)
++                      const gone = getValues(rowPath('deliveryZones', index, 'id'));
+                       zones.remove(index);
++                      const slots = getValues('deliverySlots');
++                      if (gone !== null && slots !== undefined) {
++                        setValue(
++                          'deliverySlots',
++                          slots.map((slot) => ({
++                            ...slot,
++                            zoneIds: slot.zoneIds.filter((id) => id !== gone),
++                          })),
++                          { shouldDirty: true },
++                        );
++                      }
+                     }}
+                   />
+                 </div>
+@@ -442,9 +600,34 @@ function SettingsForm({
+               {t('storefront.settings.paymentsOnlineNotReady')}
+             </p>
+           )}
++          {/* Step 29d.5: Pay online as separate buttons, only in a design that draws them */}
++          {shows.channels && (
++            <div className="mt-5">
++              <Controller
++                control={control}
++                name="onlineChannels"
++                render={({ field }) => (
++                  <CheckboxGroup
++                    legend={t('storefront.settings.channels')}
++                    options={channelOptions}
++                    value={field.value ?? []}
++                    onChange={(next) => {
++                      field.onChange(next);
++                    }}
++                    hint={t('storefront.settings.channelsHint')}
++                    error={errors.onlineChannels?.message}
++                  />
++                )}
++              />
++            </div>
++          )}
+         </div>
+       </Card>
+ 
++      {shows.slots && (
++        <SlotsCard control={control} register={register} errors={errors} zones={slotZones} />
++      )}
++
+       {shop === null ? (
+         <div className="flex justify-end">
+           <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+```
+
+- **`settingsFormValues` and `designFieldsOf` live here now**, moved from `lib/storefront.ts` (above).
+- **`shows`.** One object of the three feature checks, used to draw the editors and to build the save
+  (`designFieldsOf(values, shows)`), so what is on the screen and what is sent can never differ.
+- **`fieldNames` knows the slots' boxes.** The API names a slot's box in its field errors
+  (`deliverySlots.0.zoneIds` when another tab deleted a zone the slot names), and `applyApiError` puts an error only
+  on a path it is given; any other goes to the top of the form.
+- **Deleting a zone takes it out of every slot.** Without this, the save would send a slot that names a deleted zone,
+  and the API would refuse the whole save. With it, a slot left with no zone shows `storefront_slot_zone_required`
+  under its zones, before anything is sent. `shouldDirty` keeps the save bar honest when the only change is that.
+- **The second language** is named in its own script, as the language select names it ("বাংলা" on an English shop).
+  The hint says names stay as typed: the switch changes the shop's own words, not the tenant's data.
+- **The buttons wait for Pay online.** They split the Pay online choice, so each box is disabled while Pay online is
+  not ticked. A ticked one stays enabled, so it can still be unticked (the same rule as Pay online itself, 27d).
+- **The card goes under Stock and delivery**, after Payment: a slot is about delivery, and it needs the zones above
+  it.
+
+##### The order's page
+
+`apps/app/src/routes/storefront-order.tsx` (the Deliver to card):
+
+```diff
+@@ -4,6 +4,7 @@ import {
+   AlertCircleIcon,
+   ArrowLeft01Icon,
+   CancelCircleIcon,
++  Clock01Icon,
+   CreditCardAcceptIcon,
+   DeliveryTruck01Icon,
+   Image01Icon,
+@@ -78,6 +79,7 @@ import {
+   receiptFailed,
+   storefrontOrderQuery,
+ } from '../lib/storefront-orders';
++import { slotText } from '../lib/storefront-slots';
+ import { useOnline } from '../lib/use-online';
+ import { useTenantId, useTimeZone } from '../lib/workspace';
+ 
+@@ -278,7 +280,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
+ 
+ // Decision 37: what the shopper typed, then the ERP customer the phone found or made
+ function ShopperCard({ order }: { order: StorefrontOrder }) {
+-  const { t } = useLocale();
++  const { t, format } = useLocale();
+   return (
+     <Card>
+       <CardHeader title={t('storefront.order.shopperTitle')} />
+@@ -296,6 +298,33 @@ function ShopperCard({ order }: { order: StorefrontOrder }) {
+             {t(`storefront.orderPayments.${order.paymentMethod}`)}
+           </Fact>
+         </div>
++        {/* Step 29d.5: the slot the shopper picked, copied onto the order. Late (decision E6): an
++            online order whose money came after the slot closed keeps its slot, and the packer
++            sees in warn that the shopper may expect a call */}
++        {order.deliverySlot !== null && (
++          <Fact label={t('storefront.order.slot')}>
++            <span className="flex items-center gap-1.5 tabular-nums">
++              <HugeiconsIcon
++                icon={Clock01Icon}
++                size={15}
++                strokeWidth={1.5}
++                className="shrink-0 text-ink-3"
++              />
++              {slotText(order.deliverySlot, format)}
++            </span>
++            {order.deliverySlot.late && (
++              <span className="mt-1 flex items-start gap-1.5 text-label font-medium text-warn">
++                <HugeiconsIcon
++                  icon={Alert02Icon}
++                  size={15}
++                  strokeWidth={1.5}
++                  className="mt-0.5 shrink-0"
++                />
++                {t('storefront.order.slotLate')}
++              </span>
++            )}
++          </Fact>
++        )}
+         <Fact label={t('storefront.order.customer')}>
+           {order.customer === null ? (
+             <span className="text-ink-3">{t('storefront.order.customerNotYet')}</span>
+```
+
+`late` comes from the API (29d.3: the order was confirmed after the slot closed, which only an online payment can
+do). The order keeps its slot (decision E6), and the `warn` line tells the packer to call the shopper. It is a line in
+the card, not a document notice: the order is not stuck, and nothing on the page has to wait for it.
+
+`apps/app/src/components/storefront-pack-dialog.tsx`:
+
+```diff
+@@ -1,6 +1,7 @@
+ import {
+   Alert02Icon,
+   CheckmarkCircle02Icon,
++  Clock01Icon,
+   Delete02Icon,
+   Image01Icon,
+   PlusSignIcon,
+@@ -42,6 +43,7 @@ import {
+   storefrontPackPlanQuery,
+   toPackInput,
+ } from '../lib/storefront-orders';
++import { slotText } from '../lib/storefront-slots';
+ import { useTenantId } from '../lib/workspace';
+ import { SerialNumbersInput } from './serial-numbers-input';
+ 
+@@ -339,7 +341,7 @@ function PackForm({
+   choices: CourierChoices | null;
+   onDone: (saved: StorefrontOrder) => Promise<void>;
+ }) {
+-  const { t } = useLocale();
++  const { t, format } = useLocale();
+   const [lines, setLines] = useState(() => packFormValues(plan));
+   // Step 28a (decision 13): API accounts only (a manual one has no code yet at Packed), starting
+   // with the default; with none, "Don't book now"
+@@ -422,6 +424,18 @@ function PackForm({
+         className="grid gap-3"
+       >
+         {rootError !== null && <FormAlert message={rootError} />}
++        {/* Step 29d.5: the slot, where the packer decides what goes first */}
++        {order.deliverySlot !== null && (
++          <p className="flex items-center gap-1.5 text-body-sm text-ink-2 tabular-nums">
++            <HugeiconsIcon
++              icon={Clock01Icon}
++              size={15}
++              strokeWidth={1.5}
++              className="shrink-0 text-ink-3"
++            />
++            {t('storefront.order.packing.slot', { slot: slotText(order.deliverySlot, format) })}
++          </p>
++        )}
+         {plan.lines.map((planned, index) => {
+           const values = lines[index];
+           if (values === undefined) return null;
+```
+
+The packer decides there what to pack first, so the time is the dialog's first line.
+
+`apps/app/src/components/storefront-order-payments.tsx`:
+
+```diff
+@@ -193,6 +193,13 @@ function PaymentRow({
+         <Fact label={t('storefront.order.payments.tranId')}>
+           <span className="font-mono">{payment.tranId}</span>
+         </Fact>
++        {/* Step 29d.5: the button the shopper tapped, so a member can tell "chose bKash, paid by
++            card" from SSLCommerz's own words in Paid with. On every try: a failed one says it too */}
++        {payment.channel !== null && (
++          <Fact label={t('storefront.order.payments.channel')}>
++            {t(`storefront.channels.${payment.channel}`)}
++          </Fact>
++        )}
+         {paid && payment.cardType !== null && (
+           <Fact label={t('storefront.order.payments.cardType')}>{payment.cardType}</Fact>
+         )}
+```
+
+"Chosen at checkout" is the button the shopper tapped; "Paid with" is what SSLCommerz says paid. They can differ (a
+shopper taps bKash, then pays by card on SSLCommerz's page), and Support needs both when a shopper says "I paid with
+bKash". It shows on every try, a failed one too.
+
+##### The words
+
+`packages/i18n/src/locales/en.ts`:
+
+```diff
+@@ -5361,6 +5361,8 @@ export const en = {
+     // Step 27d: how an order that is placed was paid (the orders list's column, the order
+     // page). An online order is confirmed only once its money arrives, so it is always paid
+     orderPayments: { cod: 'Cash on Delivery', online: 'Paid online' },
++    // Step 29d.5: the Pay online buttons (SHOP_ONLINE_CHANNELS), as the shop names them
++    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
+     moveUp: 'Move up',
+     moveDown: 'Move down',
+     // Step 26g.6: the save bar under a long form, while it has changes (the mockup's bar)
+@@ -5513,6 +5515,48 @@ export const en = {
+         '{{from}} stops working as soon as you save, and so do the links to it on Facebook or in an SMS. Nothing sends shoppers on to {{to}}.',
+       moveConfirm: 'Change the address',
+       loadFailed: "Couldn't load the shop settings. Refresh the page to try again.",
++      // Step 29d.5 (language_switch): language = the other language, in its own script
++      secondLanguage: 'Let shoppers switch the shop to {{language}}',
++      secondLanguageHint:
++        'A button in the shop’s header. Product and category names stay as you typed them.',
++      // Step 29d.5 (online_channels): Pay online split into buttons
++      channels: 'Show Pay online as separate buttons',
++      channelsHint:
++        'Each button opens SSLCommerz’s page on that way to pay. None ticked shows one Pay online button. Tick Pay online first.',
++    },
++    // Step 29d.5 (delivery_slots): Shop settings → Delivery times, only in a design with a slot
++    // picker. Times are whole hours in the workspace's time zone
++    slots: {
++      title: 'Delivery times',
++      subtitle:
++        'For the zones you deliver yourself: couriers do not promise a time, so leave their zones out.',
++      slotDays: 'Days the checkout offers',
++      slotDaysHint: 'A time closes when its day is too near, or the slot is full.',
++      // count = days, today included; formatted = count in the page's digits
++      days_one: 'Today only',
++      days_other: '{{formatted}} days, from today',
++      none: 'No delivery time yet. The checkout asks for none.',
++      noZones: 'Save a delivery zone first. A time belongs to saved zones.',
++      // number = the slot's place, from 1
++      number: 'Time {{number}}',
++      remove: 'Remove time {{number}}',
++      from: 'From',
++      to: 'To',
++      closes: 'Closes',
++      // How long before the time starts it closes: 0, then whole hours, else minutes.
++      // formatted = count in the page's digits
++      cutoffStart: 'When it starts',
++      cutoffMinutes_one: '{{formatted}} minute before',
++      cutoffMinutes_other: '{{formatted}} minutes before',
++      cutoffHours_one: '{{formatted}} hour before',
++      cutoffHours_other: '{{formatted}} hours before',
++      capacity: 'Orders a day',
++      capacityHint: 'Empty means no limit.',
++      zones: 'For these zones',
++      zonesHint: 'A zone added on this page shows here once it is saved.',
++      add: 'Add delivery time',
++      // max = SHOP_SLOTS_MAX in the page's digits
++      max: 'Up to {{max}}.',
+     },
+     // The checklist card on the settings page, until the shop is open (decision 1)
+     launch: {
+@@ -6744,6 +6788,9 @@ export const en = {
+       customer: 'Customer in Omnivo',
+       // Decision 2: until the sales order is made, no customer is picked
+       customerNotYet: 'Found by the phone with the sales order',
++      // Step 29d.5: the delivery slot, and decision E6's warning
++      slot: 'Delivery time',
++      slotLate: 'The payment came after this time closed. Call the shopper to agree on a time.',
+       // The documents card (decision 9: a number links only for someone who may read that kind)
+       documentsTitle: 'Documents',
+       documentsHint: 'What the order made in the books and the stock',
+@@ -6792,6 +6839,8 @@ export const en = {
+           cancelled: 'Cancelled',
+         },
+         tranId: 'Transaction ID',
++        // Step 29d.5: the Pay online button the shopper tapped (storefront.channels)
++        channel: 'Chosen at checkout',
+         started: 'Started {{date}}',
+         settled: 'Answered {{date}}',
+         amount: 'Amount',
+@@ -6913,6 +6962,8 @@ export const en = {
+           'The challan takes these goods out of {{warehouse}}. Check the batches, or type or scan the serial numbers.',
+         // The line's header: quantity = "3 pcs"
+         needs: 'Needs {{quantity}}',
++        // Step 29d.5: slot = "8 Dec 2026, 18:00–20:00"
++        slot: 'Deliver on {{slot}}',
+         // An untracked product: one pick, nothing to choose
+         untracked: 'No batch or serial number to pick.',
+         batch: 'Batch',
+```
+
+`packages/i18n/src/locales/bn.ts`:
+
+```diff
+@@ -4984,6 +4984,7 @@ export const bn: Messages = {
+     },
+     payments: { cod: 'ক্যাশ অন ডেলিভারি', online: 'অনলাইনে পেমেন্ট' },
+     orderPayments: { cod: 'ক্যাশ অন ডেলিভারি', online: 'অনলাইনে পেমেন্ট হয়েছে' },
++    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'কার্ড' },
+     moveUp: 'উপরে সরান',
+     moveDown: 'নিচে সরান',
+     unsaved: 'পরিবর্তন এখনো সেভ হয়নি',
+@@ -5114,6 +5115,38 @@ export const bn: Messages = {
+         'সেভ করলেই {{from}} আর কাজ করবে না, Facebook-এ বা SMS-এ পাঠানো এর লিংকগুলোও না। ক্রেতাদের {{to}}-তে নিয়ে যাওয়ার কোনো ব্যবস্থা নেই।',
+       moveConfirm: 'ঠিকানা বদলান',
+       loadFailed: 'শপের সেটিংস আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
++      secondLanguage: 'ক্রেতারা শপটা {{language}}-তে বদলে দেখতে পারবেন',
++      secondLanguageHint: 'শপের হেডারে একটা বাটন। পণ্য আর ক্যাটাগরির নাম যেমন লিখেছেন তেমনই থাকে।',
++      channels: 'অনলাইন পেমেন্ট আলাদা বাটনে দেখান',
++      channelsHint:
++        'প্রতিটা বাটন SSLCommerz-এর পেজ সেই পেমেন্টের উপায়ে খোলে। কিছু টিক না দিলে একটাই "অনলাইনে পেমেন্ট" বাটন থাকে। আগে "অনলাইনে পেমেন্ট" টিক দিন।',
++    },
++    slots: {
++      title: 'ডেলিভারির সময়',
++      subtitle:
++        'যেসব এলাকায় আপনি নিজে ডেলিভারি দেন তাদের জন্য: কুরিয়ার সময়ের কথা দেয় না, তাই তাদের এলাকা বাদ দিন।',
++      slotDays: 'চেকআউটে কত দিন দেখাবে',
++      slotDaysHint: 'দিন খুব কাছে চলে এলে বা স্লট ভরে গেলে সময়টা বন্ধ হয়ে যায়।',
++      days_one: 'শুধু আজ',
++      days_other: 'আজ থেকে {{formatted}} দিন',
++      none: 'এখনো ডেলিভারির কোনো সময় নেই। চেকআউটে সময় চাওয়া হয় না।',
++      noZones: 'আগে একটা ডেলিভারি এলাকা সেভ করুন। সময় সেভ করা এলাকার জন্যই হয়।',
++      number: 'সময় {{number}}',
++      remove: 'সময় {{number}} সরান',
++      from: 'শুরু',
++      to: 'শেষ',
++      closes: 'বন্ধ হয়',
++      cutoffStart: 'শুরু হলেই',
++      cutoffMinutes_one: '{{formatted}} মিনিট আগে',
++      cutoffMinutes_other: '{{formatted}} মিনিট আগে',
++      cutoffHours_one: '{{formatted}} ঘণ্টা আগে',
++      cutoffHours_other: '{{formatted}} ঘণ্টা আগে',
++      capacity: 'দিনে কতটা অর্ডার',
++      capacityHint: 'খালি রাখলে কোনো সীমা নেই।',
++      zones: 'এই এলাকাগুলোর জন্য',
++      zonesHint: 'এই পেজে যোগ করা এলাকা সেভ করার পর এখানে আসে।',
++      add: 'ডেলিভারির সময় যোগ করুন',
++      max: 'সর্বোচ্চ {{max}}টা।',
+     },
+     launch: {
+       title: 'শপ খুলুন',
+@@ -6192,6 +6225,8 @@ export const bn: Messages = {
+       payment: 'পেমেন্ট',
+       customer: 'Omnivo-তে গ্রাহক',
+       customerNotYet: 'সেলস অর্ডারের সাথে ফোন দিয়ে খোঁজা হবে',
++      slot: 'ডেলিভারির সময়',
++      slotLate: 'এই সময় বন্ধ হওয়ার পরে পেমেন্ট এসেছে। ক্রেতাকে ফোন করে একটা সময় ঠিক করে নিন।',
+       documentsTitle: 'ডকুমেন্ট',
+       documentsHint: 'অর্ডারটা খাতায় আর স্টকে যা বানিয়েছে',
+       documents: {
+@@ -6230,6 +6265,7 @@ export const bn: Messages = {
+           cancelled: 'বাতিল',
+         },
+         tranId: 'ট্রানজ্যাকশন আইডি',
++        channel: 'চেকআউটে বেছেছেন',
+         started: '{{date}} শুরু',
+         settled: '{{date}} উত্তর এসেছে',
+         amount: 'পরিমাণ',
+@@ -6329,6 +6365,7 @@ export const bn: Messages = {
+         description:
+           'চালান এই মাল {{warehouse}} থেকে বের করবে। ব্যাচগুলো মিলিয়ে নিন, অথবা সিরিয়াল নম্বর লিখুন বা স্ক্যান করুন।',
+         needs: 'লাগবে {{quantity}}',
++        slot: 'ডেলিভারি {{slot}}',
+         untracked: 'বাছার মতো কোনো ব্যাচ বা সিরিয়াল নম্বর নেই।',
+         batch: 'ব্যাচ',
+         batchPlaceholder: 'একটা ব্যাচ বাছুন',
+```
+
+- **The minutes and hours are separate keys.** One plural key cannot say "When it starts" for 0: in English, 0 takes
+  the `_other` form ("0 minutes before"). So 0 has its own key, whole hours say hours, and the rest say minutes.
+- **bKash and Nagad stay in Latin letters in Bangla,** as everywhere else in `bn.ts` (and "নগদ" already means cash
+  there).
+
+##### The mocks keep what is saved
+
+The 29d.1 placeholders ("nothing saved yet") go. The mock now saves the four fields the way the API does
+(`slotsOf` is the API's `slotIds()` and `keptSlots()` together), and a Bento demo shop has its extras saved, so the
+editors and the order page have something to show in `dev:mock`. A Classic demo shop has none, so the existing
+tests see no change.
+
+```diff
+@@ -8,6 +8,7 @@ import {
+   type ErrorCode,
+   listingPricing,
+   SHOP_SLOT_DAYS_DEFAULT,
++  type ShopDeliverySlot,
+   type ShopDeliveryZone,
+   slugFromName,
+   STOREFRONT_IMAGE_MAX_PIXELS,
+@@ -151,7 +152,42 @@ function zoneIds(
+   });
+ }
+ 
+-function fieldsOf(input: CreateStorefrontSettingsInput, before: readonly ShopDeliveryZone[]) {
++// Step 29d.5: the slots as the API's slotIds() and keptSlots() keep them. Sent: a saved slot keeps
++// its id, a new one gets one, and a zone the save does not keep is refused on the slot's box. Left
++// out (a Classic shop's form): the saved ones, less the zones this save deleted
++function slotsOf(
++  input: CreateStorefrontSettingsInput['deliverySlots'],
++  before: readonly ShopDeliverySlot[],
++  zones: readonly ShopDeliveryZone[],
++): ShopDeliverySlot[] {
++  const kept = new Set(zones.map((zone) => zone.id));
++  if (input === undefined) {
++    return before.flatMap((slot) => {
++      const zoneIds = slot.zoneIds.filter((id) => kept.has(id));
++      return zoneIds.length === 0 ? [] : [{ ...slot, zoneIds }];
++    });
++  }
++  const saved = new Set(before.map((slot) => slot.id));
++  const used = new Set<string>();
++  const slots = input.map((slot, index): ShopDeliverySlot => {
++    if (slot.zoneIds.some((id) => !kept.has(id))) {
++      const field = `deliverySlots.${String(index)}.zoneIds`;
++      throw new MockProblem(422, 'storefront_slot_zone_unknown', {
++        [field]: ['storefront_slot_zone_unknown'],
++      });
++    }
++    let id = slot.id !== null && saved.has(slot.id) && !used.has(slot.id) ? slot.id : null;
++    while (id === null || used.has(id)) id = `slot-${crypto.randomUUID().slice(0, 8)}`;
++    used.add(id);
++    return { ...slot, id };
++  });
++  return slots.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
++}
++
++// Step 29d.5: `before` is the saved shop (null on the first save), because each of 29d's four
++// fields left out of the form keeps what is saved, as in the API's columnsOf()
++function fieldsOf(input: CreateStorefrontSettingsInput, before: MockShop | null) {
++  const zones = zoneIds(input.deliveryZones, before?.deliveryZones ?? []);
+   return {
+     subdomain: input.subdomain,
+     name: input.name.normalize('NFC'),
+@@ -163,12 +199,16 @@ function fieldsOf(input: CreateStorefrontSettingsInput, before: readonly ShopDel
+     xUrl: input.xUrl,
+     linkedinUrl: input.linkedinUrl,
+     defaultWarehouseId: input.defaultWarehouseId,
+-    deliveryZones: zoneIds(input.deliveryZones, before),
++    deliveryZones: zones,
+     freeDeliveryFrom: input.freeDeliveryFrom === null ? null : money(input.freeDeliveryFrom),
+     minimumOrder: input.minimumOrder === null ? null : money(input.minimumOrder),
+     paymentMethods: input.paymentMethods,
+     // Step 27b: checked by checkDeliveryService() before it is kept
+     deliveryVariantId: input.deliveryVariantId,
++    onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
++    deliverySlots: slotsOf(input.deliverySlots, before?.deliverySlots ?? [], zones),
++    slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
++    secondLanguageOn: input.secondLanguageOn ?? before?.secondLanguageOn ?? false,
+   };
+ }
+ 
+@@ -190,6 +230,16 @@ function settingsSnapshot(shop: MockShop) {
+     minimumOrder: shop.minimumOrder,
+     paymentMethods: shop.paymentMethods.join(', '),
+     deliveryVariantId: shop.deliveryVariantId,
++    // Step 29d.5: as the API's snapshot() writes them
++    onlineChannels: shop.onlineChannels.join(', '),
++    deliverySlots: shop.deliverySlots
++      .map((slot) => {
++        const limit = slot.capacity === null ? 'no limit' : `${String(slot.capacity)} a day`;
++        return `${slot.from}–${slot.to} ${slot.zoneIds.join(', ')}, closes ${String(slot.cutoffMinutes)} min before, ${limit}`;
++      })
++      .join('; '),
++    slotDays: shop.slotDays,
++    secondLanguageOn: shop.secondLanguageOn,
+   };
+ }
+ 
+@@ -215,12 +265,7 @@ export function createShop(
+   // Step 27d: Pay online needs the Online payment card ready
+   checkOnline(data, input.paymentMethods, []);
+   const shop: MockShop = {
+-    ...fieldsOf(input, []),
+-    // Step 29d.1: nothing saved yet, as the API answers until 29d.3 (29d.5 keeps what is sent)
+-    onlineChannels: [],
+-    deliverySlots: [],
+-    slotDays: SHOP_SLOT_DAYS_DEFAULT,
+-    secondLanguageOn: false,
++    ...fieldsOf(input, null),
+     launchedAt: null,
+     // Step 29a: every new shop starts on Classic, as the DB's default does
+     design: 'classic',
+@@ -256,7 +301,7 @@ export function updateShop(
+   checkOnline(data, input.paymentMethods, before.paymentMethods);
+   const after: MockShop = {
+     ...before,
+-    ...fieldsOf(input, before.deliveryZones),
++    ...fieldsOf(input, before),
+     version: before.version + 1,
+     updatedAt: now(),
+   };
+```
+
+```diff
+@@ -11,6 +11,7 @@ import {
+   type ShopCourier,
+   type ShopDesignId,
+   type ShopCouponRule,
++  type ShopOnlineChannel,
+   type ShopPaymentMethod,
+   type ShopPaymentStatus,
+   type ShopShipmentStatus,
+@@ -204,6 +205,8 @@ export interface MockShopOrder {
+   payments: MockShopPayment[];
+   // Step 28a: the order's parcels, oldest first (28a.2's storefront_shipments)
+   shipments: MockShipment[];
++  // Step 29d.5: the slot the shopper picked, with `late` worked out as the API's erpSlotOf() does
++  deliverySlot: StorefrontOrder['deliverySlot'];
+   version: number;
+   updatedAt: string;
+ }
+@@ -222,6 +225,8 @@ export interface MockShopPayment {
+   storeAmount: string | null;
+   receiptId: string | null;
+   receiptError: ErrorCode | null;
++  // Step 29d.5: the Pay online button the shopper tapped (storefront_payments.channel)
++  channel: ShopOnlineChannel | null;
+ }
+ 
+ // Step 27d: the shop's SSLCommerz account, as the API's storefront_payment_gateways row keeps it.
+@@ -446,6 +451,10 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
+   // orders were paid online
+   const payments: ShopPaymentMethod[] = ['cod'];
+   const logo = seedPicture(data, drawnLogo(), { width: 400, height: 400 }, 'Rahman Fashion logo');
++  // Step 29d.5: a Bento shop has its extras saved (three buttons, two delivery times inside Dhaka:
++  // the evening one closes two hours before and takes 40 orders a day); a Classic one has none, as
++  // every shop before 29d
++  const bento = mockShopDesign() === 'bento';
+   data.storefront.shop = {
+     subdomain: 'rahman-fashion',
+     name: 'Rahman Fashion',
+@@ -465,9 +474,27 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
+     minimumOrder: null,
+     paymentMethods: payments,
+     deliveryVariantId: null,
+-    // Step 29d.1: nothing saved yet
+-    onlineChannels: [],
+-    deliverySlots: [],
++    onlineChannels: bento ? ['bkash', 'nagad', 'card'] : [],
++    deliverySlots: bento
++      ? [
++          {
++            id: 'slot-0a1b2c3d',
++            from: '10:00',
++            to: '12:00',
++            zoneIds: ['zone-1a2b3c4d'],
++            cutoffMinutes: 60,
++            capacity: null,
++          },
++          {
++            id: 'slot-4e5f6a7b',
++            from: '18:00',
++            to: '20:00',
++            zoneIds: ['zone-1a2b3c4d'],
++            cutoffMinutes: 120,
++            capacity: 40,
++          },
++        ]
++      : [],
+     slotDays: SHOP_SLOT_DAYS_DEFAULT,
+     secondLanguageOn: false,
+     launchedAt: daysAgo(12),
+```
+
+```diff
+@@ -228,8 +228,7 @@ export function toPayment(data: WorkspaceData, payment: MockShopPayment): Storef
+     id: payment.id,
+     tranId: payment.tranId,
+     status: payment.status,
+-    // Step 29d.1: no channel until 29d.5
+-    channel: null,
++    channel: payment.channel,
+     amount: payment.amount,
+     startedAt: payment.startedAt,
+     settledAt: payment.settledAt,
+@@ -415,6 +414,8 @@ export function seedTry(
+     storeAmount: paid ? subtractMoney(order.total, percentOfMoney(order.total, '2.5')) : null,
+     receiptId: null,
+     receiptError: null,
++    // Step 29d.5: set by the seed on a Bento shop's tries (storefront-order-data.ts)
++    channel: null,
+   };
+   order.payments.push(payment);
+   return payment;
+```
+
+```diff
+@@ -275,8 +275,7 @@ export function toShopOrder(data: WorkspaceData, order: MockShopOrder): Storefro
+     // Step 28a
+     codAmount: codAmountOf(order),
+     shipments: shipmentsOf(data, order),
+-    // Step 29d.1: no slot until 29d.5
+-    deliverySlot: null,
++    deliverySlot: order.deliverySlot,
+     version: order.version,
+     updatedAt: order.updatedAt,
+   };
+@@ -1354,6 +1353,7 @@ function placeOrder(
+     documentError: null,
+     payments: [],
+     shipments: [],
++    deliverySlot: null,
+     version: 1,
+     updatedAt: confirmed,
+   };
+@@ -1698,6 +1698,43 @@ function seedTries(
+ // was archived for a moment); it is active again, so "Make the sales order" works. Farhana Islam
+ // ordered twice: one customer in the ERP. Step 28c: `payouts` adds Steadfast Dhaka's last week
+ // (seedPayoutWeek)
++// Step 29d.5: what a Bento shop's checkout added to the seeded orders. Each online try says the
++// button the shopper tapped, read from what SSLCommerz said it was paid with ("BKASH-BKash"). The
++// orders inside Dhaka picked a delivery time: W-000001 the morning after it was placed, W-000004 the
++// evening it was placed, though its money came after that time closed (late, decision E6), and
++// W-000005 tomorrow evening, for the Packed dialog's line
++function seedExtras(
++  data: WorkspaceData,
++  orders: { delivered: MockShopOrder; packed: MockShopOrder; fresh: MockShopOrder },
++): void {
++  const channelOf = (cardType: string | null) =>
++    cardType?.startsWith('BKASH')
++      ? 'bkash'
++      : cardType?.startsWith('NAGAD')
++        ? 'nagad'
++        : cardType === null
++          ? null
++          : 'card';
++  for (const order of data.storefront.orders) {
++    for (const payment of order.payments) payment.channel = channelOf(payment.cardType);
++  }
++  const dayAfter = (at: string, days: number) =>
++    dayOf(data, new Date(Date.parse(at) + days * 24 * 60 * 60_000).toISOString());
++  orders.delivered.deliverySlot = {
++    date: dayAfter(confirmedAt(orders.delivered), 1),
++    from: '10:00',
++    to: '12:00',
++    late: false,
++  };
++  orders.packed.deliverySlot = {
++    date: dayAfter(confirmedAt(orders.packed), 0),
++    from: '18:00',
++    to: '20:00',
++    late: true,
++  };
++  orders.fresh.deliverySlot = { date: dayAfter(now(), 1), from: '18:00', to: '20:00', late: false };
++}
++
+ export function seedShopOrders(data: WorkspaceData, payouts = false): void {
+   const shop = data.storefront.shop;
+   const warehouseId = shop?.defaultWarehouseId ?? null;
+@@ -1785,9 +1822,10 @@ export function seedShopOrders(data: WorkspaceData, payouts = false): void {
+     },
+   ];
+   const orders = specs.map((spec, index) => placeOrder(data, index + 1, spec, warehouseId));
+-  const [delivered, cancelled, shipped, packed, , twice, refused] = orders;
+-  if (!delivered || !cancelled || !shipped || !packed || !twice || !refused) return;
++  const [delivered, cancelled, shipped, packed, fresh, twice, refused] = orders;
++  if (!delivered || !cancelled || !shipped || !packed || !fresh || !twice || !refused) return;
+   seedTries(delivered, cancelled, packed, twice);
++  if (shop.design === 'bento') seedExtras(data, { delivered, packed, fresh });
+   // The handler made each sales order when the code confirmed the order, except W-000007's
+   for (const order of orders) {
+     if (order === refused) continue;
+```
+
+- **The button is read from "Paid with".** The seeded tries already say what paid them (`BKASH-BKash`,
+  `NAGAD-Nagad`, a card), so each try's button agrees with it. A try that never paid has no `cardType`, so it has no
+  button.
+- **W-000004 is late on purpose.** Its money came 30 minutes after it was confirmed, and its time is that same
+  evening: the order page shows the `warn` line in `dev:mock` with no setup.
+- **W-000005 has tomorrow evening,** so packing it (it is New) shows the Packed dialog's line.
+
+##### 29d.5 checks
+
+```sh
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/i18n typecheck && pnpm --filter @omnivo/app typecheck
+pnpm exec eslint apps/app/src/lib apps/app/src/components/storefront-slots-card.tsx apps/app/src/components/storefront-pack-dialog.tsx apps/app/src/components/storefront-order-payments.tsx apps/app/src/routes/storefront-settings.tsx apps/app/src/routes/storefront-order.tsx apps/app/src/mocks packages/i18n/src/locales
+pnpm --filter @omnivo/app test && pnpm --filter @omnivo/i18n test
+pnpm --filter @omnivo/app build && pnpm --filter @omnivo/app test:bundle-size
+pnpm format
+```
+
+What was checked: the type checks, lint, the app's unit tests (313, 4 of them new) and the i18n tests (21), and the
+bundle budgets after a build. Broken on purpose: writing the hour in the browser's zone instead of UTC (the slot test
+failed: 18:00 came out as 12:00 on a laptop in Dhaka). The screens themselves are tested in 29d.8 (the app's Playwright
+tests in mock mode, on a Classic and a Bento shop).
+
+**A note on the budget.** Shop appearance's chunk was at exactly 165.0 KB after 29d.4 (29d.1–29d.4 grew the contracts
+every page loads), and the first build of this part put it at 165.1. Rollup puts a shared file's code (here
+`lib/storefront.ts`) into a chunk that every page importing the file loads, so `settingsFormValues`, which only Shop
+settings uses, was paid for by Shop appearance too. Moving it (and `designFieldsOf`) into the settings page brought
+Appearance down to 164.7 KB. The first load is 263.0 of its 265 KB.
+
+#### 29d.6: Bento's checkout gets the buttons and the times
+
+Since 29d.3 the API takes a Pay online button (`onlineChannel`) and a delivery time (`deliverySlot`) with an order,
+and since 29d.5 the ERP can switch them on. This part draws them in Bento's checkout sheet. It also does two smaller
+things that need the same data: the test payment page shows the button the shopper pressed (decision E3), and the
+order, tracking and order-details pages show the delivery time (decision E4). Classic's checkout does not change: it
+passes neither, so its form sends what it sent before.
+
+What the shopper sees on a Bento shop with both on:
+
+- **Payment:** Cash on Delivery, then one row per button the shop shows (bKash, Nagad, Card), each with a line under
+  it. With no buttons, one "Pay online" row, as before.
+- **Delivery time:** after the delivery area, the picked area's times grouped by day ("Today", "Tomorrow", then "Thu
+  10 Dec"), each "18:00 – 20:00". A full time is a disabled row that says "Full". Until an area is picked, no times.
+
+##### The slot rules move into the contracts
+
+The pure slot functions were in `apps/api/src/storefront/slots.ts` (29d.3). The shop's mock now needs the same
+rules (which times are open now, which are full), so they move to `packages/contracts/src/storefront-slots.ts`
+unchanged, and the API keeps only the two that read the database:
+
+```ts
+import type { ShopDeliverySlot, ShopSlotChoice } from './storefront.js';
+import { shiftIsoDate } from './journal.js';
+import { todayIn } from './numbering.js';
+import { atHourIn } from './report-schedules.js';
+
+// Step 29d.3, moved here in 29d.6: which delivery slots are still open, worked out from the shop's
+// saved slots, its time zone and one clock. Pure, so the API (the checkout's answer, placing an
+// order) and the shop's mock source use the very same rule: the mock's Bento checkout offers what
+// the API would offer, and a test against the mock proves the rule the API runs. The database half
+// (counting the orders a slot took, its lock) stays in apps/api/src/storefront/slots.ts.
+
+// One slot on one day that has not closed yet
+export interface OpenSlot {
+  slot: ShopDeliverySlot;
+  // The shop's local day ("2026-12-08") and how far it is from today (0 today, 1 tomorrow)
+  date: string;
+  dayOffset: number;
+  // The moment it stops taking orders: its start in the shop's time zone, less its cut-off
+  closesAt: Date;
+}
+
+// The order the checkout lists them in: by start, then by end. "HH:00" strings sort in time order
+export function bySlotTime(a: ShopDeliverySlot, b: ShopDeliverySlot): number {
+  if (a.from !== b.from) return a.from < b.from ? -1 : 1;
+  if (a.to !== b.to) return a.to < b.to ? -1 : 1;
+  return 0;
+}
+
+// When a slot on one day closes. atHourIn turns the wall clock of the shop's zone into a moment,
+// so a server in UTC and a shop in Dhaka agree on "6 pm"
+export function slotClosesAt(date: string, slot: ShopDeliverySlot, timeZone: string): Date {
+  const start = atHourIn(date, Number(slot.from.slice(0, 2)), timeZone);
+  return new Date(start.getTime() - slot.cutoffMinutes * 60_000);
+}
+
+// Every slot of the next `slotDays` days (today first) that `now` has not closed. A closed slot is
+// left out, never shown disabled: a shopper cannot do anything about the past. "Today" is the
+// shop's today (todayIn), so at 1 am in Dhaka (7 pm UTC the day before) today is already the new
+// day, as the shopper sees it
+export function openSlots(
+  slots: readonly ShopDeliverySlot[],
+  slotDays: number,
+  timeZone: string,
+  now: Date,
+): OpenSlot[] {
+  const today = todayIn(timeZone, now);
+  const sorted = [...slots].sort(bySlotTime);
+  const open: OpenSlot[] = [];
+  for (let dayOffset = 0; dayOffset < slotDays; dayOffset += 1) {
+    const date = shiftIsoDate(today, dayOffset);
+    for (const slot of sorted) {
+      const closesAt = slotClosesAt(date, slot, timeZone);
+      // At the very moment it closes it is closed: "orders until 4 pm" takes none at 4 pm
+      if (now < closesAt) open.push({ slot, date, dayOffset, closesAt });
+    }
+  }
+  return open;
+}
+
+// The key a count is filed under: the day and both hours, like the order keeps them
+export function slotKey(date: string, from: string, to: string): string {
+  return `${date} ${from}-${to}`;
+}
+
+// Whether a slot has no place left. null capacity = no limit
+export function slotFull(slot: ShopDeliverySlot, taken: number): boolean {
+  return slot.capacity !== null && taken >= slot.capacity;
+}
+
+// The checkout's choices: the open slots with whether each is full
+export function slotChoicesOf(
+  open: readonly OpenSlot[],
+  taken: ReadonlyMap<string, number>,
+): ShopSlotChoice[] {
+  return open.map(({ slot, date, dayOffset }) => ({
+    date,
+    dayOffset,
+    slotId: slot.id,
+    from: slot.from,
+    to: slot.to,
+    zoneIds: slot.zoneIds,
+    full: slotFull(slot, taken.get(slotKey(date, slot.from, slot.to)) ?? 0),
+  }));
+}
+```
+
+```diff
+@@ -1,93 +1,12 @@
+-import {
+-  atHourIn,
+-  shiftIsoDate,
+-  type ShopDeliverySlot,
+-  type ShopSlotChoice,
+-  todayIn,
+-} from '@omnivo/contracts';
++import { type ShopDeliverySlot, slotKey } from '@omnivo/contracts';
+ import { sql } from 'drizzle-orm';
+ import { z } from 'zod';
+ 
+ import type { Transaction } from '../common/tenant/with-tenant.js';
+ 
+-// Step 29d.3: delivery time slots (decision E5 and 10.2). The pure part works out which slots are
+-// still open from the shop's saved slots, its time zone and one clock; the database part counts
+-// the orders each one took. The checkout's answer and placing an order both use it, so the shop
+-// never offers a slot the order would refuse, except one that closed or filled in between.
+-
+-// One slot on one day that has not closed yet
+-export interface OpenSlot {
+-  slot: ShopDeliverySlot;
+-  // The shop's local day ("2026-12-08") and how far it is from today (0 today, 1 tomorrow)
+-  date: string;
+-  dayOffset: number;
+-  // The moment it stops taking orders: its start in the shop's time zone, less its cut-off
+-  closesAt: Date;
+-}
+-
+-// The order the checkout lists them in: by start, then by end. "HH:00" strings sort in time order
+-export function bySlotTime(a: ShopDeliverySlot, b: ShopDeliverySlot): number {
+-  if (a.from !== b.from) return a.from < b.from ? -1 : 1;
+-  if (a.to !== b.to) return a.to < b.to ? -1 : 1;
+-  return 0;
+-}
+-
+-// When a slot on one day closes. atHourIn turns the wall clock of the shop's zone into a moment,
+-// so a server in UTC and a shop in Dhaka agree on "6 pm"
+-export function slotClosesAt(date: string, slot: ShopDeliverySlot, timeZone: string): Date {
+-  const start = atHourIn(date, Number(slot.from.slice(0, 2)), timeZone);
+-  return new Date(start.getTime() - slot.cutoffMinutes * 60_000);
+-}
+-
+-// Every slot of the next `slotDays` days (today first) that `now` has not closed. A closed slot is
+-// left out, never shown disabled: a shopper cannot do anything about the past. "Today" is the
+-// shop's today (todayIn), so at 1 am in Dhaka (7 pm UTC the day before) today is already the new
+-// day, as the shopper sees it
+-export function openSlots(
+-  slots: readonly ShopDeliverySlot[],
+-  slotDays: number,
+-  timeZone: string,
+-  now: Date,
+-): OpenSlot[] {
+-  const today = todayIn(timeZone, now);
+-  const sorted = [...slots].sort(bySlotTime);
+-  const open: OpenSlot[] = [];
+-  for (let dayOffset = 0; dayOffset < slotDays; dayOffset += 1) {
+-    const date = shiftIsoDate(today, dayOffset);
+-    for (const slot of sorted) {
+-      const closesAt = slotClosesAt(date, slot, timeZone);
+-      // At the very moment it closes it is closed: "orders until 4 pm" takes none at 4 pm
+-      if (now < closesAt) open.push({ slot, date, dayOffset, closesAt });
+-    }
+-  }
+-  return open;
+-}
+-
+-// The key a count is filed under: the day and both hours, like the order keeps them
+-export function slotKey(date: string, from: string, to: string): string {
+-  return `${date} ${from}-${to}`;
+-}
+-
+-// Whether a slot has no place left. null capacity = no limit
+-export function slotFull(slot: ShopDeliverySlot, taken: number): boolean {
+-  return slot.capacity !== null && taken >= slot.capacity;
+-}
+-
+-// The checkout's choices: the open slots with whether each is full
+-export function slotChoicesOf(
+-  open: readonly OpenSlot[],
+-  taken: ReadonlyMap<string, number>,
+-): ShopSlotChoice[] {
+-  return open.map(({ slot, date, dayOffset }) => ({
+-    date,
+-    dayOffset,
+-    slotId: slot.id,
+-    from: slot.from,
+-    to: slot.to,
+-    zoneIds: slot.zoneIds,
+-    full: slotFull(slot, taken.get(slotKey(date, slot.from, slot.to)) ?? 0),
+-  }));
+-}
++// Step 29d.3: delivery time slots (decision E5 and 10.2), the database half: the orders each slot
++// took, and its lock. Which slots are open is the pure half, in the contracts since 29d.6
++// (storefront-slots.ts), so the shop's mock source works it out the same way.
+ 
+ const takenRowSchema = z.object({
+   // Cast to text in the query, so the key is the ISO day ("2026-12-08") whatever the driver does
+```
+
+- **Moved, not copied.** Two copies of "a time closes N minutes before it starts" would drift, and then the mock
+  would offer a time the API refuses (or the other way round). With one copy, a mock test is also a test of the rule
+  the API uses.
+- **Why the contracts and not a new package.** The contracts are already read by the API, the shop and the app, and
+  the rules need only other contracts helpers (`todayIn`, `atHourIn`, `shiftIsoDate`). They use no zod at run time,
+  so they add almost nothing to a page that imports them.
+
+The spec moves with them (only its import lines change):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import type { ShopDeliverySlot } from './storefront.js';
+import { openSlots, slotChoicesOf, slotClosesAt, slotKey } from './storefront-slots.js';
+
+const DHAKA = 'Asia/Dhaka'; // UTC+6, no clock change
+
+function slot(over: Partial<ShopDeliverySlot> = {}): ShopDeliverySlot {
+  return {
+    id: 'evening',
+    from: '18:00',
+    to: '20:00',
+    zoneIds: ['inside-dhaka'],
+    cutoffMinutes: 120,
+    capacity: null,
+    ...over,
+  };
+}
+
+describe('slotClosesAt', () => {
+  it('is the start in the shop time zone less the cut-off', () => {
+    // 18:00 in Dhaka is 12:00 UTC; two hours before is 10:00 UTC
+    expect(slotClosesAt('2026-12-08', slot(), DHAKA).toISOString()).toBe(
+      '2026-12-08T10:00:00.000Z',
+    );
+  });
+});
+
+describe('openSlots', () => {
+  it('lists today and tomorrow by day, then by start time', () => {
+    const morning = slot({ id: 'morning', from: '10:00', to: '12:00', cutoffMinutes: 0 });
+    // 08:00 in Dhaka: both of today's slots are still open
+    const open = openSlots([slot(), morning], 2, DHAKA, new Date('2026-12-08T02:00:00Z'));
+    expect(open.map((o) => `${String(o.dayOffset)} ${o.date} ${o.slot.id}`)).toEqual([
+      '0 2026-12-08 morning',
+      '0 2026-12-08 evening',
+      '1 2026-12-09 morning',
+      '1 2026-12-09 evening',
+    ]);
+  });
+
+  it('leaves out a slot at the moment it closes', () => {
+    // 16:00 in Dhaka is the evening slot's cut-off: closed, so only tomorrow's is left
+    const open = openSlots([slot()], 2, DHAKA, new Date('2026-12-08T10:00:00Z'));
+    expect(open.map((o) => o.date)).toEqual(['2026-12-09']);
+    // A minute earlier it is open
+    const before = openSlots([slot()], 2, DHAKA, new Date('2026-12-08T09:59:00Z'));
+    expect(before.map((o) => o.date)).toEqual(['2026-12-08', '2026-12-09']);
+  });
+
+  it("counts today in the shop's time zone, not UTC", () => {
+    // 19:30 UTC on the 7th is 01:30 on the 8th in Dhaka: today is the 8th there
+    const open = openSlots([slot()], 1, DHAKA, new Date('2026-12-07T19:30:00Z'));
+    expect(open.map((o) => `${String(o.dayOffset)} ${o.date}`)).toEqual(['0 2026-12-08']);
+  });
+});
+
+describe('slotChoicesOf', () => {
+  it('marks a slot full once its orders reach the capacity, and never one with no limit', () => {
+    const limited = slot({ capacity: 2 });
+    const open = openSlots(
+      [limited, slot({ id: 'free', from: '20:00', to: '22:00' })],
+      1,
+      DHAKA,
+      new Date('2026-12-08T02:00:00Z'),
+    );
+    const taken = new Map([
+      [slotKey('2026-12-08', '18:00', '20:00'), 2],
+      [slotKey('2026-12-08', '20:00', '22:00'), 40],
+    ]);
+    expect(slotChoicesOf(open, taken).map((c) => [c.slotId, c.full])).toEqual([
+      ['evening', true],
+      ['free', false],
+    ]);
+    // One place left
+    expect(
+      slotChoicesOf(open, new Map([[slotKey('2026-12-08', '18:00', '20:00'), 1]]))[0]?.full,
+    ).toBe(false);
+  });
+});
+```
+
+The three API files that used them now import them from `@omnivo/contracts`:
+
+```diff
+@@ -38,6 +38,8 @@ import {
+   type ShopTile,
+   type StorefrontImage,
+   storefrontImageSchema,
++  openSlots,
++  slotChoicesOf,
+ } from '@omnivo/contracts';
+ import {
+   storefrontBanners,
+@@ -72,7 +74,7 @@ import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js'
+ import { onlineReady } from './online-ready.js';
+ import { quoteCart, type QuotedListing } from './quote.js';
+ import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
+-import { openSlots, slotChoicesOf, slotTaken } from './slots.js';
++import { slotTaken } from './slots.js';
+ 
+ type BannerRow = typeof storefrontBanners.$inferSelect;
+ 
+```
+
+```diff
+@@ -14,6 +14,7 @@ import {
+   type StorefrontSetup,
+   storefrontSubdomainSchema,
+   type UpdateStorefrontSettingsInput,
++  bySlotTime,
+ } from '@omnivo/contracts';
+ import {
+   products,
+@@ -34,7 +35,6 @@ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { onlineReady } from '../online-ready.js';
+ import { shopUrl } from '../shop-url.js';
+-import { bySlotTime } from '../slots.js';
+ 
+ type SettingsRow = typeof storefrontSettings.$inferSelect;
+ type SettingsInput = CreateStorefrontSettingsInput;
+```
+
+```diff
+@@ -19,6 +19,10 @@ import {
+   type ShopOrderRequest,
+   type ShopTracking,
+   type ShopTrackRequest,
++  type OpenSlot,
++  openSlots,
++  slotFull,
++  slotKey,
+ } from '@omnivo/contracts';
+ import {
+   storefrontOrderLines,
+@@ -50,7 +54,7 @@ import { quoteCart } from '../quote.js';
+ import { shopShipmentsOf } from '../shipping/shop-shipments.js';
+ import { ShopDb, type ShopScope } from '../shop-db.js';
+ import { shopUrl } from '../shop-url.js';
+-import { lockSlot, type OpenSlot, openSlots, slotFull, slotKey, slotTaken } from '../slots.js';
++import { lockSlot, slotTaken } from '../slots.js';
+ import { confirmPendingOrder } from './confirm-order.js';
+ import { codeHash, codeMatches, newCode, newToken, tokenHash } from './order-secrets.js';
+ import { orderOf, type OrderRow, trackingOf } from './order-view.js';
+```
+
+`packages/contracts/src/index.ts` exports the new file:
+
+```diff
+@@ -78,6 +78,7 @@ export * from './storefront-appearance.js';
+ export * from './storefront-orders.js';
+ export * from './storefront-payments.js';
+ export * from './storefront-payouts.js';
++export * from './storefront-slots.js';
+ export * from './shipping.js';
+ export * from './supplier-payments.js';
+ export * from './supplier-refunds.js';
+```
+
+##### The test page's address carries the button
+
+```diff
+@@ -885,6 +885,10 @@ export const FAKE_GATEWAY_OUTCOMES = ['paid', 'failed', 'cancelled'] as const;
+ export const fakeGatewayParamsSchema = z.object({
+   tranId: shopPaymentTranIdSchema,
+   amount: shopMoneySchema,
++  // Step 29d.6 (decision E3): the Pay online button that opened the try (the FakeGateway adds
++  // ?channel= to the address), so the page shows it. Missing, or a word this code does not know,
++  // is none: the page is still the try's page
++  channel: z.enum(SHOP_ONLINE_CHANNELS).nullable().catch(null),
+ });
+ 
+ // What one press on the fake page says. Step 27d.3: failed and cancelled are in the val_id too.
+```
+
+```diff
+@@ -1065,6 +1065,16 @@ describe('paying online (step 27d.1)', () => {
+       false,
+     );
+   });
++
++  // Step 29d.6: the page's address may name the button; an unknown one is none, never a 404
++  it('reads the channel on the fake page address, and lets an unknown one go', () => {
++    const page = (channel: string | null) =>
++      fakeGatewayParamsSchema.parse({ tranId: TRAN, amount: '538', channel });
++    expect(page('bkash').channel).toBe('bkash');
++    expect(page(null).channel).toBeNull();
++    expect(page('rocket').channel).toBeNull();
++    expect(fakeGatewayParamsSchema.parse({ tranId: TRAN, amount: '538' }).channel).toBeNull();
++  });
+ });
+ 
+ describe('public API answers (step 26f.3)', () => {
+```
+
+- **`.nullable().catch(null)`.** The address is typed by a browser, so anything can be in it. An unknown or missing
+  `channel` becomes `null` (no "Opened from" line), never a failed page: the page is still a working way to pay.
+
+##### How a time is written in the shop
+
+`apps/shop/src/lib/slot-text.ts` (new):
+
+```ts
+import type { ShopOrderSlot, ShopSlotChoice } from '@omnivo/contracts';
+import { formatDayMonth, formatTime, type Language } from '@omnivo/i18n';
+
+import type { ShopLocale } from './locale';
+
+// Step 29d.6: a delivery time in the shop's words, worked out on the server (the pages' frontmatter)
+// and handed to the browser as text, like every other word of the shop. In 24 hours ("18:00 –
+// 20:00"), like every time the shop already shows (formatDateTime on the order and tracking pages)
+// and the ERP's order page: the shopper and the shop's staff read the same hours. No time-zone math
+// here: a slot's hours are already the shop's wall clock ("HH:00"), and its date is the shop's day.
+
+// An ISO day at an hour, in UTC. formatTime is asked for UTC below, so the hour comes back as it was
+// written, whatever the server's own zone
+function at(isoDate: string, hour: number): Date {
+  return new Date(`${isoDate}T${String(hour).padStart(2, '0')}:00:00Z`);
+}
+
+// "Thu", "বৃহস্পতি". In UTC, for the same reason
+const WEEKDAY = {
+  en: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }),
+  bn: new Intl.DateTimeFormat('bn-BD', { weekday: 'short', timeZone: 'UTC' }),
+} satisfies Record<Language, Intl.DateTimeFormat>;
+
+// "18:00", "১৮:০০"
+function hourText(hour: string, language: Language): string {
+  return formatTime(at('2026-01-01', Number(hour.slice(0, 2))), language, 'UTC');
+}
+
+// "18:00 – 20:00"
+export function slotHours({ t, language }: ShopLocale, slot: Pick<ShopOrderSlot, 'from' | 'to'>) {
+  return t('shop.slots.hours', {
+    from: hourText(slot.from, language),
+    to: hourText(slot.to, language),
+  });
+}
+
+// "Thu 10 Dec". Noon, not midnight: formatDayMonth reads the server's own zone, and noon UTC is the
+// same day in every zone from UTC−11 to UTC+11
+export function slotDay({ t, language }: ShopLocale, isoDate: string): string {
+  const noon = at(isoDate, 12);
+  return t('shop.slots.day', {
+    weekday: WEEKDAY[language].format(noon),
+    date: formatDayMonth(noon, language),
+  });
+}
+
+// A choice at checkout: "Today" and "Tomorrow" from the API's dayOffset (the shop's today, never the
+// server's), then the weekday and the date
+export function slotChoiceDay(locale: ShopLocale, choice: ShopSlotChoice): string {
+  if (choice.dayOffset === 0) return locale.t('shop.slots.today');
+  if (choice.dayOffset === 1) return locale.t('shop.slots.tomorrow');
+  return slotDay(locale, choice.date);
+}
+
+// An order's time on its pages: "Thu 10 Dec, 18:00 – 20:00". Never "Today": the page is read on
+// other days too
+export function orderSlotText(locale: ShopLocale, slot: ShopOrderSlot): string {
+  return locale.t('shop.slots.when', {
+    day: slotDay(locale, slot.date),
+    hours: slotHours(locale, slot),
+  });
+}
+```
+
+- **24 hours, like the rest of the shop.** The order and tracking pages already write times with `formatTime`
+  ("14:05"), and the ERP writes slots in 24 hours too (29d.5). One style means the shopper, the packer and Support
+  read the same "18:00 – 20:00".
+- **Worked out on the server.** The words go to the checkout island as props, like every other word of the shop
+  (no i18next in the browser). So these functions run in the pages' frontmatter only.
+- **The hour is formatted in UTC.** A slot's `"18:00"` is already the shop's wall clock. Built at UTC and written
+  back in UTC, it comes out as 18:00 whatever zone the server runs in. Read in the server's own zone, a server in
+  UTC would be right by luck and any other would be wrong.
+- **The day at noon.** `formatDayMonth` reads the server's zone. Midnight UTC is the day before in every zone west
+  of London; noon UTC is the same day from UTC−11 to UTC+11.
+- **"Today" and "Tomorrow" come from the API's `dayOffset`,** which is counted in the shop's time zone. The server's
+  own "today" can be another day near midnight.
+- **An order's page never says "Today".** The page is read on other days too, so it always writes the weekday and
+  the date.
+
+```ts
+import type { ShopSlotChoice } from '@omnivo/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { shopLocale } from './locale';
+import { orderSlotText, slotChoiceDay, slotHours } from './slot-text';
+
+// Step 29d.6: a delivery time in the shop's words, in both languages
+const en = await shopLocale('en');
+const bn = await shopLocale('bn');
+
+function choice(over: Partial<ShopSlotChoice>): ShopSlotChoice {
+  return {
+    date: '2026-12-10',
+    dayOffset: 2,
+    slotId: 'slot-evening',
+    from: '18:00',
+    to: '20:00',
+    zoneIds: ['inside_dhaka'],
+    full: false,
+    ...over,
+  };
+}
+
+describe('slot text', () => {
+  it('writes the hours in 24 hours, in the shop digits', () => {
+    expect(slotHours(en, { from: '08:00', to: '10:00' })).toBe('08:00 – 10:00');
+    expect(slotHours(bn, { from: '18:00', to: '20:00' })).toBe('১৮:০০ – ২০:০০');
+  });
+
+  it('says Today and Tomorrow from the API offset, then the weekday and date', () => {
+    expect(slotChoiceDay(en, choice({ dayOffset: 0 }))).toBe('Today');
+    expect(slotChoiceDay(bn, choice({ dayOffset: 1 }))).toBe('আগামীকাল');
+    // 10 Dec 2026 is a Thursday
+    expect(slotChoiceDay(en, choice({}))).toBe('Thu 10 Dec');
+  });
+
+  it("writes an order's time with its day, never Today", () => {
+    expect(orderSlotText(en, { date: '2026-12-10', from: '18:00', to: '20:00' })).toBe(
+      'Thu 10 Dec, 18:00 – 20:00',
+    );
+  });
+});
+```
+
+##### The words
+
+```diff
+@@ -143,6 +143,9 @@ export const shopEn = {
+     placing: 'Placing the order…',
+     // Step 27d: the button's words while an online order goes to the payment page
+     openingPayment: 'Opening the payment page…',
++    // Step 29d.6: Pay online's buttons (SHOP_ONLINE_CHANNELS), as the shop names them. Bento's
++    // checkout and the fake gateway's page say them
++    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
+     // No answer from the server: the order may not have reached it
+     orderFailed: 'The order was not sent. Check the connection, then try again.',
+     belowMinimum: 'Orders start at {{minimum}}. Add {{more}} more to order.',
+@@ -199,6 +202,8 @@ export const shopEn = {
+     payment: 'Payment',
+     items: 'Items',
+     lineQuantity: '{{quantity}} × {{price}}',
++    // Step 29d.6: when the shop said it would come (the order's delivery time)
++    slot: 'Delivery time',
+     subtotal: 'Subtotal',
+     // The Delivery Charge row of an order that went out for free
+     free: 'Free',
+@@ -250,10 +255,21 @@ export const shopEn = {
+     notice: 'This is a test page, not SSLCommerz. No money moves, whichever button you press.',
+     amount: 'Amount',
+     tranId: 'Transaction',
++    // Step 29d.6 (decision E3): the Pay online button the try was opened with
++    channel: 'Opened from',
+     pay: 'Pay {{amount}}',
+     fail: 'Fail the payment',
+     cancel: 'Cancel the payment',
+   },
++  // Step 29d.6: a delivery time, in 24 hours like every time the shop shows ("Today", "18:00 –
++  // 20:00"). day = a weekday and its date ("Thu 10 Dec"); when = a day and the hours, on an order
++  slots: {
++    today: 'Today',
++    tomorrow: 'Tomorrow',
++    day: '{{weekday}} {{date}}',
++    hours: '{{from}} – {{to}}',
++    when: '{{day}}, {{hours}}',
++  },
+   // Step 26e: tracking. The /track form, and the view it shares with a tracking link (/t/<token>)
+   track: {
+     title: 'Track Order',
+@@ -278,6 +294,8 @@ export const shopEn = {
+     // Cash on Delivery, until it is delivered: what to keep ready for the rider
+     payOnDelivery: 'Keep {{amount}} ready in cash for the rider.',
+     paidOnline: 'Paid online.',
++    // Step 29d.6: when the shop said it would come; when = "Thu 10 Dec, 18:00 – 20:00"
++    slot: 'Delivery time: {{when}}',
+     parcel: 'Parcel',
+     // "Steadfast · SFR2611120042"
+     courierLine: '{{courier}} · {{code}}',
+@@ -491,6 +509,15 @@ export const shopEn = {
+       delivery: 'Delivery',
+       placeOrder: 'Place order {{amount}}',
+       placeOrderPlain: 'Place order',
++      // Step 29d.6: the times of the picked area (only when it has some), and the Pay online
++      // buttons' lines under their names
++      time: 'Delivery time',
++      full: 'Full',
++      channelLines: {
++        bkash: 'Pay from your bKash account',
++        nagad: 'Pay from your Nagad account',
++        card: 'A debit or credit card',
++      },
+     },
+     // Step 29c.7: the flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4). Their rules,
+     // errors and the rest of their words are Classic's (verify.*, paid.*, order.*, track.*); these
+```
+
+```diff
+@@ -120,6 +120,7 @@ export const shopBn: ShopMessages = {
+     confirm: 'অর্ডার নিশ্চিত করুন',
+     placing: 'অর্ডার দেওয়া হচ্ছে…',
+     openingPayment: 'পেমেন্টের পেজ খোলা হচ্ছে…',
++    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'কার্ড' },
+     orderFailed: 'অর্ডারটি পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+     belowMinimum: 'সবচেয়ে ছোট অর্ডার {{minimum}}। অর্ডার করতে আরও {{more}}-এর পণ্য যোগ করুন।',
+     emptyTitle: 'আপনার কার্ট খালি',
+@@ -167,6 +168,7 @@ export const shopBn: ShopMessages = {
+     payment: 'পেমেন্ট',
+     items: 'পণ্য',
+     lineQuantity: '{{quantity}} × {{price}}',
++    slot: 'ডেলিভারির সময়',
+     subtotal: 'সাবটোটাল',
+     free: 'ফ্রি',
+   },
+@@ -207,10 +209,18 @@ export const shopBn: ShopMessages = {
+     notice: 'এটি টেস্ট পেজ, SSLCommerz নয়। যে বাটনই চাপুন, কোনো টাকা নড়ে না।',
+     amount: 'পরিমাণ',
+     tranId: 'ট্রানজ্যাকশন',
++    channel: 'যে বোতাম থেকে খোলা',
+     pay: '{{amount}} দিন',
+     fail: 'পেমেন্ট ব্যর্থ করুন',
+     cancel: 'পেমেন্ট বাতিল করুন',
+   },
++  slots: {
++    today: 'আজ',
++    tomorrow: 'আগামীকাল',
++    day: '{{weekday}} {{date}}',
++    hours: '{{from}} – {{to}}',
++    when: '{{day}}, {{hours}}',
++  },
+   track: {
+     title: 'অর্ডার ট্র্যাক করুন',
+     pageTitle: 'অর্ডার ট্র্যাক করুন | {{shop}}',
+@@ -230,6 +240,7 @@ export const shopBn: ShopMessages = {
+     total: 'মোট',
+     payOnDelivery: 'রাইডারের জন্য {{amount}} নগদ তৈরি রাখুন।',
+     paidOnline: 'অনলাইনে পরিশোধ করা হয়েছে।',
++    slot: 'ডেলিভারির সময়: {{when}}',
+     parcel: 'পার্সেল',
+     courierLine: '{{courier}} · {{code}}',
+     openCourier: '{{courier}}-এর সাইটে দেখুন',
+@@ -416,6 +427,13 @@ export const shopBn: ShopMessages = {
+       delivery: 'ডেলিভারি',
+       placeOrder: 'অর্ডার করুন {{amount}}',
+       placeOrderPlain: 'অর্ডার করুন',
++      time: 'ডেলিভারির সময়',
++      full: 'ভরে গেছে',
++      channelLines: {
++        bkash: 'আপনার bKash অ্যাকাউন্ট থেকে',
++        nagad: 'আপনার Nagad অ্যাকাউন্ট থেকে',
++        card: 'ডেবিট বা ক্রেডিট কার্ড',
++      },
+     },
+     flow: {
+       verifyTitle: 'ফোনে আসা কোড দিন',
+```
+
+- **bKash and Nagad keep their Latin names in Bangla,** as in the ERP (29d.5). Only "Card" is translated.
+- **`shop.slots.hours` holds the dash,** not the code, so a language that writes a range another way can change it.
+
+##### The form: two more fields and the rules around them
+
+`apps/shop/src/islands/checkout/checkout.ts`:
+
+```diff
+@@ -1,5 +1,6 @@
+ import {
+   errorCode,
++  SHOP_ONLINE_CHANNELS,
+   shopCartQuoteRequestSchema,
+   shopOrderRequestSchema,
+   subtractMoney,
+@@ -7,7 +8,10 @@ import {
+   type ShopCartQuote,
+   type ShopCartQuoteRequest,
+   type ShopDiscount,
++  type ShopOnlineChannel,
+   type ShopOrderRequestInput,
++  type ShopPaymentMethod,
++  type ShopSlotChoice,
+ } from '@omnivo/contracts';
+ import { z } from 'zod';
+ 
+@@ -25,12 +29,19 @@ import type { CheckoutErrorCode, CheckoutWords } from './words';
+ // - termsAccepted: a checkbox is true or false. The request's z.literal(true) would make the
+ //   form's starting value `false` a type error; the button stays disabled until it is ticked,
+ //   and the request is only built when it is (orderRequest below)
++// Step 29d.6: two more, both '' when unused, so Classic's form (which has neither) sends neither:
++// - onlineChannel: the Pay online button tapped (bKash, Nagad, Card), '' for one "Pay online"
++// - deliverySlot: the picked time as slotValue() writes it ("2026-12-09|slot-evening"). Whether
++//   one is needed depends on the zone's times, which this schema cannot see: useCheckout asks for
++//   it when the form is sent (shop_slot_required), as the API does
+ export const checkoutFormSchema = z.object({
+   name: shopOrderRequestSchema.shape.name,
+   phone: shopOrderRequestSchema.shape.phone,
+   address: shopOrderRequestSchema.shape.address,
+   zoneId: z.string().min(1, errorCode('shop_zone_unknown')),
+   paymentMethod: shopOrderRequestSchema.shape.paymentMethod,
++  onlineChannel: z.union([z.enum(SHOP_ONLINE_CHANNELS), z.literal('')]),
++  deliverySlot: z.string(),
+   termsAccepted: z.boolean(),
+ });
+ 
+@@ -131,6 +142,67 @@ export function shortBy(minimum: string, subtotal: string): string {
+   return subtractMoney(minimum, subtotal);
+ }
+ 
++// Step 29d.6: the Bento payment rows. One choice is Cash on Delivery, one "Pay online", or one of
++// the shop's buttons for Pay online (bKash, Nagad, Card); the request carries it as a method and a
++// channel. Cash on Delivery first, then the buttons in the shop's order, else one Pay online
++// (CLAUDE.md → Bento design → Checkout)
++export type PaymentChoice = ShopPaymentMethod | ShopOnlineChannel;
++
++export function paymentChoices(
++  methods: readonly ShopPaymentMethod[],
++  channels: readonly ShopOnlineChannel[],
++): PaymentChoice[] {
++  return methods.flatMap((method): PaymentChoice[] =>
++    method === 'online' && channels.length > 0 ? [...channels] : [method],
++  );
++}
++
++// A choice as the form's two fields
++export function paymentOf(choice: PaymentChoice): {
++  paymentMethod: ShopPaymentMethod;
++  onlineChannel: ShopOnlineChannel | '';
++} {
++  if (choice === 'cod' || choice === 'online') return { paymentMethod: choice, onlineChannel: '' };
++  return { paymentMethod: 'online', onlineChannel: choice };
++}
++
++// The form's two fields as the choice its rows show checked
++export function choiceOf(
++  paymentMethod: ShopPaymentMethod,
++  onlineChannel: ShopOnlineChannel | '',
++): PaymentChoice {
++  return paymentMethod === 'online' && onlineChannel !== '' ? onlineChannel : paymentMethod;
++}
++
++// Step 29d.6: a time as one radio's value, and back. A radio holds one string; an ISO day has no
++// "|" and a slot id is a-z, 0-9 and "-", so the split is never ambiguous
++export function slotValue(choice: Pick<ShopSlotChoice, 'date' | 'slotId'>): string {
++  return `${choice.date}|${choice.slotId}`;
++}
++
++export function slotOf(value: string): { date: string; slotId: string } | null {
++  const [date, slotId, ...rest] = value.split('|');
++  if (date === undefined || slotId === undefined || date === '' || slotId === '') return null;
++  return rest.length === 0 ? { date, slotId } : null;
++}
++
++// The times the checkout shows for a zone: the answer's choices for that zone, less the ones an
++// order was refused for since the page loaded. `closed` ones go (a shopper can do nothing about
++// them); `full` ones stay, disabled, as the answer's own full ones do. No zone picked yet: none
++export function zoneSlots(
++  slots: readonly ShopSlotChoice[],
++  zoneId: string,
++  refused: ReadonlyMap<string, 'closed' | 'full'>,
++): ShopSlotChoice[] {
++  if (zoneId === '') return [];
++  return slots.flatMap((slot) => {
++    if (!slot.zoneIds.includes(zoneId)) return [];
++    const why = refused.get(slotValue(slot));
++    if (why === 'closed') return [];
++    return [why === 'full' ? { ...slot, full: true } : slot];
++  });
++}
++
+ // The order request: the form's checked values, the same lines, zone and code as the quote on
+ // screen, and that quote's total as the total the shopper saw. null while the box is not ticked:
+ // the request type needs `true` there, and the button is disabled then anyway
+@@ -141,6 +213,7 @@ export function orderRequest(
+   quote: ShopCartQuote,
+ ): ShopOrderRequestInput | null {
+   if (!values.termsAccepted) return null;
++  const slot = slotOf(values.deliverySlot);
+   return {
+     lines,
+     zoneId: values.zoneId,
+@@ -149,11 +222,28 @@ export function orderRequest(
+     phone: values.phone,
+     address: values.address,
+     paymentMethod: values.paymentMethod,
++    // Step 29d.6: a channel only with Pay online (the API refuses one with Cash on Delivery), and
++    // the time only when one is picked; both left out when empty, as the coupon is
++    ...(values.paymentMethod === 'online' && values.onlineChannel !== ''
++      ? { onlineChannel: values.onlineChannel }
++      : {}),
++    ...(slot === null ? {} : { deliverySlot: slot }),
+     termsAccepted: values.termsAccepted,
+     expectedTotal: quote.total,
+   };
+ }
+ 
++// The order route's refusals that are about one field of the form. Step 29d.6: the three about the
++// delivery time go under the times. A record with optional keys, not a switch: a refusal not here
++// is a line above the button
++const REFUSAL_FIELDS: Partial<Record<string, CheckoutField>> = {
++  shop_zone_unknown: 'zoneId',
++  shop_payment_unavailable: 'paymentMethod',
++  shop_slot_required: 'deliverySlot',
++  shop_slot_closed: 'deliverySlot',
++  shop_slot_full: 'deliverySlot',
++};
++
+ // Where a refusal of Confirm Order is shown. A field's own error goes under the field; the rest
+ // is one line above the button. 400 invalid_input names its fields (fieldErrors, "phone"); the
+ // order route's refusals name none, but two of them are about one field. A list of pairs, not a
+@@ -172,11 +262,9 @@ export function refusalErrors(problem: Problem): {
+     // code ("Enter a smaller number") would point at a box the page does not have
+     else general ??= 'invalid_input';
+   }
+-  if (problem.code === 'shop_zone_unknown' || problem.code === 'shop_payment_unavailable') {
+-    fields.push({
+-      field: problem.code === 'shop_zone_unknown' ? 'zoneId' : 'paymentMethod',
+-      code: problem.code,
+-    });
++  const field = REFUSAL_FIELDS[problem.code];
++  if (field !== undefined) {
++    fields.push({ field, code: problem.code });
+   } else if (problem.code !== 'invalid_input') {
+     general = problem.code;
+   } else if (fields.length === 0) {
+```
+
+- **Both new fields are `''` when unused.** Classic's form never touches them, so `orderRequest` leaves both out and
+  Classic's order body is exactly what it was. The API (29d.3, decision E2) would ignore them on a Classic shop
+  anyway, but sending nothing is the safer habit.
+- **One choice, two fields.** A Bento payment row is one radio, but the request has a method and a channel.
+  `paymentOf` and `choiceOf` turn one into the other. Keeping the form's two fields (and not one "choice" field)
+  means Classic's form and the shared submit code need no change.
+- **`paymentChoices` puts the buttons in Pay online's place,** in the shop's order. With no buttons, Pay online
+  stays one row. A shop never shows both "Pay online" and "bKash": they would open the same page.
+- **A time is one string, `"2026-12-09|slot-evening"`.** A radio holds one value. An ISO day has no `|`, and a slot
+  id is only `a-z`, `0-9` and `-`, so the split is never ambiguous. `slotOf` answers `null` for anything else, and
+  then no time is sent.
+- **`zoneSlots` and the refused times.** The page's settings answer is not asked again while the shopper types. If
+  an order is refused because its time closed or filled in the meantime, the hook remembers it: a closed time goes
+  from the list (the shopper can do nothing with it), a full one stays, disabled, like the ones the answer already
+  marked full. Without this, the shopper could pick the same refused time again and get the same refusal.
+- **`REFUSAL_FIELDS`.** The three new refusal codes belong under the times. A map, not a longer `if`: a code not in
+  it stays a line above the button, as before.
+
+`apps/shop/src/islands/checkout/use-checkout.ts`:
+
+```diff
+@@ -3,11 +3,13 @@ import {
+   contractErrorMap,
+   type Problem,
+   type ShopCartQuote,
++  type ShopOnlineChannel,
+   type ShopPaymentMethod,
++  type ShopSlotChoice,
+ } from '@omnivo/contracts';
+ import type { Language } from '@omnivo/i18n';
+ import { formatNumber } from '@omnivo/i18n/format';
+-import { useMemo, useState } from 'react';
++import { useEffect, useMemo, useState } from 'react';
+ import { useForm, useWatch } from 'react-hook-form';
+ 
+ import { removeFromCart, type CartLine } from '../../lib/cart';
+@@ -17,11 +19,17 @@ import { placeOrder } from './api';
+ import {
+   changedPrices,
+   checkoutFormSchema,
++  choiceOf,
+   errorText,
+   fill,
+   orderRequest,
+   parseCouponCode,
++  type PaymentChoice,
++  paymentOf,
+   refusalErrors,
++  slotOf,
++  slotValue,
++  zoneSlots,
+   type CheckoutFormInput,
+   type CheckoutFormValues,
+ } from './checkout';
+@@ -46,8 +54,15 @@ interface CheckoutOptions {
+   // the default is a page load; Bento's island passes the router's navigate(), so the phone code
+   // swaps in. The gateway's own page is always a page load: the router cannot follow another site
+   go?: (href: string) => void;
++  // Step 29d.6: the shop's Pay online buttons and its open times (the checkout settings answer).
++  // Empty for a design without them, so Classic's form, which passes neither, works as before
++  channels?: readonly ShopOnlineChannel[];
++  slots?: readonly ShopSlotChoice[];
+ }
+ 
++const NO_CHANNELS: readonly ShopOnlineChannel[] = [];
++const NO_SLOTS: readonly ShopSlotChoice[] = [];
++
+ // A page load to another page of the shop: Classic's way, and the default of `go`
+ function loadPage(href: string): void {
+   window.location.assign(href);
+@@ -66,6 +81,8 @@ export function useCheckout({
+   language,
+   numberLocale,
+   go = loadPage,
++  channels = NO_CHANNELS,
++  slots = NO_SLOTS,
+ }: CheckoutOptions) {
+   const money = (value: string): string => shopMoney(value, language);
+   const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
+@@ -83,12 +100,19 @@ export function useCheckout({
+       zoneId: '',
+       // The first method the shop takes; the cards are the same price, so a default costs nothing
+       paymentMethod: payments[0]?.id ?? 'cod',
++      // Step 29d.6: when that first method is Pay online split into buttons, its first button, so
++      // one row shows picked (the rows are the buttons; there is no plain Pay online to pick)
++      onlineChannel: payments[0]?.id === 'online' ? (channels[0] ?? '') : '',
++      // No time is picked for the shopper either: the zone decides which ones there are
++      deliverySlot: '',
+       termsAccepted: false,
+     },
+   });
+   const {
+     handleSubmit,
+     setError,
++    setValue,
++    clearErrors,
+     control,
+     formState: { errors, isSubmitting },
+   } = form;
+@@ -96,6 +120,23 @@ export function useCheckout({
+   const termsAccepted = useWatch({ control, name: 'termsAccepted' });
+   // Step 27d: the hint under the payment cards, and the button's words on the way to the gateway
+   const paymentMethod = useWatch({ control, name: 'paymentMethod' });
++  // Step 29d.6
++  const onlineChannel = useWatch({ control, name: 'onlineChannel' });
++  const deliverySlot = useWatch({ control, name: 'deliverySlot' });
++  // The times an order was refused for since the page loaded: the page's answer is not asked again,
++  // so a time that closed or filled meanwhile is taken out (closed) or shown full here
++  const [refusedSlots, setRefusedSlots] = useState<ReadonlyMap<string, 'closed' | 'full'>>(
++    () => new Map(),
++  );
++  const shownSlots = zoneSlots(slots, zoneId, refusedSlots);
++  // The picked time is no longer one to pick: another zone was chosen, or the time was refused.
++  // Emptied, so the order never goes with a time the screen does not show picked
++  const slotStillShown =
++    deliverySlot === '' ||
++    shownSlots.some((slot) => !slot.full && slotValue(slot) === deliverySlot);
++  useEffect(() => {
++    if (!slotStillShown) setValue('deliverySlot', '');
++  }, [slotStillShown, setValue]);
+ 
+   const cart = useCart();
+   // The promo box's text, and the code sent with every quote since Apply (decision 2)
+@@ -188,6 +229,14 @@ export function useCheckout({
+     } else if (problem.code === 'shop_order_below_minimum' || problem.code === 'shop_cart_empty') {
+       refresh();
+     }
++    // Step 29d.6: the time was taken out or filled while the shopper typed. Its error shows under the
++    // times (refusalErrors above); this takes it out of the list, so another one is picked
++    if (fields[0]?.field === 'deliverySlot') form.setFocus('deliverySlot');
++    if (problem.code === 'shop_slot_closed' || problem.code === 'shop_slot_full') {
++      const refused = form.getValues('deliverySlot');
++      const why = problem.code === 'shop_slot_closed' ? 'closed' : 'full';
++      setRefusedSlots((before) => new Map(before).set(refused, why));
++    }
+     const minimum = problem.params?.minimum;
+     // Step 27a: shop_order_limit's wait, in the shop's digits ("১২ মিনিট" in Bangla)
+     const minutes = problem.params?.minutes;
+@@ -203,6 +252,15 @@ export function useCheckout({
+ 
+   const submit = handleSubmit(async (values) => {
+     if (lines === null || quote === null || !canOrder) return;
++    // Step 29d.6: a zone with times needs one picked. Asked here, not in the form's schema: which
++    // zones have times is the shop's answer, which the schema cannot see. The API asks it again
++    if (shownSlots.length > 0 && slotOf(values.deliverySlot) === null) {
++      setError('deliverySlot', { type: 'required', message: 'shop_slot_required' });
++      // setError's shouldFocus does nothing for radios (react-hook-form focuses a field's own ref,
++      // and a radio group has one ref per radio); setFocus takes the group's first radio
++      form.setFocus('deliverySlot');
++      return;
++    }
+     const request = orderRequest(values, lines, couponCode, quote);
+     if (request === null) return;
+     setSubmitError(null);
+@@ -275,6 +333,19 @@ export function useCheckout({
+     frozen: placed !== null,
+     termsAccepted,
+     paymentMethod,
++    // Step 29d.6: the payment row that shows picked, and picking one (Bento's rows set both fields)
++    payment: {
++      choice: choiceOf(paymentMethod, onlineChannel),
++      choose(choice: PaymentChoice): void {
++        const { paymentMethod: method, onlineChannel: channel } = paymentOf(choice);
++        setValue('paymentMethod', method, { shouldDirty: true });
++        setValue('onlineChannel', channel, { shouldDirty: true });
++        clearErrors('paymentMethod');
++      },
++    },
++    // Step 29d.6: the picked zone's times, and the one picked ('' = none)
++    slots: shownSlots,
++    deliverySlot,
+     coupon: {
+       text: couponText,
+       change: changeCouponText,
+```
+
+- **`channels` and `slots` default to empty, stable arrays.** Classic's form passes neither. A new `[]` on every
+  render would also be a new dependency for the memos below on every render.
+- **The first button starts picked** when the first payment method is a split Pay online. Some row must show
+  picked, and there is no plain "Pay online" row to fall back on.
+- **No time starts picked.** The area decides which times there are, and picking one for the shopper would send
+  an order for a time they never chose.
+- **A picked time that is no longer shown is emptied** (another area picked, or the time refused). Otherwise the
+  order would go with a time the screen does not show as picked.
+- **A time is required in the submit, not in the schema.** Whether the area has times is the shop's answer, which
+  the zod schema cannot see. The API checks it again (`shop_slot_required`).
+- **`setFocus`, not `setError`'s `shouldFocus`.** react-hook-form focuses a field's own element, and a radio group
+  registered on several inputs has one element per radio, so `shouldFocus` did nothing: the focus stayed on the
+  button. `setFocus` takes the group's first radio. The same is done when the server refuses a time. A keyboard or
+  screen reader user then lands where the fix is.
+
+`apps/shop/src/islands/checkout/words.ts` gets the three error sentences:
+
+```diff
+@@ -74,7 +74,7 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
+     removedOne: t('shop.cart.removed', { count: 1, replace: { count: '{{count}}' } }),
+     removedOther: t('shop.cart.removed', { count: 2, replace: { count: '{{count}}' } }),
+     // The error codes the checkout can show: the form's own checks, the order route's refusals
+-    // and the promo box. 22 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
++    // and the promo box. 25 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
+     // a real error code, so a typo is a type error, not a missing sentence
+     errors: {
+       required: t('errors.required'),
+@@ -102,6 +102,10 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
+       shop_coupon_used_by_phone: t('errors.shop_coupon_used_by_phone'),
+       // Step 24a: Confirm Order while the shop takes no new orders
+       shop_not_taking_orders: t('errors.shop_not_taking_orders'),
++      // Step 29d.6: the delivery time (Bento's checkout; Classic never asks for one)
++      shop_slot_required: t('errors.shop_slot_required'),
++      shop_slot_closed: t('errors.shop_slot_closed'),
++      shop_slot_full: t('errors.shop_slot_full'),
+     } satisfies Partial<Record<ErrorCode, string>>,
+   };
+ }
+```
+
+##### Bento's sheet draws them
+
+`apps/shop/src/islands/checkout/bento/words.ts`:
+
+```diff
+@@ -1,6 +1,8 @@
+ import type { ShopCheckoutSettings } from '@omnivo/contracts';
+ 
+ import type { ShopLocale } from '../../../lib/locale';
++import { slotChoiceDay, slotHours } from '../../../lib/slot-text';
++import { type PaymentChoice, paymentChoices, slotValue } from '../checkout';
+ 
+ // Step 29c.6: the words only Bento's checkout sheet uses, translated on the server by the page and
+ // handed to the island as one prop, like Classic's (islands/checkout/words.ts). The form's checks,
+@@ -31,6 +33,9 @@ export function bentoCheckoutWords({ t }: ShopLocale) {
+     placeOrderPlain: t('shop.bento.checkout.placeOrderPlain'),
+     emptyTitle: t('shop.bento.basket.emptyTitle'),
+     emptyText: t('shop.bento.basket.emptyText'),
++    // Step 29d.6
++    time: t('shop.bento.checkout.time'),
++    full: t('shop.bento.checkout.full'),
+   };
+ }
+ 
+@@ -51,3 +56,58 @@ export function bentoZoneRows({ money }: ShopLocale, settings: ShopCheckoutSetti
+     charge: money(zone.charge),
+   }));
+ }
++
++// Step 29d.6: one payment row: Cash on Delivery, one Pay online, or one of the shop's buttons for it
++// (bKash, Nagad, Card), with its name and the line under it
++export interface BentoPaymentRow {
++  id: PaymentChoice;
++  label: string;
++  line: string;
++}
++
++export function bentoPaymentRows({ t }: ShopLocale, settings: ShopCheckoutSettings) {
++  return paymentChoices(settings.paymentMethods, settings.onlineChannels).map(
++    (choice): BentoPaymentRow => {
++      switch (choice) {
++        case 'cod':
++          return {
++            id: choice,
++            label: t('shop.checkout.cod'),
++            line: t('shop.bento.checkout.codLine'),
++          };
++        case 'online':
++          return {
++            id: choice,
++            label: t('shop.checkout.online'),
++            line: t('shop.bento.checkout.onlineLine'),
++          };
++        default:
++          return {
++            id: choice,
++            label: t(`shop.checkout.channels.${choice}`),
++            line: t(`shop.bento.checkout.channelLines.${choice}`),
++          };
++      }
++    },
++  );
++}
++
++// Step 29d.6: each open time's words, by its radio's value (slotValue): the day ("Today") and the
++// hours ("18:00 – 20:00"). The island keeps the answer's choices themselves (which zone, full) and
++// looks their words up here: the hook filters and marks the choices, the page only says them
++export interface BentoSlotWords {
++  day: string;
++  hours: string;
++}
++
++export function bentoSlotWords(
++  locale: ShopLocale,
++  settings: ShopCheckoutSettings,
++): Record<string, BentoSlotWords> {
++  return Object.fromEntries(
++    settings.slots.map((slot) => [
++      slotValue(slot),
++      { day: slotChoiceDay(locale, slot), hours: slotHours(locale, slot) },
++    ]),
++  );
++}
+```
+
+- **`bentoPaymentRows`** gives each row its label and its line ("Pay from your bKash account"), worked out on the
+  server like every other word.
+- **`bentoSlotWords`** is keyed by `slotValue`, so the island looks a time's words up by the radio's own value, and
+  no date code runs in the browser.
+
+`apps/shop/src/islands/checkout/bento/BentoCheckoutForm.tsx`:
+
+```diff
+@@ -10,42 +10,60 @@ import {
+   Loading03Icon,
+   MinusSignIcon,
+   ShoppingBasket01Icon,
++  SmartPhone01Icon,
+   SquareIcon,
+ } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+-import type { ShopCartQuote, ShopCouponResult, ShopPaymentMethod } from '@omnivo/contracts';
++import type {
++  ShopCartQuote,
++  ShopCouponResult,
++  ShopOnlineChannel,
++  ShopPaymentMethod,
++  ShopSlotChoice,
++} from '@omnivo/contracts';
+ import type { Language } from '@omnivo/i18n';
+ import { navigate } from 'astro:transitions/client';
+ import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+ import type { UseFormRegisterReturn } from 'react-hook-form';
+ 
+ import { MAX_QUANTITY, removeFromCart, stepInCart } from '../../../lib/cart';
+-import { discountText, errorText, fill, shortBy } from '../checkout';
++import { discountText, errorText, fill, type PaymentChoice, shortBy, slotValue } from '../checkout';
+ import type { ShownLine } from '../CheckoutLines';
+ import { useCheckout } from '../use-checkout';
+ import type { CheckoutChoice, CheckoutWords } from '../words';
+ import { withCountryCode } from './phone';
+-import type { BentoCheckoutWords, BentoZoneRow } from './words';
++import type { BentoCheckoutWords, BentoPaymentRow, BentoSlotWords, BentoZoneRow } from './words';
+ 
+ // Step 29c.6: Bento's checkout (CLAUDE.md → Bento design → Checkout; spec § 3.4). The /checkout
+ // page drawn as one sheet, not a modal: the lines with a stepper, Your details, Delivery area as
+ // rows, Payment, the promo pill, the totals on `soft`, the terms and "Place order ৳…".
+ // Everything it does comes from islands/checkout/use-checkout.ts, the hook Classic's form uses too:
+ // this file is only markup. The words come as props from the page (no i18next in the browser).
+-// 29d adds the delivery time and the bKash, Nagad and card buttons here.
++// Step 29d.6: the delivery time under the area (only when the picked area has times), and Pay
++// online as the shop's bKash, Nagad and Card buttons when it shows them.
+ interface BentoCheckoutFormProps {
+   words: CheckoutWords;
+   bento: BentoCheckoutWords;
+   zones: BentoZoneRow[];
++  // The methods, for the hook's first pick; the rows the shopper sees are paymentRows
+   payments: CheckoutChoice<ShopPaymentMethod>[];
++  paymentRows: BentoPaymentRow[];
++  channels: ShopOnlineChannel[];
++  slots: ShopSlotChoice[];
++  slotWords: Record<string, BentoSlotWords>;
+   minimumOrder: string | null;
+   language: Language;
+   numberLocale: string;
+ }
+ 
+-const PAYMENT_ICONS: Record<ShopPaymentMethod, IconSvgElement> = {
++// One mark per row. A phone for the two wallets (HugeIcons has no bKash or Nagad mark, and a
++// brand's logo is not ours to draw: decision E8's reason), a card for Card and one Pay online
++const PAYMENT_ICONS: Record<PaymentChoice, IconSvgElement> = {
+   cod: Cash01Icon,
+   online: CreditCardIcon,
++  bkash: SmartPhone01Icon,
++  nagad: SmartPhone01Icon,
++  card: CreditCardIcon,
+ };
+ 
+ // The sheet (spec § 2.5) at the 848px width of a page with an order on it
+@@ -64,6 +82,10 @@ export default function BentoCheckoutForm({
+   bento,
+   zones,
+   payments,
++  paymentRows,
++  channels,
++  slots,
++  slotWords,
+   minimumOrder,
+   language,
+   numberLocale,
+@@ -86,6 +108,8 @@ export default function BentoCheckoutForm({
+     frozen,
+     termsAccepted,
+     paymentMethod,
++    payment,
++    slots: zoneSlots,
+     coupon,
+     submit,
+     submitError,
+@@ -93,7 +117,15 @@ export default function BentoCheckoutForm({
+     busy,
+     canOrder,
+     removedText,
+-  } = useCheckout({ words, payments, language, numberLocale, go: goInShop });
++  } = useCheckout({
++    words,
++    payments,
++    language,
++    numberLocale,
++    go: goInShop,
++    channels,
++    slots,
++  });
+   const id = useId();
+ 
+   if (empty) return <EmptyBasket words={words} bento={bento} />;
+@@ -187,22 +219,38 @@ export default function BentoCheckoutForm({
+ 
+         <ChoiceRows
+           legend={bento.area}
+-          field={register('zoneId')}
++          radio={() => register('zoneId')}
+           error={errorOf(errors.zoneId?.message)}
+           rows={zones.map((zone) => ({ id: zone.id, label: zone.name, end: zone.charge }))}
+           hint={words.freeDeliveryFrom}
+         />
+ 
++        {/* Step 29d.6: only once an area with times is picked. The times are the API's, for the
++            next days in the shop's time zone; a full one stays in its place, disabled */}
++        {zoneSlots.length > 0 && (
++          <SlotRows
++            legend={bento.time}
++            slots={zoneSlots}
++            slotWords={slotWords}
++            full={bento.full}
++            field={register('deliverySlot')}
++            error={errorOf(errors.deliverySlot?.message)}
++          />
++        )}
++
++        {/* Step 29d.6: the rows set two fields (the method and the button), so they are controlled
++            radios, not one registered field. One name, so the arrow keys still move between them */}
+         <ChoiceRows
+           legend={bento.payment}
+-          field={register('paymentMethod')}
++          radio={(row) => ({
++            name: `${id}-payment`,
++            checked: payment.choice === row.id,
++            onChange: () => {
++              payment.choose(row.id);
++            },
++          })}
+           error={errorOf(errors.paymentMethod?.message)}
+-          rows={payments.map((payment) => ({
+-            id: payment.id,
+-            label: payment.label,
+-            line: payment.id === 'cod' ? bento.codLine : bento.onlineLine,
+-            icon: PAYMENT_ICONS[payment.id],
+-          }))}
++          rows={paymentRows.map((row) => ({ ...row, icon: PAYMENT_ICONS[row.id] }))}
+           // Step 27d: where the shopper pays, before they press the button that takes them there
+           hint={paymentMethod === 'online' ? words.onlineHint : null}
+         />
+@@ -342,25 +390,84 @@ function Field({ label, error, prefix, hint, ...input }: FieldProps) {
+ 
+ // Option C's slot rows: one row per choice, the whole row a <label> around a real radio, so the
+ // arrow keys move between them and a screen reader says "1 of 2"
+-interface ChoiceRow {
+-  id: string;
++interface ChoiceRow<T extends string = string> {
++  id: T;
+   label: string;
+   // Under the label (the payment's way): 13px muted
+   line?: string;
+-  // On the right (the area's charge)
++  // On the right (the area's charge, or "Full")
+   end?: string;
+   icon?: IconSvgElement;
++  // Step 29d.6: a full delivery time, shown and not pickable
++  disabled?: boolean;
+ }
+ 
+-interface ChoiceRowsProps {
++// One row. `input` is what the radio needs besides its value: a registered field's name, onChange,
++// onBlur and ref, or (Step 29d.6, the payment rows) a name, checked and onChange of its own
++function RadioRow<T extends string>({
++  row,
++  input,
++}: {
++  row: ChoiceRow<T>;
++  input: ComponentProps<'input'>;
++}) {
++  return (
++    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-card px-4 py-3 transition-colors duration-150 hover:border-brand has-checked:border-brand has-checked:bg-soft has-disabled:cursor-not-allowed has-disabled:border-field has-disabled:bg-soft has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
++      {/* A 20px circle: the brand dot when picked, with a ring of the card's white */}
++      <input
++        type="radio"
++        value={row.id}
++        disabled={row.disabled}
++        className="size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted bg-card checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3.5px_var(--color-card)] focus-visible:outline-none"
++        {...input}
++      />
++      {row.icon !== undefined && (
++        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-brand">
++          <HugeiconsIcon icon={row.icon} size={18} strokeWidth={1.5} aria-hidden="true" />
++        </span>
++      )}
++      <span className="flex min-w-0 flex-1 flex-col">
++        <span className="text-[15px] font-semibold text-ink tabular-nums">{row.label}</span>
++        {row.line !== undefined && <span className="text-[13px] text-muted">{row.line}</span>}
++      </span>
++      {row.end !== undefined && (
++        <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">{row.end}</span>
++      )}
++    </label>
++  );
++}
++
++// The hint and the error under a group of rows
++function RowsFooter({
++  hint,
++  error,
++  errorId,
++}: {
++  hint: string | null;
++  error: string | undefined;
++  errorId: string;
++}) {
++  return (
++    <>
++      {hint !== null && <p className="mt-2.5 text-[14px] text-muted">{hint}</p>}
++      {error !== undefined && (
++        <div className="mt-2.5">
++          <BentoError id={errorId} text={error} />
++        </div>
++      )}
++    </>
++  );
++}
++
++interface ChoiceRowsProps<T extends string> {
+   legend: string;
+-  rows: ChoiceRow[];
+-  field: UseFormRegisterReturn;
++  rows: ChoiceRow<T>[];
++  radio: (row: ChoiceRow<T>) => ComponentProps<'input'>;
+   error: string | undefined;
+   hint: string | null;
+ }
+ 
+-function ChoiceRows({ legend, rows, field, error, hint }: ChoiceRowsProps) {
++function ChoiceRows<T extends string>({ legend, rows, radio, error, hint }: ChoiceRowsProps<T>) {
+   const id = useId();
+   const errorId = `${id}-error`;
+   return (
+@@ -368,40 +475,66 @@ function ChoiceRows({ legend, rows, field, error, hint }: ChoiceRowsProps) {
+       <legend className={SECTION_TITLE}>{legend}</legend>
+       <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+         {rows.map((row) => (
+-          <label
+-            key={row.id}
+-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-card px-4 py-3 transition-colors duration-150 hover:border-brand has-checked:border-brand has-checked:bg-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+-          >
+-            {/* A 20px circle: the brand dot when picked, with a ring of the card's white */}
+-            <input
+-              type="radio"
+-              value={row.id}
+-              className="size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted bg-card checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3.5px_var(--color-card)] focus-visible:outline-none"
+-              {...field}
+-            />
+-            {row.icon !== undefined && (
+-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-brand">
+-                <HugeiconsIcon icon={row.icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+-              </span>
+-            )}
+-            <span className="flex min-w-0 flex-1 flex-col">
+-              <span className="text-[15px] font-semibold text-ink">{row.label}</span>
+-              {row.line !== undefined && <span className="text-[13px] text-muted">{row.line}</span>}
+-            </span>
+-            {row.end !== undefined && (
+-              <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">
+-                {row.end}
+-              </span>
+-            )}
+-          </label>
++          <RadioRow key={row.id} row={row} input={radio(row)} />
+         ))}
+       </div>
+-      {hint !== null && <p className="mt-2.5 text-[14px] text-muted">{hint}</p>}
+-      {error !== undefined && (
+-        <div className="mt-2.5">
+-          <BentoError id={errorId} text={error} />
+-        </div>
+-      )}
++      <RowsFooter hint={hint} error={error} errorId={errorId} />
++    </fieldset>
++  );
++}
++
++// Step 29d.6: the delivery times, one group per day ("Today", "Tomorrow", "Thu 10 Dec") in the
++// answer's order (by day, then by hour). One registered field across the groups: one time is picked
++interface SlotRowsProps {
++  legend: string;
++  slots: ShopSlotChoice[];
++  slotWords: Record<string, BentoSlotWords>;
++  full: string;
++  field: UseFormRegisterReturn;
++  error: string | undefined;
++}
++
++function SlotRows({ legend, slots, slotWords, full, field, error }: SlotRowsProps) {
++  const id = useId();
++  const errorId = `${id}-error`;
++  // The days in their order, each with its times. A Map keeps the order it was filled in
++  const days = new Map<string, ShopSlotChoice[]>();
++  for (const slot of slots) days.set(slot.date, [...(days.get(slot.date) ?? []), slot]);
++  return (
++    <fieldset aria-describedby={error === undefined ? undefined : errorId}>
++      <legend className={SECTION_TITLE}>{legend}</legend>
++      <div className="mt-3 flex flex-col gap-4">
++        {[...days].map(([date, times]) => {
++          // Every time of a day has the same day's words; the first one's are enough
++          const first = times[0];
++          const day = first === undefined ? date : (slotWords[slotValue(first)]?.day ?? date);
++          return (
++            <div key={date} role="group" aria-labelledby={`${id}-${date}`}>
++              <p id={`${id}-${date}`} className="text-[14px] font-semibold text-muted">
++                {day}
++              </p>
++              <div className="mt-2 grid gap-2.5 md:grid-cols-2">
++                {times.map((slot) => {
++                  const value = slotValue(slot);
++                  return (
++                    <RadioRow
++                      key={value}
++                      row={{
++                        id: value,
++                        // A time with no words (an answer newer than the page) says its hours
++                        label: slotWords[value]?.hours ?? `${slot.from} – ${slot.to}`,
++                        ...(slot.full ? { end: full, disabled: true } : {}),
++                      }}
++                      input={field}
++                    />
++                  );
++                })}
++              </div>
++            </div>
++          );
++        })}
++      </div>
++      <RowsFooter hint={null} error={error} errorId={errorId} />
+     </fieldset>
+   );
+ }
+```
+
+- **`ChoiceRows` is now generic** and takes a `radio` function. The area rows give it `register('zoneId')`, as
+  before. The payment rows give it a controlled radio (`checked` and `onChange` from `payment.choose`), because one
+  row sets two fields, which `register` cannot do.
+- **The payment radios' `name` is the form's own id plus `-payment`.** Not `paymentMethod`: the field is not
+  registered, and two forms on one page must never share a radio group.
+- **One `role="group"` per day,** labelled by the day's heading. A screen reader then says "Tomorrow, 10:00 –
+  12:00", and the e2e tests find a time by its day.
+- **A full time is a disabled row with "Full".** It is not hidden: the shopper sees the time exists and is taken,
+  and does not wonder why the evening is missing.
+- **bKash and Nagad share `SmartPhone01Icon`.** HugeIcons has no brand marks, and a brand logo drawn by hand would
+  break the one-icon-set rule. The label says which is which.
+
+`apps/shop/src/designs/CheckoutBody.astro` passes the rows, the buttons, the times and their words:
+
+```diff
+@@ -5,7 +5,12 @@ import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
+ import CheckoutForm from '../islands/checkout/CheckoutForm';
+ import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
+ import BentoCheckoutForm from '../islands/checkout/bento/BentoCheckoutForm';
+-import { bentoCheckoutWords, bentoZoneRows } from '../islands/checkout/bento/words';
++import {
++  bentoCheckoutWords,
++  bentoPaymentRows,
++  bentoSlotWords,
++  bentoZoneRows,
++} from '../islands/checkout/bento/words';
+ import BentoOrderConfirmedDialog from './bento/OrderConfirmedDialog.astro';
+ import type { CheckoutBodyProps } from './types';
+ 
+@@ -43,6 +48,10 @@ const choices = checkoutChoices(locale, settings);
+     bento={bentoCheckoutWords(locale)}
+     zones={bentoZoneRows(locale, settings)}
+     payments={choices.payments}
++    paymentRows={bentoPaymentRows(locale, settings)}
++    channels={settings.onlineChannels}
++    slots={settings.slots}
++    slotWords={bentoSlotWords(locale, settings)}
+     minimumOrder={settings.minimumOrder}
+     language={locale.language}
+     numberLocale={numberLocale(locale.language)}
+```
+
+##### The time on the order's pages (E4)
+
+```diff
+@@ -4,6 +4,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
+ 
+ import type { OrderBodyProps } from '../../designs/types';
+ import { spacedPhone } from '../../lib/phone';
++import { orderSlotText } from '../../lib/slot-text';
+ import OrderTimeline from '../OrderTimeline.astro';
+ 
+ // Step 26c: one order, from "View Order Details" (CLAUDE.md → Order details).
+@@ -23,6 +24,10 @@ const details = [
+   { label: t('shop.checkout.zone'), value: order.zoneName },
+   // Step 27d: "Paid online", not the checkout's "Pay online": a confirmed online order is paid
+   { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
++  // Step 29d.6: the time the shop said it would come, after the area it comes to
++  ...(order.deliverySlot === null
++    ? []
++    : [{ label: t('shop.order.slot'), value: orderSlotText(locale, order.deliverySlot) }]),
+ ];
+ const heading = 'font-semibold';
+ ---
+```
+
+```diff
+@@ -5,6 +5,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
+ import type { OrderBodyProps } from '../types';
+ import { orderTimeline } from '../../lib/order-timeline';
+ import { spacedPhone } from '../../lib/phone';
++import { orderSlotText } from '../../lib/slot-text';
+ import Sheet from './Sheet.astro';
+ import Steps from './Steps.astro';
+ 
+@@ -30,6 +31,10 @@ const details = [
+   { label: t('shop.bento.checkout.address'), value: order.address },
+   { label: t('shop.bento.checkout.area'), value: order.zoneName },
+   { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
++  // Step 29d.6: the time the shop said it would come, after the area it comes to
++  ...(order.deliverySlot === null
++    ? []
++    : [{ label: t('shop.order.slot'), value: orderSlotText(locale, order.deliverySlot) }]),
+ ];
+ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
+ ---
+```
+
+```diff
+@@ -6,6 +6,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
+ 
+ import type { ShopLocale } from '../lib/locale';
+ import { TIMELINE_DOT } from '../lib/order-timeline';
++import { orderSlotText } from '../lib/slot-text';
+ import { parcelViews, paymentLine } from '../lib/tracking-view';
+ import OrderTimeline from './OrderTimeline.astro';
+ 
+@@ -61,6 +62,12 @@ const heading = 'font-semibold';
+     {payment === 'paidOnline' && (
+       <p class="text-sf-small text-body">{t('shop.track.paidOnline')}</p>
+     )}
++    {/* Step 29d.6: a shop that left Bento for Classic still has orders with a time */}
++    {tracking.deliverySlot !== null && (
++      <p class="text-sf-small text-body">
++        {t('shop.track.slot', { when: orderSlotText(locale, tracking.deliverySlot) })}
++      </p>
++    )}
+   </div>
+ 
+   <section class="flex flex-col gap-4">
+```
+
+```diff
+@@ -6,6 +6,7 @@ import { formatDateTime, formatNumber } from '@omnivo/i18n';
+ 
+ import type { ShopLocale } from '../../lib/locale';
+ import { orderTimeline } from '../../lib/order-timeline';
++import { orderSlotText } from '../../lib/slot-text';
+ import { parcelViews, paymentLine } from '../../lib/tracking-view';
+ import Steps from './Steps.astro';
+ 
+@@ -56,6 +57,12 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
+       </p>
+     )}
+     {payment === 'paidOnline' && <p class="text-[15px] text-body">{t('shop.track.paidOnline')}</p>}
++    {/* Step 29d.6: a day and hours name no person, so a forwarded link may show them */}
++    {tracking.deliverySlot !== null && (
++      <p class="text-[15px] text-body">
++        {t('shop.track.slot', { when: orderSlotText(locale, tracking.deliverySlot) })}
++      </p>
++    )}
+   </div>
+ 
+   <section class="flex flex-col gap-4">
+```
+
+- **Classic's pages get the line too.** An order keeps its time even if the shop moves from Bento back to Classic,
+  and its pages must still say when it comes. A Classic order without a time draws nothing new.
+- **The tracking page shows it.** The page names no person, and a delivery time says nothing about who ordered.
+
+##### The test payment page (E3)
+
+```diff
+@@ -18,10 +18,11 @@ const { source } = Astro.locals;
+ const params = fakeGatewayParamsSchema.safeParse({
+   tranId: Astro.url.searchParams.get('tranId'),
+   amount: Astro.url.searchParams.get('amount'),
++  channel: Astro.url.searchParams.get('channel'),
+ });
+ // Not a page a try opened: the shop's own 404
+ if (!params.success) return Astro.rewrite('/404');
+-const { tranId, amount } = params.data;
++const { tranId, amount, channel } = params.data;
+ 
+ const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+ const locale = await shopLocale(shop.language);
+@@ -72,6 +73,16 @@ const button =
+         <dt class="font-semibold">{t('shop.fakeGateway.tranId')}</dt>
+         {/* break-all: 20 letters with no space would push the card wider than a phone */}
+         <dd class="text-right font-mono break-all text-body">{tranId}</dd>
++        {/* Step 29d.6: the button the shopper tapped. SSLCommerz's own page would open on it; this
++            one says it, so the button can be seen working without a store */}
++        {channel !== null && (
++          <>
++            <dt class="font-semibold">{t('shop.fakeGateway.channel')}</dt>
++            <dd class="text-right font-semibold text-body">
++              {t(`shop.checkout.channels.${channel}`)}
++            </dd>
++          </>
++        )}
+       </dl>
+       <div class="flex flex-col gap-3">
+         <button
+```
+
+"Opened from Nagad" shows only when the address has a known button. It is the only way to see in a browser that
+the button reached the gateway, because SSLCommerz's own page decides what it shows.
+
+##### The shop's sources know the three refusals
+
+```diff
+@@ -48,7 +48,12 @@ export type ShopRefusalCode =
+   | 'shop_payment_tries_used'
+   | 'shop_payment_settled'
+   // Step 24a: the workspace is read only, or its plan has no online shop (Confirm Order only)
+-  | 'shop_not_taking_orders';
++  | 'shop_not_taking_orders'
++  // Step 29d.6: the delivery time (Confirm Order only): none picked for a zone that has times, one
++  // that closed while the shopper typed, or one whose last place went to another order
++  | 'shop_slot_required'
++  | 'shop_slot_closed'
++  | 'shop_slot_full';
+ 
+ // Step 27d: what the two buttons on /checkout/paid may be refused with. Their own lists, as for
+ // verifyCode(): "Pay on delivery" never uses up tries, so it has no reason to get that refusal
+```
+
+```diff
+@@ -41,6 +41,11 @@ const REFUSALS = {
+   shop_payment_settled: [409, 'The order is paid, or it is cash on delivery now.'],
+   // Step 24a: the API's answer while the shop's workspace takes no new orders
+   shop_not_taking_orders: [422, 'The shop is not taking orders now.'],
++  // Step 29d.6: the API's statuses (shop-orders.service.ts). Closed and full are 409, like a changed
++  // price: the same request can work with another time picked
++  shop_slot_required: [422, 'Pick a delivery time.'],
++  shop_slot_closed: [409, 'This delivery time is not open any more.'],
++  shop_slot_full: [409, 'This delivery time is full.'],
+ } as const satisfies Record<ShopRefusalCode, readonly [ProblemStatus, string]>;
+ 
+ // Step 27d: exported for the payment routes (server/payments.ts), which answer the same way
+```
+
+```diff
+@@ -106,6 +106,11 @@ export function createApiSource(api: ShopApi): ShopSource {
+           // Step 24a: the shop's workspace takes no new orders now (read only, or no online shop
+           // on its plan). The form says so above the button, like the orders-per-hour limit
+           'shop_not_taking_orders',
++          // Step 29d.6: the delivery time. Without them a slot that filled while the shopper typed
++          // would be "something went wrong", not "pick another time"
++          'shop_slot_required',
++          'shop_slot_closed',
++          'shop_slot_full',
+         ],
+         'place order',
+       );
+```
+
+- **422 for "required", 409 for "closed" and "full",** the same statuses as the API. "Required" is the shopper's
+  form being incomplete; "closed" and "full" are the world changing under a correct form.
+- **The API source lists them as refusals,** so they reach the form as field errors. A code not listed would be
+  treated as the API failing, and the shopper would see "Something went wrong" instead of "Pick another time".
+
+##### The mock answers with real choices
+
+The 29d.1 placeholders go. A Bento mock shop now has two saved times (10:00–12:00 and 18:00–20:00, Inside Dhaka)
+and the three buttons; a Classic one has neither, so every Classic test sees no change.
+
+```diff
+@@ -1,4 +1,16 @@
+-import type { ShopCheckoutSettings, ShopCouponRule } from '@omnivo/contracts';
++import {
++  designHas,
++  openSlots,
++  SHOP_ONLINE_CHANNELS,
++  SHOP_SLOT_DAYS_DEFAULT,
++  type ShopCheckoutSettings,
++  type ShopCouponRule,
++  type ShopDeliverySlot,
++  type ShopDesignId,
++  slotChoicesOf,
++} from '@omnivo/contracts';
++
++import { mockShop } from './shop';
+ 
+ // Step 26c: what the mock shop offers at checkout. The zones and charges are Figma's
+ // (checkout_process: Inside Dhaka ৳80, Outside Dhaka ৳120); the amounts are the ones CLAUDE.md's
+@@ -12,11 +24,83 @@ export const mockCheckoutSettings = {
+   freeDeliveryFrom: '1000',
+   // Low enough that one face wash and a tea pack reach it, high enough that a test can go under it
+   minimumOrder: '300',
+-  // Step 29d.1: none until 29d.6 gives the mock channels and slots
++  // Step 29d.6: Classic's answer, which has neither (decision E2). mockCheckoutFor() below gives a
++  // design with the features its buttons and open slots
+   onlineChannels: [],
+   slots: [],
+ } satisfies ShopCheckoutSettings;
+ 
++// Step 29d.6: the slots the mock shop saved, as the ERP's Delivery times card saves them. Inside
++// Dhaka only: Outside Dhaka goes with a courier, and couriers do not promise a time (10.2). No
++// capacity: every e2e test places its orders on one shared server, so a capacity would fill up
++// for the tests that come later (the reason EID100 starts used up). A test of a full slot makes
++// its own source with its own slots (orders.spec.ts). The morning slot closes an hour before it
++// starts, so tomorrow's morning is always open: a test never finds no slot to pick, whatever the
++// time it runs
++export const mockSavedSlots: ShopDeliverySlot[] = [
++  {
++    id: 'slot-morning',
++    from: '10:00',
++    to: '12:00',
++    zoneIds: ['inside_dhaka'],
++    cutoffMinutes: 60,
++    capacity: null,
++  },
++  {
++    id: 'slot-evening',
++    from: '18:00',
++    to: '20:00',
++    zoneIds: ['inside_dhaka'],
++    cutoffMinutes: 120,
++    capacity: null,
++  },
++];
++
++// Step 29d.6: what the mock's checkout and its order book read, in the shape of the API's
++// CheckoutRules (apps/api/src/storefront/public-storefront.service.ts): the answer's fixed part,
++// plus the saved slots and what turns them into choices. The choices depend on the clock and on
++// the orders already in each slot, so they are worked out on every read (mockCheckoutAnswer)
++export interface MockCheckout {
++  settings: ShopCheckoutSettings;
++  deliverySlots: ShopDeliverySlot[];
++  slotDays: number;
++  timeZone: string;
++}
++
++// The mock shop has saved all three buttons and both slots, whatever its design. Like the API, a
++// design gets them only with the feature (decision E2): Classic's answer stays the one above, so
++// its checkout and its tests see no change
++export function mockCheckoutFor(
++  design: ShopDesignId,
++  deliverySlots: ShopDeliverySlot[] = mockSavedSlots,
++): MockCheckout {
++  const online = mockCheckoutSettings.paymentMethods.includes('online');
++  return {
++    settings: {
++      ...mockCheckoutSettings,
++      // The buttons only while Pay online is offered: they are Pay online, split
++      onlineChannels:
++        designHas(design, 'online_channels') && online ? [...SHOP_ONLINE_CHANNELS] : [],
++    },
++    deliverySlots: designHas(design, 'delivery_slots') ? deliverySlots : [],
++    slotDays: SHOP_SLOT_DAYS_DEFAULT,
++    timeZone: mockShop.timeZone,
++  };
++}
++
++// The checkout settings answer at `now`: the open slots, each marked full once `taken` (the
++// orders in it, by slotKey) reaches its capacity. The same two functions as the API's answer
++// (contracts' storefront-slots.ts), so the mock offers what the API would
++export function mockCheckoutAnswer(
++  checkout: MockCheckout,
++  now: Date,
++  taken: ReadonlyMap<string, number>,
++): ShopCheckoutSettings {
++  if (checkout.deliverySlots.length === 0) return checkout.settings;
++  const open = openSlots(checkout.deliverySlots, checkout.slotDays, checkout.timeZone, now);
++  return { ...checkout.settings, slots: slotChoicesOf(open, taken) };
++}
++
+ // Step 27c: the mock's coupons, as the API's quote reads them (ShopCouponRule in the contracts),
+ // judged with the same judgeShopCoupon(). How many orders have each one is not kept here: the mock
+ // counts its own order book (orders.ts → couponUses), like the API counts its orders table.
+```
+
+```diff
+@@ -1,6 +1,8 @@
+ import {
+   compareMoney,
+   maskPhone,
++  type OpenSlot,
++  openSlots,
+   readFakeValId,
+   SHOP_CODE_RESEND_SECONDS,
+   SHOP_CODE_SENDS,
+@@ -14,6 +16,7 @@ import {
+   type ShopCodeResent,
+   type ShopCodeWait,
+   type ShopCouponRule,
++  type ShopOnlineChannel,
+   type ShopOrder,
+   type ShopOrderConfirmed,
+   type ShopOrderLine,
+@@ -26,6 +29,8 @@ import {
+   type ShopShipment,
+   type ShopTracking,
+   type ShopTrackRequest,
++  slotFull,
++  slotKey,
+ } from '@omnivo/contracts';
+ 
+ import type {
+@@ -34,6 +39,7 @@ import type {
+   ShopRetryRefusal,
+   SourceResult,
+ } from '../types';
++import type { MockCheckout } from './checkout';
+ 
+ // Step 26c: the mock's orders, kept in memory (decision 3). Everything here is what step 26's API
+ // will do with tables; the shape of the answers is the same, so the pages never change.
+@@ -59,6 +65,9 @@ interface MockPayment {
+   tranId: string;
+   status: ShopPaymentStatus;
+   amount: string;
++  // Step 29d.6: the button the shopper tapped (bKash, Nagad, Card), or null for one "Pay online".
++  // A retry copies it, as the API's storefront_payments.channel does
++  channel: ShopOnlineChannel | null;
+ }
+ 
+ interface MockOrder {
+@@ -128,12 +137,58 @@ function newTranId(): string {
+ // Step 27d: the fake gateway's page for one try, on the shop the browser is on (`origin`, from the
+ // route), as the API's FakeGateway puts it on the shop's own address. A whole address, because the
+ // contract wants one (shopPaymentUrlSchema), and the checkout checks the answer with it
+-function fakePage(origin: string, tranId: string, amount: string): string {
++// Step 29d.6: with the channel, as the API's FakeGateway adds it, so the test page says which
++// button opened it (decision E3)
++function fakePage(
++  origin: string,
++  tranId: string,
++  amount: string,
++  channel: ShopOnlineChannel | null,
++): string {
+   const url = new URL(SHOP_FAKE_GATEWAY_PATH, origin);
+-  url.search = new URLSearchParams({ tranId, amount }).toString();
++  const search = new URLSearchParams({ tranId, amount });
++  if (channel !== null) search.set('channel', channel);
++  url.search = search.toString();
+   return url.toString();
+ }
+ 
++// Step 29d.6: the API's two rules for the button and the time (pickedChannel and pickedSlot in
++// apps/api/src/storefront/orders/shop-orders.service.ts), in the same order, with the same answers.
++// A channel is Pay online split: with Cash on Delivery it is a broken request. While the shop shows
++// no buttons (a design without them) it is let go
++function pickedChannel(
++  settings: MockCheckout['settings'],
++  request: ShopOrderRequest,
++): SourceResult<ShopOnlineChannel | null> {
++  const channel = request.onlineChannel;
++  if (channel === undefined) return { ok: true, value: null };
++  if (request.paymentMethod !== 'online') return { ok: false, code: 'shop_payment_unavailable' };
++  if (settings.onlineChannels.length === 0) return { ok: true, value: null };
++  if (!settings.onlineChannels.includes(channel)) {
++    return { ok: false, code: 'shop_payment_unavailable' };
++  }
++  return { ok: true, value: channel };
++}
++
++// A zone with times needs one, and it must still be open at `now`: one that closed while the
++// shopper typed, or one the shop deleted since the page loaded, is closed for this order. Whether
++// it is full is asked by place(), with the book's own counts
++function pickedSlot(
++  checkout: MockCheckout,
++  zoneId: string,
++  request: ShopOrderRequest,
++  now: Date,
++): SourceResult<OpenSlot | null> {
++  const zoneSlots = checkout.deliverySlots.filter((slot) => slot.zoneIds.includes(zoneId));
++  if (zoneSlots.length === 0) return { ok: true, value: null };
++  const picked = request.deliverySlot;
++  if (picked === undefined) return { ok: false, code: 'shop_slot_required' };
++  const open = openSlots(zoneSlots, checkout.slotDays, checkout.timeZone, now).find(
++    (candidate) => candidate.date === picked.date && candidate.slot.id === picked.slotId,
++  );
++  return open === undefined ? { ok: false, code: 'shop_slot_closed' } : { ok: true, value: open };
++}
++
+ // W-000123: W for web, so a shop order is never mistaken for an ERP sales order (decision 3)
+ function orderNumber(sequence: number): string {
+   return `W-${String(sequence).padStart(6, '0')}`;
+@@ -234,6 +289,20 @@ export function createOrderBook(
+     return uses;
+   }
+ 
++  // Step 29d.6: the orders in each slot, by slotKey, as the API's storefront_slot_taken() counts
++  // them: every order with the slot but a cancelled one, a pending one too (it holds its place
++  // while it waits for its code or its payment, like its stock)
++  function slotTaken(): Map<string, number> {
++    const taken = new Map<string, number>();
++    for (const { order } of byToken.values()) {
++      const slot = order.deliverySlot;
++      if (slot === null || order.status === 'cancelled') continue;
++      const key = slotKey(slot.date, slot.from, slot.to);
++      taken.set(key, (taken.get(key) ?? 0) + 1);
++    }
++    return taken;
++  }
++
+   function confirm(entry: MockOrder): ShopOrderConfirmed {
+     const at = now().toISOString();
+     entry.order.status = 'confirmed';
+@@ -244,22 +313,37 @@ export function createOrderBook(
+   return {
+     // Step 27c: what the quote's `used` reads (mock-source.ts)
+     couponUses,
++    // Step 29d.6: what the checkout's answer marks full by (mock-source.ts)
++    slotTaken,
+ 
+     // Confirm Order. `quote` is the cart priced again on the server from the request's own lines,
+     // zone and coupon; this only decides whether the order may be placed with it.
+-    // Step 27c: `coupons` are the shop's, for the rule of the code the quote applied
++    // Step 27c: `coupons` are the shop's, for the rule of the code the quote applied.
++    // Step 29d.6: `checkout` is the settings with the saved slots (checkout.ts → MockCheckout)
+     place(
+       request: ShopOrderRequest,
+       quote: ShopCartQuote,
+-      settings: ShopCheckoutSettings,
++      checkout: MockCheckout,
+       coupons: readonly ShopCouponRule[],
+       origin: string,
+     ): SourceResult<PlacedOrder> {
++      const { settings } = checkout;
+       const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
+       if (!zone) return { ok: false, code: 'shop_zone_unknown' };
+       if (!settings.paymentMethods.includes(request.paymentMethod)) {
+         return { ok: false, code: 'shop_payment_unavailable' };
+       }
++      // Step 29d.6: the button and the time, then whether the time has a place left. The API asks
++      // the last one under the slot's lock; the mock answers one request at a time, so it needs none
++      const channel = pickedChannel(settings, request);
++      if (!channel.ok) return channel;
++      const slot = pickedSlot(checkout, zone.id, request, now());
++      if (!slot.ok) return slot;
++      if (slot.value !== null) {
++        const { date, slot: picked } = slot.value;
++        const taken = slotTaken().get(slotKey(date, picked.from, picked.to)) ?? 0;
++        if (slotFull(picked, taken)) return { ok: false, code: 'shop_slot_full' };
++      }
+ 
+       // Every line must be sold as it is in the cart. A line out of stock or gone since the last
+       // quote would leave the shopper with less than they chose, so the order is refused, and the
+@@ -335,8 +419,11 @@ export function createOrderBook(
+         couponCode: quote.coupon.status === 'applied' ? quote.coupon.code : null,
+         deliveryCharge,
+         total: quote.total,
+-        // Step 29d.1: no slot until 29d.6
+-        deliverySlot: null,
++        // Step 29d.6: the day and the hours copied, so a slot changed later keeps this order's
++        deliverySlot:
++          slot.value === null
++            ? null
++            : { date: slot.value.date, from: slot.value.slot.from, to: slot.value.slot.to },
+       };
+       const entry: MockOrder = {
+         token,
+@@ -361,11 +448,19 @@ export function createOrderBook(
+       if (request.paymentMethod === 'online') {
+         entry.codeSends = 0;
+         const tranId = newTranId();
+-        entry.payments.push({ tranId, status: 'started', amount: order.total });
++        entry.payments.push({
++          tranId,
++          status: 'started',
++          amount: order.total,
++          channel: channel.value,
++        });
+         return {
+           ok: true,
+           value: {
+-            answer: { next: 'pay', paymentUrl: fakePage(origin, tranId, order.total) },
++            answer: {
++              next: 'pay',
++              paymentUrl: fakePage(origin, tranId, order.total, channel.value),
++            },
+             token,
+           },
+         };
+@@ -503,8 +598,13 @@ export function createOrderBook(
+         return { ok: false, code: 'shop_payment_unavailable' };
+       }
+       const tranId = newTranId();
+-      entry.payments.push({ tranId, status: 'started', amount: entry.order.total });
+-      return { ok: true, value: { paymentUrl: fakePage(origin, tranId, entry.order.total) } };
++      // Step 29d.6: the shopper tapped bKash once; Try again opens bKash again
++      const channel = entry.payments.at(-1)?.channel ?? null;
++      entry.payments.push({ tranId, status: 'started', amount: entry.order.total, channel });
++      return {
++        ok: true,
++        value: { paymentUrl: fakePage(origin, tranId, entry.order.total, channel) },
++      };
+     },
+ 
+     // Step 27d: "Pay on delivery instead". A second press (a double click, the Back button) gets
+```
+
+```diff
+@@ -9,7 +9,13 @@ import {
+ import type { ShopSource } from '../types';
+ import { bentoCategories, bentoHome, bentoListings, bentoProductPage } from './bento';
+ import { listListings, type BrowseContext } from './browse';
+-import { mockCheckoutSettings, mockCoupons } from './checkout';
++import {
++  type MockCheckout,
++  mockCheckoutAnswer,
++  mockCheckoutFor,
++  mockCheckoutSettings,
++  mockCoupons,
++} from './checkout';
+ import { mockDemoOrders } from './demo-orders';
+ import { mockHomeOf } from './home';
+ import { createOrderBook, MOCK_CODE, type MockDemoOrder } from './orders';
+@@ -48,10 +54,14 @@ export const mockBrowseContext: BrowseContext = {
+ // Step 26c: a mock source with its own order book and clock. The shop uses one (mockSource below);
+ // a test makes its own, so its orders and its time are its own and no test sees another's orders.
+ // Step 26e: `demo` are the orders its book starts with. A test passes them only when it tracks
+-// orders, so the checkout's tests still get W-000001 for their first order
++// orders, so the checkout's tests still get W-000001 for their first order.
++// Step 29d.6: `checkout` is what its checkout offers and its order book checks: Classic's by
++// default (no buttons, no times); designedMockSource() gives a Bento shop its own, and a test of a
++// full slot passes slots with a capacity
+ export function createMockSource(
+   now: () => Date = () => new Date(),
+   demo: readonly MockDemoOrder[] = [],
++  checkout: MockCheckout = mockCheckoutFor('classic'),
+ ): ShopSource {
+   const orders = createOrderBook(now, demo);
+   // Step 27c: each quote counts the coupon's orders in this source's own book
+@@ -74,19 +84,15 @@ export function createMockSource(
+     quote: (request) => Promise.resolve(quoteCart(request, context())),
+     listings: (query) => Promise.resolve(listListings(query, mockBrowseContext)),
+ 
+-    checkoutSettings: () => Promise.resolve(mockCheckoutSettings),
++    // Step 29d.6: the open slots at this moment, marked full by this book's own orders
++    checkoutSettings: () =>
++      Promise.resolve(mockCheckoutAnswer(checkout, now(), orders.slotTaken())),
+     // The order is priced again here from its own lines, zone and coupon, never from anything the
+     // browser says it costs (decision 10). The shopper's address is not used: the mock has no order
+     // limits (data/mock/orders.ts)
+     placeOrder: (request, _address, origin) =>
+       Promise.resolve(
+-        orders.place(
+-          request,
+-          quoteCart(request, context()),
+-          mockCheckoutSettings,
+-          mockCoupons,
+-          origin,
+-        ),
++        orders.place(request, quoteCart(request, context()), checkout, mockCoupons, origin),
+       ),
+     codeWait: (token) => Promise.resolve(orders.codeWait(token)),
+     verifyCode: (token, code) => Promise.resolve(orders.verify(token, code)),
+@@ -97,10 +103,10 @@ export function createMockSource(
+     // Step 27d: paying online, against the fake gateway (decision 8). The shop's settings decide
+     // which buttons /checkout/paid offers, as the API's do
+     settlePayment: (request) => Promise.resolve(orders.settle(request)),
+-    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, mockCheckoutSettings)),
++    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, checkout.settings)),
+     retryPayment: (token, origin) =>
+-      Promise.resolve(orders.retry(token, mockCheckoutSettings, origin)),
+-    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, mockCheckoutSettings)),
++      Promise.resolve(orders.retry(token, checkout.settings, origin)),
++    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, checkout.settings)),
+ 
+     // Step 26e
+     tracking: (token) => Promise.resolve(orders.trackByLink(token)),
+@@ -142,6 +148,15 @@ export function createMockSource(
+ // with the demo orders (step 26e), so tracking has something to show after every restart
+ export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders);
+ 
++// Step 29d.6: the shop server's own mock (data/source.ts), in the design it was started with
++// (SHOP_MOCK_DESIGN). A new order book, not mockSource's: a book checks orders with its design's
++// checkout (Bento's times and buttons), so a Bento server needs one made with Bento's. Unset or
++// empty is the mock's own design, as in withMockDesign
++export function designedMockSource(design: string | undefined): ShopSource {
++  const id = design === undefined || design === '' ? mockShop.design.id : shopDesignIdOf(design);
++  return withMockDesign(createMockSource(undefined, mockDemoOrders, mockCheckoutFor(id)), design);
++}
++
+ // Step 29a: the same source with its shop in another design (SHOP_MOCK_DESIGN, data/source.ts).
+ // Unset or empty keeps the mock's own design; an id this code does not know is Classic, as the API
+ // reads one (shopDesignIdOf)
+```
+
+```diff
+@@ -4,7 +4,7 @@ import { createAnswerCache } from './api/answer-cache';
+ import { createApiSource } from './api/api-source';
+ import { createShopApi } from './api/shop-api';
+ import { shopConfigOf } from './config';
+-import { mockSource, withMockDesign } from './mock/mock-source';
++import { designedMockSource } from './mock/mock-source';
+ import type { ShopSource } from './types';
+ 
+ // Step 26a: the only door to the shop's data. No page or component imports the mock directly
+@@ -25,11 +25,12 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
+ // Step 27a: no mock order books here any more (26f.5's decision b kept one per host). The API keeps
+ // every shop's orders in its own tables, numbered per shop
+ 
+-// Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once
+-const designedMockSource = withMockDesign(mockSource, SHOP_MOCK_DESIGN);
++// Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once.
++// Step 29d.6: with that design's checkout too (mock-source.ts → designedMockSource)
++const mockSource = designedMockSource(SHOP_MOCK_DESIGN);
+ 
+ export function sourceFor(url: URL): ShopSource {
+-  if (config.source === 'mock') return designedMockSource;
++  if (config.source === 'mock') return mockSource;
+   // The host without its port: the API strips it too, and "acme.localhost:4331" and
+   // "acme.localhost" are one shop. URL has made it lower case already. Behind the proxy this is the
+   // shopper's host, not the proxy's (security.allowedDomains in astro.config.ts)
+```
+
+```diff
+@@ -1,4 +1,9 @@
+-import { fakeGatewayParamsSchema, fakeValId, type FakeGatewayOutcome } from '@omnivo/contracts';
++import {
++  fakeGatewayParamsSchema,
++  type FakeGatewayParams,
++  fakeValId,
++  type FakeGatewayOutcome,
++} from '@omnivo/contracts';
+ 
+ import type { PlacedOrder, ShopSource } from '../types';
+ 
+@@ -7,13 +12,14 @@ import type { PlacedOrder, ShopSource } from '../types';
+ // val_id to the return path, which settles the try. The tests of the mock, of the routes and of
+ // tracking pay this way, so each one says only what it checks.
+ 
+-// The try and the amount on a payment page's address
+-export function fakePageOf(paymentUrl: string | null): { tranId: string; amount: string } {
++// The try and the amount on a payment page's address. Step 29d.6: and the button it was opened with
++export function fakePageOf(paymentUrl: string | null): FakeGatewayParams {
+   if (paymentUrl === null) throw new Error('No payment page opened');
+   const url = new URL(paymentUrl);
+   return fakeGatewayParamsSchema.parse({
+     tranId: url.searchParams.get('tranId'),
+     amount: url.searchParams.get('amount'),
++    channel: url.searchParams.get('channel'),
+   });
+ }
+ 
+```
+
+- **`mockCheckoutFor(design)` uses `designHas`,** the same question the API asks. A design id never appears in an
+  `if`.
+- **The order book checks what the API checks** (`pickedChannel`, `pickedSlot`): a button only with Pay online, a
+  time that exists, is in the area, is still open and is not full. A mock that took anything would let a broken form
+  pass every e2e test.
+- **"Full" counts the book's own orders** (not cancelled), so a test can fill a time by placing orders, as on the
+  API.
+- **`designedMockSource` makes a new book.** The book checks orders with its design's checkout, so a Bento server
+  needs a book made with Bento's. `mockSource` stays as it was for the tests that import it.
+- **A retry keeps the button** of the try before it, as the API does.
+
+```diff
+@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
+ 
+ import type { PlacedOrder, ShopSource } from '../types';
+ import { fakePageOf, payPlaced, pressOnFakePage } from './fake-payment';
++import { mockCheckoutFor, mockSavedSlots } from './checkout';
+ import { createMockSource } from './mock-source';
+ import { MOCK_CODE } from './orders';
+ 
+@@ -451,3 +452,107 @@ describe('the mock’s orders', () => {
+     );
+   });
+ });
++
++// Step 29d.6: what a Bento shop's checkout adds, checked the way the API checks it (decision E2:
++// a design without the features asks for neither and lets both go)
++describe('the mock’s buttons and delivery times', () => {
++  // 10:00 in Dhaka on 11 Nov: today's morning slot closed at 09:00, today's evening closes at 16:00
++  function bento(slots = mockSavedSlots) {
++    let now = new Date('2026-11-11T10:00:00+06:00');
++    const source = createMockSource(() => now, [], mockCheckoutFor('bento', slots));
++    return {
++      source,
++      wait: (hours: number) => {
++        now = new Date(now.getTime() + hours * 3600 * 1000);
++      },
++    };
++  }
++  const EVENING = { date: '2026-11-11', slotId: 'slot-evening' };
++
++  it('offers the buttons and the open times only to a design with them', async () => {
++    const settings = await bento().source.checkoutSettings();
++    expect(settings.onlineChannels).toEqual(['bkash', 'nagad', 'card']);
++    expect(settings.slots.map((slot) => `${String(slot.dayOffset)} ${slot.slotId}`)).toEqual([
++      '0 slot-evening',
++      '1 slot-morning',
++      '1 slot-evening',
++    ]);
++    const classic = await createMockSource().checkoutSettings();
++    expect(classic.onlineChannels).toEqual([]);
++    expect(classic.slots).toEqual([]);
++  });
++
++  it('asks a zone with times for one, and copies the day and the hours', async () => {
++    const { source } = bento();
++    expect(await source.placeOrder(ORDER, ADDRESS, ORIGIN)).toEqual({
++      ok: false,
++      code: 'shop_slot_required',
++    });
++    const order = await placed(source, { ...ORDER, deliverySlot: EVENING });
++    if (order.answer.next !== 'verify') throw new Error('expected the phone code');
++    await source.verifyCode(order.token, MOCK_CODE);
++    const found = await source.order('W-000001', order.token);
++    expect(found?.deliverySlot).toEqual({ date: '2026-11-11', from: '18:00', to: '20:00' });
++    // Outside Dhaka goes with a courier: no time is asked, and one sent is not kept
++    const outside = await placed(source, {
++      ...ORDER,
++      zoneId: 'outside_dhaka',
++      expectedTotal: '807',
++    });
++    expect(outside.answer.next).toBe('verify');
++  });
++
++  it('refuses a time that closed while the shopper typed', async () => {
++    const { source, wait } = bento();
++    // 16:00 in Dhaka: the evening slot's cut-off
++    wait(6);
++    expect(await source.placeOrder({ ...ORDER, deliverySlot: EVENING }, ADDRESS, ORIGIN)).toEqual({
++      ok: false,
++      code: 'shop_slot_closed',
++    });
++  });
++
++  it('refuses a full time, and the answer marks it full', async () => {
++    const [morning, evening] = mockSavedSlots;
++    if (morning === undefined || evening === undefined) throw new Error('two slots expected');
++    const { source } = bento([morning, { ...evening, capacity: 1 }]);
++    await placed(source, { ...ORDER, deliverySlot: EVENING });
++    expect(await source.placeOrder({ ...ORDER, deliverySlot: EVENING }, ADDRESS, ORIGIN)).toEqual({
++      ok: false,
++      code: 'shop_slot_full',
++    });
++    const settings = await source.checkoutSettings();
++    expect(settings.slots.find((slot) => slot.date === EVENING.date)?.full).toBe(true);
++  });
++
++  it('opens the gateway on the button tapped, and again on Try again', async () => {
++    const { source } = bento();
++    expect(
++      await source.placeOrder(
++        { ...ORDER, onlineChannel: 'bkash', deliverySlot: EVENING },
++        ADDRESS,
++        ORIGIN,
++      ),
++    ).toEqual({ ok: false, code: 'shop_payment_unavailable' });
++    const order = await placed(source, {
++      ...ONLINE,
++      onlineChannel: 'nagad',
++      deliverySlot: EVENING,
++    });
++    expect(fakePageOf(pageOf(order)).channel).toBe('nagad');
++    await pressOnFakePage(source, pageOf(order), 'failed');
++    const retry = await source.retryPayment(order.token, ORIGIN);
++    if (!retry.ok) throw new Error(retry.code);
++    expect(fakePageOf(retry.value.paymentUrl).channel).toBe('nagad');
++  });
++
++  it('lets a Classic shop take a channel and a time it never asks for', async () => {
++    const source = createMockSource(() => new Date('2026-11-11T10:00:00+06:00'));
++    const order = await placed(source, {
++      ...ONLINE,
++      onlineChannel: 'bkash',
++      deliverySlot: EVENING,
++    });
++    expect(fakePageOf(pageOf(order)).channel).toBeNull();
++  });
++});
+```
+
+```diff
+@@ -1,19 +1,30 @@
+-import { contractErrorMap, type ShopCartQuote, type ShopCartQuoteLine } from '@omnivo/contracts';
++import {
++  contractErrorMap,
++  type ShopCartQuote,
++  type ShopCartQuoteLine,
++  type ShopSlotChoice,
++} from '@omnivo/contracts';
+ import { describe, expect, it } from 'vitest';
+ 
+ import {
+   changedPrices,
+   checkoutFormSchema,
++  choiceOf,
+   discountText,
+   errorText,
+   fill,
+   orderRequest,
+   parseCouponCode,
+   parseQuantity,
++  paymentChoices,
++  paymentOf,
+   quoteKey,
+   quoteRequest,
+   refusalErrors,
+   shortBy,
++  slotOf,
++  slotValue,
++  zoneSlots,
+   type CheckoutFormValues,
+ } from './checkout';
+ import { shopLocale } from '../../lib/locale';
+@@ -71,6 +82,9 @@ const values: CheckoutFormValues = {
+   address: 'House 12, Road 5, Mirpur 10, Dhaka',
+   zoneId: 'inside_dhaka',
+   paymentMethod: 'cod',
++  // Step 29d.6: Classic's form has neither, and sends neither
++  onlineChannel: '',
++  deliverySlot: '',
+   termsAccepted: true,
+ };
+ 
+@@ -189,6 +203,34 @@ describe('orderRequest', () => {
+     expect(orderRequest(values, lines, undefined, seen)).not.toHaveProperty('couponCode');
+   });
+ 
++  // Step 29d.6
++  it('sends the button only with Pay online, and the time only once one is picked', () => {
++    const empty = orderRequest(values, lines, undefined, seen);
++    expect(empty).not.toHaveProperty('onlineChannel');
++    expect(empty).not.toHaveProperty('deliverySlot');
++    const picked = orderRequest(
++      {
++        ...values,
++        paymentMethod: 'online',
++        onlineChannel: 'bkash',
++        deliverySlot: '2026-12-09|slot-evening',
++      },
++      lines,
++      undefined,
++      seen,
++    );
++    expect(picked).toMatchObject({
++      paymentMethod: 'online',
++      onlineChannel: 'bkash',
++      deliverySlot: { date: '2026-12-09', slotId: 'slot-evening' },
++    });
++    // A channel left in the form after going back to Cash on Delivery is not sent: the API would
++    // refuse the order for it
++    expect(
++      orderRequest({ ...values, onlineChannel: 'bkash' }, lines, undefined, seen),
++    ).not.toHaveProperty('onlineChannel');
++  });
++
+   it('builds nothing while the terms are not ticked', () => {
+     expect(orderRequest({ ...values, termsAccepted: false }, lines, undefined, seen)).toBeNull();
+   });
+@@ -234,6 +276,77 @@ describe('refusalErrors', () => {
+       general: 'shop_order_changed',
+     });
+   });
++
++  // Step 29d.6
++  it('points the three delivery time refusals at the times', () => {
++    for (const code of ['shop_slot_required', 'shop_slot_closed', 'shop_slot_full']) {
++      expect(refusalErrors({ ...problem, status: 409, code })).toEqual({
++        fields: [{ field: 'deliverySlot', code }],
++        general: null,
++      });
++    }
++  });
++});
++
++// Step 29d.6
++describe('payment choices', () => {
++  it('splits Pay online into the shop buttons, after Cash on Delivery', () => {
++    expect(paymentChoices(['cod', 'online'], ['bkash', 'nagad', 'card'])).toEqual([
++      'cod',
++      'bkash',
++      'nagad',
++      'card',
++    ]);
++    expect(paymentChoices(['cod', 'online'], [])).toEqual(['cod', 'online']);
++    // Buttons without Pay online offered show nothing extra (the API sends none then anyway)
++    expect(paymentChoices(['cod'], ['bkash'])).toEqual(['cod']);
++  });
++
++  it('turns a choice into the two fields and back', () => {
++    expect(paymentOf('nagad')).toEqual({ paymentMethod: 'online', onlineChannel: 'nagad' });
++    expect(paymentOf('cod')).toEqual({ paymentMethod: 'cod', onlineChannel: '' });
++    expect(choiceOf('online', 'nagad')).toBe('nagad');
++    expect(choiceOf('online', '')).toBe('online');
++    // Cash on Delivery wins over a button left in the form
++    expect(choiceOf('cod', 'card')).toBe('cod');
++  });
++});
++
++describe('delivery times', () => {
++  function choice(over: Partial<ShopSlotChoice>): ShopSlotChoice {
++    return {
++      date: '2026-12-08',
++      dayOffset: 0,
++      slotId: 'slot-evening',
++      from: '18:00',
++      to: '20:00',
++      zoneIds: ['inside_dhaka'],
++      full: false,
++      ...over,
++    };
++  }
++
++  it('writes a time as one radio value and reads it back', () => {
++    const value = slotValue(choice({}));
++    expect(value).toBe('2026-12-08|slot-evening');
++    expect(slotOf(value)).toEqual({ date: '2026-12-08', slotId: 'slot-evening' });
++    expect(slotOf('')).toBeNull();
++    expect(slotOf('2026-12-08|a|b')).toBeNull();
++  });
++
++  it("shows the zone's times, less the closed ones, and the refused full ones as full", () => {
++    const evening = choice({});
++    const tomorrow = choice({ date: '2026-12-09', dayOffset: 1 });
++    const outside = choice({ slotId: 'slot-far', zoneIds: ['outside_dhaka'] });
++    const all = [evening, tomorrow, outside];
++    expect(zoneSlots(all, '', new Map())).toEqual([]);
++    expect(zoneSlots(all, 'inside_dhaka', new Map())).toEqual([evening, tomorrow]);
++    const refused = new Map([
++      [slotValue(evening), 'closed' as const],
++      [slotValue(tomorrow), 'full' as const],
++    ]);
++    expect(zoneSlots(all, 'inside_dhaka', refused)).toEqual([{ ...tomorrow, full: true }]);
++  });
+ });
+ 
+ describe('parseQuantity', () => {
+```
+
+##### The Bento e2e tests
+
+The Bento mock now needs a time, and its "Pay online" row is now three buttons, so two tests change:
+
+```diff
+@@ -170,6 +170,14 @@ test('the checkout sheet takes a number after +880 and goes to the phone code',
+     .press('Space');
+   await expect(place).toBeEnabled();
+   await expectNoSideScroll(page);
++  // No delivery time yet (the mock Bento shop has them, 29d.6): refused on the spot, and the focus
++  // goes to the first time, so a keyboard shopper lands where the fix is
++  await place.click();
++  const times = main.getByRole('group', { name: 'Tomorrow' });
++  await expect(main).toContainText('Pick a delivery time.');
++  await expect(main.locator('input[name="deliverySlot"]').first()).toBeFocused();
++  await times.getByRole('radio', { name: /^10:00/ }).check();
++  await expect(main).not.toContainText('Pick a delivery time.');
+   await place.click();
+ 
+   await expect(page).toHaveURL('/checkout/verify');
+```
+
+```diff
+@@ -35,7 +35,7 @@ async function ready(page: Page, tag: string): Promise<void> {
+ }
+ 
+ // Two shampoos (৳458, over the mock shop's ৳300 minimum) and the sheet filled in, up to its button
+-async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Pay online', phone: string) {
++async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Nagad', phone: string) {
+   await page.goto(SHAMPOO.path);
+   await page.getByRole('button', { name: 'Add to basket' }).click();
+   await page.getByRole('button', { name: /^One more/ }).click();
+@@ -46,6 +46,12 @@ async function fillCheckout(page: Page, payment: 'Cash on Delivery' | 'Pay onlin
+   await main.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
+   await main.getByRole('textbox', { name: 'Delivery address' }).fill('House 12, Road 5, Dhanmondi');
+   await main.getByRole('radio', { name: /Inside Dhaka/ }).check();
++  // The mock Bento shop has delivery times (29d.6). Tomorrow's morning, because today's may have
++  // closed by the hour the test runs
++  await main
++    .getByRole('group', { name: 'Tomorrow' })
++    .getByRole('radio', { name: /^10:00/ })
++    .check();
+   await main.getByRole('radio', { name: new RegExp(payment) }).check();
+   await main
+     .getByRole('checkbox', { name: 'I agree with the Terms and Conditions' })
+@@ -125,10 +131,14 @@ test('closing the dialog any way is "Continue shopping", with no page load', asy
+ test('paying online: the gateway is a page load, and the payment opens the dialog', async ({
+   page,
+ }) => {
+-  const place = await fillCheckout(page, 'Pay online', '1911223344');
++  const place = await fillCheckout(page, 'Nagad', '1911223344');
+   await place.click();
+-  // The gateway's page is another site's in real life: a page load, never a swap
+-  await expect(page).toHaveURL(/\/checkout\/fake-gateway\?tranId=[A-Z0-9]{20}&amount=538/);
++  // The gateway's page is another site's in real life: a page load, never a swap. The button the
++  // shopper pressed goes with it, and the test page says so (29d.6)
++  await expect(page).toHaveURL(
++    /\/checkout\/fake-gateway\?tranId=[A-Z0-9]{20}&amount=538(\.0+)?&channel=nagad/,
++  );
++  await expect(page.getByRole('main')).toContainText('Opened fromNagad');
+   await page.getByRole('button', { name: 'Fail the payment' }).click();
+ 
+   await expect(page).toHaveURL('/checkout/paid');
+```
+
+- **Tomorrow's morning, never today's.** Today's times close as the day goes on, so a test that picked one would
+  fail in the evening.
+- **The basket test sends the form once with no time first.** It checks the error and that the focus moved to the
+  first time, which is the bug a unit test could not catch.
+- **`amount=538(\.0+)?`.** The mock writes the amount with four decimals (`538.0000`), as before this part. The old
+  pattern matched only its start; with `&channel=` after it, the pattern has to allow the decimals.
+
+##### 29d.6 checks
+
+```sh
+pnpm --filter @omnivo/contracts build && pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/contracts typecheck && pnpm --filter @omnivo/api typecheck && pnpm --filter @omnivo/shop typecheck && pnpm --filter @omnivo/app typecheck
+pnpm exec eslint apps/shop/src apps/shop/e2e/bento packages/contracts/src apps/api/src/storefront
+pnpm --filter @omnivo/contracts test && pnpm --filter @omnivo/api test && pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/shop test:guard
+pnpm --filter @omnivo/shop test:e2e
+pnpm format
+```
+
+What was checked: the type checks; the unit tests of the contracts (889, the 5 moved slot tests and 1 new), the API
+(342: the 5 moved ones went) and the shop (380); the Classic guard (18 pictures, unchanged); the shop's whole e2e
+suite (159 passed, 9 skipped, Classic and Bento, computer and phone). In a browser on a Bento mock server: the times
+and the buttons drawn, "Pick a delivery time." with the focus on the first time, and Nagad reaching the test page
+("Opened from Nagad"). Broken on purpose, one at a time, and each caught: the mock book letting a full time through
+(`orders.spec.ts`), and `zoneSlots` ignoring the refused times (`checkout.spec.ts`).
+
+**Not in this part.** The parcel label, the courier CSV's Note and the Steadfast booking's `note` do not show the
+time yet (E4 says "everywhere except the SMS"). They are ERP and API work, in 29d.7.
+
+<!-- PART 29d.7 -->
+
+#### 29d.7: Bento's header (delivery area, language, saved items) and `/saved`
+
+29d.1–29d.4 made the data and the lookup; this part draws them. A Bento shop's header gets three things on the right
+side, and the shop gets one new page:
+
+- **Delivery area** (from `md` up): a button that says "Delivery area" or the picked zone ("Inside Dhaka"). It opens
+  a menu of the shop's zones, each with its charge. The pick is kept in a cookie, so the checkout starts with that
+  zone picked, and the cart bar shows the total with delivery.
+- **Language** (when the tenant turned the switch on): one button that names the other language ("বাংলা" on an English
+  page, "English" on a Bangla one). It reloads the same page in that language (decision E7).
+- **Saved items:** a heart link to `/saved` with a count badge. Every Bento card gets a heart button.
+- **`/saved`:** the cards of the saved listings, newest first, from this device's list.
+
+The footer gets a "We take" column (decision E8), and the part also closes the E4 gap left by 29d.6: the parcel label,
+the courier CSV's Note and the Steadfast booking's `note` now show the delivery time.
+
+Classic does not change: it has none of the new features, so its pages ask the same questions as before, and the
+Classic guard's 18 pictures are the same.
+
+##### A new feature key: `delivery_area`
+
+```diff
+@@ -41,6 +41,9 @@ export const SHOP_DESIGN_FEATURES = [
+   // § 1). The shop then lets the browser keep a browsing page for a few seconds
+   // (apps/shop/src/server/browser-cache.ts), or the router fetches a prefetched page again
+   'fast_navigation',
++  // Step 29d.7: the header's delivery area button (a cookie). The checkout starts with that zone
++  // picked and the cart bar prices it, so a design without the button never reads the cookie
++  'delivery_area',
+ ] as const;
+ export type ShopDesignFeature = (typeof SHOP_DESIGN_FEATURES)[number];
+ 
+@@ -166,6 +169,7 @@ export const SHOP_DESIGNS = {
+       'language_switch',
+       'wishlist',
+       'fast_navigation',
++      'delivery_area',
+     ],
+     settings: bentoSettingsSchema,
+     limits: { tiles: 2 },
+```
+
+- **Why a key of its own.** The area button is a header part, not a checkout rule: a design could take delivery
+  slots and still have no area button. With its own key, `designHas(design, 'delivery_area')` asks exactly the
+  question the header and the checkout page need. No migration: the keys live in the registry only.
+
+##### The page's language
+
+The language is a cookie the server reads, because every word of a page is drawn on the server. The reading half is
+in `lib` (every page needs it); the writing half is in `server` (only the language route needs it).
+
+`apps/shop/src/lib/cookie-value.ts` (new):
+
+```ts
+// Step 29d.7: one cookie's value from a Cookie header ("a=1; b=2"), decoded, or null. The server
+// passes the request's header, a browser script document.cookie: the same format. Its own file, with
+// no imports, so a page, a component and a browser script may all use it (server/cookies.ts is the
+// server's, and src/boundaries.spec.ts keeps components out of src/server)
+export function cookieValue(cookieHeader: string | null, name: string): string | null {
+  if (cookieHeader === null) return null;
+  for (const part of cookieHeader.split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(at + 1).trim());
+      } catch {
+        // A broken % escape: not a value this shop wrote
+        return null;
+      }
+    }
+  }
+  return null;
+}
+```
+
+- **No imports at all.** The header's browser script reads the area cookie with the same function. A browser script
+  may not import the contracts or zod (the bundle rules in the boundaries spec), so this file stays bare.
+- **A bad escape is `null`, never a throw.** `decodeURIComponent('%E0')` throws. A cookie is typed by anyone, so one
+  broken value must not break the page: it reads as "nothing picked".
+
+`apps/shop/src/lib/shop-language.ts` (new):
+
+```ts
+import type { PublicShop } from '@omnivo/contracts';
+import type { Language } from '@omnivo/i18n';
+
+import { cookieValue } from './cookie-value';
+
+// Step 29d.7 (language_switch, decision E7): the language a shopper picked with the header's
+// button. A cookie, read on the server, because every word of the page is drawn there. Only a shop
+// whose design has the switch and whose tenant turned it on (shop.languageSwitch, which the API
+// works out) reads it: a shop that turns the switch off, or goes back to Classic, speaks its own
+// language again whatever the shopper's browser still holds.
+// No cache can serve a page in the old language: the shop's HTML is kept nowhere but the browser's
+// 10 seconds (server/browser-cache.ts), and that answer says `Vary: Cookie`.
+// In lib, not server: every page reads it, and the header names the other language. The route
+// that writes the cookie has its own half (server/shop-language.ts).
+
+export const LANGUAGE_COOKIE = 'omnivo_shop_lang';
+
+export function isShopLanguage(value: unknown): value is Language {
+  return value === 'en' || value === 'bn';
+}
+
+// The other of the two: the switch offers it ("বাংলা" on an English page)
+export function otherLanguage(language: Language): Language {
+  return language === 'en' ? 'bn' : 'en';
+}
+
+// The page's language: the cookie's when the shop has the switch and the cookie holds one of the
+// two, else the shop's own. Every page passes its request here before shopLocale()
+export function pageLanguage(
+  shop: Pick<PublicShop, 'language' | 'languageSwitch'>,
+  request: Request,
+): Language {
+  if (!shop.languageSwitch) return shop.language;
+  const chosen = cookieValue(request.headers.get('Cookie'), LANGUAGE_COOKIE);
+  return isShopLanguage(chosen) ? chosen : shop.language;
+}
+```
+
+- **`shop.languageSwitch` first.** The API works this flag out from the design and the tenant's setting (decision
+  E2). A shop that turns the switch off, or goes back to Classic, speaks its own language again, even if the
+  shopper's browser still has the cookie. Without this check a Classic shop would start reading the cookie, and
+  nirvorshop would change for any shopper who once had it.
+- **Only `en` or `bn`.** Anything else in the cookie is the shop's own language, never a failed page.
+
+`apps/shop/src/server/shop-language.ts` (new) and the route:
+
+```ts
+import type { Language } from '@omnivo/i18n';
+
+import { LANGUAGE_COOKIE } from '../lib/shop-language';
+import type { CookieOptions } from './cookies';
+
+// Step 29d.7 (decision E7): the language route's half (pages/api/language.ts): the cookie it sets
+// and where it sends the shopper back. Reading the cookie is lib/shop-language.ts.
+
+// A year, like the delivery area: a shopper who reads Bangla keeps reading it
+const LANGUAGE_MAX_AGE = 365 * 24 * 60 * 60;
+
+// httpOnly: no script reads it (the server draws the words), so none should be able to
+export function languageCookie(language: Language, options: CookieOptions): string {
+  const parts = [
+    `${LANGUAGE_COOKIE}=${language}`,
+    'Path=/',
+    `Max-Age=${String(LANGUAGE_MAX_AGE)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (options.secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+// Where the switch sends the shopper back: the page it was pressed on, as a path on this shop.
+// Anything else ("//evil.example", "https://…", nothing) is the home page, so the route can never
+// be used to send someone to another site
+export function backPath(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/';
+  // A backslash is a slash to some browsers ("/\evil.example"), and a line break has no place in a
+  // Location header
+  if (/[\\\r\n]/.test(value) || value.length > 2000) return '/';
+  return value;
+}
+```
+
+```ts
+import type { APIRoute } from 'astro';
+
+import { isShopLanguage } from '../../lib/shop-language';
+import { backPath, languageCookie } from '../../server/shop-language';
+
+// Step 29d.7 (decision E7): the header's language button posts here; the answer sets the cookie and
+// sends the shopper back to the page they were on, drawn in the new language. A form with
+// data-astro-reload, so the browser loads the whole page again: the persisted header and cart bar
+// hold words too, and a router swap would keep them in the old language.
+// A POST, not a link: a link would change the language for anyone a crawler or a prefetch led to
+// it. The middleware's origin check already stops another site's form.
+export const POST: APIRoute = async ({ request, locals }) => {
+  const form = await request.formData().catch(() => null);
+  const back = backPath(form?.get('back'));
+  const language = form?.get('language');
+  const shop = await locals.source.shop();
+  const headers = new Headers({ Location: back });
+  // A shop without the switch, or a value that is not a language: back to the page, nothing set
+  if (shop.languageSwitch && isShopLanguage(language)) {
+    headers.append('Set-Cookie', languageCookie(language, { secure: import.meta.env.PROD }));
+  }
+  // 303: the browser follows with a GET, so a reload of the page never posts the form again
+  return new Response(null, { status: 303, headers });
+};
+```
+
+- **`backPath` takes only a path on this shop.** The form posts the page it was on, so a crafted form could post
+  `//evil.example` or `https://…`; the route would then send the shopper to another site (an open redirect). A
+  path that starts with `//`, holds a backslash (some browsers read `/\` as `//`) or a line break (it would split
+  the `Location` header) goes to `/`.
+- **httpOnly.** No script needs to read the language: the server draws the words.
+- **Always 303.** The answer to a form POST is a GET of the page, so Reload never posts again. A shop without the
+  switch, or a language that is not one of the two, sets nothing but still goes back, so a stale form never shows an
+  error page.
+- **`secure: import.meta.env.PROD`.** The e2e server and `astro dev` run on plain http, where a `Secure` cookie is
+  dropped.
+- **A full page load (`data-astro-reload` on the form).** The router would swap only the page's body, and the
+  persisted header would keep its old words. E7 chose a full load for this one click.
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { otherLanguage, pageLanguage } from '../lib/shop-language';
+import { backPath, languageCookie } from './shop-language';
+
+function request(cookie?: string): Request {
+  return new Request('https://shop.example/', cookie ? { headers: { Cookie: cookie } } : {});
+}
+
+describe('the page’s language', () => {
+  const withSwitch = { language: 'en' as const, languageSwitch: true };
+
+  it('is the shopper’s choice when the shop has the switch', () => {
+    expect(pageLanguage(withSwitch, request('omnivo_shop_lang=bn'))).toBe('bn');
+  });
+
+  it('is the shop’s own without the switch, without a cookie, or with a stray value', () => {
+    expect(
+      pageLanguage({ ...withSwitch, languageSwitch: false }, request('omnivo_shop_lang=bn')),
+    ).toBe('en');
+    expect(pageLanguage(withSwitch, request())).toBe('en');
+    expect(pageLanguage(withSwitch, request('omnivo_shop_lang=fr'))).toBe('en');
+  });
+
+  it('offers the other language', () => {
+    expect(otherLanguage('en')).toBe('bn');
+    expect(otherLanguage('bn')).toBe('en');
+  });
+});
+
+describe('the language cookie', () => {
+  it('is httpOnly and lasts a year', () => {
+    const cookie = languageCookie('bn', { secure: true });
+    expect(cookie).toContain('omnivo_shop_lang=bn');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Max-Age=31536000');
+    expect(cookie).toContain('Secure');
+  });
+});
+
+describe('the way back after the switch', () => {
+  it('keeps a path on this shop, with its query', () => {
+    expect(backPath('/c/honey?sort=price_asc')).toBe('/c/honey?sort=price_asc');
+  });
+
+  it('never sends the shopper to another site', () => {
+    for (const value of ['//evil.example', 'https://evil.example', '/\\evil.example', '', null]) {
+      expect(backPath(value)).toBe('/');
+    }
+  });
+});
+```
+
+Every page now passes its request to `pageLanguage` before `shopLocale`. The change is the same two lines in each
+page; two of them:
+
+```diff
+@@ -6,6 +6,7 @@ import { homeNeeds } from '../designs/needs';
+ import ShopLayout from '../layouts/ShopLayout.astro';
+ import { readListingQuery } from '../lib/listing-query';
+ import { shopLocale } from '../lib/locale';
++import { pageLanguage } from '../lib/shop-language';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+ const { source } = Astro.locals;
+@@ -17,7 +18,7 @@ const shop = await source.shop();
+ // Classic shop's home page makes the same calls as before step 29
+ const needs = homeNeeds(shop.design);
+ const [locale, categories, home, checkout] = await Promise.all([
+-  shopLocale(shop.language),
++  shopLocale(pageLanguage(shop, Astro.request)),
+   source.categories(),
+   // Step 29b.6: a design with size chips gets one card per product, as on its other pages
+   source.home({ group: designHas(shop.design.id, 'variant_chips') }),
+```
+
+```diff
+@@ -4,6 +4,7 @@ import { designHas } from '@omnivo/contracts';
+ import ProductBody from '../../designs/ProductBody.astro';
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
++import { pageLanguage } from '../../lib/shop-language';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+ const { source } = Astro.locals;
+@@ -22,7 +23,7 @@ const [shop, page, categories] = await Promise.all([
+ // URL. 26d draws the shop's "page not found"
+ if (!page) return Astro.rewrite('/404');
+ 
+-const locale = await shopLocale(shop.language);
++const locale = await shopLocale(pageLanguage(shop, Astro.request));
+ const { t } = locale;
+ const { product, related } = page;
+ 
+```
+
+The same change is in `404.astro`, `track.astro`, `search.astro`, `search/more.astro`, `c/[slug].astro`,
+`c/[slug]/more.astro`, `pages/[slug].astro`, `order/[no].astro`, `t/[token].astro`, `checkout/verify.astro` and
+`checkout/paid.astro`; `checkout.astro` and `checkout/fake-gateway.astro` are shown below with their other changes.
+A page that keeps `shopLocale(shop.language)` would answer in the shop's language while its header says the other,
+so every page must change.
+
+- **No cache can serve the old language.** The shop's HTML is kept only in the browser's 10-second cache
+  (`server/browser-cache.ts`, 29c.8), and that answer says `Vary: Cookie`. The API's answer cache holds data, not
+  words.
+
+##### The delivery area
+
+`apps/shop/src/lib/delivery-zone.ts` (new):
+
+```ts
+import { atom } from 'nanostores';
+
+import { cookieValue } from './cookie-value';
+
+// Step 29d.7 (delivery_area, the guide's § 10.5): the delivery area the shopper picked in the
+// header. A cookie, not localStorage, because the server reads it too: the checkout starts with
+// that zone picked. A script writes it (the header's menu), so it is not httpOnly; it holds only a
+// zone id, which is no secret. Never trusted as it is: every reader checks it against the shop's
+// zones (zoneOf), so a zone the tenant deleted, or an edited cookie, is "nothing picked" (E9).
+
+export const ZONE_COOKIE = 'omnivo_shop_zone';
+
+// A year: the shopper's area does not change from week to week
+const ZONE_MAX_AGE = 365 * 24 * 60 * 60;
+
+// The cookie's value from a Cookie header ("a=1; omnivo_shop_zone=inside-dhaka"), decoded, or null.
+// The server passes the request's header, a script document.cookie: the same format
+export function zoneCookieValue(cookieHeader: string | null): string | null {
+  return cookieValue(cookieHeader, ZONE_COOKIE);
+}
+
+// The picked zone among the shop's own, or null
+export function zoneOf<Z extends { id: string }>(
+  cookieHeader: string | null,
+  zones: readonly Z[],
+): Z | null {
+  const id = zoneCookieValue(cookieHeader);
+  return id === null ? null : (zones.find((zone) => zone.id === id) ?? null);
+}
+
+// The cookie a script writes. Encoded: a zone id is the tenant's text (up to 32 characters), and a
+// ; or a space in it would cut the cookie short. Secure on https only, so `astro dev` on plain http
+// still keeps it
+export function zoneCookie(zoneId: string, secure: boolean): string {
+  const parts = [
+    `${ZONE_COOKIE}=${encodeURIComponent(zoneId)}`,
+    'Path=/',
+    `Max-Age=${String(ZONE_MAX_AGE)}`,
+    'SameSite=Lax',
+  ];
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+// The zone in the browser, for the cart bar's price. The header sets it once it knows the shop's
+// zones (it draws them), and again on each pick; null until then and when nothing is picked
+export const $deliveryZone = atom<string | null>(null);
+```
+
+- **A cookie, not localStorage.** The checkout page is drawn on the server and starts with the zone picked, so the
+  server must be able to read it.
+- **Not httpOnly.** The header's script writes it when the shopper picks. It holds only a zone id, which is no secret.
+- **`zoneOf` checks the id against the shop's zones (decision E9).** The tenant can delete or rename a zone, and a
+  cookie can be edited. An id that is not one of today's zones is "nothing picked", never a price for a zone that does
+  not exist.
+- **Encoded.** A zone id is the tenant's own text; a `;` or a space in it would cut the cookie short.
+- **`$deliveryZone`** is the zone in the browser, for the cart bar's price. The header sets it, because the header is
+  the only part that knows the shop's zones.
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { zoneCookie, zoneCookieValue, zoneOf } from './delivery-zone';
+
+const ZONES = [
+  { id: 'inside-dhaka', name: 'Inside Dhaka' },
+  { id: 'outside dhaka;x', name: 'Outside Dhaka' },
+];
+
+describe('the delivery area cookie', () => {
+  it('reads the picked zone among the shop’s own', () => {
+    expect(zoneOf('a=1; omnivo_shop_zone=inside-dhaka', ZONES)?.name).toBe('Inside Dhaka');
+  });
+
+  it('is nothing picked without a cookie, with a deleted zone or a broken value', () => {
+    expect(zoneOf(null, ZONES)).toBeNull();
+    expect(zoneOf('omnivo_shop_zone=gone', ZONES)).toBeNull();
+    expect(zoneCookieValue('omnivo_shop_zone=%E0%A4%A')).toBeNull();
+  });
+
+  it('keeps a zone id with a ; or a space whole, there and back', () => {
+    const cookie = zoneCookie('outside dhaka;x', false);
+    const [pair = ''] = cookie.split('; ');
+    expect(pair).toBe('omnivo_shop_zone=outside%20dhaka%3Bx');
+    expect(zoneOf(pair, ZONES)?.name).toBe('Outside Dhaka');
+  });
+
+  it('is Secure only on https', () => {
+    expect(zoneCookie('inside-dhaka', true)).toContain('; Secure');
+    expect(zoneCookie('inside-dhaka', false)).not.toContain('Secure');
+    expect(zoneCookie('inside-dhaka', false)).toContain('SameSite=Lax');
+  });
+});
+```
+
+The quote takes the zone, so the cart bar can show the total with delivery:
+
+```diff
+@@ -61,13 +61,19 @@ export class QuoteFailedError extends Error {
+   override name = 'QuoteFailedError';
+ }
+ 
+-export async function fetchQuote(lines: CartLine[], signal: AbortSignal): Promise<ShopCartQuote> {
++// Step 29d.7: `zoneId`, Bento's delivery area (lib/delivery-zone.ts), so the cart bar's answer has
++// the zone's charge. Classic's drawer sends none, as before
++export async function fetchQuote(
++  lines: CartLine[],
++  signal: AbortSignal,
++  zoneId: string | null = null,
++): Promise<ShopCartQuote> {
+   // An AbortError (the shopper changed the cart again, or closed the drawer) is passed on as it
+   // is: the drawer ignores it, because a newer request is already on its way or nobody is looking
+   const response = await fetch('/api/cart/quote', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+-    body: JSON.stringify({ lines }),
++    body: JSON.stringify(zoneId === null ? { lines } : { lines, zoneId }),
+     signal,
+   });
+   if (!response.ok) {
+```
+
+```diff
+@@ -2,6 +2,7 @@ import type { ShopCartQuote } from '@omnivo/contracts';
+ import { atom, onMount } from 'nanostores';
+ 
+ import { $cart, removeFromCart, type CartLine } from '../../lib/cart';
++import { $deliveryZone } from '../../lib/delivery-zone';
+ import { fetchQuote } from '../../lib/quote';
+ import { cartKey } from './basket';
+ 
+@@ -59,7 +60,8 @@ async function load(): Promise<void> {
+ 
+   let quote: ShopCartQuote;
+   try {
+-    quote = await fetchQuote(lines, mine.signal);
++    // Step 29d.7: with the delivery area the header picked, so the answer has its charge
++    quote = await fetchQuote(lines, mine.signal, $deliveryZone.get());
+   } catch (error) {
+     if (mine.signal.aborted) return;
+     console.error(error);
+@@ -114,8 +116,14 @@ onMount($basketQuote, () => {
+   // subscribe, not listen: it runs at once with the cart as it is, so the first answer is asked
+   // for without waiting for a change
+   const stop = $cart.subscribe(cartChanged);
++  // Step 29d.7: a new delivery area changes the charge, not the cart: the same cart is priced again.
++  // listen, not subscribe: the zone as it is now is already in the first request
++  const stopZone = $deliveryZone.listen(() => {
++    askAgain();
++  });
+   return () => {
+     stop();
++    stopZone();
+     stopAsking();
+     // Nobody saw the prices for a while: the next listener asks again, and never trusts this one
+     quotedKey = '';
+```
+
+- **A default of `null`.** Classic's cart drawer calls `fetchQuote(lines, signal)` as before and sends the same body.
+- **The basket asks again when the zone changes** (`$deliveryZone.listen`), and the listener is stopped with the
+  others when the last subscriber goes.
+
+```diff
+@@ -33,6 +33,7 @@ const many = { count: 2, replace: { count: '{{count}}' } };
+   data-label-items-one={t('shop.bento.basket.items', count)}
+   data-label-items-other={t('shop.bento.basket.items', many)}
+   data-label-more={t('shop.bento.basket.moreForFree', { amount: '{{amount}}' })}
++  data-label-with-delivery={t('shop.bento.withDelivery', { amount: '{{amount}}' })}
+   class="fixed inset-x-3 bottom-3 z-40 mx-auto block max-w-[720px] md:inset-x-4 md:bottom-4"
+ >
+   <div class="flex items-center gap-3 rounded-[26px] bg-brand p-2.5 text-white shadow-bento">
+@@ -206,7 +207,15 @@ const many = { count: 2, replace: { count: '{{count}}' } };
+       const { quote, fresh } = state;
+       amountBox.hidden = false;
+       amountBox.toggleAttribute('data-stale', !fresh);
+-      part(this, '[data-bar-amount]').textContent = shopMoney(quote.subtotal, this.#language);
++      // Step 29d.7: with a delivery area picked (the quote then has its charge), the amount is what
++      // the shopper pays, delivery in, and says so; without one, the items alone (decision E9)
++      part(this, '[data-bar-amount]').textContent =
++        quote.deliveryCharge === null
++          ? shopMoney(quote.subtotal, this.#language)
++          : (this.dataset.labelWithDelivery ?? '').replace(
++              '{{amount}}',
++              shopMoney(quote.total, this.#language),
++            );
+ 
+       const progress = freeDeliveryProgress(quote);
+       progressBox.hidden = progress === null;
+```
+
+- **"৳578 with delivery" only once a zone is picked.** With no zone the quote has no delivery charge, and a total
+  without it would look like the final price.
+
+The checkout page starts with the picked zone:
+
+```diff
+@@ -1,7 +1,11 @@
+ ---
++import { designHas } from '@omnivo/contracts';
++
+ import CheckoutBody from '../designs/CheckoutBody.astro';
+ import ShopLayout from '../layouts/ShopLayout.astro';
++import { zoneOf } from '../lib/delivery-zone';
+ import { shopLocale } from '../lib/locale';
++import { pageLanguage } from '../lib/shop-language';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+ const { source } = Astro.locals;
+@@ -16,7 +20,12 @@ const [shop, settings, categories] = await Promise.all([
+   source.checkoutSettings(),
+   source.categories(),
+ ]);
+-const locale = await shopLocale(shop.language);
++const locale = await shopLocale(pageLanguage(shop, Astro.request));
++// Step 29d.7: the delivery area picked in the header, when this design has the button and the
++// cookie names one of the shop's zones (decision E9: else nothing is picked)
++const zoneId = designHas(shop.design.id, 'delivery_area')
++  ? (zoneOf(Astro.request.headers.get('Cookie'), settings.zones)?.id ?? null)
++  : null;
+ const { t } = locale;
+ 
+ // The page answers per shopper (their cookie may hold an order), so no cache may keep it
+@@ -30,5 +39,5 @@ Astro.response.headers.set('Cache-Control', 'no-store');
+   categories={categories}
+ >
+   {/* Step 29c.6: the form in the shop's design (Classic's island, or Bento's sheet) */}
+-  <CheckoutBody shop={shop} locale={locale} settings={settings} />
++  <CheckoutBody shop={shop} locale={locale} settings={settings} zoneId={zoneId} />
+ </ShopLayout>
+```
+
+```diff
+@@ -111,6 +111,9 @@ export interface CheckoutBodyProps {
+   shop: PublicShop;
+   locale: ShopLocale;
+   settings: ShopCheckoutSettings;
++  // Step 29d.7: the delivery area the header's cookie names among settings.zones, null when none
++  // (or the design has no delivery area button). Only a design that draws the button reads it
++  zoneId: string | null;
+ }
+ 
+ // Step 29c.7: the flow pages (docs/step-29c-bento-pages.en.md § 4). Each page still finds its order
+@@ -196,3 +199,19 @@ export interface NotFoundBodyProps {
+   locale: ShopLocale;
+   categories: ShopCategory[];
+ }
++
++// Step 29d.7 (wishlist): /saved. The page has no data of its own: the list is on the device, and the
++// body's script asks /saved/cards for its cards (SavedCards below)
++export interface SavedBodyProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  categories: ShopCategory[];
++}
++
++// The cards the saved page's script fetches, in the order asked
++export interface SavedCardsProps {
++  shop: PublicShop;
++  locale: ShopLocale;
++  categories: ShopCategory[];
++  listings: ShopListing[];
++}
+```
+
+```diff
+@@ -21,7 +21,7 @@ import type { CheckoutBodyProps } from './types';
+ // Both islands run the same hook (islands/checkout/use-checkout.ts); only their markup differs.
+ type Props = CheckoutBodyProps;
+ 
+-const { shop, locale, settings } = Astro.props;
++const { shop, locale, settings, zoneId } = Astro.props;
+ const design = shop.design.id;
+ // The `never` line fails the type check when a design is added to SHOP_DESIGN_IDS and this file is
+ // not told about it, as the switch in the other dispatchers does
+@@ -52,6 +52,7 @@ const choices = checkoutChoices(locale, settings);
+     channels={settings.onlineChannels}
+     slots={settings.slots}
+     slotWords={bentoSlotWords(locale, settings)}
++    zoneId={zoneId}
+     minimumOrder={settings.minimumOrder}
+     language={locale.language}
+     numberLocale={numberLocale(locale.language)}
+```
+
+```diff
+@@ -51,6 +51,8 @@ interface BentoCheckoutFormProps {
+   channels: ShopOnlineChannel[];
+   slots: ShopSlotChoice[];
+   slotWords: Record<string, BentoSlotWords>;
++  // Step 29d.7: the header's delivery area, checked against the zones (pages/checkout.astro)
++  zoneId: string | null;
+   minimumOrder: string | null;
+   language: Language;
+   numberLocale: string;
+@@ -86,6 +88,7 @@ export default function BentoCheckoutForm({
+   channels,
+   slots,
+   slotWords,
++  zoneId,
+   minimumOrder,
+   language,
+   numberLocale,
+@@ -125,6 +128,7 @@ export default function BentoCheckoutForm({
+     go: goInShop,
+     channels,
+     slots,
++    zoneId,
+   });
+   const id = useId();
+ 
+```
+
+```diff
+@@ -58,6 +58,9 @@ interface CheckoutOptions {
+   // Empty for a design without them, so Classic's form, which passes neither, works as before
+   channels?: readonly ShopOnlineChannel[];
+   slots?: readonly ShopSlotChoice[];
++  // Step 29d.7: the delivery area the shopper picked in Bento's header (its cookie, checked against
++  // the zones by the page), so the form starts with it. null: nothing picked, as before
++  zoneId?: string | null;
+ }
+ 
+ const NO_CHANNELS: readonly ShopOnlineChannel[] = [];
+@@ -83,6 +86,7 @@ export function useCheckout({
+   go = loadPage,
+   channels = NO_CHANNELS,
+   slots = NO_SLOTS,
++  zoneId: pickedZone = null,
+ }: CheckoutOptions) {
+   const money = (value: string): string => shopMoney(value, language);
+   const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
+@@ -96,8 +100,9 @@ export function useCheckout({
+       name: '',
+       phone: '',
+       address: '',
+-      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge
+-      zoneId: '',
++      // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge.
++      // Step 29d.7: unless the shopper picked one in the header; that is their own choice
++      zoneId: pickedZone ?? '',
+       // The first method the shop takes; the cards are the same price, so a default costs nothing
+       paymentMethod: payments[0]?.id ?? 'cod',
+       // Step 29d.6: when that first method is Pay online split into buttons, its first button, so
+```
+
+- **Only the form's starting value.** The shopper can still pick another zone in the sheet; that does not write the
+  cookie, because the header is the one place that sets "my area".
+- **Classic passes nothing,** so its form starts with no zone, as Figma draws it.
+
+##### Saved items on the device
+
+`apps/shop/src/lib/saved.ts` (new):
+
+```ts
+import { atom, onMount } from 'nanostores';
+
+// Step 29d.7 (wishlist): the listings a shopper saved with a card's heart, kept in this browser like
+// the cart (cart.ts). Only listing ids, newest first: never a name or a price, which would go stale.
+// The saved items page (/saved) asks the server for their cards each time it opens. When the
+// customer account (Pending work) is built, this list is offered to the account at sign-in.
+
+const STORAGE_KEY = 'omnivo.shop.saved';
+
+// The same number as SHOP_SAVED_MAX in @omnivo/contracts: the lookup refuses more. Not imported:
+// the contracts would bring Zod into every page's script for one number
+export const SAVED_MAX = 50;
+
+// The lookup's rule for an id (listingIdSchema: 1 to 64 characters), the cart's too (cart.ts). The
+// same here, so an edited list never makes the lookup refuse the whole page
+const MAX_ID_LENGTH = 64;
+function isListingId(value: unknown): value is string {
+  return typeof value === 'string' && value !== '' && value.length <= MAX_ID_LENGTH;
+}
+
+// Anything can be in localStorage (an older format, a hand edit). Unlike the cart, one bad id does
+// not throw the list away: the good ones are kept, so a shopper never loses what they saved to one
+// broken entry. The same id twice is kept once, in its first place
+export function parseSaved(raw: string | null): string[] {
+  if (raw === null) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    const ids = value.filter(isListingId);
+    return [...new Set(ids)].slice(0, SAVED_MAX);
+  } catch {
+    return [];
+  }
+}
+
+function readStored(): string[] {
+  try {
+    return parseSaved(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    // Private mode or blocked storage: an empty list that still works for this page view
+    return [];
+  }
+}
+
+function writeStored(ids: readonly string[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // Not saved: the hearts still work until the tab closes
+  }
+}
+
+export const $saved = atom<readonly string[]>([]);
+
+let loaded = false;
+function load(): void {
+  if (loaded) return;
+  loaded = true;
+  $saved.set(readStored());
+}
+
+// The first subscriber (the header's count) loads the list and follows other tabs, as the cart does
+onMount($saved, () => {
+  load();
+  const onStorage = (event: StorageEvent): void => {
+    if (event.key === STORAGE_KEY) $saved.set(readStored());
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+  };
+});
+
+// Saved or not. A new one goes first (the page shows the newest first); at the limit the oldest
+// one makes room, because a heart that does nothing on a click would look broken
+export function withToggled(ids: readonly string[], listingId: string): readonly string[] {
+  if (ids.includes(listingId)) return ids.filter((id) => id !== listingId);
+  return [listingId, ...ids].slice(0, SAVED_MAX);
+}
+
+// The ids the page's lookup did not find: taken out of the shop, or deleted. The same array when
+// nothing goes, so nothing is stored
+export function withoutMissing(
+  ids: readonly string[],
+  found: ReadonlySet<string>,
+  asked: readonly string[],
+): readonly string[] {
+  // Only the ids this lookup asked about: one saved in another tab meanwhile stays
+  const gone = new Set(asked.filter((id) => !found.has(id)));
+  if (gone.size === 0) return ids;
+  return ids.filter((id) => !gone.has(id));
+}
+
+function update(change: (ids: readonly string[]) => readonly string[]): void {
+  load();
+  const current = $saved.get();
+  const next = change(current);
+  if (next === current) return;
+  $saved.set(next);
+  writeStored(next);
+}
+
+export function toggleSaved(listingId: string): void {
+  // A heart's id comes from the page's markup; one that is not a listing id is never stored
+  if (!isListingId(listingId)) return;
+  update((ids) => withToggled(ids, listingId));
+}
+
+export function dropMissing(found: ReadonlySet<string>, asked: readonly string[]): void {
+  update((ids) => withoutMissing(ids, found, asked));
+}
+
+// The list as it is now, loaded if nothing has asked yet (the saved page's first look)
+export function savedNow(): readonly string[] {
+  load();
+  return $saved.get();
+}
+```
+
+- **Only listing ids, newest first.** A name or a price kept on the device goes stale; the page asks for the cards
+  each time it opens.
+- **At most 50,** the lookup's own limit (`SHOP_SAVED_MAX` in the contracts, 29d.4). The number is written again here
+  and not imported, because the contracts would bring zod into every page's script.
+- **One bad entry keeps the rest.** Unlike the cart, a broken id in storage is dropped alone, so a shopper never loses
+  every saved item to one edited value.
+- **At the limit the oldest makes room.** A heart that does nothing on a click would look broken.
+- **`withoutMissing` takes only the ids that lookup asked about.** An id saved in another tab while the page waited
+  must not be dropped because that lookup did not know it.
+- **Private mode.** `localStorage` can throw; the hearts then work until the tab closes.
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { parseSaved, SAVED_MAX, withoutMissing, withToggled } from './saved';
+
+const A = '0190f1e2-7a1b-7c3d-8e4f-5a6b7c8d9e01';
+const B = '0190f1e2-7a1b-7c3d-8e4f-5a6b7c8d9e02';
+const C = '0190f1e2-7a1b-7c3d-8e4f-5a6b7c8d9e03';
+
+function id(index: number): string {
+  return `lst-${String(index)}`;
+}
+
+describe('the saved list in storage', () => {
+  it('reads nothing as an empty list', () => {
+    expect(parseSaved(null)).toEqual([]);
+    expect(parseSaved('not json')).toEqual([]);
+    expect(parseSaved('{"a":1}')).toEqual([]);
+  });
+
+  it('keeps the good ids of a list with a broken entry, each once', () => {
+    expect(parseSaved(JSON.stringify([A, 42, '', 'x'.repeat(65), B, A]))).toEqual([A, B]);
+  });
+
+  it('never holds more than the lookup takes', () => {
+    const many = Array.from({ length: SAVED_MAX + 5 }, (_, index) => id(index));
+    expect(parseSaved(JSON.stringify(many))).toHaveLength(SAVED_MAX);
+  });
+});
+
+describe('the heart', () => {
+  it('saves a listing first, and a second click takes it out', () => {
+    const saved = withToggled([A], B);
+    expect(saved).toEqual([B, A]);
+    expect(withToggled(saved, B)).toEqual([A]);
+  });
+
+  it('makes room by dropping the oldest at the limit', () => {
+    const full = Array.from({ length: SAVED_MAX }, (_, index) => id(index));
+    const saved = withToggled(full, C);
+    expect(saved).toHaveLength(SAVED_MAX);
+    expect(saved[0]).toBe(C);
+    expect(saved).not.toContain(id(SAVED_MAX - 1));
+  });
+});
+
+describe('after the lookup', () => {
+  it('drops what the shop no longer shows, and keeps one saved meanwhile', () => {
+    // Asked about A and B; C was saved in another tab while the page waited
+    expect(withoutMissing([C, A, B], new Set([A]), [A, B])).toEqual([C, A]);
+  });
+
+  it('changes nothing when every one was found', () => {
+    const ids = [A, B];
+    expect(withoutMissing(ids, new Set([A, B]), ids)).toBe(ids);
+  });
+});
+```
+
+The heart on Bento's card:
+
+```diff
+@@ -1,5 +1,5 @@
+ ---
+-import { Add01Icon, MinusSignIcon } from '@hugeicons/core-free-icons';
++import { Add01Icon, FavouriteIcon, MinusSignIcon } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+ import type { ShopListing, ShopTint } from '@omnivo/contracts';
+ 
+@@ -89,8 +89,23 @@ const name = listing.name;
+     >
+       {off}
+     </p>
++    {/* Step 29d.7 (wishlist): the heart, top right, above the card's stretched link (z-10). It
++        shows on hover and on focus, always on a touch screen (no hover there) and while saved
++        (aria-pressed, which saved-controls.ts sets from this device's list). Saved is a brand
++        fill: the icon set has only strokes, so a filled heart is not an option. Its name stays
++        "Save …"; aria-pressed says whether it is */}
++    <button
++      type="button"
++      data-card-save
++      aria-pressed="false"
++      aria-label={t('shop.bento.save', { name })}
++      class="absolute top-2.5 right-2.5 z-10 grid size-9 place-items-center rounded-full bg-card text-ink opacity-0 shadow-sm transition-[opacity,background-color,color,scale] duration-150 ease-shop group-hover/card:opacity-100 focus-visible:opacity-100 active:scale-[0.92] aria-pressed:bg-brand aria-pressed:text-white aria-pressed:opacity-100 pointer-coarse:opacity-100"
++    >
++      <HugeiconsIcon icon={FavouriteIcon} size={18} strokeWidth={1.5} aria-hidden="true" />
++    </button>
++    {/* Step 29d.7: under the heart (it took the corner) */}
+     {badges.length > 0 && (
+-      <ul class="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5">
++      <ul class="absolute top-13 right-2.5 flex flex-col items-end gap-1.5">
+         {badges.map((badge) => {
+           const icon = BADGE_ICONS[badge];
+           return (
+```
+
+- **A real `<button>` with `aria-pressed`,** above the card's link (`z-10`), so it does not open the product.
+- **Hidden until hover, shown when saved, always on a touch screen** (`pointer-coarse:`), as the Bento section of
+  CLAUDE.md says. It still shows on keyboard focus (`focus-visible:`), so a keyboard user can reach it.
+- **The badges move down** (`top-13`): the heart takes the top-right corner where they were.
+
+```ts
+import { $saved, toggleSaved } from '../../lib/saved';
+
+// Step 29d.7 (wishlist, the guide's § 10.4): the heart on every Bento card. Like card-controls.ts,
+// one listener on `document` for every card of every page (spec § 1.4: a module script runs once
+// per visit), and the hearts follow the saved list after each change and each swap.
+// The heart saves the card's chosen size (its data-listing, which a size chip changes), so a card
+// shows "saved" only while the size on screen is the one saved.
+
+function syncHearts(ids: readonly string[]): void {
+  const saved = new Set(ids);
+  for (const card of document.querySelectorAll<HTMLElement>('[data-bento-card]')) {
+    const heart = card.querySelector<HTMLButtonElement>('[data-card-save]');
+    const listingId = card.dataset.listing;
+    if (!heart || listingId === undefined) continue;
+    heart.setAttribute('aria-pressed', String(saved.has(listingId)));
+  }
+}
+
+export function startSavedControls(): void {
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const card = event.target.closest<HTMLElement>('[data-bento-card]');
+    if (!card) return;
+    if (event.target.closest('[data-card-save]')) {
+      const listingId = card.dataset.listing;
+      if (listingId !== undefined) toggleSaved(listingId);
+      return;
+    }
+    // A size chip changed the card's listing (card-controls.ts, whose listener ran first): the
+    // heart now speaks for the new size
+    if (event.target.closest('[data-card-option]')) syncHearts($saved.get());
+  });
+
+  // subscribe: at once with the stored list too, then on every change (this tab or another)
+  $saved.subscribe((ids) => {
+    syncHearts(ids);
+  });
+  // After a swap the cards are new elements, drawn by the server with every heart empty
+  document.addEventListener('astro:page-load', () => {
+    syncHearts($saved.get());
+  });
+}
+
+// The saved page adds cards after the page loaded (its lookup); they get their hearts from here
+export function markHearts(): void {
+  syncHearts($saved.get());
+}
+```
+
+- **One delegated listener on `document`.** The router runs a module script once per visit (spec § 1.4), so a
+  listener per card would be lost after the first page change. A click on any `[data-card-save]` on any page lands
+  here.
+- **A size chip re-marks the hearts.** A chip moves the card to another listing id, and that size may or may not be
+  saved.
+
+##### The header
+
+```diff
+@@ -1,19 +1,35 @@
+ ---
+-import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons';
++import {
++  ArrowDown01Icon,
++  Cancel01Icon,
++  FavouriteIcon,
++  Location01Icon,
++  Search01Icon,
++  Tick02Icon,
++} from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+-import { SHOP_SEARCH_MAX_LENGTH, type PublicShop } from '@omnivo/contracts';
++import { numberLocale } from '@omnivo/i18n';
++import {
++  SHOP_SEARCH_MAX_LENGTH,
++  type PublicShop,
++  type ShopCheckoutSettings,
++} from '@omnivo/contracts';
+ 
+ import type { ShopLocale } from '../../lib/locale';
++import { otherLanguage } from '../../lib/shop-language';
+ import Logo from './Logo.astro';
+ 
+ // Step 29c: Bento's header (docs/step-29c-bento-pages.en.md § 2.1). One element for both sizes,
+ // persisted (transition:persist on the element itself, so what stays is exactly this element and
+ // its custom element's state), so it is the same element on every page: the search box keeps its words and
+ // nothing in it redraws on a click.
+-// Desktop: 76px, the logo, the search pill in the middle (at most 520px), the right side empty
+-// until 29d (delivery area, language, saved items). Phone: 60px, the logo and a round search button
+-// that opens a search row under the header.
++// Desktop: 76px, the logo, the search pill in the middle (at most 520px), and on the right (step
++// 29d.7) the delivery area, the language and the saved items. Phone: 60px, the logo, a round search
++// button that opens a search row under the header, the language and the saved items (the delivery
++// area waits for the checkout there: the bar has no room for a zone's name).
+ // No cart button (D10: the cart bar is the way to the cart) and no account button (Pending work).
++// Persisted: the server draws this header once per visit, so everything on it that changes (the
++// picked zone, the saved count, the page the language form returns to) is the script's to update.
+ interface Props {
+   shop: PublicShop;
+   locale: ShopLocale;
+@@ -21,14 +37,26 @@ interface Props {
+   // all again. Only the first page's value is drawn: the header is persisted, so after a swap the
+   // box shows what the shopper typed, which is the same thing
+   search: string | null;
++  // Step 29d.7: the shop's zones for the delivery area menu (the checkout settings' own), and the
++  // one the shopper's cookie names among them, null when none is picked (decision E9)
++  zones: ShopCheckoutSettings['zones'];
++  zoneId: string | null;
+ }
+ 
+-const { shop, locale, search } = Astro.props;
++const { shop, locale, search, zones, zoneId } = Astro.props;
+ const { t } = locale;
++const zone = zones.find((candidate) => candidate.id === zoneId) ?? null;
++// The language the switch offers: the one this page is not in
++const other = otherLanguage(locale.language);
++// The round buttons of the right side, one look on both sizes
++const round =
++  'relative grid size-11 shrink-0 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field';
+ ---
+ 
+ <bento-header
+   transition:persist="bento-header"
++  data-language={locale.language}
++  data-number-locale={numberLocale(locale.language)}
+   class="sticky top-0 z-30 block border-b border-rule bg-card"
+ >
+   {/* Three columns from md, 1:2:1, so the pill sits in the middle of the bar whatever the logo's
+@@ -72,15 +100,117 @@ const { t } = locale;
+       </div>
+     </form>
+ 
+-    <div class="flex items-center justify-end gap-2">
+-      {/* 29d puts the delivery area, the language and the saved items here, from md */}
++    <div class="flex min-w-0 items-center justify-end gap-2">
++      {/* Step 29d.7 (§ 10.5): the delivery area, from md. A native popover, like the list's Sort
++          menu: the browser opens it, and Escape or a click outside shuts it. The menu's buttons
++          set the cookie in the script; nothing here leaves the page */}
++      <button
++        type="button"
++        popovertarget="bento-area-menu"
++        data-area-button
++        style="anchor-name: --bento-area"
++        aria-label={
++          zone === null ? undefined : t('shop.bento.header.areaPicked', { zone: zone.name })
++        }
++        data-label-picked={t('shop.bento.header.areaPicked', { zone: '{{zone}}' })}
++        class="hidden h-11 max-w-56 min-w-0 items-center gap-1.5 rounded-full border border-field bg-card pr-3 pl-3.5 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-brand md:flex"
++      >
++        <HugeiconsIcon icon={Location01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
++        <span data-area-name class="truncate">
++          {zone === null ? t('shop.bento.header.area') : zone.name}
++        </span>
++        <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
++      </button>
++      <div
++        id="bento-area-menu"
++        popover
++        style="position-anchor: --bento-area"
++        class="chip-menu w-max max-w-[calc(100vw-32px)] min-w-60 rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento"
++      >
++        <p id="bento-area-title" class="px-3 pt-1 pb-2 text-[13px] font-semibold text-muted">
++          {t('shop.bento.header.areaMenu')}
++        </p>
++        {/* Buttons with aria-pressed, not links: a pick changes a setting, it opens no page */}
++        <ul aria-labelledby="bento-area-title">
++          {zones.map((option) => (
++            <li>
++              <button
++                type="button"
++                data-area-zone={option.id}
++                data-area-label={option.name}
++                aria-pressed={option.id === zone?.id ? 'true' : 'false'}
++                class="group/zone flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[15px] transition-colors duration-150 hover:bg-soft aria-pressed:font-semibold"
++              >
++                {t('shop.bento.header.areaOption', {
++                  zone: option.name,
++                  charge: locale.money(option.charge),
++                })}
++                <span class="invisible group-aria-pressed/zone:visible">
++                  <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
++                </span>
++              </button>
++            </li>
++          ))}
++        </ul>
++      </div>
++
++      {/* Step 29d.7 (decision E7): the language, only when the shop has the switch. A form, so
++          the change is a POST (pages/api/language.ts), and data-astro-reload, so the browser
++          loads the page again: the persisted header and cart bar have words too. The button says
++          the other language in its own script ("বাংলা"), with lang so a screen reader reads it
++          right; its name says what it does */}
++      {shop.languageSwitch && (
++        <form method="post" action="/api/language" data-astro-reload data-language-form>
++          <input type="hidden" name="language" value={other} />
++          {/* The page to come back to. The script writes it when the form is sent: the header is
++              persisted, so the value drawn here is the first page's */}
++          <input type="hidden" name="back" value={Astro.url.pathname + Astro.url.search} />
++          <button
++            type="submit"
++            aria-label={t(`shop.bento.header.languageTo.${other}`)}
++            class="h-11 shrink-0 rounded-full bg-soft px-3.5 text-[15px] font-semibold text-ink transition-colors duration-150 hover:bg-field"
++          >
++            <span lang={other} class:list={[other === 'bn' && 'font-bangla']}>
++              {t(`shop.bento.header.languageName.${other}`)}
++            </span>
++          </button>
++        </form>
++      )}
++
++      {/* Step 29d.7 (§ 10.4): the saved items, a link to /saved with the count from this device.
++          The count is the script's (localStorage); the server draws none. Its name gets the count
++          too, from the two templates */}
++      <a
++        href="/saved"
++        data-saved-link
++        aria-label={t('shop.bento.header.saved')}
++        data-label-none={t('shop.bento.header.saved')}
++        data-label-one={t('shop.bento.header.savedCount', {
++          count: 1,
++          replace: { count: '{{count}}' },
++        })}
++        data-label-other={t('shop.bento.header.savedCount', {
++          count: 2,
++          replace: { count: '{{count}}' },
++        })}
++        class={round}
++      >
++        <HugeiconsIcon icon={FavouriteIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
++        <span
++          data-saved-count
++          hidden
++          aria-hidden="true"
++          class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[12px] leading-none font-bold text-white tabular-nums"
++        ></span>
++      </a>
++
+       <button
+         type="button"
+         data-search-open
+         aria-expanded="false"
+         aria-controls="bento-search-row"
+         aria-label={t('shop.header.openSearch')}
+-        class="grid size-11 place-items-center rounded-full bg-soft text-ink transition-colors duration-150 hover:bg-field md:hidden"
++        class:list={[round, 'md:hidden']}
+       >
+         <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+       </button>
+@@ -131,6 +261,11 @@ const { t } = locale;
+ </bento-header>
+ 
+ <script>
++  import { formatNumber } from '@omnivo/i18n/format';
++
++  import { $deliveryZone, zoneCookie, zoneCookieValue } from '../../lib/delivery-zone';
++  import { $saved } from '../../lib/saved';
++
+   // A custom element, not a loop over the page at load (Classic's way): the router runs this module
+   // once per visit, and moves the persisted header from page to page. Each move disconnects and
+   // connects the element again, so the listeners are added in connectedCallback and all removed
+@@ -190,11 +325,110 @@ const { t } = locale;
+         },
+         { signal },
+       );
++
++      this.#startArea(signal);
++      this.#startSaved();
++      this.#startLanguage(signal);
+     }
+ 
+     disconnectedCallback(): void {
+       this.#listeners?.abort();
+       this.#listeners = null;
++      this.#stopSaved?.();
++      this.#stopSaved = null;
++    }
++
++    #stopSaved: (() => void) | null = null;
++
++    // Step 29d.7 (§ 10.5): the delivery area. The cookie is checked against the zones this header
++    // drew, so a zone the tenant deleted is "nothing picked" (E9) and the cart bar never asks for a
++    // price with it. A pick writes the cookie (the checkout reads it on the server) and the store
++    // (the cart bar prices the cart with it at once)
++    #startArea(signal: AbortSignal): void {
++      const button = this.querySelector<HTMLButtonElement>('[data-area-button]');
++      const menu = this.querySelector<HTMLElement>('#bento-area-menu');
++      if (!button || !menu) return;
++      const options = [...menu.querySelectorAll<HTMLButtonElement>('[data-area-zone]')];
++      const known = (id: string | null): HTMLButtonElement | null =>
++        options.find((option) => option.dataset.areaZone === id) ?? null;
++
++      const show = (picked: HTMLButtonElement | null): void => {
++        for (const option of options) {
++          option.setAttribute('aria-pressed', String(option === picked));
++        }
++        if (picked === null) return;
++        const name = picked.dataset.areaLabel ?? '';
++        const label = this.querySelector('[data-area-name]');
++        if (label) label.textContent = name;
++        button.setAttribute(
++          'aria-label',
++          (button.dataset.labelPicked ?? '').replace('{{zone}}', name),
++        );
++      };
++
++      // Once per visit: the header is persisted, and the store keeps the pick across pages
++      if ($deliveryZone.get() === null) {
++        const picked = known(zoneCookieValue(document.cookie));
++        if (picked !== null) $deliveryZone.set(picked.dataset.areaZone ?? null);
++      }
++
++      menu.addEventListener(
++        'click',
++        (event) => {
++          if (!(event.target instanceof Element)) return;
++          const picked = event.target.closest<HTMLButtonElement>('[data-area-zone]');
++          const id = picked?.dataset.areaZone;
++          if (!picked || id === undefined) return;
++          // The setter writes one cookie; the others stay. A year, SameSite=Lax (delivery-zone.ts)
++          document.cookie = zoneCookie(id, window.location.protocol === 'https:');
++          $deliveryZone.set(id);
++          show(picked);
++          menu.hidePopover();
++          // The menu is gone: the focus goes back to the button that opened it
++          button.focus();
++        },
++        { signal },
++      );
++    }
++
++    // Step 29d.7 (§ 10.4): the saved count on the heart button, from this device's list. Every
++    // tab's count follows (saved.ts listens to the storage event)
++    #startSaved(): void {
++      const link = this.querySelector<HTMLAnchorElement>('[data-saved-link]');
++      const badge = this.querySelector<HTMLElement>('[data-saved-count]');
++      if (!link || !badge) return;
++      const language = this.dataset.language === 'bn' ? 'bn' : 'en';
++      const plural = new Intl.PluralRules(this.dataset.numberLocale ?? 'en-IN');
++      this.#stopSaved = $saved.subscribe((ids) => {
++        const count = ids.length;
++        badge.hidden = count === 0;
++        badge.textContent = formatNumber(count, language);
++        const template =
++          count === 0
++            ? link.dataset.labelNone
++            : plural.select(count) === 'one'
++              ? link.dataset.labelOne
++              : link.dataset.labelOther;
++        link.setAttribute(
++          'aria-label',
++          (template ?? '').replace('{{count}}', formatNumber(count, language)),
++        );
++      });
++    }
++
++    // Step 29d.7 (decision E7): the page the language form comes back to is the one on screen when
++    // it is sent, not the one this persisted header was drawn on
++    #startLanguage(signal: AbortSignal): void {
++      const form = this.querySelector<HTMLFormElement>('[data-language-form]');
++      const back = form?.querySelector<HTMLInputElement>('input[name="back"]');
++      if (!form || !back) return;
++      form.addEventListener(
++        'submit',
++        () => {
++          back.value = window.location.pathname + window.location.search;
++        },
++        { signal },
++      );
+     }
+   }
+ 
+```
+
+```diff
+@@ -2,8 +2,10 @@
+ import '../../styles/shop.css';
+ import './bento.css';
+ 
++import { designHas } from '@omnivo/contracts';
+ import { ClientRouter } from 'astro:transitions';
+ 
++import { zoneOf } from '../../lib/delivery-zone';
+ import type { LayoutProps } from '../types';
+ import CartBar from './CartBar.astro';
+ import CartDrawer from './CartDrawer.astro';
+@@ -23,6 +25,16 @@ const { t } = locale;
+ // The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
+ // contract checks that), so nothing else can be written into this style attribute
+ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
++
++// Step 29d.7: the checkout settings for the frame: the header's delivery area menu (the zones and
++// their charges) and the footer's "We take". Asked here, in the frame, so no page has to pass them
++// down. A GET the shop's answer cache keeps (30 seconds), so a click to the next page costs no
++// request; the checkout page asks for the same answer and gets the cached one
++const checkout = await Astro.locals.source.checkoutSettings();
++// The zone the shopper's cookie names, when it is one of the shop's (E9: else nothing picked)
++const zoneId = designHas(shop.design.id, 'delivery_area')
++  ? (zoneOf(Astro.request.headers.get('Cookie'), checkout.zones)?.id ?? null)
++  : null;
+ ---
+ 
+ <!doctype html>
+@@ -45,11 +57,11 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+     >
+       {t('shop.skipToContent')}
+     </a>
+-    <Header shop={shop} locale={locale} search={search} />
++    <Header shop={shop} locale={locale} search={search} zones={checkout.zones} zoneId={zoneId} />
+     <main id="main" class="bento-container">
+       <slot />
+     </main>
+-    <Footer shop={shop} locale={locale} categories={categories} />
++    <Footer shop={shop} locale={locale} categories={categories} checkout={checkout} />
+     {/* Step 29c.6: the cart bar and the cart drawer, persisted like the header. Direct children of
+         <body>: bento.css gives the page room at the bottom while the bar shows (body:has(> …)) */}
+     <CartBar locale={locale} />
+@@ -69,6 +81,7 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+       import { startCardControls } from './card-controls';
+       import { startListControls } from './list-controls';
+       import { startIntentPrefetch } from './prefetch-intent';
++      import { startSavedControls } from './saved-controls';
+ 
+       // A module script runs once per visit (the router never loads it again), so everything here
+       // is a listener on `document` that serves every page (spec § 1.4)
+@@ -78,6 +91,8 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+       startCardControls();
+       // Step 29c.5: the list page's "Load more", Back to a list, and the filter chips' focus
+       startListControls();
++      // Step 29d.7: the cards' hearts on every page (the saved items, saved.ts)
++      startSavedControls();
+ 
+       // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
+       // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a
+```
+
+- **The Layout loads the checkout settings** to give the header its zones and the footer its payment ways. On the API
+  it is a cached GET (the shop's answer cache), so it adds no request per click.
+- **The zone menu is a native popover** with the `chip-menu` look and CSS anchor positioning, like Classic's filter
+  menus. A pick closes it and gives the focus back to the button.
+- **The script sets `$deliveryZone` only for a known zone.** The server drew the menu from today's zones, so the
+  script trusts the menu, not the cookie (E9 again).
+- **The persisted header keeps its first page's HTML.** So the script, not the server, keeps the zone's label, the
+  saved count and the language form's `back` field up to date. `back` is set when the form is sent, from
+  `location`, because the page under a persisted header changes.
+- **The count's words use the page's plural rules** (`Intl.PluralRules`) and `formatNumber`, so a Bangla page's button is named
+  "সেভ করা পণ্য, ৩টি", with Bangla digits.
+- **The area button is hidden below `md`.** At 390px the logo, the language, the heart and the search button fill the
+  bar. A phone shopper picks the zone in the checkout sheet.
+
+##### The footer's "We take"
+
+```diff
+@@ -1,5 +1,10 @@
+ ---
+-import type { PublicShop, ShopCategory, ShopTextPageSlug } from '@omnivo/contracts';
++import type {
++  PublicShop,
++  ShopCategory,
++  ShopCheckoutSettings,
++  ShopTextPageSlug,
++} from '@omnivo/contracts';
+ 
+ import type { ShopLocale } from '../../lib/locale';
+ import Logo from './Logo.astro';
+@@ -9,16 +14,18 @@ import Logo from './Logo.astro';
+ // column on a phone, in that order; side by side from 860px.
+ // Not persisted: it is drawn with each page, so a category the tenant added a minute ago shows after
+ // the next click.
+-// "We take" (the ways to pay) comes in 29d with the bKash, Nagad and card marks: the frame has no
+-// checkout settings to say whether the shop takes online payment, and a column that names a way
+-// the shop does not take would be wrong.
++// Step 29d.7 (decision E8): "We take", the ways to pay, as words from the checkout settings the
++// frame now loads (Layout.astro): Cash on Delivery, then bKash · Nagad · Card when the shop shows
++// them as buttons, else "Pay online". Words, not logos: HugeIcons has none, and a brand's logo is
++// not ours to draw.
+ interface Props {
+   shop: PublicShop;
+   locale: ShopLocale;
+   categories: ShopCategory[];
++  checkout: ShopCheckoutSettings;
+ }
+ 
+-const { shop, locale, categories } = Astro.props;
++const { shop, locale, categories, checkout } = Astro.props;
+ const { t } = locale;
+ const year = new Date().getFullYear();
+ 
+@@ -38,6 +45,15 @@ const helpLinks = [
+   { href: '/track', label: t('shop.bento.track') },
+ ];
+ 
++// In the checkout's order. The channels only come with `online` (the API sends none without it)
++const ways = checkout.paymentMethods.map((method) =>
++  method === 'cod'
++    ? t('shop.bento.cod')
++    : checkout.onlineChannels.length > 0
++      ? checkout.onlineChannels.map((channel) => t(`shop.checkout.channels.${channel}`)).join(' · ')
++      : t('shop.bento.payOnline'),
++);
++
+ // tel: takes digits and a leading + only; "+880 1786 120356" is for the eye (as ProductInfo.astro)
+ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+ ---
+@@ -46,7 +62,7 @@ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+   {/* data-on-brand: the base layer's focus outline turns accent here, as on Classic's brand header,
+       because a brand outline would not show on the brand block */}
+   <footer data-on-brand class="rounded-t-[30px] bg-brand px-6 py-8 text-white md:p-14">
+-    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
++    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+       <div>
+         <a
+           href="/"
+@@ -101,6 +117,17 @@ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+           ))}
+         </ul>
+       </nav>
++
++      <section aria-labelledby="bento-footer-pay">
++        <h2 id="bento-footer-pay" class="text-[15px] font-bold">
++          {t('shop.bento.weTake')}
++        </h2>
++        <ul class="mt-3 grid gap-2 text-[14px] leading-6 text-white/85">
++          {ways.map((way) => (
++            <li>{way}</li>
++          ))}
++        </ul>
++      </section>
+     </div>
+ 
+     {/* White at 75%, not the spec's 70%: on Classic's default teal (a Bento shop that kept the
+```
+
+- **Words, not logos (E8).** No payment brand's logo is in the repo, and HugeIcons has none. The names come from the
+  shop's own settings: Cash on Delivery, then its online buttons, or "Pay online" when it shows none.
+
+##### `/saved`
+
+The list is on the device, so the server draws only the frame. A small route gives the cards:
+
+```
+---
+import { designHas } from '@omnivo/contracts';
+
+import SavedBody from '../designs/SavedBody.astro';
+import ShopLayout from '../layouts/ShopLayout.astro';
+import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
+
+// Step 29d.7 (wishlist, the guide's § 10.4): the saved items. Only a design with hearts has the
+// page; any other shop answers "page not found", as for an address it never had
+const { source } = Astro.locals;
+const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+if (!designHas(shop.design.id, 'wishlist')) return Astro.rewrite('/404');
+
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+const { t } = locale;
+// One shopper's list, drawn by the script: nothing here for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<ShopLayout
+  shop={shop}
+  locale={locale}
+  title={t('shop.bento.saved.pageTitle', { shop: shop.name })}
+  categories={categories}
+>
+  <SavedBody shop={shop} locale={locale} categories={categories} />
+</ShopLayout>
+```
+
+```
+---
+import { designHas, shopListingLookupRequestSchema } from '@omnivo/contracts';
+
+import SavedCards from '../../designs/SavedCards.astro';
+import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
+
+// Step 29d.7: the cards the saved page's script asks for (designs/bento/SavedBody.astro). A
+// partial, like "Load more"'s (pages/c/[slug]/more.astro): only the cards' HTML. A POST with the
+// ids as JSON, checked with the contract's schema (at most 50, each once), then asked of the API's
+// lookup (29d.4), which leaves out what the shop no longer shows.
+// The middleware's origin check stops another site's post; the answer is public cards anyway.
+export const partial = true;
+
+const { source } = Astro.locals;
+if (Astro.request.method !== 'POST') return new Response(null, { status: 405 });
+
+const shop = await source.shop();
+if (!designHas(shop.design.id, 'wishlist')) return new Response(null, { status: 404 });
+
+const body: unknown = await Astro.request.json().catch(() => null);
+const parsed = shopListingLookupRequestSchema.safeParse(body);
+// The script sends at most 50 ids it read through saved.ts's guard; anything else is not ours
+if (!parsed.success) return new Response(null, { status: 400 });
+
+const [listings, categories, locale] = await Promise.all([
+  source.lookup(parsed.data.ids),
+  source.categories(),
+  shopLocale(pageLanguage(shop, Astro.request)),
+]);
+
+// One shopper's list: never kept by a browser or a proxy, and nothing for a search engine
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<SavedCards shop={shop} locale={locale} categories={categories} listings={listings} />
+```
+
+- **HTML cards, not JSON.** The route draws Bento's own `ProductCard`, the same as every list, so the page needs no
+  second card written in a script. This is a change from the plan (a JSON lookup in the browser).
+- **POST with the ids in the body.** The list never goes into an address, a log line or a cache.
+- **`no-store` and `noindex`.** The answer is one shopper's list.
+- **404 without `wishlist`.** A Classic shop has no `/saved`, as if the page did not exist.
+
+```diff
+@@ -8,6 +8,7 @@ import type {
+   ShopCodeResent,
+   ShopCodeWait,
+   ShopHome,
++  ShopListing,
+   ShopListingPage,
+   ShopListingQuery,
+   ShopOrder,
+@@ -114,6 +115,11 @@ export interface ShopSource {
+   // the cursor is not one this source made (edited by hand, or left from an older source); the page
+   // then starts again from the first page. Not an error, like an unknown slug in product()
+   listings(query: ShopListingQuery): Promise<ShopListingPage | null>;
++  // Step 29d.7 (wishlist): the cards of the listings a shopper saved on the device (/saved), by
++  // id, in the order asked. One the shop no longer shows (a draft, deleted) is left out, so the page
++  // drops it from the device. The route checks the ids first (shopListingLookupRequestSchema): at
++  // most SHOP_SAVED_MAX, each once
++  lookup(ids: readonly string[]): Promise<ShopListing[]>;
+ 
+   // Step 26c: the checkout. The routes check every request with its schema first, as for quote()
+   checkoutSettings(): Promise<ShopCheckoutSettings>;
+```
+
+```diff
+@@ -87,6 +87,11 @@ export function createApiSource(api: ShopApi): ShopSource {
+ 
+     checkoutSettings: async () => must(await api.get(routes.checkoutSettings), 'checkout settings'),
+ 
++    // Step 29d.7: a POST (the API's lookup route, 29d.4), so the shop's answer cache never keeps it:
++    // a list of ids is one shopper's, and keeping it would only fill the cache
++    lookup: async (ids) =>
++      must(await api.post(routes.lookup, { ids: [...ids] }), 'listings lookup').items,
++
+     // Step 27a: the API prices the order again from its own lines, zone and coupon (26c's decision
+     // 10), holds its stock and sends the code. The shop's server no longer asks for a quote first:
+     // the price that counts is the one the API takes in the same transaction as the hold
+```
+
+```diff
+@@ -1,5 +1,6 @@
+ import {
+   addressKey,
++  designHas,
+   SHOP_TRACK_TRIES,
+   SHOP_TRACK_WINDOW_MINUTES,
+   shopDesignIdOf,
+@@ -7,7 +8,7 @@ import {
+ } from '@omnivo/contracts';
+ 
+ import type { ShopSource } from '../types';
+-import { bentoCategories, bentoHome, bentoListings, bentoProductPage } from './bento';
++import { bentoCategories, bentoHome, bentoListings, bentoProductPage, withAltName } from './bento';
+ import { listListings, type BrowseContext } from './browse';
+ import {
+   type MockCheckout,
+@@ -83,6 +84,10 @@ export function createMockSource(
+     product: (slug) => Promise.resolve(mockProductPage(slug, now())),
+     quote: (request) => Promise.resolve(quoteCart(request, context())),
+     listings: (query) => Promise.resolve(listListings(query, mockBrowseContext)),
++    // Step 29d.7: as the API answers it, the published listings in the order asked. The mock's
++    // catalog has only published ones, so an id not in it is the deleted one
++    lookup: (ids) =>
++      Promise.resolve(ids.flatMap((id) => mockCatalog.find((listing) => listing.id === id) ?? [])),
+ 
+     // Step 29d.6: the open slots at this moment, marked full by this book's own orders
+     checkoutSettings: () =>
+@@ -166,7 +171,13 @@ export function withMockDesign(source: ShopSource, design: string | undefined):
+   const designed: ShopSource = {
+     ...source,
+     // Step 29b: the design's default settings, as the API sends a shop with no settings row
+-    shop: async () => ({ ...(await source.shop()), design: shopDesignOf(id, {}) }),
++    // Step 29d.7: with the language switch on when the design has it, as a tenant who turned it on
++    // would see it (the API sends it only for such a design, decision E2's rule)
++    shop: async () => ({
++      ...(await source.shop()),
++      design: shopDesignOf(id, {}),
++      languageSwitch: designHas(id, 'language_switch'),
++    }),
+   };
+   if (id !== 'bento') return designed;
+   // Step 29c.4: a Bento shop gets the shared data only Bento draws (bento.ts), so its pages show
+@@ -177,5 +188,7 @@ export function withMockDesign(source: ShopSource, design: string | undefined):
+     home: async (params) => bentoHome(await source.home(params)),
+     listings: async (query) => bentoListings(await source.listings(query)),
+     product: async (slug) => bentoProductPage(await source.product(slug)),
++    // Step 29d.7: the saved page's cards with their second names, like the list's
++    lookup: async (ids) => (await source.lookup(ids)).map(withAltName),
+   };
+ }
+```
+
+```diff
+@@ -44,7 +44,7 @@ const LISTING_ALT_NAMES: Record<string, string> = {
+   'himalaya-vitamin-c-face-wash-100ml': 'ভিটামিন সি ফেস ওয়াশ',
+ };
+ 
+-function withAltName<T extends ShopListing>(listing: T): T {
++export function withAltName<T extends ShopListing>(listing: T): T {
+   const altName = LISTING_ALT_NAMES[listing.slug];
+   return altName === undefined ? listing : { ...listing, altName };
+ }
+```
+
+- **The lookup keeps the order asked,** so the page shows the newest saved first.
+- **The mock turns `languageSwitch` on for a design with `language_switch`** (decision E2 as the API does it). The
+  placeholder `false` in `mock/shop.ts` stays for Classic:
+
+```diff
+@@ -27,7 +27,8 @@ export const mockShop = {
+   // so the e2e tests can run one server per design. Step 29b: with its settings, built the way the
+   // API builds them
+   design: shopDesignOf('classic', {}),
+-  // Step 29d.1: no language switch until 29d.7 gives the mock one
++  // Step 29d.1: Classic has no language switch. Step 29d.7: a mock in a design that has one turns
++  // it on (withMockDesign in mock-source.ts), as the API sends it for a tenant who did
+   languageSwitch: false,
+ } satisfies PublicShop;
+ 
+```
+
+The dispatchers and Bento's two parts:
+
+```
+---
+import BentoSavedBody from './bento/SavedBody.astro';
+import type { SavedBodyProps } from './types';
+
+// Step 29d.7 (wishlist): /saved in the shop's design. Only a design with `wishlist` has the page
+// (pages/saved.astro answers 404 for the others), so Classic draws nothing here; the switch still
+// names every design, so a new one with hearts fails the type check until it gets its body.
+type Props = SavedBodyProps;
+
+const props = Astro.props;
+const design = props.shop.design.id;
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no saved page for the design ${String(missing)}`);
+  }
+}
+---
+
+{design === 'bento' && <BentoSavedBody {...props} />}
+```
+
+```
+---
+import BentoSavedCards from './bento/SavedCards.astro';
+import type { SavedCardsProps } from './types';
+
+// Step 29d.7: the saved page's cards in the shop's design (pages/saved/cards.astro), the same
+// dispatch as SavedBody.astro
+type Props = SavedCardsProps;
+
+const props = Astro.props;
+const design = props.shop.design.id;
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no saved cards for the design ${String(missing)}`);
+  }
+}
+---
+
+{design === 'bento' && <BentoSavedCards {...props} />}
+```
+
+```
+---
+import type { SavedCardsProps } from '../types';
+import { createListingTint } from './category-icons';
+import ProductCard from './ProductCard.astro';
+
+// Step 29d.7: the saved items' cards, the list page's own grid (ListGrid.astro) with no "Load more":
+// the device holds at most 50. The saved page's script puts this markup into the page as it comes
+// (SavedBody.astro), so these are the very cards every other page draws, hearts and Add included.
+type Props = SavedCardsProps;
+
+const { listings, locale, categories } = Astro.props;
+const tintOf = createListingTint(categories);
+---
+
+<ul
+  data-saved-cards
+  class="grid grid-cols-2 gap-3 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4"
+>
+  {listings.map((listing) => (
+    <li>
+      <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+    </li>
+  ))}
+</ul>
+```
+
+```
+---
+import { FavouriteIcon } from '@hugeicons/core-free-icons';
+
+import type { SavedBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import EmptyState from './EmptyState.astro';
+
+// Step 29d.7 (wishlist, the guide's § 10.4): the saved items page. The list is on this device, so
+// the server draws only the frame: the title, a status line, and the empty state and the error,
+// both hidden. The custom element below reads the list, asks /saved/cards for its cards (the same
+// ProductCard as every list) and shows one of the three.
+// A custom element, not a module script that runs at load: the router runs a module once per visit,
+// and a shopper may open this page many times in one (spec § 1.4). Each visit connects a new
+// element, which asks again, so a heart pressed on another page shows here.
+type Props = SavedBodyProps;
+
+const { locale, categories } = Astro.props;
+const { t } = locale;
+---
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+<div class="mt-6">
+  <h1 class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {t('shop.bento.saved.title')}
+  </h1>
+  <p class="mt-2 text-[15px] leading-6 text-body">{t('shop.bento.saved.onDevice')}</p>
+
+  <bento-saved-list class="mt-6 block">
+    {/* polite: a screen reader hears "Getting your saved items…", then nothing more until the
+        cards (their own headings) or the empty state's title */}
+    <p data-saved-status role="status" class="text-[15px] text-muted">
+      {t('shop.bento.saved.loading')}
+    </p>
+    <div data-saved-grid></div>
+    <div data-saved-empty hidden>
+      <EmptyState
+        icon={FavouriteIcon}
+        title={t('shop.bento.saved.emptyTitle')}
+        text={t('shop.bento.saved.emptyText')}
+        action={{ href: '/c/all', label: t('shop.bento.saved.emptyAction') }}
+      />
+    </div>
+    <div
+      data-saved-failed
+      hidden
+      role="alert"
+      class="flex flex-col items-start gap-3 rounded-[26px] bg-soft p-6"
+    >
+      <p class="text-[15px] leading-6 text-body">{t('shop.bento.saved.failed')}</p>
+      <button
+        type="button"
+        data-saved-retry
+        class="h-11 rounded-2xl bg-brand px-5 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-ink"
+      >
+        {t('shop.bento.saved.retry')}
+      </button>
+    </div>
+  </bento-saved-list>
+</div>
+
+<script>
+  import { $cart } from '../../lib/cart';
+  import { $saved, dropMissing, savedNow } from '../../lib/saved';
+  import { syncCards } from './card-controls';
+  import { markHearts } from './saved-controls';
+
+  function part<T extends HTMLElement>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once
+    if (!element) throw new Error(`saved list: ${selector} is missing`);
+    return element;
+  }
+
+  class BentoSavedList extends HTMLElement {
+    #request: AbortController | null = null;
+    #stopSaved: (() => void) | null = null;
+    #retry: AbortController | null = null;
+
+    connectedCallback(): void {
+      this.#retry = new AbortController();
+      part(this, '[data-saved-retry]').addEventListener(
+        'click',
+        () => {
+          void this.#load();
+        },
+        { signal: this.#retry.signal },
+      );
+      void this.#load();
+    }
+
+    disconnectedCallback(): void {
+      // A page change while the cards are on the way: nobody is here to see them
+      this.#request?.abort();
+      this.#request = null;
+      this.#retry?.abort();
+      this.#retry = null;
+      this.#stopSaved?.();
+      this.#stopSaved = null;
+    }
+
+    #show(state: 'loading' | 'cards' | 'empty' | 'failed'): void {
+      part(this, '[data-saved-status]').hidden = state !== 'loading';
+      part(this, '[data-saved-grid]').hidden = state !== 'cards';
+      part(this, '[data-saved-empty]').hidden = state !== 'empty';
+      part(this, '[data-saved-failed]').hidden = state !== 'failed';
+    }
+
+    async #load(): Promise<void> {
+      const ids = [...savedNow()];
+      if (ids.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      this.#show('loading');
+      this.#request?.abort();
+      const mine = new AbortController();
+      this.#request = mine;
+
+      let html: string;
+      try {
+        // A POST with the ids in the body, like the quote: the list never goes into an address or
+        // a log line. The answer is HTML, the cards as every list draws them (pages/saved/cards)
+        const response = await fetch('/saved/cards', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/html' },
+          body: JSON.stringify({ ids }),
+          signal: mine.signal,
+        });
+        if (!response.ok) throw new Error(`saved cards answered ${String(response.status)}`);
+        html = await response.text();
+      } catch (error) {
+        if (mine.signal.aborted) return;
+        console.error(error);
+        this.#show('failed');
+        return;
+      }
+      if (mine !== this.#request) return;
+
+      // Our own route's markup. A template parses it without running anything in it
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      const cards = [...template.content.querySelectorAll<HTMLElement>('[data-bento-card]')];
+      // An id the shop no longer shows (a draft, deleted) leaves the device: its heart is gone
+      // with the card, so the count in the header should not keep it
+      dropMissing(new Set(cards.map((card) => card.dataset.listing ?? '')), ids);
+      if (cards.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      part(this, '[data-saved-grid]').replaceChildren(template.content);
+      this.#show('cards');
+      // The new cards were drawn with Add and empty hearts: the cart and the list decide
+      syncCards($cart.get());
+      markHearts();
+      this.#follow();
+    }
+
+    // A heart pressed here takes the card off the page; the last one leaves the empty state
+    #follow(): void {
+      this.#stopSaved?.();
+      let before = new Set($saved.get());
+      this.#stopSaved = $saved.listen((saved) => {
+        const now = new Set(saved);
+        // Only the ids just taken out: a card whose size chip moved it to a size never saved
+        // stays, because the shopper is looking at it
+        const removed = [...before].filter((id) => !now.has(id));
+        before = now;
+        const grid = part(this, '[data-saved-grid]');
+        for (const card of grid.querySelectorAll<HTMLElement>('[data-bento-card]')) {
+          const id = card.dataset.listing;
+          if (id !== undefined && removed.includes(id)) card.closest('li')?.remove();
+        }
+        if (grid.querySelector('[data-bento-card]') === null) this.#show('empty');
+      });
+    }
+  }
+
+  if (!customElements.get('bento-saved-list')) {
+    customElements.define('bento-saved-list', BentoSavedList);
+  }
+</script>
+```
+
+- **A custom element, not a module script.** A shopper may open `/saved` many times in one visit; each visit connects
+  a new element, which asks again, so a heart pressed on another page shows here.
+- **A `<template>` parses the answer.** Nothing in it runs. It is our own route's markup, but this keeps it inert.
+- **An id the shop no longer shows leaves the device** (`dropMissing`), so the header's count matches the page.
+- **A heart pressed here removes only that card.** A card whose size chip moved it to a size never saved stays: the
+  shopper is looking at it.
+- **The request is aborted on a page change,** so a late answer never writes into a page that is gone.
+
+##### The words
+
+```diff
+@@ -537,6 +537,42 @@ export const shopEn = {
+       trackSubmit: 'Track order',
+       notFoundText: 'The link may have a typo, or the product is no longer sold.',
+     },
++    // Step 29d.7: the header's right side (delivery area, language, saved items)
++    header: {
++      // The button before a zone is picked (decision E9)
++      area: 'Delivery area',
++      // Its name for a screen reader once one is: zone = "Inside Dhaka"
++      areaPicked: 'Delivery area: {{zone}}',
++      areaMenu: 'Where should we deliver?',
++      // A zone in the menu: charge = "৳80"
++      areaOption: '{{zone}} · {{charge}}',
++      // The button says the other language in its own script; its name says what it does
++      languageName: { en: 'English', bn: 'বাংলা' },
++      languageTo: { en: 'Read this shop in English', bn: 'Read this shop in Bangla' },
++      saved: 'Saved items',
++      savedCount_one: 'Saved items, {{count}} saved',
++      savedCount_other: 'Saved items, {{count}} saved',
++    },
++    // Step 29d.7: the card's heart (aria-pressed says whether it is saved)
++    save: 'Save {{name}}',
++    // Step 29d.7: the cart bar's amount once a delivery area is picked: amount = "৳1,320"
++    withDelivery: '{{amount}} with delivery',
++    // Step 29d.7: the saved items page (/saved)
++    saved: {
++      title: 'Saved items',
++      pageTitle: 'Saved items · {{shop}}',
++      onDevice: 'Kept on this device. Tap a heart to take one out.',
++      loading: 'Getting your saved items…',
++      emptyTitle: 'Nothing saved yet',
++      emptyText: 'Tap the heart on a product to keep it here for later.',
++      emptyAction: 'Shop everything',
++      failed: 'Your saved items did not load. Check the connection, then try again.',
++      retry: 'Try again',
++    },
++    // Step 29d.7 (decision E8): the footer's ways to pay, as words
++    weTake: 'We take',
++    cod: 'Cash on Delivery',
++    payOnline: 'Pay online',
+   },
+   footer: {
+     pages: 'Shop pages',
+```
+
+```diff
+@@ -449,6 +449,33 @@ export const shopBn: ShopMessages = {
+       trackSubmit: 'ট্র্যাক করুন',
+       notFoundText: 'লিংকে হয়তো ভুল আছে, অথবা পণ্যটি আর বিক্রি হয় না।',
+     },
++    header: {
++      area: 'ডেলিভারির এলাকা',
++      areaPicked: 'ডেলিভারির এলাকা: {{zone}}',
++      areaMenu: 'কোথায় ডেলিভারি দেব?',
++      areaOption: '{{zone}} · {{charge}}',
++      languageName: { en: 'English', bn: 'বাংলা' },
++      languageTo: { en: 'দোকানটি ইংরেজিতে পড়ুন', bn: 'দোকানটি বাংলায় পড়ুন' },
++      saved: 'সেভ করা পণ্য',
++      savedCount_one: 'সেভ করা পণ্য, {{count}}টি',
++      savedCount_other: 'সেভ করা পণ্য, {{count}}টি',
++    },
++    save: '{{name}} সেভ করুন',
++    withDelivery: 'ডেলিভারিসহ {{amount}}',
++    saved: {
++      title: 'সেভ করা পণ্য',
++      pageTitle: 'সেভ করা পণ্য · {{shop}}',
++      onDevice: 'এই ডিভাইসে রাখা আছে। বাদ দিতে হার্টে চাপুন।',
++      loading: 'আপনার সেভ করা পণ্য আনছি…',
++      emptyTitle: 'এখনো কিছু সেভ করেননি',
++      emptyText: 'পরে কেনার জন্য পণ্যের হার্টে চাপুন, এখানে থেকে যাবে।',
++      emptyAction: 'সব পণ্য দেখুন',
++      failed: 'সেভ করা পণ্য আনা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
++      retry: 'আবার চেষ্টা করুন',
++    },
++    weTake: 'আমরা নিই',
++    cod: 'ক্যাশ অন ডেলিভারি',
++    payOnline: 'অনলাইনে পেমেন্ট',
+   },
+   footer: {
+     pages: 'দোকানের পেজ',
+```
+
+- **The language's own name in its own script** ("বাংলা", "English"), as the app's Send menu does. The button text
+  carries `lang`, so a screen reader says it right.
+
+##### The delivery time on the label, the CSV and the booking (E4)
+
+The courier export row gets the slot:
+
+```diff
+@@ -6,7 +6,7 @@ import { defineRoute } from './http.js';
+ import { priceSchema } from './money.js';
+ import { documentRefSchema } from './sales.js';
+ import { optionalIdSchema } from './stock.js';
+-import { SHOP_COURIERS, SHOP_SHIPMENT_STATUSES } from './storefront.js';
++import { SHOP_COURIERS, SHOP_SHIPMENT_STATUSES, shopOrderSlotSchema } from './storefront.js';
+ import { accountChoiceSchema } from './storefront-payments.js';
+ 
+ // Step 28a: couriers (system design §14.6). The shop's own courier accounts, as the ERP's
+@@ -328,6 +328,9 @@ export const courierExportRowSchema = z.object({
+   amount: z.string(),
+   // "3 items", for the rider; never the products (the courier does not need them)
+   itemCount: z.number().int().min(1),
++  // Step 29d.7 (decision E4): the delivery time the shopper picked, for the CSV's Note. A default,
++  // so an app newer than its API reads the older answer as "no time"
++  deliverySlot: shopOrderSlotSchema.nullable().default(null),
+ });
+ export const courierExportSchema = z.object({
+   rows: z.array(courierExportRowSchema).max(COURIER_EXPORT_MAX_ROWS),
+```
+
+```diff
+@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
+ import {
+   bookShipmentInputSchema,
+   collectedAmountSchema,
++  courierExportRowSchema,
+   courierAccountSchema,
+   createCourierAccountInputSchema,
+   isOpenShipment,
+@@ -241,3 +242,27 @@ describe('the routes', () => {
+     }
+   });
+ });
++
++// Step 29d.7 (decision E4): the export row carries the order's delivery time for the CSV's Note
++describe('courier export row', () => {
++  const row = {
++    orderId: '0190f1e2-7a1b-7c3d-8e4f-5a6b7c8d9e0f',
++    invoice: 'W-000123',
++    name: 'Nusrat Jahan',
++    address: 'House 12, Road 5, Dhanmondi',
++    phone: '01786120356',
++    amount: '578.0000',
++    itemCount: 3,
++  };
++
++  it('reads an older answer with no delivery time as none', () => {
++    expect(courierExportRowSchema.parse(row).deliverySlot).toBeNull();
++  });
++
++  it('keeps the delivery time the order has', () => {
++    const deliverySlot = { date: '2026-12-08', from: '18:00', to: '20:00' };
++    expect(courierExportRowSchema.parse({ ...row, deliverySlot }).deliverySlot).toEqual(
++      deliverySlot,
++    );
++  });
++});
+```
+
+- **`.nullable().default(null)`.** An old app that does not send it, or an order with no time, is `null`.
+
+The Steadfast booking's `note`:
+
+```ts
+import type { ShopOrderSlot } from '@omnivo/contracts';
+
+import { formatIsoDate } from '../../reports/export/format.js';
+
+// Step 29d.7 (decision E4): the line the courier's rider reads with the parcel (Steadfast's
+// `note`). "3 items", and the delivery time the shopper picked when there is one:
+// "3 items · Deliver on 8 Dec 2026, 18:00–20:00". English, whatever the shop's language: the
+// courier's panel and its riders read the booking in English, as they read the CSV's columns.
+// The time is the shop's own (whole hours in its time zone, as the order stores it), so nothing
+// here converts a time zone.
+export function bookingNote(count: number, slot: ShopOrderSlot | null): string {
+  const items = `${String(count)} ${count === 1 ? 'item' : 'items'}`;
+  if (slot === null) return items;
+  // An en dash between the hours, as the ERP and the shop write a time range
+  return `${items} · Deliver on ${formatIsoDate(slot.date, 'en')}, ${slot.from}–${slot.to}`;
+}
+```
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { bookingNote } from './booking-note.js';
+
+describe('bookingNote', () => {
+  it('says the item count alone when the order has no delivery time', () => {
+    expect(bookingNote(1, null)).toBe('1 item');
+    expect(bookingNote(3, null)).toBe('3 items');
+  });
+
+  it('adds the delivery time the shopper picked', () => {
+    expect(bookingNote(3, { date: '2026-12-08', from: '18:00', to: '20:00' })).toBe(
+      '3 items · Deliver on 8 Dec 2026, 18:00–20:00',
+    );
+  });
+});
+```
+
+```diff
+@@ -30,6 +30,8 @@ import {
+   isApiProvider,
+   type ParcelRequest,
+ } from '../../shipping/courier.js';
++import { slotOf } from '../orders/order-view.js';
++import { bookingNote } from './booking-note.js';
+ import { openKeys } from './courier-keys.js';
+ 
+ // What one try ended with: booked, or a failure with our code and the courier's sentence. A
+@@ -201,7 +203,9 @@ export class ShipmentBookingHandler implements EventHandler<'storefront.shipment
+           // Postgres's "578.0000" as the courier's two decimals; the amount is to the paisa
+           // already (28a.2's amounts check)
+           codAmount: parcel.codAmount.replace(/^(\d+)\.(\d{2})\d*$/, '$1.$2'),
+-          note: `${String(count)} ${count === 1 ? 'item' : 'items'}`,
++          // Step 29d.7 (decision E4): with the delivery time the shopper picked, so the rider
++          // knows when to come (booking-note.ts)
++          note: bookingNote(count, slotOf(order)),
+         },
+       };
+     });
+```
+
+```diff
+@@ -27,7 +27,7 @@ import { emit } from '../../common/outbox/outbox.js';
+ import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-context.js';
+ import type { Transaction } from '../../common/tenant/with-tenant.js';
+ import { eventKeyOf } from '../../shipping/courier.js';
+-import { codAmountOf, type OrderRow } from '../orders/order-view.js';
++import { codAmountOf, slotOf, type OrderRow } from '../orders/order-view.js';
+ 
+ // Step 28a: a shop order's parcels (decisions 2 to 5, 17, 20 and 21), as the order routes use
+ // them. Plain functions over the caller's transaction: every one runs inside a move of the order,
+@@ -542,6 +542,8 @@ export async function courierExportRows(tx: Transaction): Promise<CourierExport>
+                 paid.filter((row) => row.orderId === order.id).map((row) => row.amount),
+               ),
+               itemCount: Math.max(items, 1),
++              // Step 29d.7 (decision E4): for the CSV's Note, which the app writes
++              deliverySlot: slotOf(order),
+             },
+           ],
+     ),
+```
+
+- **English, always.** The rider reads the courier's app, not the shop; the shop's language is for shoppers.
+- **A pure function.** The note's words are tested without a courier, a queue or a database.
+
+The app: the CSV's Note and the parcel label.
+
+```diff
+@@ -327,12 +327,13 @@ function paisaOf(amount: string): string {
+   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;
+ }
+ 
+-// The whole file. note(count) is the rider's line ("3 items", in the reader's words). CRLF, as
+-// RFC 4180 says, and a byte order mark first, so Excel reads a Bangla name as UTF-8, not as
+-// question marks. The amount with paisa and a dot (paisaOf): the courier's panel reads it
++// The whole file. note(row) is the rider's line ("3 items", in the reader's words; step 29d.7: with
++// the delivery time the shopper picked, decision E4). CRLF, as RFC 4180 says, and a byte order mark
++// first, so Excel reads a Bangla name as UTF-8, not as question marks. The amount with paisa and a
++// dot (paisaOf): the courier's panel reads it
+ export function courierCsv(
+   rows: readonly CourierExportRow[],
+-  note: (count: number) => string,
++  note: (row: CourierExportRow) => string,
+ ): string {
+   const lines = [
+     COURIER_CSV_COLUMNS.join(','),
+@@ -343,7 +344,7 @@ export function courierCsv(
+         csvCell(row.address, true),
+         csvCell(row.phone),
+         csvCell(paisaOf(row.amount)),
+-        csvCell(note(row.itemCount), true),
++        csvCell(note(row), true),
+       ].join(','),
+     ),
+   ];
+```
+
+```diff
+@@ -317,8 +317,12 @@ describe('the courier export file', () => {
+     // As the API answers it: 4 decimals, written with paisa
+     amount: '538.0000',
+     itemCount: 3,
++    deliverySlot: null,
+   };
+-  const note = (count: number) => `${String(count)} items`;
++  const note = (line: CourierExportRow) =>
++    line.deliverySlot === null
++      ? `${String(line.itemCount)} items`
++      : `${String(line.itemCount)} items · ${line.deliverySlot.date} ${line.deliverySlot.from}`;
+ 
+   it('writes the courier’s columns, quoted where a cell needs it', () => {
+     const file = courierCsv([row], note);
+@@ -331,6 +335,15 @@ describe('the courier export file', () => {
+     ]);
+   });
+ 
++  // Step 29d.7 (decision E4): the note is the caller's, with the row's delivery time
++  it('gives the note the whole row, so it can name the delivery time', () => {
++    const deliverySlot = { date: '2026-12-08', from: '18:00', to: '20:00' };
++    const cells = courierCsv([{ ...row, deliverySlot }], note)
++      .slice(1)
++      .split('\r\n')[1];
++    expect(cells?.endsWith(',3 items · 2026-12-08 18:00')).toBe(true);
++  });
++
+   it('never lets a shopper’s words run as a formula', () => {
+     const file = courierCsv([{ ...row, name: '=HYPERLINK("x")', address: '+8801' }], note);
+     const cells = file.slice(1).split('\r\n')[1];
+```
+
+```diff
+@@ -1,6 +1,7 @@
+ import { Download04Icon, Search01Icon, ShoppingBag01Icon } from '@hugeicons/core-free-icons';
+ import { HugeiconsIcon } from '@hugeicons/react';
+ import {
++  type CourierExportRow,
+   routes,
+   STOREFRONT_ORDER_VIEWS,
+   type StorefrontOrderSort,
+@@ -34,6 +35,7 @@ import { ApiRequestError, call } from '../lib/api';
+ import { useCan } from '../lib/permissions';
+ import { storefrontSetupQuery } from '../lib/storefront';
+ import { courierCsv, type OrderFilter, storefrontOrdersQuery } from '../lib/storefront-orders';
++import { slotText } from '../lib/storefront-slots';
+ import { useDebounced } from '../lib/use-debounced';
+ import { useOnline } from '../lib/use-online';
+ import { useTenantId, useTimeZone } from '../lib/workspace';
+@@ -68,10 +70,22 @@ function ExportButton() {
+         toast(t('storefront.orders.exportEmpty'));
+         return;
+       }
+-      const items = (count: number) =>
+-        t('storefront.orders.items', { count, formatted: format.number(count) });
++      // The rider's line: "3 items", and from step 29d.7 the delivery time the shopper picked
++      // (decision E4), in the words of the person who exports
++      const note = (row: CourierExportRow) => {
++        const items = t('storefront.orders.items', {
++          count: row.itemCount,
++          formatted: format.number(row.itemCount),
++        });
++        return row.deliverySlot === null
++          ? items
++          : t('storefront.orders.exportNoteSlot', {
++              items,
++              slot: slotText(row.deliverySlot, format),
++            });
++      };
+       // The local day in the name, so two exports of one day sort together
+-      saveCsv(`courier-orders-${toIsoDate(new Date())}.csv`, courierCsv(rows, items));
++      saveCsv(`courier-orders-${toIsoDate(new Date())}.csv`, courierCsv(rows, note));
+       const done = t('storefront.orders.exported', {
+         count: rows.length,
+         formatted: format.number(rows.length),
+```
+
+```diff
+@@ -38,6 +38,7 @@ import { applyApiError } from '../lib/field-errors';
+ import { useCan } from '../lib/permissions';
+ import { settingsQuery } from '../lib/queries';
+ import { parcelsNewestFirst, storefrontCourierChoicesQuery } from '../lib/storefront-orders';
++import { slotText } from '../lib/storefront-slots';
+ import { useTenantId, useTimeZone } from '../lib/workspace';
+ import { PARCEL_PILLS, ParcelPill } from './storefront-order-pills';
+ import { useShopMoney } from './storefront-parts';
+@@ -538,6 +539,13 @@ export function ParcelLabel({
+           {/* The address keeps the shopper's own line breaks */}
+           <span className="whitespace-pre-line">{order.address}</span>
+           <span>{order.zoneName}</span>
++          {/* Step 29d.7 (decision E4): the time the shopper picked, so whoever takes the parcel
++              from the shelf knows when it is due */}
++          {order.deliverySlot !== null && (
++            <span className="font-semibold">
++              {t('storefront.order.label.slot', { slot: slotText(order.deliverySlot, format) })}
++            </span>
++          )}
+         </div>
+         {/* Always with paisa (decision 20's amount, as the courier was told): it is printed */}
+         <p className="border-2 border-ink p-2.5 text-center text-[20px] font-semibold tabular-nums">
+```
+
+```diff
+@@ -751,6 +751,15 @@ export function courierExportOf(data: WorkspaceData): CourierExport {
+             order.lines.reduce((count, line) => count + line.quantity, 0),
+             1,
+           ),
++          // Step 29d.7: as the API answers it, without the ERP's `late`
++          deliverySlot:
++            order.deliverySlot === null
++              ? null
++              : {
++                  date: order.deliverySlot.date,
++                  from: order.deliverySlot.from,
++                  to: order.deliverySlot.to,
++                },
+         },
+       ];
+     }),
+```
+
+```diff
+@@ -6663,6 +6663,9 @@ export const en = {
+       exportedMore:
+         'More orders wait than one file holds. Book these with the courier, then export again.',
+       exportEmpty: 'No packed order waits for a courier.',
++      // Step 29d.7: the CSV's Note with the delivery time. items = "3 items",
++      // slot = "8 Dec 2026, 18:00–20:00"
++      exportNoteSlot: '{{items}} · Deliver on {{slot}}',
+       loadFailed: "Couldn't load the shop orders. Refresh the page to try again.",
+     },
+     // Step 27b: one order's page (/storefront/orders/$orderId): the next step's button, the
+@@ -6954,6 +6957,8 @@ export const en = {
+         collect: 'Collect {{amount}}',
+         paid: 'Paid. Collect nothing.',
+         courierLine: '{{courier}} · {{code}}',
++        // Step 29d.7: slot = "8 Dec 2026, 18:00–20:00"
++        slot: 'Deliver on {{slot}}',
+       },
+       // The Packed dialog (decisions 5, 14, 15, 32)
+       packing: {
+```
+
+```diff
+@@ -6125,6 +6125,7 @@ export const bn: Messages = {
+       exportedMore:
+         'একটা ফাইলে যত ধরে, তার চেয়ে বেশি অর্ডার অপেক্ষায় আছে। এগুলো কুরিয়ারে বুক করুন, তারপর আবার এক্সপোর্ট করুন।',
+       exportEmpty: 'কোনো প্যাক করা অর্ডার কুরিয়ারের অপেক্ষায় নেই।',
++      exportNoteSlot: '{{items}} · ডেলিভারি {{slot}}',
+       loadFailed: 'শপের অর্ডার আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+     },
+     // ধাপ ২৭b: একটা অর্ডারের পেজ (/storefront/orders/$orderId)
+@@ -6359,6 +6360,7 @@ export const bn: Messages = {
+         collect: '{{amount}} নিন',
+         paid: 'পেমেন্ট হয়ে গেছে। কিছু নেবেন না।',
+         courierLine: '{{courier}} · {{code}}',
++        slot: 'ডেলিভারি {{slot}}',
+       },
+       packing: {
+         title: '{{number}} প্যাক করুন',
+```
+
+- **`courierCsv` takes a function for the note.** The note now depends on the row (its slot), and the words stay in
+  `t()`, outside the CSV builder, which has no `t`.
+- **The label shows the time in bold** under the zone: the packer and the rider must see it first.
+- **`slotText` from 29d.5,** so the label, the CSV and the order page write the same "10 Dec 2026, 18:00 – 20:00" (the booking note: "2 items · Deliver on 10 Dec 2026,
+  18:00–20:00").
+
+The test payment page also reads the language now:
+
+```diff
+@@ -5,6 +5,7 @@ import { fakeGatewayParamsSchema, fakeValId, SHOP_PAYMENT_RETURN_PATH } from '@o
+ 
+ import ShopLayout from '../../layouts/ShopLayout.astro';
+ import { shopLocale } from '../../lib/locale';
++import { pageLanguage } from '../../lib/shop-language';
+ 
+ // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
+ const { source } = Astro.locals;
+@@ -25,7 +26,7 @@ if (!params.success) return Astro.rewrite('/404');
+ const { tranId, amount, channel } = params.data;
+ 
+ const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+-const locale = await shopLocale(shop.language);
++const locale = await shopLocale(pageLanguage(shop, Astro.request));
+ const { t, money } = locale;
+ 
+ // A test page is never one for a search engine, and it names a try: no cache keeps it
+```
+
+##### 29d.7 checks
+
+```sh
+pnpm --filter @omnivo/contracts build && pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/contracts typecheck && pnpm --filter @omnivo/api typecheck && pnpm --filter @omnivo/shop typecheck && pnpm --filter @omnivo/app typecheck
+pnpm exec eslint apps/shop packages apps/api/src/storefront apps/app/src/lib apps/app/src/routes/storefront-orders.tsx
+pnpm --filter @omnivo/contracts test && pnpm --filter @omnivo/api test && pnpm --filter @omnivo/shop test && pnpm --filter @omnivo/app test
+pnpm --filter @omnivo/app build && pnpm --filter @omnivo/app test:bundle-size
+pnpm --filter @omnivo/shop test:guard
+pnpm --filter @omnivo/shop test:e2e
+pnpm format
+```
+
+What was checked: the type checks; the unit tests of the contracts (891, 2 new), the API (344, 2 new), the shop (397,
+17 new) and the app (314); the bundle budgets (Shop orders 113.1 KB, Shop appearance unchanged at 164.8 KB); the
+Classic guard (18 pictures, unchanged); the shop's whole e2e suite (159 passed, Classic and Bento, computer and
+phone). In a browser on a Bento mock server, at 1440 and 390px: the zone menu sets the cookie and the label, a heart
+saves a card and the count shows 1, `/saved` shows that card and empties when it is un-saved, the language button
+reloads `/saved` in Bangla, and the page never scrolls sideways. Broken on purpose, one at a time, and each caught:
+`backPath` letting `//` through, `pageLanguage` reading the cookie without the switch (both
+`server/shop-language.spec.ts`), and `zoneOf` falling back to the first zone (`delivery-zone.spec.ts`).
+
+**Not in this part (29d.8).** Bento e2e tests for the header's three parts and `/saved`; integration assertions for
+the booking note and the export's slot; the app e2e for 29d.5's editors; and the docs.
+
+<!-- PART 29d.8 -->
+
+#### 29d.8: the tests that walk through 29d, and the finish run
+
+29d.1–29d.7 each tested their own layer with unit tests, the API's integration tests (29d.4) and the Bento checkout's
+e2e tests (29d.6). This part adds the browser tests that walk through the parts the earlier parts could not reach in
+a browser yet: Bento's header and `/saved` (29d.7), and the ERP's editors (29d.5). It also adds the integration
+assertion that the delivery time reaches the courier (29d.7's E4 gap), and runs every check of the repo once.
+
+##### Bento's header and `/saved`
+
+`apps/shop/e2e/bento/header.e2e.ts` (new):
+
+```ts
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoSideScroll } from '../helpers.js';
+
+// Step 29d.8: Bento's header from 29d.7 (the guide's § 10.3–10.5): the delivery area, the language
+// switch and the saved items, and the /saved page. The mock Bento shop has every feature on
+// (mock-source.ts: the switch follows designHas), two zones (Inside Dhaka ৳80, Outside Dhaka ৳120)
+// and free delivery from ৳1,000.
+
+const SHAMPOO = {
+  path: '/p/himalaya-anti-dandruff-shampoo-180ml',
+  name: 'Himalaya Anti-Dandruff Soothing & Moisturizing Shampoo',
+};
+const ZONE_COOKIE = 'omnivo_shop_zone';
+const SAVED_KEY = 'omnivo.shop.saved';
+
+function header(page: Page) {
+  return page.locator('bento-header');
+}
+
+function shampooCard(page: Page) {
+  return page.locator('[data-bento-card]').filter({ hasText: SHAMPOO.name }).first();
+}
+
+async function cookieValue(page: Page, name: string): Promise<string | undefined> {
+  const cookies = await page.context().cookies();
+  return cookies.find((cookie) => cookie.name === name)?.value;
+}
+
+test.describe('delivery area', () => {
+  // The button is drawn from md up: on a phone the zone is picked in the checkout (29d.7)
+  test.skip(({ isMobile }) => isMobile, 'the area button is desktop only');
+
+  test('a picked zone is kept in a cookie, prices the bar with delivery and starts the checkout', async ({
+    page,
+  }) => {
+    await page.goto(SHAMPOO.path);
+    const area = header(page).getByRole('button', { name: 'Delivery area' });
+    // E9: nothing is picked before the shopper picks
+    await expect(area).toHaveText('Delivery area');
+
+    await area.click();
+    const menu = page.locator('#bento-area-menu');
+    await expect(menu).toBeVisible();
+    await menu.getByRole('button', { name: 'Inside Dhaka · ৳80' }).click();
+    await expect(menu).toBeHidden();
+    // The menu is gone, so the focus is back on the button, which now names the zone
+    const picked = header(page).getByRole('button', { name: 'Delivery area: Inside Dhaka' });
+    await expect(picked).toBeFocused();
+    await expect(picked).toHaveText('Inside Dhaka');
+    expect(await cookieValue(page, ZONE_COOKIE)).toBe('inside_dhaka');
+
+    // The bar's amount is what the shopper pays: ৳229 + ৳80
+    await page.getByRole('button', { name: 'Add to basket' }).click();
+    await expect(page.locator('bento-cart-bar')).toContainText('৳309 with delivery');
+
+    // The checkout is drawn by the server, which reads the cookie: the zone is already picked
+    await page.locator('bento-cart-bar').getByRole('link', { name: 'Checkout' }).click();
+    await expect(page).toHaveURL('/checkout');
+    const main = page.getByRole('main');
+    await expect(main.locator('form')).not.toHaveAttribute('inert');
+    await expect(main.getByRole('radio', { name: /Inside Dhaka/ })).toBeChecked();
+
+    // A full load draws the header from the cookie too
+    await page.goto('/c/all');
+    await expect(
+      header(page).getByRole('button', { name: 'Delivery area: Inside Dhaka' }),
+    ).toHaveText('Inside Dhaka');
+    await area.click();
+    await expect(
+      page.locator('#bento-area-menu').getByRole('button', { name: 'Inside Dhaka · ৳80' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a cookie that names no zone of the shop picks nothing', async ({ page }) => {
+    await page.goto(SHAMPOO.path);
+    // A zone the tenant deleted since, or a hand-edited cookie (decision E9)
+    await page.context().addCookies([{ name: ZONE_COOKIE, value: 'old-zone', url: page.url() }]);
+    await page.reload();
+    await expect(header(page).getByRole('button', { name: 'Delivery area' })).toHaveText(
+      'Delivery area',
+    );
+
+    // No charge in the bar: the items alone
+    await page.getByRole('button', { name: 'Add to basket' }).click();
+    const bar = page.locator('bento-cart-bar');
+    await expect(bar.locator('p').first()).toHaveText('1 item · ৳229');
+    await expect(bar).not.toContainText('with delivery');
+
+    await bar.getByRole('link', { name: 'Checkout' }).click();
+    const main = page.getByRole('main');
+    await expect(main.locator('form')).not.toHaveAttribute('inert');
+    await expect(main.getByRole('radio', { name: /Inside Dhaka/ })).not.toBeChecked();
+    await expect(main.getByRole('radio', { name: /Outside Dhaka/ })).not.toBeChecked();
+  });
+});
+
+test('the language button reloads the page on screen in the other language, and back', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  // To a product with the router first: the header is persisted, so the page it returns to must
+  // be the one on screen, not the one the header was drawn on
+  await shampooCard(page).getByRole('link', { name: SHAMPOO.name }).click();
+  await expect(page).toHaveURL(SHAMPOO.path);
+
+  const toBangla = header(page).getByRole('button', { name: 'Read this shop in Bangla' });
+  await expect(toBangla).toHaveText('বাংলা');
+  await toBangla.click();
+  await expect(page).toHaveURL(SHAMPOO.path);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+  // The persisted parts are drawn again in the new language: the full load (decision E7)
+  const toEnglish = header(page).getByRole('button', { name: 'দোকানটি ইংরেজিতে পড়ুন' });
+  await expect(toEnglish).toHaveText('English');
+  await expect(header(page).getByRole('link', { name: 'সেভ করা পণ্য' })).toBeVisible();
+  // The cookie is the server's (httpOnly): the browser's script never reads it
+  const cookies = await page.context().cookies();
+  const language = cookies.find((cookie) => cookie.name === 'omnivo_shop_lang');
+  expect(language?.value).toBe('bn');
+  expect(language?.httpOnly).toBe(true);
+
+  // A page opened later in the visit is in Bangla too
+  await page.goto('/c/all');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+
+  await toEnglish.click();
+  await expect(page).toHaveURL('/c/all');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(
+    header(page).getByRole('button', { name: 'Read this shop in Bangla' }),
+  ).toBeVisible();
+  await expectNoSideScroll(page);
+});
+
+test('a heart saves the card, the header counts it, and /saved shows it until it is taken out', async ({
+  page,
+}) => {
+  await page.goto('/c/all');
+  const savedLink = header(page).getByRole('link', { name: 'Saved items' });
+  await expect(savedLink).toBeVisible();
+  const badge = header(page).locator('[data-saved-count]');
+  await expect(badge).toBeHidden();
+
+  const heart = shampooCard(page).getByRole('button', { name: `Save ${SHAMPOO.name}` });
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  await expect(badge).toHaveText('1');
+  await expect(header(page).getByRole('link', { name: 'Saved items, 1 saved' })).toBeVisible();
+  // A heart is not the card's link: the page stays
+  await expect(page).toHaveURL('/c/all');
+
+  // To /saved with the router: the page's element asks for the cards each time it connects
+  await header(page).getByRole('link', { name: 'Saved items, 1 saved' }).click();
+  await expect(page).toHaveURL('/saved');
+  await expect(page.getByRole('heading', { level: 1, name: 'Saved items' })).toBeVisible();
+  const card = shampooCard(page);
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: `Save ${SHAMPOO.name}` })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expectNoSideScroll(page);
+
+  // Taken out here: the card goes, the last one leaves the empty state, and the count goes
+  await card.getByRole('button', { name: `Save ${SHAMPOO.name}` }).click();
+  await expect(page.locator('[data-bento-card]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
+  await expect(badge).toBeHidden();
+  await expect(header(page).getByRole('link', { name: 'Saved items' })).toBeVisible();
+});
+
+test('/saved drops an id the shop no longer shows, and keeps nothing for a search engine', async ({
+  page,
+}) => {
+  // The shampoo's listing id, from its card, then a list with an id the shop does not have (a
+  // listing taken out of the shop since it was saved) in front of it
+  await page.goto('/c/all');
+  const listingId = await shampooCard(page).getAttribute('data-listing');
+  expect(listingId).not.toBeNull();
+  await page.evaluate(
+    ([key, ids]) => {
+      localStorage.setItem(key, JSON.stringify(ids));
+    },
+    [SAVED_KEY, ['gone-listing', listingId ?? '']] as const,
+  );
+
+  const response = await page.goto('/saved');
+  expect(response?.headers()['x-robots-tag']).toBe('noindex');
+  await expect(page.locator('[data-bento-card]')).toHaveCount(1);
+  await expect(shampooCard(page)).toBeVisible();
+  // The missing id left the device, so the header counts the one card on screen
+  await expect(header(page).locator('[data-saved-count]')).toHaveText('1');
+  const stored = await page.evaluate((key) => localStorage.getItem(key), SAVED_KEY);
+  expect(JSON.parse(stored ?? '[]')).toEqual([listingId]);
+});
+
+test('/saved with nothing saved is the empty state, and its cards route is POST only', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/saved');
+  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
+  await page.getByRole('link', { name: 'Shop everything' }).click();
+  await expect(page).toHaveURL('/c/all');
+
+  // The partial takes the ids in a POST body only, and refuses what is not the contract's shape
+  expect((await request.get('/saved/cards')).status()).toBe(405);
+  const bad = await request.post('/saved/cards', {
+    data: { ids: 'not a list' },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(bad.status()).toBe(400);
+});
+```
+
+- **The delivery area tests skip on a phone.** The button is drawn from `md` up; on a phone the zone is picked in the
+  checkout (29d.7). The `bento-phone` project still runs the language and saved items tests at 390px.
+- **"৳309 with delivery".** The shampoo is ৳229 and Inside Dhaka ৳80. The bar shows the total with delivery only
+  once a zone is picked, so this line proves the cookie reached the quote, not only the header's label.
+- **The checkout is a full server page here.** The test clicks the bar's Checkout link, and the server reads the
+  cookie (`zoneOf`), so the radio is checked before any script runs. A zone the script set would hide a server that
+  ignores the cookie.
+- **A cookie for a zone the shop does not have (E9).** `old-zone` stands for a zone the tenant deleted. The test adds
+  the cookie after the first page load, because a cookie needs the page's address, then reloads.
+- **The language test goes to the product with the router first.** The header is persisted, so its form was drawn on
+  `/c/all`. The test proves the script writes the page on screen into `back` just before the post; without it, the
+  shopper would land back on `/c/all`. Breaking that line made this test fail (see the checks).
+- **`httpOnly` is checked.** The browser's script must never need the language cookie: the server draws the page in
+  the right language, and a script that could read it could also change it without a reload.
+- **`/saved` drops an id the shop no longer shows.** A listing taken out of the shop since it was saved has no card in
+  the lookup's answer. The test puts such an id in `localStorage` in front of a real one, and checks that the page
+  shows one card, the header counts 1, and the stored list keeps only the real id.
+- **The cards route.** A GET is 405 and a body that is not the contract's shape is 400. The `Origin` header is the
+  one a browser sends; the middleware refuses a cross-site post before the route sees it.
+
+`apps/shop/e2e/extras.e2e.ts` (new, Classic):
+
+```ts
+import { expect, test } from '@playwright/test';
+
+// Step 29d.8: a Classic shop has none of 29d's shopper extras (the guide's § 10), and must not get
+// any of them by asking. A file of its own, so the Classic files from 26e stay as they were.
+
+test('a Classic shop has no saved items page and no hearts', async ({ page, request }) => {
+  const response = await page.goto('/saved');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+
+  await page.goto('/c/all');
+  await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Saved items/ })).toHaveCount(0);
+
+  const cards = await request.post('/saved/cards', {
+    data: { ids: ['any'] },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(cards.status()).toBe(404);
+});
+
+test('a Classic shop has no language switch, and the language route sets nothing', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('button', { name: /^Read this shop in/ })).toHaveCount(0);
+
+  // A form posted by hand: back to the page, with no cookie (the shop has no switch)
+  const answer = await request.post('/api/language', {
+    form: { language: 'bn', back: '/c/all' },
+    headers: { Origin: new URL(page.url()).origin },
+    maxRedirects: 0,
+  });
+  expect(answer.status()).toBe(303);
+  expect(answer.headers().location).toBe('/c/all');
+  expect(answer.headers()['set-cookie']).toBeUndefined();
+});
+```
+
+- **A file of its own.** The Classic files from 26e stay as they were (the "Storefront designs" rule that the
+  existing suite stays unchanged), and these two tests are the Classic half of E2: a Classic shop answers "page not
+  found" for `/saved`, draws no hearts and no switch, and its language route sets no cookie even when a form is
+  posted to it by hand.
+
+##### The delivery time reaches the courier (E4)
+
+`apps/api/src/storefront/shipping/couriers.int.spec.ts`:
+
+```diff
+@@ -1171,6 +1171,8 @@ describe('booking a parcel', () => {
+       phone: none.phone,
+       amount: '538.0000',
+       itemCount: 2,
++      // Step 29d.8: this Classic shop's order has no delivery time
++      deliverySlot: null,
+     });
+     // The refused parcel's order (905) goes again as its second parcel; a booked one not at all
+     const [refused] = await sql`SELECT id::text, order_no FROM storefront_orders
+@@ -1187,6 +1189,42 @@ describe('booking a parcel', () => {
+       (await send('GET', '/storefront/orders/courier-export', undefined, reader)).statusCode,
+     ).toBe(403);
+   });
++
++  // Step 29d.8 (decision E4): the delivery time the shopper picked reaches the courier, in the
++  // booking's note and the export's row (the app writes it into the CSV's Note). This file's shop
++  // is Classic, which never takes a slot (E2), so the test gives the confirmed order the slot a
++  // Bento checkout would have written. Past the guard that keeps an order's slot
++  // (storefront_orders_slot_kept), which is there for later changes, not for this first write
++  it('tells the courier the delivery time, in the booking and in the export', async () => {
++    const slot = { date: '2026-12-10', from: '18:00', to: '20:00' };
++    const giveSlot = (id: string) =>
++      sql.begin(async (tx) => {
++        await tx`SET LOCAL session_replication_role = replica`;
++        await tx`UPDATE storefront_orders SET delivery_slot_date = ${slot.date},
++            delivery_slot_from = ${slot.from}, delivery_slot_to = ${slot.to},
++            delivery_slot_closes_at = ${new Date('2026-12-10T10:00:00Z')}
++          WHERE tenant_id = ${shop.tenantId} AND id = ${id}`;
++      });
++
++    const book = vi.spyOn(courier, 'book');
++    const booked = await confirm(912);
++    await giveSlot(booked.id);
++    await packed(booked.id, steadfast.id);
++    await parcelIs(booked.id, 'booked');
++    expect(book).toHaveBeenCalledTimes(1);
++    // English, whatever the shop's language: the courier's riders read the booking in English
++    expect(book.mock.calls[0]?.[1].note).toBe('2 items · Deliver on 10 Dec 2026, 18:00–20:00');
++
++    const exported = await confirm(913);
++    await giveSlot(exported.id);
++    await packed(exported.id, '');
++    const res = await send('GET', '/storefront/orders/courier-export');
++    expect(res.statusCode, res.body).toBe(200);
++    const row = courierExportSchema
++      .parse(res.json())
++      .rows.find((candidate) => candidate.orderId === exported.id);
++    expect(row?.deliverySlot).toEqual(slot);
++  });
+ });
+ 
+ describe("the courier's news", () => {
+```
+
+- **The export test gets `deliverySlot: null`.** 29d.7 added the field to the export's row with a default of `null`,
+  and `toEqual` tells `null` from a missing key. Without this line the test written in 28a fails.
+- **The slot is written past its guard, in the test only.** This file's shop is Classic, and Classic never takes a
+  slot (E2). The trigger `storefront_orders_slot_kept` (29d.2) refuses any change of an order's slot, even the
+  first one after the order was placed. `SET LOCAL session_replication_role = replica` turns triggers off for the
+  test's own transaction only, as the superuser. The alternative, a second Bento shop with a courier account in this
+  file, would repeat 28a's whole setup for one line of text.
+- **A fixed date.** The booking and the export do not care whether the day has passed, so `2026-12-10` gives an
+  exact note to compare with: `2 items · Deliver on 10 Dec 2026, 18:00–20:00`.
+
+##### The ERP's editors
+
+`apps/app/e2e/storefront-checkout-extras.e2e.ts` (new):
+
+```ts
+import type { Page, Request } from '@playwright/test';
+
+import {
+  expect,
+  expectNoSideScroll,
+  listItem,
+  openFromNav,
+  test,
+  toastShown,
+  waitForCopy,
+  withShopDesign,
+} from './helpers.js';
+
+// Step 29d.8: the ERP's editors from 29d.5 (the guide's § 10, decisions E2 and E6). Rahman
+// Fashion's shop is Classic unless withShopDesign() makes it Bento; a Bento shop's seed has three
+// Pay online buttons and two delivery times inside Dhaka (10:00–12:00, and 18:00–20:00 that closes
+// two hours before and takes 40 orders a day), and its orders carry the extras
+// (mocks/storefront-order-data.ts → seedExtras): W-000001 paid with bKash, W-000004 a time whose
+// money came after it closed, W-000005 a time tomorrow evening.
+// Saves wait for their toast to close (toastShown), so the tests that save get more time.
+
+async function start(page: Page): Promise<void> {
+  await page.goto('/');
+  await waitForCopy(page);
+}
+
+function nextSettingsPut(page: Page): Promise<Request> {
+  return page.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' &&
+      new URL(request.url()).pathname.endsWith('/storefront/settings'),
+  );
+}
+
+function slot(page: Page, number: number) {
+  return page.getByRole('group', { name: `Time ${String(number)}`, exact: true });
+}
+
+// The orders list's tabs: a segmented control whose radios are hidden (storefront-orders.e2e.ts)
+async function showTab(page: Page, name: string): Promise<void> {
+  await page.getByRole('group', { name: 'Show' }).getByText(name, { exact: true }).click();
+}
+
+async function openOrder(page: Page, number: string): Promise<void> {
+  await listItem(page, new RegExp(number)).click();
+  await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
+}
+
+test('a Classic shop shows none of the extras, and its save sends none of them', async ({
+  page,
+}) => {
+  test.slow();
+  await start(page);
+  await openFromNav(page, 'Shop settings');
+  await expect(page.getByRole('heading', { name: 'The shop is open' })).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'Delivery times' })).toHaveCount(0);
+  await expect(
+    page.getByRole('group', { name: 'Show Pay online as separate buttons' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /^Let shoppers switch the shop/ })).toHaveCount(
+    0,
+  );
+
+  // Left out means "keep what is saved" (29d.1): the body is the one a shop sent before 29d
+  await page.getByLabel('Hotline').fill('09612-777888');
+  const put = nextSettingsPut(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  const body: unknown = (await put).postDataJSON();
+  expect(body).not.toHaveProperty('onlineChannels');
+  expect(body).not.toHaveProperty('deliverySlots');
+  expect(body).not.toHaveProperty('slotDays');
+  expect(body).not.toHaveProperty('secondLanguageOn');
+  await toastShown(page, 'Shop settings saved');
+});
+
+test('a Bento shop sets its buttons, its language switch and its delivery times', async ({
+  page,
+}) => {
+  test.slow();
+  await withShopDesign(page, 'bento');
+  await start(page);
+  await openFromNav(page, 'Shop settings');
+
+  const channels = page.getByRole('group', { name: 'Show Pay online as separate buttons' });
+  await expect(channels.getByRole('checkbox', { name: 'bKash' })).toBeChecked();
+  await expect(channels.getByRole('checkbox', { name: 'Card' })).toBeChecked();
+
+  // The saved times, as the editor reads them back
+  await expect(page.getByRole('heading', { name: 'Delivery times' })).toBeVisible();
+  await expect(slot(page, 2).getByLabel('From')).toHaveValue('18:00');
+  await expect(slot(page, 2).getByLabel('Closes')).toHaveValue('120');
+  await expect(slot(page, 2).getByLabel('Closes').locator('option:checked')).toHaveText(
+    '2 hours before',
+  );
+  await expect(slot(page, 2).getByLabel(/^Orders a day/)).toHaveValue('40');
+
+  // A new time starts with no zone: a courier's zone would promise a time no courier keeps
+  await page.getByRole('button', { name: 'Add delivery time' }).click();
+  const added = slot(page, 3);
+  await added.getByLabel('From').selectOption('14:00');
+  await added.getByLabel('To').selectOption('16:00');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(added.getByText('Tick at least one zone for this slot.')).toBeVisible();
+  await added.getByRole('checkbox', { name: 'Inside Dhaka' }).check();
+
+  await channels.getByRole('checkbox', { name: 'Nagad' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Let shoppers switch the shop to বাংলা' }).check();
+  await expectNoSideScroll(page);
+
+  const put = nextSettingsPut(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  expect((await put).postDataJSON()).toMatchObject({
+    onlineChannels: ['bkash', 'card'],
+    secondLanguageOn: true,
+    slotDays: 2,
+    deliverySlots: [
+      { id: 'slot-0a1b2c3d', from: '10:00', to: '12:00' },
+      { id: 'slot-4e5f6a7b', from: '18:00', cutoffMinutes: 120, capacity: 40 },
+      // A new one has no id: the API (and the mock) gives it one
+      { id: null, from: '14:00', to: '16:00', zoneIds: ['zone-1a2b3c4d'], capacity: null },
+    ],
+  });
+  await toastShown(page, 'Shop settings saved');
+  // The answer is the saved list, in time order: the new one is the second time now
+  await expect(slot(page, 2).getByLabel('From')).toHaveValue('14:00');
+  await expect(slot(page, 3).getByLabel('From')).toHaveValue('18:00');
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+});
+
+test('a deleted zone leaves the times that named it, before anything is sent', async ({ page }) => {
+  await withShopDesign(page, 'bento');
+  await start(page);
+  await openFromNav(page, 'Shop settings');
+  await expect(slot(page, 1).getByRole('checkbox', { name: 'Inside Dhaka' })).toBeChecked();
+
+  // Both times are for Inside Dhaka only: with the zone gone, each has none
+  await page.getByRole('button', { name: 'Remove zone 1' }).click();
+  await expect(slot(page, 1).getByRole('checkbox', { name: 'Inside Dhaka' })).toHaveCount(0);
+  let sent = false;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/storefront/settings')) sent = true;
+  });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(slot(page, 1).getByText('Tick at least one zone for this slot.')).toBeVisible();
+  await expect(slot(page, 2).getByText('Tick at least one zone for this slot.')).toBeVisible();
+  expect(sent).toBe(false);
+});
+
+test.describe('a Bento shop order', () => {
+  // The shop orders are seeded only when a test asks (fixtures.ts → MOCK_NO_SHOP_ORDERS_KEY)
+  test.use({ shopOrders: true });
+
+  test('a Bento order shows its delivery time, a late payment and the button tapped', async ({
+    page,
+  }) => {
+    await withShopDesign(page, 'bento');
+    await start(page);
+    await openFromNav(page, 'Shop orders');
+
+    // W-000004: paid after its evening time closed. It keeps the time, and the packer is told
+    await showTab(page, 'Packed');
+    await openOrder(page, 'W-000004');
+    const deliverTo = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Deliver to' }) });
+    await expect(deliverTo.getByText('Delivery time')).toBeVisible();
+    await expect(deliverTo.getByText(/, 18:00–20:00$/)).toBeVisible();
+    await expect(
+      deliverTo.getByText(
+        'The payment came after this time closed. Call the shopper to agree on a time.',
+      ),
+    ).toBeVisible();
+    // Its tries say the button the shopper tapped (Nagad), besides what SSLCommerz says paid
+    const payments = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Payments' }) });
+    await expect(payments.getByText('Chosen at checkout').first()).toBeVisible();
+    await expect(payments.getByText('Nagad', { exact: true }).first()).toBeVisible();
+    await expectNoSideScroll(page);
+
+    // W-000005: the Packed dialog's first line is the time, where the packer decides what goes first
+    await page.getByRole('link', { name: 'Shop orders' }).first().click();
+    await showTab(page, 'New');
+    await openOrder(page, 'W-000005');
+    await page.getByRole('button', { name: 'Mark packed' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pack W-000005' });
+    await expect(dialog.getByText(/^Deliver on .+, 18:00–20:00$/)).toBeVisible();
+  });
+});
+```
+
+- **The Classic save body has none of the four keys.** This is the rule of 29d.5's `designFieldsOf`: left out means
+  "keep what is saved". Breaking it (sending `onlineChannels` always) made this test fail.
+- **The new time comes back second.** The API and the mock keep the slots in time order, so after the save the
+  14:00 time sits between the morning and the evening ones. The test checks the order, not only that it saved.
+- **A deleted zone is checked before anything is sent.** Both seeded times name Inside Dhaka only. Deleting the zone
+  leaves both with no zone, and the form shows the error under each one without a request (the test listens for a
+  PUT and finds none).
+- **`test.use({ shopOrders: true })`.** The mock seeds Rahman Fashion's orders only when a test asks
+  (`MOCK_NO_SHOP_ORDERS_KEY`), so the order tests sit in their own `describe` with that option.
+- **The list's tabs are clicked by their words.** The segmented control's radios are `sr-only`, and the label sits
+  over them, so `radio.check()` never gets its click (the same helper as `storefront-orders.e2e.ts`).
+
+##### `openapi.json` again
+
+29d.7 gave the courier export's row a `deliverySlot` and did not write the API description again. The finish run's
+`test:openapi` caught it. `pnpm --filter @omnivo/contracts gen:openapi` writes it:
+
+```diff
+@@ -116072,6 +116072,37 @@
+                             "type": "integer",
+                             "minimum": 1,
+                             "maximum": 9007199254740991
++                          },
++                          "deliverySlot": {
++                            "default": null,
++                            "anyOf": [
++                              {
++                                "type": "object",
++                                "properties": {
++                                  "date": {
++                                    "type": "string",
++                                    "format": "date",
++                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
++                                  },
++                                  "from": {
++                                    "type": "string",
++                                    "pattern": "^([01]\\d|2[0-3]):00$"
++                                  },
++                                  "to": {
++                                    "type": "string",
++                                    "pattern": "^([01]\\d|2[0-3]):00$"
++                                  }
++                                },
++                                "required": [
++                                  "date",
++                                  "from",
++                                  "to"
++                                ]
++                              },
++                              {
++                                "type": "null"
++                              }
++                            ]
+                           }
+                         },
+                         "required": [
+@@ -116081,7 +116112,8 @@
+                           "address",
+                           "phone",
+                           "amount",
+-                          "itemCount"
++                          "itemCount",
++                          "deliverySlot"
+                         ]
+                       }
+                     },
+```
+
+After any change to a schema an API answer uses, run `gen:openapi`: the check runs in CI, and a stale file stops the
+deploy.
+
+##### The basket drawer's width on a phone
+
+`apps/shop/e2e/bento/basket.e2e.ts`:
+
+```diff
+@@ -214,7 +214,8 @@ test.describe('on a phone', () => {
+     await page.getByRole('button', { name: 'Basket, 1 item' }).click();
+     const drawer = page.getByRole('dialog', { name: 'Your basket' });
+     await expect(drawer).toContainText('Subtotal৳229');
+-    expect((await drawer.boundingBox())?.width).toBe(390);
++    // Close to 390, not equal: the drawer's entrance (translate) can leave a sub-pixel width
++    expect((await drawer.boundingBox())?.width).toBeCloseTo(390, 0);
+     await drawer.getByRole('link', { name: 'Checkout' }).click();
+ 
+     await expect(page).toHaveURL('/checkout');
+```
+
+- **`toBeCloseTo(390, 0)`, not `toBe(390)`.** The second argument is the number of decimals that must match, so any
+  width from 389.5 to 390.5 passes. The point of the check stays: the drawer fills the phone's width, and a drawer
+  of 366px or 420px still fails. Waiting for the motion to end would also work, but the width can stay a fraction
+  off after it, because the browser lays the drawer out in sub-pixels.
+
+##### What is not covered
+
+- **The real SSLCommerz page.** The `multi_card_name` codes (`bkash`, `nagad`, `visacard,mastercard,amexcard`) are
+  not checked yet (decision E3): there is no SSLCommerz account. CLAUDE.md lists it as an open point. The fake
+  gateway's test page shows the channel, and the tests check that.
+- **Two known limits, kept as they are.** With `slotDays` 1, once the day's last time closes, the zone shows no
+  times, and the order is refused with `shop_slot_required`: the shop cannot tell "this zone has no times" from "all
+  of today's closed". And when every shown time is full, the form still asks for one; the shopper must pick another
+  zone or come back. Both need a "no time today" state that the decisions did not ask for.
+
+##### 29d.8 checks
+
+The finish run ran every check of the repo once, on two days, with the e2e tests on one or two workers and a disk
+guard (the machine had little free disk).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dedupe --check
+pnpm format
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:bundle-size
+pnpm --filter @omnivo/contracts test:openapi
+pnpm test:boundaries
+pnpm test:integration
+pnpm test:tenant-leak
+pnpm --filter @omnivo/app test:e2e
+pnpm test:e2e:pwa
+pnpm --filter @omnivo/admin test:e2e
+pnpm --filter @omnivo/website test:e2e
+pnpm --filter @omnivo/shop test:e2e
+pnpm --filter @omnivo/shop test:guard
+```
+
+- **Day 1, on `fde3c6f`:** install, dedupe, format, build, lint, typecheck, unit tests, bundle size, boundaries,
+  integration and tenant leak all passed. `test:openapi` failed: 29d.7 had not written the API description again
+  (the section above). It passes after `gen:openapi`.
+- **Before day 2,** the branch was moved onto the newer `dev` (`d1f0b02`, the "Not now" fix and the shop's motion).
+  None of its files is a file of 29d. `pnpm typecheck` passed again on the result.
+- **Day 2, the e2e tests:** the app's 562 e2e tests pass (3 phone tests skip by design). The first run on two
+  workers stopped at test 253, when the disk guard found under 1 GB free; the rest ran after, desktop and phone apart.
+  Five tests failed first on timeouts under load (`bills`, `deliveries` twice, `stock-valuation`,
+  `storefront-designs`), and each passed when run again alone on one worker, twice. None of them touches 29d's code.
+  PWA, admin (80) and website (30) pass, and the Classic guard 18 of 18.
+- **The shop's e2e: 172 passed and one failed, and not because of 29d.** `e2e/bento/basket.e2e.ts:217` expected the
+  phone's basket drawer to be exactly 390px wide and got `389.999…`. `d1f0b02` made the drawer slide 24px in from its
+  edge (`motion-drawer-end`), and the test measures it with a sub-pixel left over. The check now allows less than half
+  a pixel ("The basket drawer's width on a phone" above); with it, the file passes twice in a row on both Bento projects.
+- **Broken on purpose, one at a time, and each caught:** `/saved` keeping an id the lookup did not answer (the header
+  test), the language form not writing the page into `back` (the header test), the booking note left without the
+  slot (`couriers.int.spec.ts`), and `designFieldsOf` always sending `onlineChannels` (the app's e2e test).
+
+> **Plan and build.** 10.1–10.6 below are the plan from 2026-12-04, kept as written. The parts 29d.0–29d.8 above are
+> what was built. Where they differ, the parts are right:
+>
+> - The order keeps the slot as a day, two hours and when it closed (`delivery_slot_date`, `delivery_slot_from`,
+>   `delivery_slot_to`, `delivery_slot_closes_at`), not a copied label, so every screen writes it in its own language
+>   (29d.1, 29d.2). "Late" is `confirmed_at > delivery_slot_closes_at`.
+> - The API sends each choice as a day, its offset from today and the hours; the shop writes "Today" or "Tomorrow" and
+>   the hours itself. The ERP writes 24 hours ("18:00–20:00"), like every other time in the ERP.
+> - The checkout's "Full" needs a count of other shoppers' orders, which `omnivo_public` can't read: migration `0106`
+>   adds `storefront_slot_taken()` (29d.3). The pure slot rules live in `packages/contracts/src/storefront-slots.ts`,
+>   so the shop's mock uses the API's own rules (29d.6).
+> - `/saved` gets its cards as HTML from the shop's POST partial `/saved/cards`, not as JSON for the browser to draw
+>   (29d.7). The delivery area has its own feature key, `delivery_area`, says "Delivery area" until a zone is picked,
+>   and shows from `md` up only; on a phone the zone is picked in the checkout.
+> - The slot shows everywhere in 10.2's list except the SMS (decision E4).
+> - The `multi_card_name` codes are not checked on the sandbox (decision E3): CLAUDE.md lists it as an open point.
+
 ### 10.1 bKash, Nagad and card buttons (`online_channels`)
 
 - `SHOP_ONLINE_CHANNELS = ['bkash', 'nagad', 'card'] as const` in `storefront.ts`.
@@ -29369,7 +40582,8 @@ the work stands, what to check first, how to set the machine up, and what went w
 | 29a foundation | Built and checked on Windows (section 7). Committed and pushed by the owner; check that it is on `dev` |
 | 29b shared data | Built on the Mac on 2026-12-06 (section 8, parts 29b.0–29b.6), in the repo's working tree on 2026-12-07 for the owner to commit. Migrations `0101`–`0103` |
 | 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.1 (the stale-answer cache, every shop) committed by the owner. 29c.2–29c.8 built on the Mac on 2026-12-07 and 2026-12-08 (section 9) and in the repo's working tree on 2026-12-08 for the owner to commit. No migration. The ERP app's, PWA, admin and website e2e tests did not finish on the Mac (low disk): CI runs them |
-| 29d, 29e, 29f | Not started. 29f (own domain) must be done before Sunan Mart opens |
+| 29d checkout extras | Built on the Mac on 2026-12-08 (section 10, parts 29d.0–29d.8), checked on 2026-12-08 and 2026-12-09 on top of `d1f0b02`, and in the repo's working tree on 2026-12-09 for the owner to commit. Migrations `0104`–`0106`. Every check passes. The shop's `e2e/bento/basket.e2e.ts:217`, which `d1f0b02`'s drawer motion broke on `dev` too, now allows a sub-pixel width (29d.8) |
+| 29e, 29f | Not started. 29f (own domain) must be done before Sunan Mart opens |
 
 Files 29a added or changed, so you know what is new when you read the code:
 
