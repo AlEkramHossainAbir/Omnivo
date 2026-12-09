@@ -131,7 +131,18 @@ test('Back from a product finds the cards "Load more" added, at the same place',
 
   const card = cards(page).nth(ALL_CARDS - 2);
   await card.scrollIntoViewIfNeeded();
-  const scrolled = await page.evaluate(() => window.scrollY);
+  // The scroll place at the click itself, which is what the router keeps for Back. Not read before
+  // the click: while the new cards still rise in (markArrived()), Playwright waits for the card to
+  // be stable and may scroll again before it clicks, and the test would then compare an old place
+  await page.evaluate(() => {
+    document.addEventListener(
+      'click',
+      () => {
+        Object.assign(window, { bentoClickY: window.scrollY });
+      },
+      { capture: true, once: true },
+    );
+  });
   await card.locator('[data-card-link]').click();
   await expect(page).toHaveURL(/\/p\//);
 
@@ -139,8 +150,13 @@ test('Back from a product finds the cards "Load more" added, at the same place',
   await expect(page).toHaveURL('/c/all');
   await expect(cards(page)).toHaveCount(ALL_CARDS);
   expect(await windowKept(page)).toBe(true);
+  // The same window after the swap, so the place kept at the click is still there
+  const clickY = await page.evaluate(() => {
+    const y: unknown = Reflect.get(window, 'bentoClickY');
+    return typeof y === 'number' ? y : Number.NaN;
+  });
   // The router put the scroll place back, which it can only do on a page that is long enough
-  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(4);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - clickY)).toBeLessThan(4);
 
   // A new visit to the list (not Back) starts from its first page
   await page

@@ -40445,6 +40445,47 @@ channel; Bento e2e for each; Classic project unchanged.
 
 ## 11. Sub-step 29e: choosing a design
 
+### 11.0 Decisions (2026-12-09, F1–F7, all agreed)
+
+These change parts of 11.1–11.4, which were written on 2026-12-04, before the console (24d) and Bento (29c) existed.
+Where they disagree, this list wins.
+
+- **F1 Grants in the console, no staff CLI.** The console's workspace page gets a "Shop designs" card. It grants and
+  revokes a granted design, with a new staff key `platform.designs.manage` (super admin only). Every grant and revoke
+  goes to `platformAudit()` with the workspace. The `staff design grant|revoke|list` commands in 11.3 are not built:
+  two ways to do one thing would double the code and the tests.
+- **F2 Previewing a shop that is not launched.** Today the `omnivo_public` policies let the shop read only a launched
+  shop, and the shop's middleware stops a host with no launched shop before any page runs. After the API checks a
+  preview token, `ShopDb.read` sets `app.preview_tenant` with `set_config(..., true)` inside its own transaction. The
+  policy on `storefront_settings` becomes "launched, or this is the previewed tenant". Most other public policies read
+  `storefront_settings` in a subquery, so they follow it; each one is checked. The shop can never set this value
+  itself: only the API sets it, and only after the token matched. The middleware looks for the preview cookie before
+  it answers "No shop".
+- **F3 A preview never places an order.** This applies to every preview, a launched shop's too. The cart works. The
+  checkout says that orders are off in a preview, and Place order is disabled. The order routes refuse a request that
+  carries a preview token. A real order from a preview would send a real SMS and hold real stock.
+- **F4 The design's own colors.** "Use this design" has a checkbox, "Use Bento's colors too" (`#0B3B24`, `#2BB24C`).
+  It starts ticked while the shop still has the default colors, and unticked when the shop has its own. Ticked, the same
+  request saves the pair, after the same `contrastRatio()` check as Logo and colors. This closes the point left open
+  in 29c.3 (a Bento shop that never saved its colors got Classic's pair).
+- **F5 A lazy Design card.** The Appearance chunk is at 164.8 of its 165 KB. The Design card is its own lazy chunk, and
+  each design's picture is a small `.webp` file the chunk imports. `globPatterns` in `vite.config.ts` must cover
+  `webp`, or `test:bundle-size` fails.
+- **F6 Who sees the card.** It shows once the shop is set up. A shop with no grant sees Classic alone, selected, with
+  one line that more designs come from the Omnivo team. For nirvorshop this card is the only change.
+- **F7 Workflow:** the usual one; clone branch `guide-29e` from `6a4af37` (29d).
+- **F8 One checkout line for every preview (agreed 2026-12-09, in 29e.5).** The shop can't tell if the shop it
+  previews is launched (`PublicShop` has no such field). So 11.2's "This shop is not open yet" is not used. Every
+  preview's checkout shows one line that is true for both: "Orders are off in a preview. Shoppers order at the shop's
+  own address." (`shop.preview.ordersOff`), and Place order stays disabled.
+- **F9 An order's pages are "Page not found" in every preview (agreed 2026-12-09, in 29e.5).** The phone code, the
+  payment's wait, the fake gateway, the order's details, the tracking link and `/track` answer 404 inside the
+  preview's frame (the bar stays, with "Leave preview"). They are the real shop's pages, not part of a look, and in a
+  shop that is not launched they would fail with a 500: the order routes find a shop by its host alone, and only a
+  launched one. The gateway's return and notice stay open, because a payment started before the preview is real
+  money.
+
+
 ### 11.1 The Design card (ERP)
 
 Shop appearance (`apps/app/src/routes/storefront-appearance.tsx`) gets a first card, "Design": the designs this shop
