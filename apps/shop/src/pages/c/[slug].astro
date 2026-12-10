@@ -4,6 +4,7 @@ import ShopLayout from '../../layouts/ShopLayout.astro';
 import { loadListing } from '../../lib/listing-page';
 import { ALL_SLUG } from '../../lib/listing-query';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -20,7 +21,7 @@ if (load.kind === 'missing') return Astro.rewrite('/404');
 if (load.kind === 'restart') return Astro.redirect(load.href);
 
 const { shop, query, page, category, categories } = load;
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // A search inside a category (/c/skin-care?q=neem, after a chip on the search page) is still a
@@ -45,6 +46,7 @@ const title =
     query={query}
     page={page}
     categories={categories}
+    category={category}
     locale={locale}
   />
 </ShopLayout>

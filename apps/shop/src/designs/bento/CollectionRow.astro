@@ -1,0 +1,131 @@
+---
+import { ArrowLeft01Icon, ArrowRight01Icon, FireIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopCollection, ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import ProductCard from './ProductCard.astro';
+
+// Step 29c.4: a collection on Bento's home page (CLAUDE.md → Bento design → Layout): the title with
+// its flame, the handwritten subtitle, the arrows, then a row of cards that scrolls sideways, four
+// in view from 1100px (three from 860px, two from 560px, one and a bit on a phone, so the next card
+// shows that there is more).
+interface Props {
+  collection: ShopCollection;
+  locale: ShopLocale;
+  tintOf: (listing: ShopListing) => ShopTint | null;
+}
+
+const { collection, locale, tintOf } = Astro.props;
+const { t } = locale;
+const headingId = `row-${collection.id}`;
+
+const arrow =
+  'grid size-11 place-items-center rounded-full border border-field bg-card text-ink transition-[background-color,border-color,opacity] duration-150 ease-shop enabled:hover:border-brand enabled:hover:bg-brand enabled:hover:text-white disabled:opacity-40';
+---
+
+<section aria-labelledby={headingId} class="mt-12 md:mt-16">
+  <bento-row class="block">
+    <div class="flex items-end justify-between gap-4">
+      <div class="min-w-0">
+        <h2
+          id={headingId}
+          class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]"
+        >
+          {collection.title}
+          {collection.icon === 'fire' && (
+            <HugeiconsIcon
+              icon={FireIcon}
+              strokeWidth={1.5}
+              className="ml-1.5 inline-block size-7 align-[-3px] text-sale md:size-9 md:align-[-5px]"
+              aria-hidden="true"
+            />
+          )}
+        </h2>
+        {/* Caveat only at 24px or more (CLAUDE.md → Bento design → Type): a hand font smaller than
+            that is hard to read. brand, not muted: the hand's thin strokes need the darker color */}
+        {collection.subtitle !== null && (
+          <p class="mt-1 font-hand text-[24px] leading-7 text-brand md:text-[26px]">
+            {collection.subtitle}
+          </p>
+        )}
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <button
+          type="button"
+          data-row-previous
+          disabled
+          aria-label={t('shop.home.previous')}
+          class={arrow}
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <button type="button" data-row-next aria-label={t('shop.home.next')} class={arrow}>
+          <HugeiconsIcon icon={ArrowRight01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+
+    <ul data-row-track class="bento-row-track mt-5 md:mt-6">
+      {collection.listings.map((listing) => (
+        <li class="snap-start">
+          <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+        </li>
+      ))}
+    </ul>
+  </bento-row>
+</section>
+
+<script>
+  // The arrows move the row by what is in view and are disabled at either end. A custom element
+  // (not Classic's loop over the page at load), so a row the router swaps in sets itself up, and
+  // its listeners go when it is swapped out (spec § 1.4)
+  class BentoRow extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const track = this.querySelector<HTMLElement>('[data-row-track]');
+      const previous = this.querySelector<HTMLButtonElement>('[data-row-previous]');
+      const next = this.querySelector<HTMLButtonElement>('[data-row-next]');
+      if (!track || !previous || !next) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+
+      const update = (): void => {
+        previous.disabled = track.scrollLeft <= 1;
+        next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+      };
+      const move = (direction: 1 | -1): void => {
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollBy({
+          left: direction * track.clientWidth,
+          behavior: smooth ? 'smooth' : 'auto',
+        });
+      };
+      previous.addEventListener(
+        'click',
+        () => {
+          move(-1);
+        },
+        { signal },
+      );
+      next.addEventListener(
+        'click',
+        () => {
+          move(1);
+        },
+        { signal },
+      );
+      track.addEventListener('scroll', update, { passive: true, signal });
+      window.addEventListener('resize', update, { signal });
+      update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  if (!customElements.get('bento-row')) customElements.define('bento-row', BentoRow);
+</script>

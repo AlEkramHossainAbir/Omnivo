@@ -1,10 +1,9 @@
 ---
-import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
-
-import EmptyState from '../components/EmptyState.astro';
 import NoShopPage from '../components/NoShopPage.astro';
+import NotFoundBody from '../designs/NotFoundBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26e: every address the shop has no page for (decision 6). Astro draws this page for an
 // address no route matches, and for every page that answers Astro.rewrite('/404') (an unknown
@@ -18,7 +17,7 @@ import { shopLocale } from '../lib/locale';
 async function load() {
   const { source } = Astro.locals;
   const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-  return { shop, categories, locale: await shopLocale(shop.language) };
+  return { shop, categories, locale: await shopLocale(pageLanguage(shop, Astro.request)) };
 }
 
 const page = Astro.locals.shopMissing ? null : await load();
@@ -33,15 +32,7 @@ const page = Astro.locals.shopMissing ? null : await load();
     title={page.locale.t('shop.notFound.pageTitle', { shop: page.shop.name })}
     categories={page.categories}
   >
-    {/* The checkout card's distance from the header and to the footer */}
-    <div class="mt-4 md:mt-9">
-      <EmptyState
-        icon={FileNotFoundIcon}
-        level="h1"
-        title={page.locale.t('shop.notFound.title')}
-        text={page.locale.t('shop.notFound.text')}
-        action={{ href: '/', label: page.locale.t('shop.notFound.action') }}
-      />
-    </div>
+    {/* Step 29c.7: the empty state in the shop's design (Bento's comes with its category rail) */}
+    <NotFoundBody shop={page.shop} locale={page.locale} categories={page.categories} />
   </ShopLayout>
 )}

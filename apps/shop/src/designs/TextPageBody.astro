@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicTextPageBody from '../components/pages/ClassicTextPageBody.astro';
+import BentoTextPageBody from './bento/TextPageBody.astro';
+import type { TextPageBodyProps } from './types';
+
+// Step 29c.7: /pages/<slug>, a text page, in the shop's design. The page (src/pages/pages/[slug].astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = TextPageBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicTextPageBody;
+    case 'bento':
+      return BentoTextPageBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

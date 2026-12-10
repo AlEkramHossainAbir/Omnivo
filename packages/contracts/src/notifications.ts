@@ -39,6 +39,11 @@ import { pageOf, pageQuerySchema } from './pagination.js';
 // storefront.cod_receipt_failed: params { id, number, courier } — a delivered shop order's COD
 // receipt could not be made (step 28b, decision 4: the courier's news delivered it, nobody was
 // there to see the error); sent like shipment_failed, and the bell opens the order
+// storefront.domain_active: params { hostname } — the shop's own domain and its certificate are
+// ready (step 29f), so the shop answers there now; sent to the owners and the people with
+// storefront.manage, and the bell opens Shop settings
+// storefront.domain_failed: params { hostname } — the domain waited too long, Cloudflare refused
+// it, or an active one stopped working (decision G6); sent and opened like domain_active
 export const NOTIFICATION_TYPES = [
   'workspace.ready',
   'member.joined',
@@ -61,6 +66,8 @@ export const NOTIFICATION_TYPES = [
   'storefront.order_confirmed',
   'storefront.shipment_failed',
   'storefront.cod_receipt_failed',
+  'storefront.domain_active',
+  'storefront.domain_failed',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

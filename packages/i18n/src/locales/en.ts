@@ -245,6 +245,13 @@ export const en = {
       // offlineNotice, because it also says why the copy did not open
       noPinNotice:
         'This device has no PIN, so its data opens only with a connection. Connect to the internet to sign in.',
+      // Step 30. The same words as the "Your password was changed" email, which tells the person to
+      // use this link
+      forgotPassword: 'Forgot password?',
+      // Step 30 (decision H3): after a reset, here and not signed in. Every sign-in of the person
+      // ended (H2), this browser's too
+      passwordResetNotice:
+        'Your password was changed, and every device was signed out. Sign in with your new password.',
       panelLabel: 'What Omnivo does',
       panelTitle: 'Production, stock and accounts. One system.',
       panelBody:
@@ -288,6 +295,42 @@ export const en = {
       toSignIn: 'Sign in',
       // No connection, or the server failing: the link may still be good
       failedTitle: 'Your email could not be confirmed yet',
+      retry: 'Retry',
+    },
+    // Step 30: "Forgot password?" (/forgot-password). The answer never says whether the address
+    // has an account, so the sentence after it says "if"
+    forgotPassword: {
+      title: 'Forgot your password?',
+      subtitle: 'Type the email you sign in with. We email you a link to set a new password.',
+      submit: 'Email me a link',
+      submitting: 'Sending the link…',
+      backToSignIn: 'Back to sign in',
+      offlineNotice: "You're offline. Sending the link needs a connection.",
+      checkTitle: 'Check your email',
+      checkBody:
+        'If {{email}} has an Omnivo account, we sent it a link to set a new password. The link works for one hour.',
+      checkHint: 'Can’t find it? Look in the spam folder. A new link stops the old one working.',
+      resend: 'Send the link again',
+      resendIn: 'Send the link again in {{seconds}} s',
+      resent: 'If the address has an account, a new link is on its way.',
+    },
+    // Step 30: the email's link (/reset-password#<token>)
+    resetPassword: {
+      checking: 'Checking the link…',
+      title: 'Set a new password',
+      subtitle:
+        'Choose a new password for your Omnivo account. Every device you are signed in on is signed out.',
+      newPassword: 'New password',
+      repeat: 'Type it again',
+      placeholder: 'At least 8 characters',
+      submit: 'Set new password',
+      submitting: 'Setting the password…',
+      invalidTitle: 'This link no longer works',
+      invalidBody:
+        'A link works for one hour and only once, and a newer link stops it. Ask for a new one.',
+      askAgain: 'Ask for a new link',
+      // No connection, or the server failing: the link may still be good
+      failedTitle: 'The link could not be checked yet',
       retry: 'Retry',
     },
   },
@@ -5361,6 +5404,8 @@ export const en = {
     // Step 27d: how an order that is placed was paid (the orders list's column, the order
     // page). An online order is confirmed only once its money arrives, so it is always paid
     orderPayments: { cod: 'Cash on Delivery', online: 'Paid online' },
+    // Step 29d.5: the Pay online buttons (SHOP_ONLINE_CHANNELS), as the shop names them
+    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
     moveUp: 'Move up',
     moveDown: 'Move down',
     // Step 26g.6: the save bar under a long form, while it has changes (the mockup's bar)
@@ -5513,6 +5558,48 @@ export const en = {
         '{{from}} stops working as soon as you save, and so do the links to it on Facebook or in an SMS. Nothing sends shoppers on to {{to}}.',
       moveConfirm: 'Change the address',
       loadFailed: "Couldn't load the shop settings. Refresh the page to try again.",
+      // Step 29d.5 (language_switch): language = the other language, in its own script
+      secondLanguage: 'Let shoppers switch the shop to {{language}}',
+      secondLanguageHint:
+        'A button in the shop’s header. Product and category names stay as you typed them.',
+      // Step 29d.5 (online_channels): Pay online split into buttons
+      channels: 'Show Pay online as separate buttons',
+      channelsHint:
+        'Each button opens SSLCommerz’s page on that way to pay. None ticked shows one Pay online button. Tick Pay online first.',
+    },
+    // Step 29d.5 (delivery_slots): Shop settings → Delivery times, only in a design with a slot
+    // picker. Times are whole hours in the workspace's time zone
+    slots: {
+      title: 'Delivery times',
+      subtitle:
+        'For the zones you deliver yourself: couriers do not promise a time, so leave their zones out.',
+      slotDays: 'Days the checkout offers',
+      slotDaysHint: 'A time closes when its day is too near, or the slot is full.',
+      // count = days, today included; formatted = count in the page's digits
+      days_one: 'Today only',
+      days_other: '{{formatted}} days, from today',
+      none: 'No delivery time yet. The checkout asks for none.',
+      noZones: 'Save a delivery zone first. A time belongs to saved zones.',
+      // number = the slot's place, from 1
+      number: 'Time {{number}}',
+      remove: 'Remove time {{number}}',
+      from: 'From',
+      to: 'To',
+      closes: 'Closes',
+      // How long before the time starts it closes: 0, then whole hours, else minutes.
+      // formatted = count in the page's digits
+      cutoffStart: 'When it starts',
+      cutoffMinutes_one: '{{formatted}} minute before',
+      cutoffMinutes_other: '{{formatted}} minutes before',
+      cutoffHours_one: '{{formatted}} hour before',
+      cutoffHours_other: '{{formatted}} hours before',
+      capacity: 'Orders a day',
+      capacityHint: 'Empty means no limit.',
+      zones: 'For these zones',
+      zonesHint: 'A zone added on this page shows here once it is saved.',
+      add: 'Add delivery time',
+      // max = SHOP_SLOTS_MAX in the page's digits
+      max: 'Up to {{max}}.',
     },
     // The checklist card on the settings page, until the shop is open (decision 1)
     launch: {
@@ -5589,6 +5676,68 @@ export const en = {
       created: 'Payment gateway saved. Tick Pay online under Payment to offer it.',
       updated: 'Payment gateway saved',
       loadFailed: "Couldn't load the payment gateway. Refresh the page to try again.",
+    },
+    // Step 29f.6 (G1, G3, G6): Shop settings' "Your own domain" card, storefront.manage. One domain
+    // per shop. hostname = www.sunanshop.com; minutes and days come from the contract's constants
+    domain: {
+      title: 'Your own domain',
+      description: 'Open the shop at your business’s own address, like www.sunanshop.com.',
+      // The card's pill: no domain, waiting for the record, working, or a problem (G6)
+      statuses: {
+        none: 'Not added',
+        pending: 'Waiting for the DNS record',
+        active: 'Active',
+        failed: 'Not working',
+      },
+      // G8: a stack without Cloudflare for SaaS (the demo, development without the fake)
+      off: 'Own domains are not available here yet. The shop opens at its Omnivo address.',
+      hostname: 'Domain',
+      hostnamePlaceholder: 'www.sunanshop.com',
+      // The plan's "bare domain" point: the card recommends www.
+      hostnameHint:
+        'Type the name alone, without https://. Use the www. name: most domain companies can’t point the bare name (sunanshop.com) here, so set the bare name to forward to www. at your domain company.',
+      add: 'Add domain',
+      adding: 'Adding…',
+      added: '{{hostname}} added. Add its DNS record next.',
+      // The one record (G3: a CNAME, no TXT)
+      record: 'The DNS record to add',
+      recordHelp:
+        'Add this record where you bought the domain, in its DNS settings. Some panels want only the first part of the name, like www.',
+      recordType: 'Type',
+      recordName: 'Name',
+      recordTarget: 'Points to',
+      copy: 'Copy',
+      copyLabel: 'Copy {{value}}',
+      copied: 'Copied',
+      pending:
+        'Omnivo checks the record every {{minutes}} minutes. The shop opens at {{hostname}} once the record works and its certificate is ready, usually within an hour. A domain waits for its record up to {{days}} days.',
+      active:
+        'The shop opens at {{hostname}}. Its Omnivo address sends shoppers here, so old links keep working.',
+      activeSince: 'Active since {{date}}.',
+      // checkedAt, in the workspace's time zone
+      checked: 'Last checked {{date}}.',
+      notChecked: 'Not checked yet.',
+      // Why a domain is failed (STOREFRONT_DOMAIN_FAILURES). Each says what to do
+      failures: {
+        refused:
+          'Cloudflare would not take this domain. It may be set up in another Cloudflare account, or typed wrong. Remove it and add the right name, or free it there and check again.',
+        timed_out:
+          'The DNS record was not found in {{days}} days, so Omnivo stopped waiting. Add the record below, then check again.',
+        stopped:
+          'The domain stopped working: its DNS record changed, or its certificate failed. The shop opens at its Omnivo address until it works again. Put the record back, then check again.',
+      },
+      // Cloudflare's own words, in English
+      detail: 'Cloudflare said: “{{detail}}”',
+      check: 'Check again',
+      checking: 'Checking…',
+      checkStarted: 'Omnivo is checking {{hostname}}',
+      remove: 'Remove domain',
+      removeTitle: 'Remove {{hostname}}?',
+      removeBody:
+        'The shop opens at its Omnivo address again at once. Links to {{hostname}} stop working, so change them where you shared them.',
+      keep: 'Keep the domain',
+      removed: '{{hostname}} removed',
+      loadFailed: "Couldn't load the shop's domain. Refresh the page to try again.",
     },
     // Step 28a: Storefront → Shop couriers (/storefront/couriers, decision 15), storefront.manage.
     // An account books with the courier's API (Steadfast) or names a courier the shop books by
@@ -6236,6 +6385,40 @@ export const en = {
       notSetUpBody: 'Save the shop’s address, contact and delivery details, then give it its look.',
       goToSettings: 'Go to shop settings',
       loadFailed: "Couldn't load the shop’s appearance. Refresh the page to try again.",
+      // Step 29e: the Design card, the page's first card (docs/step-29-storefront-designs.en.md § 11)
+      design: {
+        title: 'Design',
+        description: 'How the shop looks. Your products, categories and settings stay the same.',
+        // Read by screen readers before each card; the card's title says it on screen
+        legend: 'The shop’s design',
+        // The words of each design's card, one entry per id in SHOP_DESIGN_IDS
+        names: { classic: 'Classic', bento: 'Bento' },
+        lines: {
+          classic: 'A teal header, product rows and picture banners.',
+          bento: 'Big tiles, a category rail and a cart bar at the bottom.',
+        },
+        current: 'In use',
+        // Decision F6: a shop with no granted design sees Classic alone
+        onlyOne: 'More designs come from the Omnivo team.',
+        preview: 'Preview',
+        previewHint:
+          'Preview opens the shop in this design in a new tab, for 30 minutes. Only you see it.',
+        previewOpened: 'The preview opened in a new tab',
+        // The browser stopped the new tab (a pop-up blocker)
+        previewBlocked:
+          'The browser blocked the new tab. Allow pop-ups for Omnivo, then try again.',
+        use: 'Use this design',
+        loadFailed: "Couldn't load the shop’s designs. Refresh the page to try again.",
+        // The question before the switch (11.1, decision F4)
+        confirmTitle: 'Use the {{name}} design?',
+        confirmBody:
+          'Shoppers see the {{name}} design within a minute. Your listings, categories and settings stay as they are.',
+        useColors: 'Use {{name}}’s colors too',
+        useColorsHint:
+          'Sets the brand and accent colors to {{name}}’s own. Leave it unticked to keep your colors.',
+        confirm: 'Use {{name}}',
+        switched: 'The shop is on {{name}} now',
+      },
       theme: {
         title: 'Logo and colors',
         description: 'On every page of the shop',
@@ -6619,6 +6802,9 @@ export const en = {
       exportedMore:
         'More orders wait than one file holds. Book these with the courier, then export again.',
       exportEmpty: 'No packed order waits for a courier.',
+      // Step 29d.7: the CSV's Note with the delivery time. items = "3 items",
+      // slot = "8 Dec 2026, 18:00–20:00"
+      exportNoteSlot: '{{items}} · Deliver on {{slot}}',
       loadFailed: "Couldn't load the shop orders. Refresh the page to try again.",
     },
     // Step 27b: one order's page (/storefront/orders/$orderId): the next step's button, the
@@ -6744,6 +6930,9 @@ export const en = {
       customer: 'Customer in Omnivo',
       // Decision 2: until the sales order is made, no customer is picked
       customerNotYet: 'Found by the phone with the sales order',
+      // Step 29d.5: the delivery slot, and decision E6's warning
+      slot: 'Delivery time',
+      slotLate: 'The payment came after this time closed. Call the shopper to agree on a time.',
       // The documents card (decision 9: a number links only for someone who may read that kind)
       documentsTitle: 'Documents',
       documentsHint: 'What the order made in the books and the stock',
@@ -6792,6 +6981,8 @@ export const en = {
           cancelled: 'Cancelled',
         },
         tranId: 'Transaction ID',
+        // Step 29d.5: the Pay online button the shopper tapped (storefront.channels)
+        channel: 'Chosen at checkout',
         started: 'Started {{date}}',
         settled: 'Answered {{date}}',
         amount: 'Amount',
@@ -6905,6 +7096,8 @@ export const en = {
         collect: 'Collect {{amount}}',
         paid: 'Paid. Collect nothing.',
         courierLine: '{{courier}} · {{code}}',
+        // Step 29d.7: slot = "8 Dec 2026, 18:00–20:00"
+        slot: 'Deliver on {{slot}}',
       },
       // The Packed dialog (decisions 5, 14, 15, 32)
       packing: {
@@ -6913,6 +7106,8 @@ export const en = {
           'The challan takes these goods out of {{warehouse}}. Check the batches, or type or scan the serial numbers.',
         // The line's header: quantity = "3 pcs"
         needs: 'Needs {{quantity}}',
+        // Step 29d.5: slot = "8 Dec 2026, 18:00–20:00"
+        slot: 'Deliver on {{slot}}',
         // An untracked product: one pick, nothing to choose
         untracked: 'No batch or serial number to pick.',
         batch: 'Batch',
@@ -7806,6 +8001,7 @@ export const en = {
         signed_in: 'Signed in',
         switched_in: 'Switched into this workspace',
         email_verified: 'Confirmed their email',
+        password_reset: 'Set a new password with an email link',
       },
       settings: { updated: 'Changed the settings', logo_changed: 'Changed the logo' },
       branch: {
@@ -8122,6 +8318,12 @@ export const en = {
         // Step 29b
         spotlight_updated: 'Changed the shop’s spotlight product',
         design_settings_saved: 'Changed the options of the shop’s design',
+        // Step 29e
+        design_changed: 'Switched the shop to another design',
+        design_previewed: 'Made a link to preview the shop in a design',
+        // Step 29f
+        domain_added: 'Added the shop’s own domain',
+        domain_removed: 'Removed the shop’s own domain',
       },
       storefront_banner: {
         created: 'Added a shop banner',
@@ -8857,6 +9059,9 @@ export const en = {
         // Step 28b: {{courier}} is the account's name, as above
         cod_receipt_failed:
           '{{number}} was delivered by {{courier}}, but its COD receipt could not be made. Open the order to make it.',
+        // Step 29f: {{hostname}} is the domain as typed ("www.sunanshop.com")
+        domain_active: 'Your shop now opens at {{hostname}}.',
+        domain_failed: '{{hostname}} is not working for your shop. Open Shop settings to see why.',
       },
     },
   },
@@ -8907,6 +9112,9 @@ export const en = {
       'Confirm your email first. We sent a new link to your email: open it to sign in.',
     verification_link_invalid:
       'This link no longer works. Sign in with your email and password to get a new one.',
+    // Step 30: the reset page offers "Ask for a new link" under it
+    password_reset_link_invalid:
+      'This link no longer works. It works for one hour and only once. Ask for a new link.',
     sign_in_required: 'Sign in to continue.',
     session_ended: 'Your session has ended. Sign in again.',
     access_revoked: 'You no longer have access to this workspace. Sign in again.',
@@ -9573,6 +9781,7 @@ export const en = {
     pin_format: 'Use exactly 6 digits.',
     pin_too_easy: 'Pick a PIN that is harder to guess than 123456 or 000000.',
     pin_mismatch: 'The two PINs are different. Type the same 6 digits in both boxes.',
+    password_mismatch: 'The two passwords are different. Type the same password in both boxes.',
     // Step 26c: the shop's checkout and phone code
     shop_coupon_format: 'A code has only letters, digits and dashes, up to 20.',
     shop_coupon_unknown: 'This code does not exist. Check how it is spelled.',
@@ -9595,6 +9804,9 @@ export const en = {
     shop_order_limit: 'Too many orders from here. Wait {{minutes}} minutes, then try again.',
     shop_code_expired: 'This code has expired. Ask for a new code.',
     shop_code_sends_used: 'No more codes can be sent for this order. Place the order again.',
+    shop_slot_required: 'Pick a delivery time.',
+    shop_slot_closed: 'This delivery time is closed now. Pick another one.',
+    shop_slot_full: 'This delivery time is full. Pick another one.',
     shop_order_no_format: 'Type the order number from the SMS, like W-000123.',
     shop_track_not_found: 'No order has this number and mobile number. Check both, then try again.',
     shop_track_too_many: 'Too many tries. Wait {{minutes}} minutes, then try again.',
@@ -9619,6 +9831,9 @@ export const en = {
     storefront_slug_taken: 'Something else in the shop has this link name. Change it a little.',
     storefront_zone_name_taken: 'Two zones have this name. Give each zone its own name.',
     storefront_payment_required: 'Tick at least one way to pay.',
+    storefront_slot_times: 'The slot must end after it starts, on the same day.',
+    storefront_slot_zone_required: 'Tick at least one zone for this slot.',
+    storefront_slot_zone_unknown: 'Save the new zone first, then add it to a slot.',
     storefront_warehouse_invalid: 'Pick an active warehouse from the list.',
     storefront_not_set_up: 'The shop is not set up yet. Save its settings first.',
     storefront_set_up_already:
@@ -9667,6 +9882,21 @@ export const en = {
     storefront_collections_full: 'The home page has 8 collections already. Remove one first.',
     storefront_home_full: 'The home page has 12 blocks already. Remove one first.',
     storefront_tiles_full: 'The shop has 4 tiles already. Remove one first.',
+    // Step 29e: choosing a design
+    storefront_design_unknown: 'This design is not known here. Reload the page to see the designs.',
+    storefront_design_not_granted:
+      'This design is not open to your shop. Ask the Omnivo team if you want to use it.',
+    shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
+    shop_preview_no_orders:
+      'Orders are off in a preview. Open the shop’s own address to place an order.',
+    // Step 29f: the shop's own domain
+    storefront_domain_format:
+      'Type the domain name alone, like www.sunanshop.com, with no https:// and no / at the end.',
+    storefront_domain_ours: 'This is an Omnivo address. Type a domain your business owns.',
+    storefront_domain_taken: 'Another shop on Omnivo uses this domain already.',
+    storefront_domain_exists: 'The shop has a domain already. Remove it first to add another.',
+    storefront_domain_missing: 'The shop has no domain now. Reload the page to see the card again.',
+    storefront_domains_off: 'Own domains are not available here yet.',
     storefront_collection_empty: 'Add at least one product to the collection.',
     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',
@@ -9872,6 +10102,9 @@ export const en = {
     console_bank_transfer_zero:
       'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
     console_dates_order: 'The last day must be on or after the first day.',
+    console_design_public: 'Every shop can use this design already, so it needs no grant.',
+    console_design_in_use:
+      'The shop uses this design now. Ask the owner to switch to another design first.',
     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
     plan_coupon_months: 'Type a number of months from 1 to 36.',

@@ -1,0 +1,35 @@
+---
+import { Unlink04Icon } from '@hugeicons/core-free-icons';
+
+import type { TrackingLinkBodyProps } from '../../designs/types';
+import EmptyState from '../EmptyState.astro';
+import PageCard from '../PageCard.astro';
+import TrackingView from '../TrackingView.astro';
+
+// Step 26e: a tracking link (CLAUDE.md → Tracking link).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/t/[token].astro, which still
+// reads the token and sets the headers; it now draws the shop's design
+// (src/designs/TrackingLinkBody.astro)
+type Props = TrackingLinkBodyProps;
+
+const { shop, locale, tracking } = Astro.props;
+const { t } = locale;
+---
+
+{tracking === null ? (
+  <div class="mt-4 md:mt-9">
+    <EmptyState
+      icon={Unlink04Icon}
+      level="h1"
+      title={t('shop.track.linkGoneTitle')}
+      text={t('shop.track.linkGoneText')}
+      action={{ href: '/track', label: t('shop.track.linkGoneAction') }}
+    />
+  </div>
+) : (
+  <PageCard title={t('shop.track.title')}>
+    <TrackingView tracking={tracking} locale={locale} timeZone={shop.timeZone}>
+      <p class="text-sf-small text-muted">{t('shop.track.linkPrivate')}</p>
+    </TrackingView>
+  </PageCard>
+)}

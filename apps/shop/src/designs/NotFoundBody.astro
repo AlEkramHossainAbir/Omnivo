@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicNotFoundBody from '../components/pages/ClassicNotFoundBody.astro';
+import BentoNotFoundBody from './bento/NotFoundBody.astro';
+import type { NotFoundBodyProps } from './types';
+
+// Step 29c.7: page not found, in the shop's design. The page (src/pages/404.astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = NotFoundBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicNotFoundBody;
+    case 'bento':
+      return BentoNotFoundBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

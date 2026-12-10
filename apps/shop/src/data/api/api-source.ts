@@ -1,5 +1,6 @@
 import {
   listingParamsFromQuery,
+  publicDesignPreviewRoutes,
   publicStorefrontRoutes as routes,
   type ShopCartQuoteRequest,
 } from '@omnivo/contracts';
@@ -87,6 +88,11 @@ export function createApiSource(api: ShopApi): ShopSource {
 
     checkoutSettings: async () => must(await api.get(routes.checkoutSettings), 'checkout settings'),
 
+    // Step 29d.7: a POST (the API's lookup route, 29d.4), so the shop's answer cache never keeps it:
+    // a list of ids is one shopper's, and keeping it would only fill the cache
+    lookup: async (ids) =>
+      must(await api.post(routes.lookup, { ids: [...ids] }), 'listings lookup').items,
+
     // Step 27a: the API prices the order again from its own lines, zone and coupon (26c's decision
     // 10), holds its stock and sends the code. The shop's server no longer asks for a quote first:
     // the price that counts is the one the API takes in the same transaction as the hold
@@ -106,6 +112,11 @@ export function createApiSource(api: ShopApi): ShopSource {
           // Step 24a: the shop's workspace takes no new orders now (read only, or no online shop
           // on its plan). The form says so above the button, like the orders-per-hour limit
           'shop_not_taking_orders',
+          // Step 29d.6: the delivery time. Without them a slot that filled while the shopper typed
+          // would be "something went wrong", not "pick another time"
+          'shop_slot_required',
+          'shop_slot_closed',
+          'shop_slot_full',
         ],
         'place order',
       );
@@ -182,5 +193,15 @@ export function createApiSource(api: ShopApi): ShopSource {
     },
     // A real shop has no demo orders: their numbers and links would lead nowhere
     testTracking: null,
+
+    // Step 29e: a POST with the token in its body, never kept by the answer cache. A wrong token is
+    // 404 shop_preview_invalid, the same for an ended one, a made-up one and another shop's
+    async openPreview(token) {
+      return orNull(
+        await api.post(publicDesignPreviewRoutes.openPreview, { token }),
+        'shop_preview_invalid',
+        'open design preview',
+      );
+    },
   };
 }

@@ -11,6 +11,11 @@ export interface DeviceIdentity {
   branchId: string | null;
   // The person pressed "Not now" in the branch dialog (decision 40): do not ask again by itself
   later: boolean;
+  // The person pressed "Not now" in the PIN set-up dialog. Kept here, not in the copy's key row,
+  // because signing out deletes the copy: in the key row the dialog came back at every sign-in.
+  // Setting a PIN clears it, so a person who wanted a PIN is asked again after a sign-out (the PIN
+  // goes with the copy).
+  pinLater: boolean;
 }
 
 // What another version of the app (or a person in the browser's tools) may have left there is
@@ -19,6 +24,9 @@ const identitySchema = z.object({
   id: z.uuidv7(),
   branchId: z.uuid().nullable(),
   later: z.boolean(),
+  // `.catch`, not required: an identity saved before this field existed must keep its id, or the
+  // browser would register as a second device
+  pinLater: z.boolean().catch(false),
 });
 
 // Step 18c: exported for the app's `storage` listener, which follows a move or a revoke made in
@@ -45,7 +53,7 @@ export function readDevice(
   } catch {
     // Unreadable or not JSON: a new identity below
   }
-  return { id: uuidv7(), branchId: null, later: false };
+  return { id: uuidv7(), branchId: null, later: false, pinLater: false };
 }
 
 // false = not saved (the storage refused). The app keeps the identity in memory for this visit;

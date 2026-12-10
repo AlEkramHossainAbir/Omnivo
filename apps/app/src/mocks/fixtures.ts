@@ -140,6 +140,23 @@ export function mockShopDesign(): ShopDesignId {
   }
 }
 
+// Step 29e: the designs granted to the demo workspace (storefront_design_grants), which only the
+// Omnivo team's console writes. Without a key, a Bento shop has its grant (it could not be Bento
+// without one) and a Classic shop has none, so its Design card shows Classic alone (decision F6).
+// A test that switches a Classic shop to Bento leaves `bento` here (e2e/helpers.ts →
+// withShopGrants). Plain strings, like the table: an id the registry does not know gives nothing
+export const MOCK_SHOP_GRANTS_KEY = 'omnivo.mock.shopDesignGrants';
+
+export function mockShopGrants(): string[] {
+  try {
+    const saved = localStorage.getItem(MOCK_SHOP_GRANTS_KEY);
+    if (saved !== null) return saved.split(',').filter((id) => id !== '');
+  } catch {
+    // No storage: the default below
+  }
+  return mockShopDesign() === 'bento' ? ['bento'] : [];
+}
+
 // Step 24c: the workspace's plan. Without a key every workspace is in its trial with 12 days left:
 // everything is on and no banner shows, so the tests of the earlier steps (and `pnpm dev:mock`) see
 // the app as they did before step 24. A test leaves the plan it needs under this key before the app

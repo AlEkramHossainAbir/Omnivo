@@ -1,0 +1,122 @@
+---
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopCategory } from '@omnivo/contracts';
+
+import { ALL_SLUG } from '../../lib/listing-query';
+import type { ShopLocale } from '../../lib/locale';
+import { CATEGORY_ICONS, railEntries } from './category-icons';
+
+// Step 29c.4: Bento's category rail (docs/step-29c-bento-pages.en.md § 2.2), under the header on
+// the home, list, product and 404 pages. One row of chips that scrolls sideways: "All" first, then
+// the top categories in the tenant's order, each with its icon on its tint and its second name.
+// A chip is a link; sub-categories are on the list page (29c.5), never in a menu on the rail.
+// Drawn by each page's body, not persisted: the chosen chip is the page's own.
+interface Props {
+  categories: ShopCategory[];
+  locale: ShopLocale;
+  // The chip of the list on screen: a top category's slug, ALL_SLUG on /c/all, null on a page
+  // that is no list (the home page)
+  current: string | null;
+}
+
+const { categories, locale, current } = Astro.props;
+const { t } = locale;
+const entries = railEntries(categories);
+
+const chip =
+  'group/chip flex h-11 shrink-0 snap-start items-center gap-2 rounded-full border py-1.5 pr-4 pl-1.5 transition-[border-color,background-color] duration-150 ease-shop md:h-12 md:gap-2.5';
+const chipOff = 'border-field bg-card text-ink hover:border-brand';
+const chipOn = 'border-brand bg-brand text-white';
+// The circle keeps its tint when the chip is chosen: the icon still reads on it
+const circle =
+  'grid size-8 shrink-0 place-items-center rounded-full bg-tint text-tint-icon transition-[rotate,scale] duration-200 ease-shop group-hover/chip:scale-110 group-hover/chip:rotate-[8deg] md:size-9';
+---
+
+<nav aria-label={t('shop.bento.rail')} class="mt-4 md:mt-6">
+  {/* The custom element only adds the fades at the edges while there is more to scroll (below);
+      the row works and scrolls without it */}
+  <bento-rail class="rail-fade block">
+    <ul data-rail-track class="flex snap-x gap-2.5 overflow-x-auto [scrollbar-width:none]">
+      <li class="flex" data-tint="green">
+        <a
+          href={`/c/${ALL_SLUG}`}
+          aria-current={current === ALL_SLUG ? 'page' : undefined}
+          class:list={[chip, current === ALL_SLUG ? chipOn : chipOff]}
+        >
+          <span class={circle}>
+            <HugeiconsIcon
+              icon={CATEGORY_ICONS.all}
+              size={20}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </span>
+          <span class="text-[15px] font-semibold whitespace-nowrap">{t('shop.bento.railAll')}</span>
+        </a>
+      </li>
+      {entries.map(({ category, tint, icon }) => {
+        const on = current === category.slug;
+        return (
+          <li class="flex" data-tint={tint}>
+            <a
+              href={`/c/${category.slug}`}
+              aria-current={on ? 'page' : undefined}
+              class:list={[chip, on ? chipOn : chipOff]}
+            >
+              <span class={circle}>
+                <HugeiconsIcon icon={icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+              </span>
+              <span class="text-[15px] font-semibold whitespace-nowrap">{category.name}</span>
+              {/* Hidden on a phone, so three chips still fit the screen (spec § 2.2) */}
+              {category.altName !== null && (
+                <span
+                  lang="bn"
+                  class:list={[
+                    'hidden font-bangla text-[14px] font-medium whitespace-nowrap md:inline',
+                    on ? 'text-white/85' : 'text-muted',
+                  ]}
+                >
+                  {category.altName}
+                </span>
+              )}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </bento-rail>
+</nav>
+
+<script>
+  // The fades: data-more-start / data-more-end while the row can scroll that way (bento.css draws
+  // them with a mask). A custom element, so a rail swapped in by the router sets itself up, and the
+  // listeners of a rail swapped out go with it (spec § 1.4)
+  class BentoRail extends HTMLElement {
+    #listeners: AbortController | null = null;
+
+    connectedCallback(): void {
+      const track = this.querySelector<HTMLElement>('[data-rail-track]');
+      if (!track) return;
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      const update = (): void => {
+        // 1px of slack: a zoomed page can stop a fraction short of the end
+        this.toggleAttribute('data-more-start', track.scrollLeft > 1);
+        this.toggleAttribute(
+          'data-more-end',
+          track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
+        );
+      };
+      track.addEventListener('scroll', update, { passive: true, signal });
+      window.addEventListener('resize', update, { signal });
+      update();
+    }
+
+    disconnectedCallback(): void {
+      this.#listeners?.abort();
+      this.#listeners = null;
+    }
+  }
+
+  if (!customElements.get('bento-rail')) customElements.define('bento-rail', BentoRail);
+</script>

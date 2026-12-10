@@ -68,11 +68,43 @@ const shippingEnvSchema = z.object({
   COURIER_MODE: z.enum(['fake', 'live']).optional(),
 });
 
+// Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15, decisions G3 and
+// G8). Both processes read it, through one function (domainsConfig), so the two never disagree: the
+// API says on the card whether own domains work here and which name the CNAME points at, and the
+// worker asks Cloudflare for SaaS to make and check each domain
+const domainsEnvSchema = z.object({
+  // fake: an answer in Cloudflare's shapes from this process itself (domains/fake-hostnames.ts),
+  // for development, CI and the tests; it makes nothing at Cloudflare and is refused in
+  // production. live: Cloudflare's API. Left out: live in production, fake everywhere else, like
+  // COURIER_MODE
+  DOMAINS_MODE: z.enum(['fake', 'live']).optional(),
+  // The zone the shops' fallback origin lives in (omnivosoft.com). Step 23c's website purge uses
+  // the same zone, so it is one name for both
+  CLOUDFLARE_ZONE_ID: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/, {
+      message: 'CLOUDFLARE_ZONE_ID is 32 hex digits (the zone overview)',
+    })
+    .optional(),
+  // A token that may edit that zone's custom hostnames ("SSL and Certificates: Edit"). Its own
+  // token, never the purge token: each one can do only its own job, so a leaked purge token can't
+  // add a domain to the zone
+  CLOUDFLARE_SAAS_TOKEN: z.string().min(20).optional(),
+  // The name every shop's CNAME points at (shop.omnivosoft.com, production's SHOP_HOST): the zone's
+  // fallback origin, whose own DNS record goes to the tunnel. One DNS name, lower case, no port and
+  // no dot at either end, like SHOP_BASE_DOMAIN
+  SHOP_FALLBACK_ORIGIN: z
+    .string()
+    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/)
+    .optional(),
+});
+
 // process.env-এর সব মান string | undefined — এখানে একবার যাচাই করে টাইপ-নিরাপদ Config বানানো
 const envSchema = sharedEnvSchema
   .extend(storageEnvSchema.shape)
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
+  .extend(domainsEnvSchema.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(3000),
     API_BASE_URL: z.url(),
@@ -114,6 +146,7 @@ const workerEnvSchema = sharedEnvSchema
   .extend(storageEnvSchema.shape)
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
+  .extend(domainsEnvSchema.shape)
   .extend({
     // The relay's own database role (omnivo_worker): it may read every tenant's outbox rows, and
     // nothing else. The jobs themselves use DATABASE_URL (omnivo_app) with a tenant context.
@@ -131,17 +164,12 @@ const workerEnvSchema = sharedEnvSchema
     // outside production only (smsConfig)
     SMS_SMTP_URL: z.url().optional(),
     // Step 23c: clearing the CDN's copy of the website's pricing page after a release (decision
-    // 3). SITE_ORIGIN is the website's public address (https://omnivosoft.com); the zone and a
-    // token that may only purge that zone's cache come from Cloudflare. The zone and the token
-    // turn it on, and then SITE_ORIGIN is needed too. Without them (development, CI, a stack
-    // whose .env has no token yet) the job does nothing and the CDN's 5 minutes do the work
+    // 3). SITE_ORIGIN is the website's public address (https://omnivosoft.com); the zone
+    // (CLOUDFLARE_ZONE_ID, with the domains' names above since 29f) and a token that may only
+    // purge that zone's cache come from Cloudflare. The token turns it on, and then SITE_ORIGIN
+    // and the zone are needed too. Without it (development, CI, a stack whose .env has no token
+    // yet) the job does nothing and the CDN's 5 minutes do the work
     SITE_ORIGIN: z.url().optional(),
-    CLOUDFLARE_ZONE_ID: z
-      .string()
-      .regex(/^[0-9a-f]{32}$/, {
-        message: 'CLOUDFLARE_ZONE_ID is 32 hex digits (the zone overview)',
-      })
-      .optional(),
     CLOUDFLARE_PURGE_TOKEN: z.string().min(20).optional(),
   });
 
@@ -245,19 +273,19 @@ function smsConfig(e: z.output<typeof workerEnvSchema>) {
   return { mailUrl: e.SMS_SMTP_URL ?? e.SMTP_URL };
 }
 
-// Step 23c: what the worker's website job clears, or null when it clears nothing. The zone and the
-// token switch it on. compose.yml always gives the worker SITE_ORIGIN (it is built from SITE_HOST),
-// so SITE_ORIGIN alone means "no Cloudflare here", not a typo. Half of the pair, or the pair
-// without SITE_ORIGIN, is a typo in .env, and a typo here would only show as prices that take 5
-// minutes to change: the worker refuses to start instead, and says which name is missing
+// Step 23c: what the worker's website job clears, or null when it clears nothing. The purge token
+// switches it on. compose.yml always gives the worker SITE_ORIGIN (it is built from SITE_HOST),
+// so SITE_ORIGIN alone means "no Cloudflare here", not a typo. Since 29f the zone alone is not one
+// either: it may be there for the shops' own domains (domainsConfig). The token without the zone
+// or SITE_ORIGIN is a typo in .env, and a typo here would only show as prices that take 5 minutes
+// to change: the worker refuses to start instead, and says which name is missing
 function websitePurgeConfig(e: z.output<typeof workerEnvSchema>) {
   const { SITE_ORIGIN: site, CLOUDFLARE_ZONE_ID: zoneId, CLOUDFLARE_PURGE_TOKEN: token } = e;
-  if (zoneId === undefined && token === undefined) return null;
-  if (site === undefined || zoneId === undefined || token === undefined) {
+  if (token === undefined) return null;
+  if (site === undefined || zoneId === undefined) {
     const missing = [
       site === undefined && 'SITE_ORIGIN',
       zoneId === undefined && 'CLOUDFLARE_ZONE_ID',
-      token === undefined && 'CLOUDFLARE_PURGE_TOKEN',
     ].filter((name) => name !== false);
     throw new Error(
       `Invalid environment — the website's purge needs SITE_ORIGIN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_PURGE_TOKEN together. Missing: ${missing.join(', ')}.`,
@@ -268,6 +296,48 @@ function websitePurgeConfig(e: z.output<typeof workerEnvSchema>) {
   const origin = new URL(site).origin;
   return { zoneId, token, urls: WEBSITE_PRICING_PATHS.map((path) => new URL(path, origin).href) };
 }
+
+// Step 29f (G8): how this process reaches Cloudflare for SaaS, or null when own domains are off
+// here (the card says so, and adding one answers 503 storefront_domains_off).
+// - fake: the domains go active by themselves (domains/fake-hostnames.ts). The fallback origin is
+//   only words on the card, so it has a default
+// - live: the zone, the token and the fallback origin, all three or none. None is a stack that
+//   does not offer own domains (the demo, G8). One or two of them is a typo in .env, which would
+//   only show as domains that wait forever: both processes refuse to start, and say what is missing.
+//   The zone alone is not a typo: step 23c's website purge may use it
+function domainsConfig(e: z.output<typeof domainsEnvSchema> & { NODE_ENV: string }) {
+  const production = e.NODE_ENV === 'production';
+  const mode = e.DOMAINS_MODE ?? (production ? 'live' : 'fake');
+  // The fake makes every domain active without Cloudflare: on production the card would say
+  // "active" for a domain no shopper can reach. Refused before the process takes any work
+  if (production && mode === 'fake') {
+    throw new Error(
+      'Invalid environment — DOMAINS_MODE=fake makes no domain for real, so production cannot use it.',
+    );
+  }
+  if (mode === 'fake') {
+    return { mode, fallbackOrigin: e.SHOP_FALLBACK_ORIGIN ?? 'shops.localhost' } as const;
+  }
+  const {
+    CLOUDFLARE_ZONE_ID: zoneId,
+    CLOUDFLARE_SAAS_TOKEN: token,
+    SHOP_FALLBACK_ORIGIN: fallbackOrigin,
+  } = e;
+  if (token === undefined && fallbackOrigin === undefined) return null;
+  if (zoneId === undefined || token === undefined || fallbackOrigin === undefined) {
+    const missing = [
+      zoneId === undefined && 'CLOUDFLARE_ZONE_ID',
+      token === undefined && 'CLOUDFLARE_SAAS_TOKEN',
+      fallbackOrigin === undefined && 'SHOP_FALLBACK_ORIGIN',
+    ].filter((name) => name !== false);
+    throw new Error(
+      `Invalid environment — own shop domains need CLOUDFLARE_ZONE_ID, CLOUDFLARE_SAAS_TOKEN and SHOP_FALLBACK_ORIGIN together. Missing: ${missing.join(', ')}.`,
+    );
+  }
+  return { mode, zoneId, token, fallbackOrigin } as const;
+}
+
+export type DomainsConfig = ReturnType<typeof domainsConfig>;
 
 function parseEnv<S extends z.ZodType>(schema: S, env: Record<string, string | undefined>) {
   const parsed = schema.safeParse(env);
@@ -321,6 +391,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the couriers (fake or live) and the same key, for the courier accounts' keys
     shipping: shippingConfig(e, payments),
+    // Step 29f: the shops' own domains (the card's words; the API never calls Cloudflare)
+    domains: domainsConfig(e),
     // Step 23b: the Admin console. origin is what a browser sends in Origin: scheme, host and
     // port, never a path or a "/" at the end, so a .env that writes "https://admin.x.com/" still
     // matches. The key seals each staff member's authenticator secret, like a gateway password;
@@ -386,6 +458,8 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the worker books the API parcels and polls the ones on their way
     shipping: shippingConfig(e, payments),
+    // Step 29f: the shops' own domains: the worker makes and checks them at Cloudflare
+    domains: domainsConfig(e),
     // Step 23c: the CDN purge after a release; null = nothing to clear
     websitePurge: websitePurgeConfig(e),
     relay: {

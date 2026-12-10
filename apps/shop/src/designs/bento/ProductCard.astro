@@ -1,0 +1,266 @@
+---
+import { Add01Icon, FavouriteIcon, MinusSignIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopListing, ShopTint } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import { BADGE_ICONS, offText } from './marks';
+
+// Step 29c.4: Bento's product card (CLAUDE.md → Bento design → Card). The photo on its top
+// category's tint, the discount pill and the badges on that box, the name and the second name, the
+// size chips, the price, then Add, which turns into a stepper once the size is in the basket.
+// The card carries no script of its own: one listener in Bento's Layout.astro (card-controls.ts)
+// serves every card of every page, and picks the card's state up from the cart after each swap.
+// What the script needs is in data attributes:
+// - data-listing on the card: the listing the buttons act on (the chosen size);
+// - on each chip: that size's address, prices and stock, already formatted here, so the browser
+//   never formats money and never needs the contracts.
+// `spotlight`: the same card, large, for the bento grid's spotlight block (BentoGrid.astro): it
+// fills its block's height and shows the eyebrow above the photo.
+interface Props {
+  listing: ShopListing;
+  locale: ShopLocale;
+  // The top category's tint (category-icons.ts), null when the category is gone
+  tint: ShopTint | null;
+  spotlight?: { eyebrow: string } | undefined;
+}
+
+const { listing, locale, tint, spotlight } = Astro.props;
+const { t } = locale;
+const image = listing.images[0];
+
+// A product with sizes: one chip per size, in its variants' order. One size (or a list the API did
+// not group) has no chips: a lone chip offers no choice
+const options = listing.options.length > 1 ? listing.options : [];
+// The chip pressed at first: the card's own listing. The API keeps it among the options (29b.4),
+// so `find` finds it; the fallback only satisfies the type
+const chosen = options.find((option) => option.listingId === listing.id) ?? listing;
+
+// Two badges at most: the box is small, and a third would cover the photo. The ERP lets a tenant
+// tick more; the first two in the contract's order show. Step 29c.5: the pill's words and the
+// badges' icons come from marks.ts, shared with the product page's gallery
+const badges = listing.badges.slice(0, 2);
+const off = offText(listing.discount, locale);
+const name = listing.name;
+---
+
+<article
+  data-bento-card
+  data-listing={listing.id}
+  data-sold-out={listing.inStock ? undefined : ''}
+  data-tint={tint ?? undefined}
+  class:list={[
+    'group/card relative flex h-full flex-col rounded-[26px] border border-rule bg-card p-3 transition-[translate,box-shadow,border-color] duration-200 ease-shop hover:-translate-y-1.5 hover:border-transparent hover:shadow-bento focus-within:shadow-bento',
+    spotlight && 'md:p-4',
+  ]}
+>
+  {spotlight && (
+    <p class="mb-3 self-start rounded-full bg-accent px-3 py-1 text-[13px] font-bold text-brand">
+      {spotlight.eyebrow}
+    </p>
+  )}
+
+  {/* A square box on a card; in the spotlight it takes what its block leaves (min-h-0 lets it
+      shrink inside the flex column instead of pushing the button out of the block) */}
+  {/* data-card-photo: the box card-controls.ts names when the card's link is clicked, so the
+      photo moves into the product page's gallery (step 29c.5, photo.ts) */}
+  <div
+    data-card-photo
+    class:list={[
+      'relative overflow-hidden rounded-[18px] bg-tint',
+      spotlight ? 'aspect-square md:aspect-auto md:min-h-0 md:flex-1' : 'aspect-square',
+    ]}
+  >
+    {image && (
+      <img
+        src={image.url}
+        alt=""
+        loading="lazy"
+        class="size-full object-contain p-4 mix-blend-multiply transition-[scale,rotate] duration-500 ease-shop group-hover/card:scale-[1.16] group-hover/card:-rotate-3 group-data-sold-out/card:opacity-50 group-data-sold-out/card:grayscale"
+      />
+    )}
+    {/* What a sale takes off: the chips change it (data-card-off), so it is drawn even when the
+        first size has none, hidden until a size with one is picked. Step 29c.5: at the photo's
+        foot on a phone, where a card is half the screen and the pill would run under a badge */}
+    <p
+      data-card-off
+      hidden={off === ''}
+      class="absolute bottom-2.5 left-2.5 rounded-full md:top-2.5 md:bottom-auto bg-sale px-2.5 py-1 text-[12px] leading-4 font-bold text-white"
+    >
+      {off}
+    </p>
+    {/* Step 29d.7 (wishlist): the heart, top right, above the card's stretched link (z-10). It
+        shows on hover and on focus, always on a touch screen (no hover there) and while saved
+        (aria-pressed, which saved-controls.ts sets from this device's list). Saved is a brand
+        fill: the icon set has only strokes, so a filled heart is not an option. Its name stays
+        "Save …"; aria-pressed says whether it is */}
+    <button
+      type="button"
+      data-card-save
+      aria-pressed="false"
+      aria-label={t('shop.bento.save', { name })}
+      class="absolute top-2.5 right-2.5 z-10 grid size-9 place-items-center rounded-full bg-card text-ink opacity-0 shadow-sm transition-[opacity,background-color,color,scale] duration-150 ease-shop group-hover/card:opacity-100 focus-visible:opacity-100 active:scale-[0.92] aria-pressed:bg-brand aria-pressed:text-white aria-pressed:opacity-100 pointer-coarse:opacity-100"
+    >
+      <HugeiconsIcon icon={FavouriteIcon} size={18} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+    {/* Step 29d.7: under the heart (it took the corner) */}
+    {badges.length > 0 && (
+      <ul class="absolute top-13 right-2.5 flex flex-col items-end gap-1.5">
+        {badges.map((badge) => {
+          const icon = BADGE_ICONS[badge];
+          return (
+            <li class="flex items-center gap-1 rounded-full bg-card px-2 py-1 text-[12px] leading-4 font-semibold text-ink">
+              {icon && <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} aria-hidden="true" />}
+              {t(`shop.card.badge.${badge}`)}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+
+  {/* flex-1 and the price's mt-auto, as on Classic's card: the prices and the buttons of a row
+      line up whether a name takes one line or two */}
+  <div class:list={['mt-3 flex flex-col', !spotlight && 'flex-1']}>
+    <h3
+      class:list={[
+        'line-clamp-2 font-bold text-wrap text-ink',
+        // Step 29c.5: the phone's sizes from the spec's § 5 (two cards a row on a list)
+        spotlight ? 'text-[22px] leading-7' : 'text-[15px] leading-5 md:text-[18px] md:leading-6',
+      ]}
+    >
+      {/* The whole card is this link (its ::after), so the keyboard meets one link per card.
+          data-prefetch-visible: on a touch screen the page behind it is fetched once the card has
+          been on screen a moment (prefetch-intent.ts) */}
+      <a
+        href={`/p/${chosen.slug}`}
+        data-card-link
+        data-prefetch-visible
+        class="underline-offset-3 decoration-1 group-hover/card:underline after:absolute after:inset-0 after:rounded-[26px] after:content-['']"
+      >
+        {name}
+      </a>
+    </h3>
+    {listing.altName !== null && (
+      // Hidden on a phone, where a card is half the screen (spec § 5)
+      <p
+        lang="bn"
+        class="mt-0.5 line-clamp-1 hidden font-bangla text-[14px] font-medium text-muted md:block"
+      >
+        {listing.altName}
+      </p>
+    )}
+
+    {options.length > 0 && (
+      // Buttons, not links: a chip changes the card, the card's link then opens that size. z-10
+      // puts them above the card's stretched link. aria-pressed says which one is chosen
+      <div
+        role="group"
+        aria-label={t('shop.bento.card.sizes', { name })}
+        class="relative z-10 mt-2.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:overflow-visible"
+      >
+        {options.map((option) => (
+          <button
+            type="button"
+            data-card-option={option.listingId}
+            data-href={`/p/${option.slug}`}
+            data-price={locale.money(option.price)}
+            data-was={option.compareAtPrice === null ? '' : locale.money(option.compareAtPrice)}
+            data-was-label={
+              option.compareAtPrice === null
+                ? ''
+                : t('shop.product.wasPrice', { price: locale.money(option.compareAtPrice) })
+            }
+            data-off={offText(option.discount, locale)}
+            data-in-stock={String(option.inStock)}
+            aria-pressed={option.listingId === listing.id ? 'true' : 'false'}
+            class="h-8 rounded-full border border-field bg-card px-3 text-[13px] font-semibold text-ink transition-[border-color,background-color] duration-150 hover:border-brand aria-pressed:border-brand aria-pressed:bg-soft aria-pressed:shadow-[inset_0_0_0_1px_var(--brand)]"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    )}
+    {options.length === 0 && listing.packSize !== '' && (
+      <p class="mt-1 text-[13px] font-medium text-muted">{listing.packSize}</p>
+    )}
+
+    <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 tabular-nums">
+      <span
+        data-card-price
+        class:list={[
+          'font-extrabold text-ink',
+          spotlight ? 'text-[26px]' : 'text-[18px] md:text-[22px]',
+        ]}
+      >
+        {locale.money(listing.price)}
+      </span>
+      <span
+        data-card-was-box
+        hidden={listing.compareAtPrice === null}
+        class="text-[15px] text-muted"
+      >
+        <span data-card-was-label class="sr-only">
+          {listing.compareAtPrice !== null &&
+            t('shop.product.wasPrice', { price: locale.money(listing.compareAtPrice) })}
+        </span>
+        <s data-card-was aria-hidden="true">
+          {listing.compareAtPrice !== null && locale.money(listing.compareAtPrice)}
+        </s>
+      </span>
+    </p>
+  </div>
+
+  {/* Above the stretched link. Three states, one shown at a time by card-controls.ts: Add (the size
+      is not in the basket), the stepper (it is), Out of stock. Without a script Add stays and does
+      nothing, as on Classic */}
+  <div class="relative z-10 pt-3">
+    <button
+      type="button"
+      data-card-add
+      hidden={!listing.inStock}
+      aria-label={t('shop.bento.card.addLabel', { name })}
+      class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-[15px] font-semibold text-white transition-[background-color,scale] duration-150 ease-shop hover:bg-ink active:scale-[0.97] md:h-12"
+    >
+      <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      {t('shop.bento.card.add')}
+    </button>
+    <div
+      data-card-stepper
+      role="group"
+      aria-label={t('shop.bento.card.inBasket', { name })}
+      hidden
+      class="flex h-11 items-center justify-between rounded-2xl bg-accent p-1 text-brand md:h-12"
+    >
+      <button
+        type="button"
+        data-card-step="-1"
+        aria-label={t('shop.bento.card.less', { name })}
+        class="grid size-9 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40 md:size-10"
+      >
+        <HugeiconsIcon icon={MinusSignIcon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      {/* polite: a screen reader says the new count after each press */}
+      <span data-card-qty aria-live="polite" class="text-[16px] font-bold tabular-nums">
+        1
+      </span>
+      <button
+        type="button"
+        data-card-step="1"
+        aria-label={t('shop.bento.card.more', { name })}
+        class="grid size-9 place-items-center rounded-xl transition-colors duration-150 hover:bg-white/40 md:size-10"
+      >
+        <HugeiconsIcon icon={Add01Icon} size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+    <button
+      type="button"
+      data-card-sold-out
+      disabled
+      hidden={listing.inStock}
+      class="flex h-11 w-full items-center justify-center rounded-2xl bg-soft text-[15px] font-semibold text-muted md:h-12"
+    >
+      {t('shop.bento.card.outOfStock')}
+    </button>
+  </div>
+</article>

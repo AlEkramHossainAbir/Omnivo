@@ -1,0 +1,140 @@
+---
+import type {
+  PublicShop,
+  ShopCategory,
+  ShopCheckoutSettings,
+  ShopTextPageSlug,
+} from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import Logo from './Logo.astro';
+
+// Step 29c: Bento's footer (docs/step-29c-bento-pages.en.md § 2.4). A brand block with round top
+// corners: the logo, the address and the hotline; the shop's top categories; the help pages. One
+// column on a phone, in that order; side by side from 860px.
+// Not persisted: it is drawn with each page, so a category the tenant added a minute ago shows after
+// the next click.
+// Step 29d.7 (decision E8): "We take", the ways to pay, as words from the checkout settings the
+// frame now loads (Layout.astro): Cash on Delivery, then bKash · Nagad · Card when the shop shows
+// them as buttons, else "Pay online". Words, not logos: HugeIcons has none, and a brand's logo is
+// not ours to draw.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  categories: ShopCategory[];
+  checkout: ShopCheckoutSettings;
+}
+
+const { shop, locale, categories, checkout } = Astro.props;
+const { t } = locale;
+const year = new Date().getFullYear();
+
+// The top level only, in the tenant's order (the list comes sorted); the rail shows the same ones
+const topCategories = categories.filter((category) => category.parentId === null);
+
+// Only the pages the tenant has written (shop.pages, in the footer's order), as in Classic's footer,
+// so a link never opens "page not found"; then the way back to an order, which every shop has
+const pageLabels = {
+  privacy: t('shop.footer.privacy'),
+  terms: t('shop.footer.terms'),
+  about: t('shop.footer.about'),
+  contact: t('shop.footer.contact'),
+} satisfies Record<ShopTextPageSlug, string>;
+const helpLinks = [
+  ...shop.pages.map((slug) => ({ href: `/pages/${slug}`, label: pageLabels[slug] })),
+  { href: '/track', label: t('shop.bento.track') },
+];
+
+// In the checkout's order. The channels only come with `online` (the API sends none without it)
+const ways = checkout.paymentMethods.map((method) =>
+  method === 'cod'
+    ? t('shop.bento.cod')
+    : checkout.onlineChannels.length > 0
+      ? checkout.onlineChannels.map((channel) => t(`shop.checkout.channels.${channel}`)).join(' · ')
+      : t('shop.bento.payOnline'),
+);
+
+// tel: takes digits and a leading + only; "+880 1786 120356" is for the eye (as ProductInfo.astro)
+const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
+---
+
+<div class="bento-container mt-16">
+  {/* data-on-brand: the base layer's focus outline turns accent here, as on Classic's brand header,
+      because a brand outline would not show on the brand block */}
+  <footer data-on-brand class="rounded-t-[30px] bg-brand px-6 py-8 text-white md:p-14">
+    <div class="grid gap-8 min-[860px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div>
+        <a
+          href="/"
+          aria-label={t('shop.header.home', { shop: shop.name })}
+          class="inline-flex max-w-full"
+        >
+          <Logo shop={shop} place="footer" />
+        </a>
+        {/* The address keeps the line breaks the tenant typed */}
+        <p class="mt-4 max-w-sm text-[14px] leading-6 whitespace-pre-line text-white/85">
+          {shop.address}
+        </p>
+        <p class="mt-3 text-[14px] leading-6">
+          <span class="text-white/85">{t('shop.bento.hotline')}</span>{' '}
+          <a href={hotlineHref} class="font-semibold tabular-nums hover:underline">
+            {shop.hotline}
+          </a>
+        </p>
+      </div>
+
+      {topCategories.length > 0 && (
+        <nav aria-labelledby="bento-footer-shop">
+          <h2 id="bento-footer-shop" class="text-[15px] font-bold">
+            {t('shop.bento.shop')}
+          </h2>
+          <ul class="mt-3 grid gap-2 text-[14px] leading-6">
+            {topCategories.map((category) => (
+              <li>
+                <a
+                  href={`/c/${category.slug}`}
+                  class="text-white/85 hover:text-white hover:underline"
+                >
+                  {category.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <nav aria-labelledby="bento-footer-help">
+        <h2 id="bento-footer-help" class="text-[15px] font-bold">
+          {t('shop.bento.help')}
+        </h2>
+        <ul class="mt-3 grid gap-2 text-[14px] leading-6">
+          {helpLinks.map((link) => (
+            <li>
+              <a href={link.href} class="text-white/85 hover:text-white hover:underline">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <section aria-labelledby="bento-footer-pay">
+        <h2 id="bento-footer-pay" class="text-[15px] font-bold">
+          {t('shop.bento.weTake')}
+        </h2>
+        <ul class="mt-3 grid gap-2 text-[14px] leading-6 text-white/85">
+          {ways.map((way) => (
+            <li>{way}</li>
+          ))}
+        </ul>
+      </section>
+    </div>
+
+    {/* White at 75%, not the spec's 70%: on Classic's default teal (a Bento shop that kept the
+        database's colors) 70% is 4.9:1 and 75% is 5.4:1; on Bento's own brand both are over 7:1 */}
+    <div class="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-6 text-[13px] text-white/75">
+      <p>{t('shop.bento.copyright', { year, shop: shop.name })}</p>
+      <p>{t('shop.bento.madeWith')}</p>
+    </div>
+  </footer>
+</div>

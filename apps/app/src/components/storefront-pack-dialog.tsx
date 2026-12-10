@@ -1,6 +1,7 @@
 import {
   Alert02Icon,
   CheckmarkCircle02Icon,
+  Clock01Icon,
   Delete02Icon,
   Image01Icon,
   PlusSignIcon,
@@ -42,6 +43,7 @@ import {
   storefrontPackPlanQuery,
   toPackInput,
 } from '../lib/storefront-orders';
+import { slotText } from '../lib/storefront-slots';
 import { useTenantId } from '../lib/workspace';
 import { SerialNumbersInput } from './serial-numbers-input';
 
@@ -339,7 +341,7 @@ function PackForm({
   choices: CourierChoices | null;
   onDone: (saved: StorefrontOrder) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, format } = useLocale();
   const [lines, setLines] = useState(() => packFormValues(plan));
   // Step 28a (decision 13): API accounts only (a manual one has no code yet at Packed), starting
   // with the default; with none, "Don't book now"
@@ -422,6 +424,18 @@ function PackForm({
         className="grid gap-3"
       >
         {rootError !== null && <FormAlert message={rootError} />}
+        {/* Step 29d.5: the slot, where the packer decides what goes first */}
+        {order.deliverySlot !== null && (
+          <p className="flex items-center gap-1.5 text-body-sm text-ink-2 tabular-nums">
+            <HugeiconsIcon
+              icon={Clock01Icon}
+              size={15}
+              strokeWidth={1.5}
+              className="shrink-0 text-ink-3"
+            />
+            {t('storefront.order.packing.slot', { slot: slotText(order.deliverySlot, format) })}
+          </p>
+        )}
         {plan.lines.map((planned, index) => {
           const values = lines[index];
           if (values === undefined) return null;

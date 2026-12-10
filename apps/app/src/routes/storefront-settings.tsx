@@ -22,10 +22,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
   routes,
+  SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
   STOREFRONT_ZONES_MAX,
   type StorefrontPaymentGateway,
   type StorefrontSettings,
+  type StorefrontSettingsFormValues,
   type StorefrontSetup,
   todayIn,
   type UpdateStorefrontSettingsInput,
@@ -36,6 +38,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Checkbox,
   CheckboxGroup,
   Dialog,
   DialogClose,
@@ -52,12 +55,13 @@ import {
 } from '@omnivo/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm } from 'react-hook-form';
 
 import { DocumentNotice } from '../components/document-notice';
 import { PlanLockedNotice } from '../components/plan-parts';
 import { GatewayCard } from '../components/storefront-gateway-card';
+import { SlotsCard } from '../components/storefront-slots-card';
 import {
   SaveBar,
   ShopLine,
@@ -70,18 +74,87 @@ import { applyApiError } from '../lib/field-errors';
 import { usePlanFeature } from '../lib/plan';
 import { rowPath } from '../lib/products';
 import { warehousesQuery } from '../lib/queries';
-import {
-  settingsFormValues,
-  storefrontPaymentSetupQuery,
-  storefrontSetupQuery,
-} from '../lib/storefront';
+import { plainAmount, storefrontPaymentSetupQuery, storefrontSetupQuery } from '../lib/storefront';
+import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
+
+// Step 29f.6 (G1): the "Your own domain" card, a lazy chunk of its own like Shop appearance's
+// Design card. It brings storefront-domain.ts's zod calls and its own words; a shop not set up
+// never loads it
+const DomainCard = lazy(async () => ({
+  default: (await import('../components/storefront-domain-card')).DomainCard,
+}));
 
 // Step 26g: the shop's settings (decision 1). Before the first save there is no shop: the form
 // starts from the workspace's own details and its button says "Set up the shop" (POST). After it,
 // the same form saves with the version (PUT). Beside it, the launch checklist until the shop is
 // open, then the "The shop is open" card. Online only, like the whole menu.
+
+// Step 29d.5: here, not in lib/storefront.ts. Shop appearance loads that file too, and a shared
+// file's code goes into a chunk every page that imports it loads: Appearance's chunk is at its
+// budget (165 KB)
+// The form starts from the saved shop, or before the first save from what the API suggests (the
+// workspace's slug, name, phone and address). version 1 for a new shop passes the update schema;
+// the create route never reads it (the page strips it)
+function settingsFormValues(
+  setup: StorefrontSetup,
+  language: 'en' | 'bn',
+): StorefrontSettingsFormValues {
+  const shop = setup.shop;
+  if (shop === null) {
+    return {
+      subdomain: setup.suggested.subdomain,
+      name: setup.suggested.name,
+      language,
+      hotline: setup.suggested.hotline,
+      address: setup.suggested.address,
+      facebookUrl: '',
+      instagramUrl: '',
+      xUrl: '',
+      linkedinUrl: '',
+      defaultWarehouseId: '',
+      // One empty zone to start from: no shop opens without one, and an empty row says what to type
+      deliveryZones: [{ id: null, name: '', charge: '' }],
+      freeDeliveryFrom: '',
+      minimumOrder: '',
+      paymentMethods: ['cod'],
+      // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
+      deliveryVariantId: '',
+      version: 1,
+    };
+  }
+  return {
+    subdomain: shop.subdomain,
+    name: shop.name,
+    language: shop.language,
+    hotline: shop.hotline,
+    address: shop.address,
+    facebookUrl: shop.facebookUrl ?? '',
+    instagramUrl: shop.instagramUrl ?? '',
+    xUrl: shop.xUrl ?? '',
+    linkedinUrl: shop.linkedinUrl ?? '',
+    defaultWarehouseId: shop.defaultWarehouseId ?? '',
+    deliveryZones: shop.deliveryZones.map((zone) => ({
+      id: zone.id,
+      name: zone.name,
+      charge: plainAmount(zone.charge),
+    })),
+    freeDeliveryFrom: plainAmount(shop.freeDeliveryFrom ?? ''),
+    minimumOrder: plainAmount(shop.minimumOrder ?? ''),
+    paymentMethods: shop.paymentMethods,
+    // null (none picked yet) is the select's empty choice, ''
+    deliveryVariantId: shop.deliveryVariantId ?? '',
+    // Step 29d.5: what is saved, whatever the design. Shop settings sends each one back only when
+    // its editor shows (designFieldsOf), so a Classic shop's save leaves them out and the API keeps
+    // them
+    onlineChannels: shop.onlineChannels,
+    deliverySlots: shop.deliverySlots.map((slot) => ({ ...slot })),
+    slotDays: shop.slotDays,
+    secondLanguageOn: shop.secondLanguageOn,
+    version: shop.version,
+  };
+}
 
 type SettingsValues = ReturnType<typeof settingsFormValues>;
 
@@ -89,14 +162,43 @@ const FORM_ID = 'storefront-settings';
 const TOP_FIELDS = updateStorefrontSettingsInputSchema.keyof().options;
 
 // The API names a zone's box in its field errors ("deliveryZones.1.name"), so the form knows those
-// paths too, for as many zones as there are
-function fieldNames(zoneCount: number): Path<SettingsValues>[] {
+// paths too, for as many zones as there are. Step 29d.5: and a slot's ("deliverySlots.0.zoneIds",
+// storefront_slot_zone_unknown when a zone it names went in another tab)
+function fieldNames(zoneCount: number, slotCount: number): Path<SettingsValues>[] {
   const zones = Array.from({ length: zoneCount }, (_, index) => [
     rowPath('deliveryZones', index, 'name'),
     rowPath('deliveryZones', index, 'charge'),
   ]).flat();
-  return [...TOP_FIELDS, ...zones];
+  const slots = Array.from({ length: slotCount }, (_, index) => [
+    rowPath('deliverySlots', index, 'from'),
+    rowPath('deliverySlots', index, 'to'),
+    rowPath('deliverySlots', index, 'zoneIds'),
+    rowPath('deliverySlots', index, 'cutoffMinutes'),
+    rowPath('deliverySlots', index, 'capacity'),
+  ]).flat();
+  return [...TOP_FIELDS, ...zones, ...slots];
 }
+
+type DesignFields = 'onlineChannels' | 'deliverySlots' | 'slotDays' | 'secondLanguageOn';
+
+// Step 29d.5: the save's body without the fields whose editor the page did not show. Left out
+// means "keep what is saved" (settingsFieldsSchema), so a Classic shop's save is the same body as
+// before 29d, and a zone deleted there drops out of the saved slots on the server (keptSlots)
+// instead of being refused on a slot nobody on the page can see
+function designFieldsOf<T extends Partial<Record<DesignFields, unknown>>>(
+  values: T,
+  shows: { channels: boolean; slots: boolean; language: boolean },
+): Omit<T, DesignFields> & Partial<Pick<T, DesignFields>> {
+  const { onlineChannels, deliverySlots, slotDays, secondLanguageOn, ...rest } = values;
+  return {
+    ...rest,
+    ...(shows.channels && { onlineChannels }),
+    ...(shows.slots && { deliverySlots, slotDays }),
+    ...(shows.language && { secondLanguageOn }),
+  };
+}
+// Here, not in lib/storefront.ts: Shop appearance loads that file too, and its chunk is at its
+// budget
 
 function SettingsForm({
   setup,
@@ -117,12 +219,21 @@ function SettingsForm({
   const shop = setup.shop;
   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
   const [moving, setMoving] = useState<UpdateStorefrontSettingsInput | null>(null);
+  // Step 29d.5: the design's extras, each only when the shop's design draws it (decision E2: the
+  // API ignores them otherwise, so a box here would change nothing the shopper sees)
+  const shows = {
+    channels: useDesignHas('online_channels'),
+    slots: useDesignHas('delivery_slots'),
+    language: useDesignHas('language_switch'),
+  };
   const {
     register,
     control,
     handleSubmit,
     reset,
     setError,
+    getValues,
+    setValue,
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
@@ -137,8 +248,9 @@ function SettingsForm({
 
   const save = async (values: UpdateStorefrontSettingsInput) => {
     try {
-      // The first save makes the shop: the create body has no version (its schema has none)
-      const { version, ...fields } = values;
+      // The first save makes the shop: the create body has no version (its schema has none).
+      // Step 29d.5: an extra whose editor is hidden is left out, so the API keeps what is saved
+      const { version, ...fields } = designFieldsOf(values, shows);
       const saved = shop
         ? await call(routes.storefront.updateSettings, { body: { ...fields, version } })
         : await call(routes.storefront.createSettings, { body: fields });
@@ -146,7 +258,11 @@ function SettingsForm({
       toast(t(shop ? 'storefront.settings.updated' : 'storefront.settings.created'));
       onSaved(saved);
     } catch (error) {
-      applyApiError(error, fieldNames(values.deliveryZones.length), setError);
+      applyApiError(
+        error,
+        fieldNames(values.deliveryZones.length, values.deliverySlots?.length ?? 0),
+        setError,
+      );
     }
   };
 
@@ -182,7 +298,21 @@ function SettingsForm({
     })),
   ];
   const languageOptions = LANGUAGES.map((item) => ({ value: item.code, label: item.label }));
+  // Step 29d.5: the language the switch offers is the one the shop is not in, named in its own
+  // script ("বাংলা"), as the language select names it
+  const shopLanguage = watch('language');
+  const otherLanguage = LANGUAGES.find((item) => item.code !== shopLanguage)?.label ?? '';
   const ticked = watch('paymentMethods');
+  const channelOptions = SHOP_ONLINE_CHANNELS.map((channel) => ({
+    value: channel,
+    label: t(`storefront.channels.${channel}`),
+    // The buttons split Pay online, so they wait for it. A ticked one stays enabled to untick
+    disabled: !ticked.includes('online') && !(watch('onlineChannels') ?? []).includes(channel),
+  }));
+  // The zones a slot may name: saved ones still on the page (a new one has no id yet)
+  const slotZones = watch('deliveryZones').flatMap((zone) =>
+    zone.id === null ? [] : [{ id: zone.id, name: zone.name.trim() || zone.id }],
+  );
   // A box already ticked stays enabled even when the gateway is not ready (an account archived
   // since): the member must be able to untick it. The API checks only a newly ticked one
   const paymentOptions = SHOP_PAYMENT_METHODS.map((method) => ({
@@ -229,6 +359,27 @@ function SettingsForm({
             {...register('language')}
             error={errors.language?.message}
           />
+          {shows.language && (
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Controller
+                control={control}
+                name="secondLanguageOn"
+                render={({ field }) => (
+                  <Checkbox
+                    id="storefront-second-language"
+                    label={t('storefront.settings.secondLanguage', { language: otherLanguage })}
+                    checked={field.value === true}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked === true);
+                    }}
+                  />
+                )}
+              />
+              <p className="pl-[27px] text-label text-ink-3">
+                {t('storefront.settings.secondLanguageHint')}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -355,7 +506,21 @@ function SettingsForm({
                     // Lines the icon up with the boxes, under their labels
                     className="mt-[26px] sm:col-start-3"
                     onClick={() => {
+                      // Step 29d.5: a deleted zone leaves every slot that named it, so the save
+                      // does not send a slot for a zone that is gone (the API would refuse it)
+                      const gone = getValues(rowPath('deliveryZones', index, 'id'));
                       zones.remove(index);
+                      const slots = getValues('deliverySlots');
+                      if (gone !== null && slots !== undefined) {
+                        setValue(
+                          'deliverySlots',
+                          slots.map((slot) => ({
+                            ...slot,
+                            zoneIds: slot.zoneIds.filter((id) => id !== gone),
+                          })),
+                          { shouldDirty: true },
+                        );
+                      }
                     }}
                   />
                 </div>
@@ -442,8 +607,33 @@ function SettingsForm({
               {t('storefront.settings.paymentsOnlineNotReady')}
             </p>
           )}
+          {/* Step 29d.5: Pay online as separate buttons, only in a design that draws them */}
+          {shows.channels && (
+            <div className="mt-5">
+              <Controller
+                control={control}
+                name="onlineChannels"
+                render={({ field }) => (
+                  <CheckboxGroup
+                    legend={t('storefront.settings.channels')}
+                    options={channelOptions}
+                    value={field.value ?? []}
+                    onChange={(next) => {
+                      field.onChange(next);
+                    }}
+                    hint={t('storefront.settings.channelsHint')}
+                    error={errors.onlineChannels?.message}
+                  />
+                )}
+              />
+            </div>
+          )}
         </div>
       </Card>
+
+      {shows.slots && (
+        <SlotsCard control={control} register={register} errors={errors} zones={slotZones} />
+      )}
 
       {shop === null ? (
         <div className="flex justify-end">
@@ -738,6 +928,13 @@ export function StorefrontSettingsPage() {
                   setup={payment.data}
                   onSaved={gatewaySaved}
                 />
+              )}
+              {/* G4: once the shop is set up, launched or not, so the certificate can be ready on
+                  opening day */}
+              {shop !== null && (
+                <Suspense fallback={null}>
+                  <DomainCard />
+                </Suspense>
               )}
             </div>
             <div className="grid gap-5 lg:sticky lg:top-5">

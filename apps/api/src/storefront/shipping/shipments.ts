@@ -27,7 +27,7 @@ import { emit } from '../../common/outbox/outbox.js';
 import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-context.js';
 import type { Transaction } from '../../common/tenant/with-tenant.js';
 import { eventKeyOf } from '../../shipping/courier.js';
-import { codAmountOf, type OrderRow } from '../orders/order-view.js';
+import { codAmountOf, slotOf, type OrderRow } from '../orders/order-view.js';
 
 // Step 28a: a shop order's parcels (decisions 2 to 5, 17, 20 and 21), as the order routes use
 // them. Plain functions over the caller's transaction: every one runs inside a move of the order,
@@ -542,6 +542,8 @@ export async function courierExportRows(tx: Transaction): Promise<CourierExport>
                 paid.filter((row) => row.orderId === order.id).map((row) => row.amount),
               ),
               itemCount: Math.max(items, 1),
+              // Step 29d.7 (decision E4): for the CSV's Note, which the app writes
+              deliverySlot: slotOf(order),
             },
           ],
     ),

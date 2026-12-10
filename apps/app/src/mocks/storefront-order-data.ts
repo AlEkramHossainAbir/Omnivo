@@ -275,6 +275,7 @@ export function toShopOrder(data: WorkspaceData, order: MockShopOrder): Storefro
     // Step 28a
     codAmount: codAmountOf(order),
     shipments: shipmentsOf(data, order),
+    deliverySlot: order.deliverySlot,
     version: order.version,
     updatedAt: order.updatedAt,
   };
@@ -1352,6 +1353,7 @@ function placeOrder(
     documentError: null,
     payments: [],
     shipments: [],
+    deliverySlot: null,
     version: 1,
     updatedAt: confirmed,
   };
@@ -1696,6 +1698,43 @@ function seedTries(
 // was archived for a moment); it is active again, so "Make the sales order" works. Farhana Islam
 // ordered twice: one customer in the ERP. Step 28c: `payouts` adds Steadfast Dhaka's last week
 // (seedPayoutWeek)
+// Step 29d.5: what a Bento shop's checkout added to the seeded orders. Each online try says the
+// button the shopper tapped, read from what SSLCommerz said it was paid with ("BKASH-BKash"). The
+// orders inside Dhaka picked a delivery time: W-000001 the morning after it was placed, W-000004 the
+// evening it was placed, though its money came after that time closed (late, decision E6), and
+// W-000005 tomorrow evening, for the Packed dialog's line
+function seedExtras(
+  data: WorkspaceData,
+  orders: { delivered: MockShopOrder; packed: MockShopOrder; fresh: MockShopOrder },
+): void {
+  const channelOf = (cardType: string | null) =>
+    cardType?.startsWith('BKASH')
+      ? 'bkash'
+      : cardType?.startsWith('NAGAD')
+        ? 'nagad'
+        : cardType === null
+          ? null
+          : 'card';
+  for (const order of data.storefront.orders) {
+    for (const payment of order.payments) payment.channel = channelOf(payment.cardType);
+  }
+  const dayAfter = (at: string, days: number) =>
+    dayOf(data, new Date(Date.parse(at) + days * 24 * 60 * 60_000).toISOString());
+  orders.delivered.deliverySlot = {
+    date: dayAfter(confirmedAt(orders.delivered), 1),
+    from: '10:00',
+    to: '12:00',
+    late: false,
+  };
+  orders.packed.deliverySlot = {
+    date: dayAfter(confirmedAt(orders.packed), 0),
+    from: '18:00',
+    to: '20:00',
+    late: true,
+  };
+  orders.fresh.deliverySlot = { date: dayAfter(now(), 1), from: '18:00', to: '20:00', late: false };
+}
+
 export function seedShopOrders(data: WorkspaceData, payouts = false): void {
   const shop = data.storefront.shop;
   const warehouseId = shop?.defaultWarehouseId ?? null;
@@ -1783,9 +1822,10 @@ export function seedShopOrders(data: WorkspaceData, payouts = false): void {
     },
   ];
   const orders = specs.map((spec, index) => placeOrder(data, index + 1, spec, warehouseId));
-  const [delivered, cancelled, shipped, packed, , twice, refused] = orders;
-  if (!delivered || !cancelled || !shipped || !packed || !twice || !refused) return;
+  const [delivered, cancelled, shipped, packed, fresh, twice, refused] = orders;
+  if (!delivered || !cancelled || !shipped || !packed || !fresh || !twice || !refused) return;
   seedTries(delivered, cancelled, packed, twice);
+  if (shop.design === 'bento') seedExtras(data, { delivered, packed, fresh });
   // The handler made each sales order when the code confirmed the order, except W-000007's
   for (const order of orders) {
     if (order === refused) continue;

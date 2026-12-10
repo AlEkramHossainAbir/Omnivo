@@ -48,6 +48,33 @@ export class AuthController {
     await this.authService.resendVerification(body.email);
   }
 
+  // Step 30: always 204 (the service ends quietly for an unknown address)
+  @Endpoint(routes.auth.forgotPassword)
+  async forgotPassword({ body }: RouteInput<typeof routes.auth.forgotPassword>): Promise<void> {
+    await this.authService.forgotPassword(body.email);
+  }
+
+  // no-store: the answer says whether a link works now, so no cache may keep it
+  @Endpoint(routes.auth.checkPasswordReset)
+  @Header('Cache-Control', 'no-store')
+  async checkPasswordReset({
+    body,
+  }: RouteInput<typeof routes.auth.checkPasswordReset>): Promise<void> {
+    await this.authService.checkPasswordReset(body.token);
+  }
+
+  // The refresh cookie goes too: the reset ended every session, so a cookie this browser still
+  // holds renews nothing, and the sign-in page should not try it
+  @Endpoint(routes.auth.resetPassword)
+  @Header('Cache-Control', 'no-store')
+  async resetPassword(
+    { body }: RouteInput<typeof routes.auth.resetPassword>,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    await this.authService.resetPassword(body.token, body.password);
+    clearRefreshCookie(reply, this.config.secureCookies);
+  }
+
   @Endpoint(routes.auth.login)
   @Header('Cache-Control', 'no-store')
   async login(

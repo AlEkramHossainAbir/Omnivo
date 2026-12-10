@@ -1,0 +1,41 @@
+---
+import { Unlink04Icon } from '@hugeicons/core-free-icons';
+import { formatDateTime } from '@omnivo/i18n';
+
+import type { TrackingLinkBodyProps } from '../types';
+import EmptyState from './EmptyState.astro';
+import Sheet from './Sheet.astro';
+import TrackingView from './TrackingView.astro';
+
+// Step 29c.7: a tracking link in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.5). The page
+// (src/pages/t/[token].astro) read the token and set the headers (no-store, noindex, no-referrer);
+// a link that does not work gets its own empty state and the way to the form, with the 404 status
+type Props = TrackingLinkBodyProps;
+
+const { shop, locale, tracking } = Astro.props;
+const { t } = locale;
+---
+
+{tracking === null ? (
+  <div class="mt-4 md:mt-6">
+    <EmptyState
+      icon={Unlink04Icon}
+      level="h1"
+      title={t('shop.track.linkGoneTitle')}
+      text={t('shop.track.linkGoneText')}
+      action={{ href: '/track', label: t('shop.track.linkGoneAction') }}
+    />
+  </div>
+) : (
+  <Sheet
+    title={tracking.orderNo}
+    number
+    note={t('shop.order.placedOn', {
+      date: formatDateTime(new Date(tracking.placedAt), locale.language, shop.timeZone),
+    })}
+  >
+    <TrackingView tracking={tracking} locale={locale} timeZone={shop.timeZone}>
+      <p class="text-sf-small text-muted">{t('shop.track.linkPrivate')}</p>
+    </TrackingView>
+  </Sheet>
+)}

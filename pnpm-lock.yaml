@@ -487,6 +487,15 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/outfit':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/caveat':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/hind-siliguri':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@fontsource/noto-sans-bengali':
         specifier: ^5.3.0
         version: 5.3.0
@@ -2368,8 +2377,14 @@ packages:
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
 
+  '@fontsource-variable/outfit@5.3.0':
+    resolution: {integrity: sha512-fPb5XnYK0k7SbR++HEmm4+ZqDszmLKQ+sPRUr8oQ/KNC0vy6r6hazJFe8iYozv4cqlHbvJ/JECkJWrfDodUMVQ==}
+
   '@fontsource/atma@5.3.0':
     resolution: {integrity: sha512-Fa6dLzixzy0Yr34LtUbiqop1bAZF9VATa4hxwAUCURN0sZjbzpethWVkGL62+x/EKb9cgxzaQ9/v1rWUOvF87g==}
+
+  '@fontsource/caveat@5.3.0':
+    resolution: {integrity: sha512-eHTfzQxFSW9ABERRLNruHoNJmKed2J7pqTUc5lp4a4POMgXGKpxmWj3d9Hz10kmAg6iuTTLe6UagbA4bnsmfQw==}
 
   '@fontsource/geist@5.3.0':
     resolution: {integrity: sha512-u03ftlfVwb05uijq2jGDJ03/HKGqMKaNFk7KOhkpBUex8+BhrAOfMs/XciJ2UUNUX9fEsZbZQld/RWMA2oFU7g==}
@@ -9809,7 +9824,11 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.0': {}
 
+  '@fontsource-variable/outfit@5.3.0': {}
+
   '@fontsource/atma@5.3.0': {}
+
+  '@fontsource/caveat@5.3.0': {}
 
   '@fontsource/geist@5.3.0': {}
 

@@ -42,6 +42,12 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 28a: a shop order's parcel waits to be booked with a courier's API (Packed, "Book
   // courier" or "Book again"). The worker calls the courier, on its own queue (decision 4)
   'storefront.shipment_requested',
+  // Step 29f: a shop's own domain was added, or "Check again" was pressed. The worker makes it at
+  // Cloudflare for SaaS (or finds it there) and asks where it stands, never the request (§ 15)
+  'storefront.domain_requested',
+  // Step 29f: a shop's own domain was removed. Its row is gone already; the worker deletes the
+  // custom hostname at Cloudflare by the id the event carries
+  'storefront.domain_removed',
   // Step 24b: a workspace's payment for its plan was paid and has its receipt number. The worker
   // draws the receipt's PDF and keeps it in storage
   'billing.payment_paid',

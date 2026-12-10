@@ -327,12 +327,13 @@ function paisaOf(amount: string): string {
   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;
 }
 
-// The whole file. note(count) is the rider's line ("3 items", in the reader's words). CRLF, as
-// RFC 4180 says, and a byte order mark first, so Excel reads a Bangla name as UTF-8, not as
-// question marks. The amount with paisa and a dot (paisaOf): the courier's panel reads it
+// The whole file. note(row) is the rider's line ("3 items", in the reader's words; step 29d.7: with
+// the delivery time the shopper picked, decision E4). CRLF, as RFC 4180 says, and a byte order mark
+// first, so Excel reads a Bangla name as UTF-8, not as question marks. The amount with paisa and a
+// dot (paisaOf): the courier's panel reads it
 export function courierCsv(
   rows: readonly CourierExportRow[],
-  note: (count: number) => string,
+  note: (row: CourierExportRow) => string,
 ): string {
   const lines = [
     COURIER_CSV_COLUMNS.join(','),
@@ -343,7 +344,7 @@ export function courierCsv(
         csvCell(row.address, true),
         csvCell(row.phone),
         csvCell(paisaOf(row.amount)),
-        csvCell(note(row.itemCount), true),
+        csvCell(note(row), true),
       ].join(','),
     ),
   ];

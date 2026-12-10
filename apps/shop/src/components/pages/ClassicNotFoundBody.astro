@@ -1,0 +1,24 @@
+---
+import { FileNotFoundIcon } from '@hugeicons/core-free-icons';
+
+import type { NotFoundBodyProps } from '../../designs/types';
+import EmptyState from '../EmptyState.astro';
+
+// Step 26e: page not found (CLAUDE.md → Page not found).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/404.astro, which now draws the
+// shop's design (src/designs/NotFoundBody.astro)
+type Props = NotFoundBodyProps;
+
+const { t } = Astro.props.locale;
+---
+
+{/* The checkout card's distance from the header and to the footer */}
+<div class="mt-4 md:mt-9">
+  <EmptyState
+    icon={FileNotFoundIcon}
+    level="h1"
+    title={t('shop.notFound.title')}
+    text={t('shop.notFound.text')}
+    action={{ href: '/', label: t('shop.notFound.action') }}
+  />
+</div>

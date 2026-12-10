@@ -1,0 +1,139 @@
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_CODE_LENGTH } from '@omnivo/contracts';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { VerifyBodyProps } from '../../designs/types';
+import { waitText } from '../../lib/verify';
+import OrderConfirmedDialog from '../OrderConfirmedDialog.astro';
+
+// Step 26c: the phone code for a Cash on Delivery order (CLAUDE.md → Phone verification).
+// Step 29c.7: Classic's markup, moved here unchanged from src/pages/checkout/verify.astro, which
+// still finds the order by its cookie and now draws the shop's design (src/designs/VerifyBody.astro).
+// The <verify-code> element's script is lib/verify-code-element.ts, shared with Bento
+type Props = VerifyBodyProps;
+
+const { locale, wait, testCode, words } = Astro.props;
+const { t } = locale;
+const numbers = numberLocale(locale.language);
+
+const textLink =
+  'font-semibold text-brand underline-offset-3 transition-colors duration-150 not-aria-disabled:hover:underline aria-disabled:cursor-not-allowed aria-disabled:text-muted';
+---
+
+<verify-code
+  data-length={SHOP_CODE_LENGTH}
+  data-number-locale={numbers}
+  data-listing-ids={JSON.stringify(wait.listingIds)}
+  data-resend-in={wait.resendInSeconds}
+  data-words={JSON.stringify(words)}
+>
+  {/* The checkout card at 560px (CLAUDE.md), with the checkout's 4px glass frame, and the
+      checkout's 160px to the footer */}
+  <div class="mx-auto mt-4 max-w-[560px] rounded-2xl bg-card-glass p-1 shadow-card md:mt-9">
+    <div class="rounded-t-xl bg-cream p-6 text-center">
+      <h1 class="trim-text text-sf-title font-semibold">{t('shop.verify.title')}</h1>
+    </div>
+    {/* noValidate: the browser's own bubbles would be in the browser's language */}
+    <form novalidate class="flex flex-col gap-8 p-5 md:p-9">
+      <div class="flex flex-col gap-3">
+        <p class="text-body">{t('shop.verify.sent', { phone: wait.maskedPhone })}</p>
+        {/* Only a test shop has a code to show (ShopSource.testCode): the mock sends no SMS */}
+        {testCode !== null && (
+          <p class="rounded-lg bg-canvas px-4 py-3 text-sf-small font-medium text-body">
+            {t('shop.verify.mockCode', { code: testCode })}
+          </p>
+        )}
+      </div>
+
+      {/* The box and its error line share one block: as two children of the form, the empty
+          error line would still take the form's 32px gap */}
+      <div class="flex flex-col">
+        <div data-code-field class="flex flex-col gap-3">
+          <label for="verify-code" class="trim-text font-semibold">
+            {t('shop.verify.code')}
+          </label>
+          {/* one-time-code: a phone offers the code from the SMS above the keyboard.
+            inputmode numeric: the digit keyboard; type stays text, because a number box drops
+            a leading 0 and shows a spinner */}
+          <input
+            id="verify-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            aria-describedby="verify-error"
+            class="h-12 w-full min-w-0 rounded-lg border border-field bg-card px-4 text-center text-sf-title tracking-[0.3em] tabular-nums transition-colors duration-150 hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand aria-invalid:border-promo"
+          />
+        </div>
+        {/* role="alert": the shopper pressed the button and waits for this answer. Empty until
+          there is something to say; the script fills the text and shows the line, and only
+          then is it 12px under the box. It stays when the box goes (five wrong codes) */}
+        <div id="verify-error" role="alert" class="has-[>p:not([hidden])]:pt-3">
+          <p
+            data-error
+            hidden
+            class="flex items-start gap-1.5 text-sf-small font-medium text-promo"
+          >
+            <HugeiconsIcon
+              icon={Alert02Icon}
+              size={16}
+              strokeWidth={1.5}
+              className="mt-1 shrink-0"
+              aria-hidden="true"
+            />
+            <span data-error-text></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-6">
+        {/* aria-disabled, not disabled, while it waits: a disabled button loses the focus */}
+        <button
+          type="submit"
+          data-submit
+          class="h-16 w-full rounded-lg bg-accent text-[18px] font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-canvas aria-disabled:text-muted"
+        >
+          {words.confirm}
+        </button>
+        <p data-resend-row class="text-center">
+          <button
+            type="button"
+            data-resend
+            aria-disabled={wait.resendInSeconds > 0 ? 'true' : undefined}
+            class={textLink}
+          >
+            {/* The space is part of the text, so the button's name reads "Resend code in 0:45".
+                Astro drops the line break before the <span>, so a typed space would be lost */}
+            {`${t('shop.verify.resend')} `}
+            {/* The server's wait, drawn here first so the page does not jump when the script
+                starts; the script counts it down */}
+            <span data-resend-wait class="tabular-nums" hidden={wait.resendInSeconds === 0}>
+              {t('shop.verify.resendIn', { time: waitText(wait.resendInSeconds, numbers) })}
+            </span>
+          </button>
+        </p>
+        {/* "A new code is on its way." Polite: it is news, not an error */}
+        <p data-status role="status" class="text-center text-sf-small text-muted empty:hidden"></p>
+        {/* After five wrong codes or a dropped order: the only way on is a new order. Step 27a:
+            also after the third code, next to the box (the last code may still work) */}
+        <a
+          data-start-again
+          href="/checkout"
+          hidden
+          class="flex h-11 items-center justify-center rounded-lg bg-cream font-semibold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98] hover:bg-accent"
+        >
+          {t('shop.verify.startAgain')}
+        </a>
+      </div>
+    </form>
+  </div>
+</verify-code>
+
+<OrderConfirmedDialog locale={locale} />
+
+<script>
+  // Step 29c.7: the element's code, shared with Bento's verify body
+  import '../../lib/verify-code-element';
+</script>

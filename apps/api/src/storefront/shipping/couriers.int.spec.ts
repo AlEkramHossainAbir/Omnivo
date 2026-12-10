@@ -1171,6 +1171,8 @@ describe('booking a parcel', () => {
       phone: none.phone,
       amount: '538.0000',
       itemCount: 2,
+      // Step 29d.8: this Classic shop's order has no delivery time
+      deliverySlot: null,
     });
     // The refused parcel's order (905) goes again as its second parcel; a booked one not at all
     const [refused] = await sql`SELECT id::text, order_no FROM storefront_orders
@@ -1186,6 +1188,42 @@ describe('booking a parcel', () => {
     expect(
       (await send('GET', '/storefront/orders/courier-export', undefined, reader)).statusCode,
     ).toBe(403);
+  });
+
+  // Step 29d.8 (decision E4): the delivery time the shopper picked reaches the courier, in the
+  // booking's note and the export's row (the app writes it into the CSV's Note). This file's shop
+  // is Classic, which never takes a slot (E2), so the test gives the confirmed order the slot a
+  // Bento checkout would have written. Past the guard that keeps an order's slot
+  // (storefront_orders_slot_kept), which is there for later changes, not for this first write
+  it('tells the courier the delivery time, in the booking and in the export', async () => {
+    const slot = { date: '2026-12-10', from: '18:00', to: '20:00' };
+    const giveSlot = (id: string) =>
+      sql.begin(async (tx) => {
+        await tx`SET LOCAL session_replication_role = replica`;
+        await tx`UPDATE storefront_orders SET delivery_slot_date = ${slot.date},
+            delivery_slot_from = ${slot.from}, delivery_slot_to = ${slot.to},
+            delivery_slot_closes_at = ${new Date('2026-12-10T10:00:00Z')}
+          WHERE tenant_id = ${shop.tenantId} AND id = ${id}`;
+      });
+
+    const book = vi.spyOn(courier, 'book');
+    const booked = await confirm(912);
+    await giveSlot(booked.id);
+    await packed(booked.id, steadfast.id);
+    await parcelIs(booked.id, 'booked');
+    expect(book).toHaveBeenCalledTimes(1);
+    // English, whatever the shop's language: the courier's riders read the booking in English
+    expect(book.mock.calls[0]?.[1].note).toBe('2 items · Deliver on 10 Dec 2026, 18:00–20:00');
+
+    const exported = await confirm(913);
+    await giveSlot(exported.id);
+    await packed(exported.id, '');
+    const res = await send('GET', '/storefront/orders/courier-export');
+    expect(res.statusCode, res.body).toBe(200);
+    const row = courierExportSchema
+      .parse(res.json())
+      .rows.find((candidate) => candidate.orderId === exported.id);
+    expect(row?.deliverySlot).toEqual(slot);
   });
 });
 

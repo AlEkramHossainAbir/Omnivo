@@ -70,6 +70,12 @@ export const outboxPayloadSchemas = {
   // Step 28a: one parcel in `booking`. Its row has the rest (the account, the invoice, the amount);
   // the worker reads the order's name, phone and address when it calls. Never the account's keys
   'storefront.shipment_requested': z.object({ shipmentId: z.uuid() }),
+  // Step 29f: the storefront_domains row. The worker reads its name and status when it runs: a
+  // domain removed meanwhile is nothing to do
+  'storefront.domain_requested': z.object({ domainId: z.uuid() }),
+  // Step 29f: Cloudflare's id of the removed domain's custom hostname, the only thing left of the
+  // row (an id, not data). Sent only when the worker had made one
+  'storefront.domain_removed': z.object({ cfHostnameId: z.string().min(1).max(64) }),
   // Step 24b: one subscription payment, paid. Its row has the rest (the lines, the money, the
   // receipt number); the worker draws its PDF. Never the gateway's val_id
   'billing.payment_paid': z.object({ paymentId: z.uuid() }),

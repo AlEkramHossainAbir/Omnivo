@@ -1,0 +1,82 @@
+---
+import { bentoSettingsSchema, SHOP_DESIGNS } from '@omnivo/contracts';
+
+import type { HomeBodyProps } from '../types';
+import { planBentoGrid } from './bento-grid';
+import BentoGrid from './BentoGrid.astro';
+import CategoryRail from './CategoryRail.astro';
+import { createListingTint } from './category-icons';
+import CollectionRow from './CollectionRow.astro';
+import FilterRow from './FilterRow.astro';
+import PictureBanner from './PictureBanner.astro';
+import ProductCard from './ProductCard.astro';
+import { promiseCards } from './promises';
+import PromiseStrip from './PromiseStrip.astro';
+
+// Step 29c.4: Bento's home page inside its frame (CLAUDE.md → Bento design → Layout), top to
+// bottom: the category rail, the bento grid (hero, spotlight, tiles), the tenant's blocks
+// (collections as rows, picture banners) in their order, "Shop everything" with its filter chips
+// and cards, and the promise strip. The data is the same answer Classic's home page draws
+// (src/pages/index.astro loads it), so no shop needs anything new to open on Bento.
+type Props = HomeBodyProps;
+
+const { shop, locale, categories, home, query, checkout } = Astro.props;
+const { t } = locale;
+
+// Bento's own options. This body is drawn only for a Bento shop, so the other branch never runs; it
+// is there because `design` is a union, and narrowing it is how `settings` gets Bento's type
+const settings = shop.design.id === 'bento' ? shop.design.settings : bentoSettingsSchema.parse({});
+const plan = planBentoGrid(home, SHOP_DESIGNS.bento.limits.tiles);
+const tintOf = createListingTint(categories);
+const promises = promiseCards(settings, checkout, shop, locale);
+---
+
+<h1 class="sr-only">{shop.name}</h1>
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+{plan && <BentoGrid plan={plan} locale={locale} tintOf={tintOf} />}
+
+{home.blocks.map((block) =>
+  block.kind === 'image' ? (
+    <PictureBanner banner={block} />
+  ) : (
+    <CollectionRow collection={block.collection} locale={locale} tintOf={tintOf} />
+  ),
+)}
+
+{home.featured.length > 0 && (
+  <section aria-labelledby="bento-everything" class="mt-12 md:mt-16">
+    <h2
+      id="bento-everything"
+      class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-ink md:text-[38px] md:tracking-[-1.2px]"
+    >
+      {t('shop.bento.everything')}
+    </h2>
+    <div class="mt-4 md:mt-5">
+      <FilterRow query={query} locale={locale} />
+    </div>
+    {/* 4 columns from 1100px, 3 from 860px, 2 below (two on a phone too, open point D4) */}
+    <ul class="mt-5 grid grid-cols-2 gap-3 md:mt-6 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4">
+      {home.featured.map((listing) => (
+        <li>
+          <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
+        </li>
+      ))}
+    </ul>
+    {/* The home answer has the grid's first page and no cursor, so "Load more" goes on in the whole
+        list, as on Classic. The list page's own Load more adds cards in place (29c.5) */}
+    {home.hasMoreFeatured && (
+      <div class="mt-8 flex justify-center">
+        <a
+          href="/c/all"
+          class="flex h-[52px] items-center rounded-full border border-field bg-card px-8 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-brand"
+        >
+          {t('shop.bento.loadMore')}
+        </a>
+      </div>
+    )}
+  </section>
+)}
+
+<PromiseStrip cards={promises} locale={locale} />

@@ -2,6 +2,7 @@ import {
   adminPlanReleaseRoutes,
   adminPlanRoutes,
   consoleCouponRoutes,
+  consoleDesignRoutes,
   consolePaymentRoutes,
   consoleWorkspaceRoutes,
   platformAuditRoutes,
@@ -21,12 +22,14 @@ import {
   extendDays,
   getPayment,
   getWorkspace,
+  grantDesign,
   listCoupons,
   listPayments,
   listWorkspaces,
   paymentSummary,
   quoteTransfer,
   recordTransfer,
+  revokeDesign,
   setCouponArchived,
   updateCoupon,
 } from './console-data';
@@ -263,6 +266,17 @@ export const handlers: HttpHandler[] = [
     const { tenantId } = consoleWorkspaceRoutes.extendGrace.params.parse(params);
     const body = await readBody(consoleWorkspaceRoutes.extendGrace.body, request);
     return reply(consoleWorkspaceRoutes.extendGrace, extendDays(tenantId, 'grace', body, actor));
+  }),
+  // Step 29e (F1): platform.designs.manage, checked by staffRoute from the contract
+  staffRoute(consoleDesignRoutes.grantDesign, async ({ request, params, actor }) => {
+    const { tenantId } = consoleDesignRoutes.grantDesign.params.parse(params);
+    const body = await readBody(consoleDesignRoutes.grantDesign.body, request);
+    return reply(consoleDesignRoutes.grantDesign, grantDesign(tenantId, body, actor));
+  }),
+  staffRoute(consoleDesignRoutes.revokeDesign, async ({ request, params, actor }) => {
+    const { tenantId } = consoleDesignRoutes.revokeDesign.params.parse(params);
+    const body = await readBody(consoleDesignRoutes.revokeDesign.body, request);
+    return reply(consoleDesignRoutes.revokeDesign, revokeDesign(tenantId, body, actor));
   }),
   staffRoute(consoleWorkspaceRoutes.bankTransferQuote, async ({ request, params }) => {
     const { tenantId } = consoleWorkspaceRoutes.bankTransferQuote.params.parse(params);

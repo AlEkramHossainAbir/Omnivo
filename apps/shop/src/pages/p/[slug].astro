@@ -4,6 +4,7 @@ import { designHas } from '@omnivo/contracts';
 import ProductBody from '../../designs/ProductBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -22,7 +23,7 @@ const [shop, page, categories] = await Promise.all([
 // URL. 26d draws the shop's "page not found"
 if (!page) return Astro.rewrite('/404');
 
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 const { product, related } = page;
 
@@ -60,6 +61,7 @@ const canonical =
     product={product}
     related={related}
     category={category}
+    categories={categories}
     saleUntil={saleUntil}
   />
 </ShopLayout>

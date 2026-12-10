@@ -40,6 +40,9 @@ export const STAFF_PERMISSIONS = [
   // Step 24d: the platform's coupons; reading them, and making, changing and archiving them
   'platform.coupons.read',
   'platform.coupons.manage',
+  // Step 29e (F1): give a workspace's shop a granted design (Bento), or take it back. Reading the
+  // grants needs only platform.workspaces.read: they are on the workspace's page
+  'platform.designs.manage',
 ] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 
@@ -58,6 +61,7 @@ export const STAFF_ROLE_PERMISSIONS = {
     'platform.payments.record',
     'platform.coupons.read',
     'platform.coupons.manage',
+    'platform.designs.manage',
   ],
   // Step 24d (D2): the coupons are the catalog's prices, so whoever sets prices makes them
   catalog_manager: [
@@ -137,6 +141,10 @@ export const PLATFORM_AUDIT_ACTIONS = [
   'plan_coupon.updated',
   'plan_coupon.archived',
   'plan_coupon.restored',
+  // Step 29e (F1). A shop design given to one workspace, or taken back (entity = workspace, the
+  // design in the changes)
+  'workspace.design_granted',
+  'workspace.design_revoked',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
 

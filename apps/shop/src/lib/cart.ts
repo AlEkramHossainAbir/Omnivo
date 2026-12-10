@@ -153,6 +153,25 @@ export function setQuantity(listingId: string, quantity: number): void {
   update((lines) => withQuantity(lines, listingId, quantity));
 }
 
+// Step 29c: Bento's card stepper (CLAUDE.md → Bento design → Card). The card's Add becomes − 1 +;
+// the minus at 1 takes the line out, and the card shows Add again. Not withQuantity: the drawer's
+// stepper never goes below 1, because the drawer has its own delete button, and a card has none
+export function withStep(lines: CartLine[], listingId: string, step: 1 | -1): CartLine[] {
+  // The plus is the same as Add: the same limits (99 of one, 50 lines)
+  if (step === 1) return addLine(lines, listingId);
+  const existing = lines.find((line) => line.listingId === listingId);
+  // A line another tab removed a moment ago: nothing to take away
+  if (!existing) return lines;
+  if (existing.quantity <= 1) return lines.filter((line) => line.listingId !== listingId);
+  return lines.map((line) =>
+    line.listingId === listingId ? { ...line, quantity: line.quantity - 1 } : line,
+  );
+}
+
+export function stepInCart(listingId: string, step: 1 | -1): void {
+  update((lines) => withStep(lines, listingId, step));
+}
+
 // The delete button, and the listings a quote says the shop no longer sells
 export function removeFromCart(listingIds: ReadonlySet<string>): void {
   update((lines) => withoutLines(lines, listingIds));

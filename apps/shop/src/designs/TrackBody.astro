@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicTrackBody from '../components/pages/ClassicTrackBody.astro';
+import BentoTrackBody from './bento/TrackBody.astro';
+import type { TrackBodyProps } from './types';
+
+// Step 29c.7: /track, the form and the order it found, in the shop's design. The page (src/pages/track.astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = TrackBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicTrackBody;
+    case 'bento':
+      return BentoTrackBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

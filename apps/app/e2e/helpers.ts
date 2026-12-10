@@ -13,6 +13,7 @@ import {
   MOCK_PLAN_KEY,
   MOCK_ROLE_KEY,
   MOCK_SHOP_DESIGN_KEY,
+  MOCK_SHOP_GRANTS_KEY,
   type MockPlan,
   type MockRole,
   OWNER,
@@ -123,7 +124,7 @@ export const test = base.extend<{
         { getItem: () => null, setItem: (key, value) => saved.set(key, value) },
         garments.tenantId,
         OWNER.id,
-        { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false },
+        { id: newDeviceId(), branchId: HEAD_OFFICES[garments.slug], later: false, pinLater: false },
       );
       // Only when nothing is there: a reload keeps what the app saved since
       await page.addInitScript(
@@ -382,6 +383,17 @@ export async function withShopDesign(page: Page, design: ShopDesignId): Promise<
       localStorage.setItem(key, value);
     },
     [MOCK_SHOP_DESIGN_KEY, design] as const,
+  );
+}
+
+// Step 29e: the designs the Omnivo team granted the demo workspace (fixtures.ts →
+// MOCK_SHOP_GRANTS_KEY). Without it a Classic shop has none and a Bento shop has Bento
+export async function withShopGrants(page: Page, designs: readonly ShopDesignId[]): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [MOCK_SHOP_GRANTS_KEY, designs.join(',')] as const,
   );
 }
 

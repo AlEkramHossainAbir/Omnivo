@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicTrackingLinkBody from '../components/pages/ClassicTrackingLinkBody.astro';
+import BentoTrackingLinkBody from './bento/TrackingLinkBody.astro';
+import type { TrackingLinkBodyProps } from './types';
+
+// Step 29c.7: /t/<token>, a tracking link, in the shop's design. The page (src/pages/t/[token].astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = TrackingLinkBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicTrackingLinkBody;
+    case 'bento':
+      return BentoTrackingLinkBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

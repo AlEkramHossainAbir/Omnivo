@@ -1,0 +1,132 @@
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { SHOP_CODE_LENGTH } from '@omnivo/contracts';
+import { numberLocale } from '@omnivo/i18n';
+
+import type { VerifyBodyProps } from '../types';
+import { waitText } from '../../lib/verify';
+import OrderConfirmedDialog from './OrderConfirmedDialog.astro';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: the phone code in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.1). Every rule is
+// the shared <verify-code> element's (lib/verify-code-element.ts): it finds this markup by the same
+// data-* hooks as Classic's (data-code-field, data-submit, data-error…), so only the look is Bento's.
+// The page found the order by its cookie and built the element's words; Bento says one of them in
+// its own words ("Confirm order")
+type Props = VerifyBodyProps;
+
+const { locale, wait, testCode } = Astro.props;
+const { t } = locale;
+const numbers = numberLocale(locale.language);
+const words = { ...Astro.props.words, confirm: t('shop.bento.flow.confirm') };
+
+const button =
+  'flex items-center justify-center rounded-2xl font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+<verify-code
+  data-length={SHOP_CODE_LENGTH}
+  data-number-locale={numbers}
+  data-listing-ids={JSON.stringify(wait.listingIds)}
+  data-resend-in={wait.resendInSeconds}
+  data-words={JSON.stringify(words)}
+>
+  <Sheet title={t('shop.bento.flow.verifyTitle')} width="form">
+    {/* noValidate: the browser's own bubbles would be in the browser's language */}
+    <form novalidate class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <p class="text-[16px] leading-6 text-body">
+          {t('shop.bento.flow.sent', { phone: wait.maskedPhone })}
+        </p>
+        {testCode !== null && (
+          <p class="rounded-2xl bg-soft px-4 py-3 text-sf-small font-medium text-body">
+            {t('shop.verify.mockCode', { code: testCode })}
+          </p>
+        )}
+      </div>
+
+      {/* The box and its error line in one block, so the empty line takes no gap */}
+      <div class="flex flex-col">
+        <div data-code-field class="flex flex-col gap-2">
+          <label for="verify-code" class="text-[15px] font-semibold text-ink">
+            {t('shop.verify.code')}
+          </label>
+          {/* text with inputmode numeric, not a number box (Classic's verify body says why). The
+              focus: a 2px brand edge (an inset shadow over the 1px border, so nothing moves) and a
+              4px accent ring at 30% */}
+          <input
+            id="verify-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            aria-describedby="verify-error"
+            class="h-14 w-full min-w-0 rounded-2xl border border-field bg-card px-4 text-center text-[24px] font-extrabold tracking-[0.3em] text-ink tabular-nums transition-[border-color,box-shadow] duration-150 outline-none focus:border-brand focus:shadow-[inset_0_0_0_1px_var(--brand),0_0_0_4px_color-mix(in_srgb,var(--accent)_30%,transparent)] aria-invalid:border-sale"
+          />
+        </div>
+        {/* role="alert", filled by the element; 10px under the box only while it shows */}
+        <div id="verify-error" role="alert" class="has-[>p:not([hidden])]:pt-2.5">
+          <p
+            data-error
+            hidden
+            class="flex items-start gap-1.5 text-sf-small font-semibold text-sale"
+          >
+            <HugeiconsIcon
+              icon={Alert02Icon}
+              size={16}
+              strokeWidth={1.5}
+              className="mt-1 shrink-0"
+              aria-hidden="true"
+            />
+            <span data-error-text></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-5">
+        {/* aria-disabled, not disabled, while it waits: a disabled button loses the focus */}
+        <button
+          type="submit"
+          data-submit
+          class={`${button} h-14 w-full bg-accent text-[16px] text-brand not-aria-disabled:hover:bg-brand not-aria-disabled:hover:text-accent aria-disabled:bg-soft aria-disabled:text-muted`}
+        >
+          {words.confirm}
+        </button>
+        <p data-resend-row class="text-center">
+          <button
+            type="button"
+            data-resend
+            aria-disabled={wait.resendInSeconds > 0 ? 'true' : undefined}
+            class="text-[15px] font-semibold text-brand underline-offset-3 transition-colors duration-150 not-aria-disabled:hover:underline aria-disabled:cursor-not-allowed"
+          >
+            {`${t('shop.verify.resend')} `}
+            <span
+              data-resend-wait
+              class="font-medium text-muted tabular-nums"
+              hidden={wait.resendInSeconds === 0}
+            >
+              {t('shop.verify.resendIn', { time: waitText(wait.resendInSeconds, numbers) })}
+            </span>
+          </button>
+        </p>
+        <p data-status role="status" class="text-center text-sf-small text-muted empty:hidden"></p>
+        {/* After five wrong codes, a dropped order or the third code: the way back to the checkout */}
+        <a
+          data-start-again
+          href="/checkout"
+          hidden
+          class={`${button} h-12 bg-soft text-[15px] text-ink hover:bg-field`}
+        >
+          {t('shop.verify.startAgain')}
+        </a>
+      </div>
+    </form>
+  </Sheet>
+</verify-code>
+
+<OrderConfirmedDialog locale={locale} />
+
+<script>
+  import '../../lib/verify-code-element';
+</script>

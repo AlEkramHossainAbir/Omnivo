@@ -1,0 +1,28 @@
+---
+import { designHas } from '@omnivo/contracts';
+
+import SavedBody from '../designs/SavedBody.astro';
+import ShopLayout from '../layouts/ShopLayout.astro';
+import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
+
+// Step 29d.7 (wishlist, the guide's § 10.4): the saved items. Only a design with hearts has the
+// page; any other shop answers "page not found", as for an address it never had
+const { source } = Astro.locals;
+const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+if (!designHas(shop.design.id, 'wishlist')) return Astro.rewrite('/404');
+
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+const { t } = locale;
+// One shopper's list, drawn by the script: nothing here for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<ShopLayout
+  shop={shop}
+  locale={locale}
+  title={t('shop.bento.saved.pageTitle', { shop: shop.name })}
+  categories={categories}
+>
+  <SavedBody shop={shop} locale={locale} categories={categories} />
+</ShopLayout>

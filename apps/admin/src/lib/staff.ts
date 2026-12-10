@@ -20,6 +20,7 @@ export const PERMISSION_NAMES = {
   'platform.payments.record': 'paymentsRecord',
   'platform.coupons.read': 'couponsRead',
   'platform.coupons.manage': 'couponsManage',
+  'platform.designs.manage': 'designsManage',
 } as const satisfies Record<StaffPermission, keyof AdminMessages['permissions']>;
 
 // The browser's own time zone, for the times the console shows (when a sign-in ends). The team is

@@ -3,9 +3,11 @@ import {
   publicHomeParamsSchema,
   publicListingParamsSchema,
   SHOP_CLIENT_ADDRESS_HEADER,
+  SHOP_DESIGN_PREVIEW_HEADER,
   SHOP_HOST_HEADER,
   SHOP_KEY_HEADER,
   shopCartQuoteRequestSchema,
+  shopDesignPreviewInputSchema,
   shopOrderNoSchema,
   shopOrderRequestSchema,
   shopOrderTokenSchema,
@@ -19,15 +21,16 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { mockDemoOrders } from '../mock/demo-orders';
+import { MOCK_PREVIEW_TOKENS, mockOpenPreview, mockPreviewDesign } from '../mock/design-preview';
 import { fakePageOf, pressOnFakePage } from '../mock/fake-payment';
 import { mockHome } from '../mock/home';
-import { createMockSource } from '../mock/mock-source';
+import { createMockSource, mockPreviewSource } from '../mock/mock-source';
 import { MOCK_CODE } from '../mock/orders';
 import { mockCategories, mockShop } from '../mock/shop';
 import type { ShopSource, SourceResult } from '../types';
 import { createAnswerCache } from './answer-cache';
 import { createApiSource } from './api-source';
-import { createShopApi, ShopApiError, ShopMissingError } from './shop-api';
+import { createShopApi, ShopApiError, ShopMissingError, ShopPreviewEndedError } from './shop-api';
 
 // The tests' ERP API: the mock shop's data behind the /public/v1 routes, for one host. The mock
 // matches the public contract (mock.spec.ts), so the answers are real ones in shape. Every request
@@ -70,7 +73,7 @@ function answered<T>(result: SourceResult<T, string>, status = 200): Response {
 
 const tokenBody = z.object({ token: shopOrderTokenSchema });
 
-function fakeApi(data: ShopSource = createMockSource()) {
+function fakeApi(shopData: ShopSource = createMockSource()) {
   const requests: Request[] = [];
   let failNext: Response | null = null;
 
@@ -78,6 +81,19 @@ function fakeApi(data: ShopSource = createMockSource()) {
     const url = new URL(request.url);
     if (request.headers.get(SHOP_HOST_HEADER) !== HOST) return problem(404, 'storefront_not_found');
     const path = url.pathname.replace(/^\/public\/v1/, '');
+    // Step 29e: the link's one check (POST /public/v1/design-preview), with the mock's tokens
+    if (request.method === 'POST' && path === '/design-preview') {
+      const { token } = shopDesignPreviewInputSchema.parse(await request.json());
+      const preview = mockOpenPreview(token, new Date());
+      return preview === null ? problem(404, 'shop_preview_invalid') : Response.json(preview);
+    }
+    // Step 29e: a token in the header, as the API reads it (ShopDb.read): a token it does not hold
+    // is 404 on every route, and one it holds answers in its design
+    const previewHeader = request.headers.get(SHOP_DESIGN_PREVIEW_HEADER);
+    if (previewHeader !== null && mockPreviewDesign(previewHeader) === null) {
+      return problem(404, 'shop_preview_invalid');
+    }
+    const data = previewHeader === null ? shopData : mockPreviewSource(previewHeader);
     const slug = /^\/(?:products|pages)\/(.+)$/.exec(path)?.[1] ?? '';
 
     if (request.method === 'POST' && path === '/cart/quote') {
@@ -93,7 +109,9 @@ function fakeApi(data: ShopSource = createMockSource()) {
       if (request.headers.get(SHOP_KEY_HEADER) !== KEY) {
         return problem(401, 'storefront_shop_key_invalid');
       }
-      return orderRoute(path, request);
+      // Step 29e (decision F3): ShopKeyGuard refuses an order route that carries a token
+      if (previewHeader !== null) return problem(403, 'shop_preview_no_orders');
+      return orderRoute(path, request, data);
     }
     if (path === '/shop') return Response.json(await data.shop());
     if (path === '/categories') return Response.json(await data.categories());
@@ -120,7 +138,7 @@ function fakeApi(data: ShopSource = createMockSource()) {
     return problem(404, 'not_found');
   }
 
-  async function orderRoute(path: string, request: Request): Promise<Response> {
+  async function orderRoute(path: string, request: Request, data: ShopSource): Promise<Response> {
     const json: unknown = await request.json();
     const address = request.headers.get(SHOP_CLIENT_ADDRESS_HEADER) ?? 'no address';
     switch (path) {
@@ -190,11 +208,22 @@ function fakeApi(data: ShopSource = createMockSource()) {
   };
 }
 
-// A shop source on the fake API, with its own cache, as data/source.ts makes one
-function setup({ host = HOST, api = fakeApi(), key = KEY } = {}) {
+// A shop source on the fake API, with its own cache, as data/source.ts makes one. Step 29e:
+// `preview` is the cookie's token, as sourceFor() passes it
+function setup({
+  host = HOST,
+  api = fakeApi(),
+  key = KEY,
+  preview,
+}: {
+  host?: string;
+  api?: ReturnType<typeof fakeApi>;
+  key?: string;
+  preview?: string;
+} = {}) {
   const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 100 });
   const source = createApiSource(
-    createShopApi({ apiUrl: API, host, key, cache, fetch: api.fetch }),
+    createShopApi({ apiUrl: API, host, key, cache, preview, fetch: api.fetch }),
   );
   return { source, api, cache };
 }
@@ -209,6 +238,18 @@ describe('the API source', () => {
     expect(api.requests.every((request) => request.headers.get(SHOP_HOST_HEADER) === HOST)).toBe(
       true,
     );
+  });
+
+  // Step 29f: the active own domain comes through, so the middleware can send the subdomain on to
+  // it (server/own-domain.ts)
+  it('passes on the shop’s own domain', async () => {
+    const data = createMockSource();
+    const api = fakeApi({
+      ...data,
+      shop: async () => ({ ...(await data.shop()), ownDomain: 'www.sunanshop.com' }),
+    });
+    const { source } = setup({ api });
+    expect((await source.shop()).ownDomain).toBe('www.sunanshop.com');
   });
 
   it('sends a listing query with only what is set', async () => {
@@ -603,5 +644,63 @@ describe('orders on the API source', () => {
     });
     // A real shop offers no demo orders on /track
     expect(source.testTracking).toBeNull();
+  });
+});
+
+// Step 29e (11.2): the shop's side of a design preview, against the API's rules
+describe('design previews on the API source', () => {
+  const BENTO = MOCK_PREVIEW_TOKENS.bento;
+  const headerOf = (request: Request) => request.headers.get(SHOP_DESIGN_PREVIEW_HEADER);
+
+  it('opens a link once, with the token in the body and never in a header', async () => {
+    const { source, api } = setup();
+    const preview = await source.openPreview(BENTO);
+    expect(preview?.design).toBe('bento');
+    expect(Date.parse(preview?.expiresAt ?? '') - Date.now()).toBeGreaterThan(29 * 60_000);
+    // Ended, made up or another shop's: the same null, so the page shows the shop as it is
+    expect(await source.openPreview('A'.repeat(22))).toBeNull();
+    const [opened] = api.requests;
+    expect(new URL(opened?.url ?? '').pathname).toBe('/public/v1/design-preview');
+    expect(await opened?.json()).toEqual({ token: BENTO });
+    expect(api.requests.map(headerOf)).toEqual([null, null]);
+  });
+
+  it('reads in the previewed design, with the token on every read and nothing kept', async () => {
+    const api = fakeApi();
+    const { source, cache } = setup({ api, preview: BENTO });
+    const shop = await source.shop();
+    expect(shop.preview).toBe(true);
+    expect(shop.design.id).toBe('bento');
+    await source.shop();
+    await source.quote({ lines: [{ listingId: STEVIA, quantity: 1 }] });
+    // Twice: a preview never reads the cache, and never fills it
+    expect(api.paths()).toEqual(['/public/v1/shop', '/public/v1/shop', '/public/v1/cart/quote']);
+    expect(api.requests.map(headerOf)).toEqual([BENTO, BENTO, BENTO]);
+    expect(cache.size).toBe(0);
+
+    // The real shop on the same server, with the same cache: its own design, never the preview's
+    const real = createApiSource(
+      createShopApi({ apiUrl: API, host: HOST, key: KEY, cache, fetch: api.fetch }),
+    );
+    expect(await real.shop()).toEqual(mockShop);
+    expect(api.requests.at(-1)?.headers.get(SHOP_DESIGN_PREVIEW_HEADER)).toBeNull();
+  });
+
+  it('never sends the token on an order route', async () => {
+    // The middleware stops orders in a preview first (server/design-preview.ts); this is the net
+    // under it. Without the token the API takes the order route as the real shop's
+    const { source, api } = setup({ preview: BENTO });
+    await source.tracking('x'.repeat(22));
+    const [sent] = api.requests;
+    expect(new URL(sent?.url ?? '').pathname).toBe('/public/v1/tracking');
+    expect(sent?.headers.get(SHOP_KEY_HEADER)).toBe(KEY);
+    expect(headerOf(sent ?? new Request(API))).toBeNull();
+  });
+
+  it('throws ShopPreviewEndedError once the API stops taking the token', async () => {
+    // A token of the right shape that the API does not hold: ended, or made for another shop
+    const { source } = setup({ preview: 'B'.repeat(22) });
+    await expect(source.shop()).rejects.toBeInstanceOf(ShopPreviewEndedError);
+    await expect(source.categories()).rejects.toBeInstanceOf(ShopPreviewEndedError);
   });
 });

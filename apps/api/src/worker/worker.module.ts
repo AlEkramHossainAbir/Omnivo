@@ -17,7 +17,9 @@ import type { WorkerConfig } from '../config.js';
 import {
   CONFIG,
   COURIERS,
+  CUSTOM_HOSTNAMES,
   DB,
+  DOMAINS_CONFIG,
   PAYMENT_GATEWAY,
   PAYMENTS_CONFIG,
   REDIS,
@@ -63,9 +65,11 @@ import { ProvisioningHandler } from '../setup/provisioning.handler.js';
 import { StockAccountsHandler } from '../setup/stock-accounts.handler.js';
 import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
+import { PasswordResetMail } from '../auth/password-reset-mail.js';
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
 import { StorageService } from '../storage/storage.service.js';
 import { createCouriers } from '../shipping/create-couriers.js';
+import { createHostnames } from '../domains/create-hostnames.js';
 import { SMS_MAIL, SMS_SENDER, MailSmsSender } from '../sms/sms-sender.js';
 import { SmsQueue } from '../sms/sms-queue.js';
 import { StorefrontImageHandler } from '../storefront/image.handler.js';
@@ -80,8 +84,13 @@ import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.j
 import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
 import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
+import { DomainCheck } from '../storefront/domains/domain-check.js';
+import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
+import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
+import { DomainWork } from '../storefront/domains/domain-work.js';
 import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
 import { CloudflarePurger } from '../website/cloudflare-purge.js';
+import { AccountMailRunner } from './account-mail-runner.js';
 import { EventHandlers } from './handlers.js';
 import { JobRunner } from './job-runner.js';
 import { OutboxRelay } from './outbox-relay.js';
@@ -212,6 +221,15 @@ export class WorkerModule implements OnApplicationShutdown {
         ValueAccess,
         SmsQueue,
         { provide: REDIS, useFactory: () => new Redis(config.redisUrl, { lazyConnect: true }) },
+        // Step 29f: the shops' own domains. The adapter (fake, Cloudflare, or null where own
+        // domains are off), the work on one domain, the jobs after an add or a remove, and the
+        // 5-minute check
+        { provide: DOMAINS_CONFIG, useValue: config.domains },
+        { provide: CUSTOM_HOSTNAMES, useFactory: () => createHostnames(config.domains) },
+        DomainWork,
+        DomainRequestHandler,
+        DomainRemoveHandler,
+        DomainCheck,
         // Step 23c: after a release, clear the website's pricing page from the CDN. null where
         // .env sets no Cloudflare (development, CI): the runner then only marks the job done
         {
@@ -237,6 +255,10 @@ export class WorkerModule implements OnApplicationShutdown {
         // and queues each one in its tenant transaction; the email handler reads the team
         SubscriptionReminders,
         BillingReminderEmailHandler,
+        // Step 30: the account emails' own queue (the reset link, "password changed"). On the
+        // jobs' pool: password_resets and users are global tables omnivo_app reads
+        PasswordResetMail,
+        AccountMailRunner,
       ],
     };
   }

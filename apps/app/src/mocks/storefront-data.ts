@@ -7,6 +7,8 @@ import {
   type CreateStorefrontUploadInput,
   type ErrorCode,
   listingPricing,
+  SHOP_SLOT_DAYS_DEFAULT,
+  type ShopDeliverySlot,
   type ShopDeliveryZone,
   slugFromName,
   STOREFRONT_IMAGE_MAX_PIXELS,
@@ -58,6 +60,15 @@ const SHOP_PORT = 4321;
 
 export function shopUrl(subdomain: string, path = ''): string {
   return `http://${subdomain}.${BASE_DOMAIN}:${String(SHOP_PORT)}${path}`;
+}
+
+// Step 29f.6: the shop's links follow its active own domain, like the API's shopUrl(config,
+// shopAddressOf()) since 29f.3; a pending, failed or removed one leaves the subdomain
+export function shopLinkOf(data: WorkspaceData, subdomain: string, path = ''): string {
+  const domain = data.storefront.domain;
+  return domain?.status === 'active'
+    ? `https://${domain.hostname}${path}`
+    : shopUrl(subdomain, path);
 }
 
 // Other workspaces' shops: the API's unique index refuses their subdomains on the first save
@@ -115,7 +126,11 @@ function readinessOf(data: WorkspaceData, shop: MockShop): StorefrontReadiness {
 }
 
 function toSettings(data: WorkspaceData, shop: MockShop): StorefrontSettings {
-  return { ...shop, shopUrl: shopUrl(shop.subdomain), readiness: readinessOf(data, shop) };
+  return {
+    ...shop,
+    shopUrl: shopLinkOf(data, shop.subdomain),
+    readiness: readinessOf(data, shop),
+  };
 }
 
 export function setupOf(data: WorkspaceData, workspace: Workspace): StorefrontSetup {
@@ -150,7 +165,42 @@ function zoneIds(
   });
 }
 
-function fieldsOf(input: CreateStorefrontSettingsInput, before: readonly ShopDeliveryZone[]) {
+// Step 29d.5: the slots as the API's slotIds() and keptSlots() keep them. Sent: a saved slot keeps
+// its id, a new one gets one, and a zone the save does not keep is refused on the slot's box. Left
+// out (a Classic shop's form): the saved ones, less the zones this save deleted
+function slotsOf(
+  input: CreateStorefrontSettingsInput['deliverySlots'],
+  before: readonly ShopDeliverySlot[],
+  zones: readonly ShopDeliveryZone[],
+): ShopDeliverySlot[] {
+  const kept = new Set(zones.map((zone) => zone.id));
+  if (input === undefined) {
+    return before.flatMap((slot) => {
+      const zoneIds = slot.zoneIds.filter((id) => kept.has(id));
+      return zoneIds.length === 0 ? [] : [{ ...slot, zoneIds }];
+    });
+  }
+  const saved = new Set(before.map((slot) => slot.id));
+  const used = new Set<string>();
+  const slots = input.map((slot, index): ShopDeliverySlot => {
+    if (slot.zoneIds.some((id) => !kept.has(id))) {
+      const field = `deliverySlots.${String(index)}.zoneIds`;
+      throw new MockProblem(422, 'storefront_slot_zone_unknown', {
+        [field]: ['storefront_slot_zone_unknown'],
+      });
+    }
+    let id = slot.id !== null && saved.has(slot.id) && !used.has(slot.id) ? slot.id : null;
+    while (id === null || used.has(id)) id = `slot-${crypto.randomUUID().slice(0, 8)}`;
+    used.add(id);
+    return { ...slot, id };
+  });
+  return slots.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+
+// Step 29d.5: `before` is the saved shop (null on the first save), because each of 29d's four
+// fields left out of the form keeps what is saved, as in the API's columnsOf()
+function fieldsOf(input: CreateStorefrontSettingsInput, before: MockShop | null) {
+  const zones = zoneIds(input.deliveryZones, before?.deliveryZones ?? []);
   return {
     subdomain: input.subdomain,
     name: input.name.normalize('NFC'),
@@ -162,12 +212,16 @@ function fieldsOf(input: CreateStorefrontSettingsInput, before: readonly ShopDel
     xUrl: input.xUrl,
     linkedinUrl: input.linkedinUrl,
     defaultWarehouseId: input.defaultWarehouseId,
-    deliveryZones: zoneIds(input.deliveryZones, before),
+    deliveryZones: zones,
     freeDeliveryFrom: input.freeDeliveryFrom === null ? null : money(input.freeDeliveryFrom),
     minimumOrder: input.minimumOrder === null ? null : money(input.minimumOrder),
     paymentMethods: input.paymentMethods,
     // Step 27b: checked by checkDeliveryService() before it is kept
     deliveryVariantId: input.deliveryVariantId,
+    onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
+    deliverySlots: slotsOf(input.deliverySlots, before?.deliverySlots ?? [], zones),
+    slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
+    secondLanguageOn: input.secondLanguageOn ?? before?.secondLanguageOn ?? false,
   };
 }
 
@@ -189,6 +243,16 @@ function settingsSnapshot(shop: MockShop) {
     minimumOrder: shop.minimumOrder,
     paymentMethods: shop.paymentMethods.join(', '),
     deliveryVariantId: shop.deliveryVariantId,
+    // Step 29d.5: as the API's snapshot() writes them
+    onlineChannels: shop.onlineChannels.join(', '),
+    deliverySlots: shop.deliverySlots
+      .map((slot) => {
+        const limit = slot.capacity === null ? 'no limit' : `${String(slot.capacity)} a day`;
+        return `${slot.from}–${slot.to} ${slot.zoneIds.join(', ')}, closes ${String(slot.cutoffMinutes)} min before, ${limit}`;
+      })
+      .join('; '),
+    slotDays: shop.slotDays,
+    secondLanguageOn: shop.secondLanguageOn,
   };
 }
 
@@ -214,7 +278,7 @@ export function createShop(
   // Step 27d: Pay online needs the Online payment card ready
   checkOnline(data, input.paymentMethods, []);
   const shop: MockShop = {
-    ...fieldsOf(input, []),
+    ...fieldsOf(input, null),
     launchedAt: null,
     // Step 29a: every new shop starts on Classic, as the DB's default does
     design: 'classic',
@@ -250,7 +314,7 @@ export function updateShop(
   checkOnline(data, input.paymentMethods, before.paymentMethods);
   const after: MockShop = {
     ...before,
-    ...fieldsOf(input, before.deliveryZones),
+    ...fieldsOf(input, before),
     version: before.version + 1,
     updatedAt: now(),
   };

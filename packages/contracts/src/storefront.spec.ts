@@ -28,6 +28,11 @@ import {
   shopCartQuoteRequestSchema,
   shopCartQuoteSchema,
   shopCheckoutSettingsSchema,
+  SHOP_SAVED_MAX,
+  shopDeliverySlotSchema,
+  shopListingLookupRequestSchema,
+  shopListingLookupSchema,
+  shopSlotChoiceSchema,
   shopHomeSchema,
   shopImageSchema,
   SHOP_PAGE_SIZE,
@@ -85,8 +90,19 @@ describe('public shop', () => {
     design: { id: 'classic', settings: {} },
   };
 
+  // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch.
+  // Step 29e: and one without preview is no preview. Step 29f: and one without ownDomain has none
   it('takes the workspace time zone', () => {
-    expect(publicShopSchema.parse(SHOP)).toEqual(SHOP);
+    expect(publicShopSchema.parse(SHOP)).toEqual({
+      ...SHOP,
+      languageSwitch: false,
+      preview: false,
+      ownDomain: null,
+    });
+  });
+
+  it('keeps the language switch the API turned on', () => {
+    expect(publicShopSchema.parse({ ...SHOP, languageSwitch: true }).languageSwitch).toBe(true);
   });
 
   // A made-up zone would make every date on the shop throw a RangeError in Intl
@@ -179,7 +195,8 @@ describe('cart quote request', () => {
   });
 });
 
-// Step 26c: a quote with nothing in it, for the tests that change one field
+// Step 26c: a quote with nothing in it, for the tests that change one field. It has no
+// freeDeliveryFrom or freeDeliveryLeft (step 29c), so it is also an answer from an API before 29c
 const EMPTY_QUOTE = {
   lines: [],
   itemCount: 0,
@@ -228,8 +245,25 @@ describe('cart quote', () => {
       freeDelivery: false,
       total: '458.0000',
       belowMinimum: false,
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '542.0000',
     };
     expect(shopCartQuoteSchema.parse(quote)).toEqual(quote);
+  });
+
+  // Step 29c: a shop server can be newer than its API for a moment during a deploy. An answer
+  // without the free-delivery amounts must still parse (the cart bar then shows no bar), or one
+  // older answer would break every cart on that server
+  it('reads an answer without the free-delivery amounts as no free delivery', () => {
+    expect(shopCartQuoteSchema.parse(EMPTY_QUOTE)).toMatchObject({
+      freeDeliveryFrom: null,
+      freeDeliveryLeft: null,
+    });
+  });
+
+  it('refuses a free-delivery amount written for people', () => {
+    const result = shopCartQuoteSchema.safeParse({ ...EMPTY_QUOTE, freeDeliveryLeft: '৳260' });
+    expect(result.success).toBe(false);
   });
 
   it('never has a price on a line that is out of stock', () => {
@@ -304,8 +338,38 @@ describe('checkout settings', () => {
     minimumOrder: null,
   };
 
+  // Step 29d: an answer from before 29d (and every Classic shop's) has no channels and no slots
   it('reads the zones and the payment methods', () => {
-    expect(shopCheckoutSettingsSchema.parse(SETTINGS)).toEqual(SETTINGS);
+    expect(shopCheckoutSettingsSchema.parse(SETTINGS)).toEqual({
+      ...SETTINGS,
+      onlineChannels: [],
+      slots: [],
+    });
+  });
+
+  // Step 29d: a newer API may add a channel; this shop drops it instead of failing every checkout
+  it('keeps the channels it knows and drops one it does not', () => {
+    const parsed = shopCheckoutSettingsSchema.parse({
+      ...SETTINGS,
+      onlineChannels: ['bkash', 'rocket', 'card'],
+    });
+    expect(parsed.onlineChannels).toEqual(['bkash', 'card']);
+  });
+
+  it('reads an open slot and a full one', () => {
+    const today = {
+      date: '2026-12-08',
+      dayOffset: 0,
+      slotId: 'evening',
+      from: '18:00',
+      to: '20:00',
+      zoneIds: ['inside_dhaka'],
+      full: false,
+    };
+    const tomorrow = { ...today, date: '2026-12-09', dayOffset: 1, full: true };
+    expect(
+      shopCheckoutSettingsSchema.parse({ ...SETTINGS, slots: [today, tomorrow] }).slots,
+    ).toEqual([today, tomorrow]);
   });
 
   it('refuses a shop that delivers nowhere', () => {
@@ -372,6 +436,94 @@ describe('order request', () => {
   it('refuses a payment method the shop has no word for', () => {
     expect(shopOrderRequestSchema.safeParse({ ...ORDER, paymentMethod: 'card' }).success).toBe(
       false,
+    );
+  });
+
+  // Step 29d: a channel is a button inside Pay online, never a method of its own. With Cash on
+  // Delivery it is the API that refuses it (whether a channel is offered is the shop's setting)
+  it('takes the channel the shopper tapped, and no channel it has no word for', () => {
+    const online = { ...ORDER, paymentMethod: 'online', onlineChannel: 'bkash' };
+    expect(shopOrderRequestSchema.parse(online).onlineChannel).toBe('bkash');
+    expect(shopOrderRequestSchema.safeParse({ ...online, onlineChannel: 'rocket' }).success).toBe(
+      false,
+    );
+  });
+
+  it('takes a slot by its day and id, never its hours', () => {
+    const parsed = shopOrderRequestSchema.parse({
+      ...ORDER,
+      deliverySlot: { date: '2026-12-08', slotId: 'evening', from: '06:00' },
+    });
+    expect(parsed.deliverySlot).toEqual({ date: '2026-12-08', slotId: 'evening' });
+  });
+
+  it.each([
+    ['a day that is not a date', { date: '8 Dec', slotId: 'evening' }],
+    ['an id with capitals', { date: '2026-12-08', slotId: 'Evening' }],
+  ])('refuses a slot with %s', (_, deliverySlot) => {
+    expect(shopOrderRequestSchema.safeParse({ ...ORDER, deliverySlot }).success).toBe(false);
+  });
+});
+
+// Step 29d
+describe('delivery slots', () => {
+  const SLOT = {
+    id: 'evening',
+    from: '18:00',
+    to: '20:00',
+    zoneIds: ['inside_dhaka'],
+    cutoffMinutes: 120,
+    capacity: 30,
+  };
+
+  it('reads a saved slot', () => {
+    expect(shopDeliverySlotSchema.parse(SLOT)).toEqual(SLOT);
+    expect(shopDeliverySlotSchema.parse({ ...SLOT, capacity: null }).capacity).toBeNull();
+  });
+
+  it.each([
+    ['half an hour', { from: '18:30' }],
+    ['an hour past the day', { to: '24:00' }],
+    ['no zone', { zoneIds: [] }],
+    ['a cut-off over 12 hours', { cutoffMinutes: 721 }],
+    ['a capacity of none', { capacity: 0 }],
+  ])('refuses %s', (_, change) => {
+    expect(shopDeliverySlotSchema.safeParse({ ...SLOT, ...change }).success).toBe(false);
+  });
+
+  it('offers a choice for today or a later day of the week only', () => {
+    const choice = {
+      date: '2026-12-14',
+      dayOffset: 6,
+      slotId: 'evening',
+      from: '18:00',
+      to: '20:00',
+      zoneIds: ['inside_dhaka'],
+      full: false,
+    };
+    expect(shopSlotChoiceSchema.parse(choice)).toEqual(choice);
+    expect(shopSlotChoiceSchema.safeParse({ ...choice, dayOffset: 7 }).success).toBe(false);
+  });
+});
+
+// Step 29d
+describe('saved items lookup', () => {
+  it('asks for each listing once, in its first place', () => {
+    expect(shopListingLookupRequestSchema.parse({ ids: [TEA, NEEM, TEA] })).toEqual({
+      ids: [TEA, NEEM],
+    });
+  });
+
+  it('refuses no ids and more than the device keeps', () => {
+    expect(shopListingLookupRequestSchema.safeParse({ ids: [] }).success).toBe(false);
+    const many = Array.from({ length: SHOP_SAVED_MAX + 1 }, (_, index) => `lst-${String(index)}`);
+    expect(shopListingLookupRequestSchema.safeParse({ ids: many }).success).toBe(false);
+  });
+
+  // A card is what the grid draws; the product page's extra fields are not sent
+  it('answers cards', () => {
+    expect(shopListingLookupSchema.parse({ items: [NEEM_PRODUCT] }).items[0]).not.toHaveProperty(
+      'descriptionHtml',
     );
   });
 });
@@ -462,7 +614,10 @@ describe('order', () => {
       deliveryCharge: '120',
       total: '578.0000',
     };
-    expect(shopOrderSchema.parse(order)).toEqual(order);
+    // Step 29d: an order from before 29d has no slot
+    expect(shopOrderSchema.parse(order)).toEqual({ ...order, deliverySlot: null });
+    const slot = { date: '2026-12-08', from: '18:00', to: '20:00' };
+    expect(shopOrderSchema.parse({ ...order, deliverySlot: slot }).deliverySlot).toEqual(slot);
   });
 });
 
@@ -622,7 +777,7 @@ describe('tracking', () => {
   };
 
   it('reads an order on its way with the courier', () => {
-    expect(shopTrackingSchema.parse(TRACKING)).toEqual(TRACKING);
+    expect(shopTrackingSchema.parse(TRACKING)).toEqual({ ...TRACKING, deliverySlot: null });
   });
 
   it('reads an order the shop has not given to a courier yet', () => {
@@ -780,6 +935,9 @@ describe("the shop server's order routes (step 27a.1)", () => {
         'quote',
         'shop',
         'textPage',
+        // Step 29d.4: the saved items page's cards. It only reads published listings, like the
+        // category pages, and the ids a shopper saved say nothing about who they are
+        'lookup',
       ].sort(),
     );
     expect(SHOP_KEY_HEADER).toBe('x-shop-key');
@@ -912,6 +1070,16 @@ describe('paying online (step 27d.1)', () => {
     expect(fakeGatewayParamsSchema.safeParse({ tranId: TRAN, amount: '1,199' }).success).toBe(
       false,
     );
+  });
+
+  // Step 29d.6: the page's address may name the button; an unknown one is none, never a 404
+  it('reads the channel on the fake page address, and lets an unknown one go', () => {
+    const page = (channel: string | null) =>
+      fakeGatewayParamsSchema.parse({ tranId: TRAN, amount: '538', channel });
+    expect(page('bkash').channel).toBe('bkash');
+    expect(page(null).channel).toBeNull();
+    expect(page('rocket').channel).toBeNull();
+    expect(fakeGatewayParamsSchema.parse({ tranId: TRAN, amount: '538' }).channel).toBeNull();
   });
 });
 

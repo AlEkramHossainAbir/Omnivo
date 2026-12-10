@@ -223,8 +223,10 @@ describe('a payment try', () => {
     receiptError: null,
   };
 
+  // Step 29d: a try from before 29d has no channel (the one "Pay online")
   it("keeps the gateway's answer and the receipt it made", () => {
-    expect(storefrontOrderPaymentSchema.parse(PAID)).toEqual(PAID);
+    expect(storefrontOrderPaymentSchema.parse(PAID)).toEqual({ ...PAID, channel: null });
+    expect(storefrontOrderPaymentSchema.parse({ ...PAID, channel: 'nagad' }).channel).toBe('nagad');
   });
 
   it('says why the receipt could not be made, with an error code', () => {

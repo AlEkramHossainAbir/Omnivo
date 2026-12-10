@@ -6,12 +6,15 @@ import {
   extendGrace,
   extendTrial,
   limitOf,
+  isShopDesignId,
   PLAN_LIMIT_KEYS,
   type PlanLimitKey,
+  shopDesignIdOf,
   subscriptionStatus,
 } from '@omnivo/contracts';
 import {
   platformWorkspaceOwners,
+  storefrontDesignGrants,
   subscriptionPayments,
   tenants,
   tenantSettings,
@@ -221,7 +224,55 @@ export async function readConsoleWorkspace(
       })),
       invoiceMonth: counts.invoice_month,
     },
+    // Step 29e (F1): the Shop designs card
+    designs: await designsOf(tx, tenantId),
     serverTime: now.toISOString(),
+  };
+}
+
+// What platform_workspace_design() answers (0108): the design id, or null without a shop
+const designRowSchema = z.object({ design: z.string().nullable() });
+
+// Step 29e (F1): the shop's design and the workspace's grants. The design through the SECURITY
+// DEFINER function, the one column of storefront_settings the console may know (the row holds the
+// shop's address and phone, which are the workspace's). The grants through omnivo_platform's own
+// policy on the table (0108), which sees every workspace's rows, so the tenant is in the WHERE
+async function designsOf(tx: Transaction, tenantId: string): Promise<ConsoleWorkspace['designs']> {
+  const [shop] = z
+    .array(designRowSchema)
+    .parse(await tx.execute(sql`SELECT platform_workspace_design(${tenantId}::uuid) AS design`));
+  const rows = await tx
+    .select({
+      design: storefrontDesignGrants.design,
+      grantedAt: storefrontDesignGrants.grantedAt,
+      byId: users.id,
+      byName: users.fullName,
+    })
+    .from(storefrontDesignGrants)
+    // A left join: a staff member's users row stays when they leave the team, but a grant from a
+    // migration or by hand may name nobody
+    .leftJoin(users, eq(users.id, storefrontDesignGrants.grantedBy))
+    .where(eq(storefrontDesignGrants.tenantId, tenantId))
+    .orderBy(asc(storefrontDesignGrants.grantedAt), asc(storefrontDesignGrants.design));
+  return {
+    // Unknown is Classic, as the shop itself draws it
+    shop: shop?.design == null ? null : shopDesignIdOf(shop.design),
+    // A row naming a design this code does not know (written by a newer version) is left out: the
+    // card has no words for it, and the contract's enum would refuse the whole page
+    granted: rows.flatMap((row) =>
+      isShopDesignId(row.design)
+        ? [
+            {
+              design: row.design,
+              grantedAt: row.grantedAt.toISOString(),
+              grantedBy:
+                row.byId === null || row.byName === null
+                  ? null
+                  : { id: row.byId, fullName: row.byName },
+            },
+          ]
+        : [],
+    ),
   };
 }
 

@@ -1,0 +1,173 @@
+---
+import { FilterRemoveIcon, Search01Icon, ShoppingBasket01Icon } from '@hugeicons/core-free-icons';
+
+import { categoryPath } from '../../lib/category-tree';
+import { ALL_SLUG, hasPanelFilters, listingHref } from '../../lib/listing-query';
+import type { ListBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import { topCategoryOf } from './category-icons';
+import EmptyState from './EmptyState.astro';
+import FilterRow from './FilterRow.astro';
+import ListGrid from './ListGrid.astro';
+
+// Step 29c.5: Bento's list page (docs/step-29c-bento-pages.en.md § 3.1), for a category (/c/<slug>),
+// every product (/c/all) and a search. Top to bottom: the rail, the title (with the category's
+// second name, and a trail for a sub-category), the sub-categories, the filter chips, then the grid
+// and "Load more", or an empty state that says why there is nothing. The page loads the same list
+// it loads for Classic (lib/listing-page.ts), grouped by product because Bento has `variant_chips`.
+type Props = ListBodyProps;
+
+const { shop, locale, title, query, page, categories, category } = Astro.props;
+const { t } = locale;
+
+// The rail's chosen chip: the list's top category (a sub-category marks its top one, the only one
+// on the rail), All on /c/all, none on a search across every category
+const railCurrent =
+  category !== null
+    ? (topCategoryOf(categories, category.id)?.slug ?? null)
+    : query.q === null
+      ? ALL_SLUG
+      : null;
+
+// The way up from a sub-category: All, then each category above it. Only for a sub-category: a top
+// one's way up is the rail, and a trail of one link would say nothing new
+const trail =
+  category !== null && category.parentId !== null
+    ? categoryPath(categories, category.slug)
+        .slice(0, -1)
+        .flatMap((id) => categories.filter((candidate) => candidate.id === id))
+    : [];
+
+// The kinds inside this category, in the tenant's order. A link changes the category and keeps the
+// shopper's other choices (the sort, a filter), as the rail does not: the rail starts a list afresh
+const children =
+  category === null ? [] : categories.filter((candidate) => candidate.parentId === category.id);
+
+const subChip =
+  'flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap transition-[background-color,color] duration-150 ease-shop';
+
+// Why the list is empty decides the words and the way out (the same three reasons as Classic's).
+// Filters first: with one on, clearing it is the likeliest fix, even on a search
+function emptyState() {
+  if (query.offer || query.inStock || query.badge !== null || hasPanelFilters(query)) {
+    return {
+      icon: FilterRemoveIcon,
+      title: t('shop.bento.list.noMatchTitle'),
+      text: t('shop.bento.list.noMatchText'),
+      action: {
+        href: listingHref(query, {
+          offer: false,
+          inStock: false,
+          badge: null,
+          minPrice: null,
+          maxPrice: null,
+        }),
+        label: t('shop.bento.list.clearFilters'),
+      },
+    };
+  }
+  if (query.q !== null) {
+    return {
+      icon: Search01Icon,
+      title: t('shop.bento.list.noResultsTitle', { q: query.q }),
+      text: t('shop.bento.list.noResultsText'),
+      action: { href: `/c/${ALL_SLUG}`, label: t('shop.listing.seeAll') },
+    };
+  }
+  // A category with nothing in it yet. On /c/all there is nowhere else to send the shopper
+  return {
+    icon: ShoppingBasket01Icon,
+    title: t('shop.bento.list.emptyTitle'),
+    text: t('shop.bento.list.emptyText'),
+    action:
+      query.category === null
+        ? undefined
+        : { href: `/c/${ALL_SLUG}`, label: t('shop.listing.seeAll') },
+  };
+}
+---
+
+<CategoryRail categories={categories} locale={locale} current={railCurrent} />
+
+<div class="mt-6">
+  <h1 class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {title}
+    {/* The second name only on the category's own list: a search inside it is titled by its words */}
+    {category !== null && query.q === null && category.altName !== null && (
+      <span
+        lang="bn"
+        class="ml-1 font-bangla text-[18px] font-medium tracking-normal text-muted md:text-[22px]"
+      >
+        {category.altName}
+      </span>
+    )}
+  </h1>
+
+  {category !== null && trail.length > 0 && (
+    <nav aria-label={t('shop.bento.list.trail')} class="mt-2">
+      <ol class="flex flex-wrap items-center gap-x-1.5 text-[14px] text-muted">
+        <li>
+          <a href={`/c/${ALL_SLUG}`} class="hover:text-ink hover:underline">
+            {t('shop.bento.railAll')}
+          </a>
+        </li>
+        {trail.map((above) => (
+          <li class="flex items-center gap-x-1.5">
+            <span aria-hidden="true">/</span>
+            <a href={`/c/${above.slug}`} class="hover:text-ink hover:underline">
+              {above.name}
+            </a>
+          </li>
+        ))}
+        <li class="flex items-center gap-x-1.5">
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" class="text-ink">
+            {category.name}
+          </span>
+        </li>
+      </ol>
+    </nav>
+  )}
+</div>
+
+{category !== null && children.length > 0 && (
+  <nav aria-label={t('shop.bento.list.kinds', { category: category.name })} class="mt-4">
+    {/* Scrolls sideways inside its own box on a phone; the page never does */}
+    <ul class="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+      <li class="flex">
+        <a
+          href={listingHref(query)}
+          aria-current="page"
+          class:list={[subChip, 'bg-brand text-white']}
+        >
+          {t('shop.listing.allOf', { category: category.name })}
+        </a>
+      </li>
+      {children.map((child) => (
+        <li class="flex">
+          <a
+            href={listingHref(query, { category: child.slug })}
+            class:list={[subChip, 'bg-soft text-ink hover:bg-field']}
+          >
+            {child.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}
+
+<div class="mt-5">
+  <FilterRow query={query} locale={locale} keepPlace={true} />
+</div>
+
+<div class="mt-6">
+  {page.items.length === 0 ? (
+    <EmptyState {...emptyState()} />
+  ) : (
+    <ListGrid shop={shop} query={query} page={page} categories={categories} locale={locale} />
+  )}
+</div>
+{/* "Load more"'s script says here how many cards it added. Outside the button's box, which goes
+    with the last page, and with it anything said inside it */}
+<p data-listing-status role="status" class="sr-only"></p>

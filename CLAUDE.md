@@ -139,6 +139,24 @@ also pass when it was written on Windows. So on Windows:
   On Windows, pnpm runs scripts through `cmd.exe`, so they fail there unless pnpm's
   `shell-emulator=true` is set. `pnpm format` and `pnpm format:write` work on both.
 
+### 8. Leave to GitHub CI what CI checks (agreed 2026-12-09)
+
+A step's finish run on this machine no longer runs the whole CI list. The full app e2e suite and the full
+integration suite take hours and fill the disk, and CI runs them on every push anyway: a push to `dev` deploys the
+demo only after every CI step passes, so a failure there blocks the deploy and harms nothing.
+
+- **Leave to CI:** the full suites of `.github/workflows/ci.yml`: lint, integration, tenant leak, the app's e2e, the
+  PWA e2e, the shop's, admin's and website's e2e, and build. Run them here only when CI failed and the failure needs a
+  closer look.
+- **Run here, every step:** the type check, the unit tests and `pnpm format` (rules 2 and 7), the step's own tests
+  (its new or changed integration specs and e2e files, by name), bundle size, OpenAPI and boundaries (quick, and a
+  failure there means a change to the code or the guide).
+- **Run here only, because CI can't:** the Classic guard (`pnpm --filter @omnivo/shop test:guard`; its pictures are
+  gitignored and fonts differ per OS), the "break it on purpose" checks of a step guide, and the migrations on the
+  dev database (`pnpm db:migrate`).
+- A step guide's checks section says which checks ran here and which were left to CI, so nobody reads "not run" as
+  "passed".
+
 ## Environments and deploys (since 2026-11-25)
 
 Two separate stacks run on the home VPS, from the same files in `infra/staging/` (the folder kept
@@ -192,9 +210,17 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   its "View shop" links never reach production). Both `.env` files also have `STOREFRONT_SHOP_KEY` (the
   shop gets it as `SHOP_API_KEY`) and `CREDENTIALS_KEY`. The shop's health check and `deploy.sh` use
   `/health`, which answers on any host without the API. The demo's host names are reserved shop names
-  (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. A shop on a
-  workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
+  (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
+- **A shop on its own domain (since 2026-12-10, step 29f):** Cloudflare for SaaS. The owner adds one name
+  (`www.sunanshop.com`) on Shop settings' "Your own domain" card and one CNAME to our fallback origin
+  (`SHOP_FALLBACK_ORIGIN`, `shop.omnivosoft.com` on production; the certificate is checked over HTTP, no TXT). The
+  API's and the worker's `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_SAAS_TOKEN` and `SHOP_FALLBACK_ORIGIN` are all set or none
+  (none = the card says own domains are not available; the demo has none); `DOMAINS_MODE` is `fake` outside
+  production and `live` in it (fake is refused in production). The purge of the website needs only its own token
+  now. Caddy has a catch-all `http://` site for the shop with no `noindex`; the tunnel needs no change. The first real
+  run is on production with a test domain of the owner's. Runbook:
+  [docs/vps-deploy.en.md](docs/vps-deploy.en.md) "Shops on their own domains".
 
 ## Platform routes and plans (since 2026-11-29, step 23a)
 
@@ -347,7 +373,8 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
   kept on the device, a sidebar with no module rail: Workspaces, Payments, Coupons, Plans, Publish, Releases, Team,
-  Audit log, Your account, each only with its permission. `/` opens the first link the person may see (Workspaces
+  Audit log, Your account, each only with its permission. Shop designs are given on a workspace's page (step 29e,
+  `platform.designs.manage`, super admins only). `/` opens the first link the person may see (Workspaces
   for a super admin, Support and Finance; Coupons for a catalog manager). The preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
 - **The website's pricing (since 2026-12-01, step 23c):** `apps/website` draws its pricing section on every page from
   the newest release (`GET /public/v1/plans`, 3 s): plans as cards, modules and add-ons as a list under them, the
@@ -370,13 +397,41 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   point). On the server, `staff` runs as `docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
   dist/staff-cli.js …`. Setup: [docs/vps-deploy.en.md](docs/vps-deploy.en.md).
 
+## Password reset (since 2026-12-10, step 30)
+
+A person who forgot their password sets a new one from an email link. Guide:
+[docs/step-30-forgot-password.en.md](docs/step-30-forgot-password.en.md) (decisions H1–H8).
+
+- **Never Better Auth's own reset** (`sendResetPassword`): it keeps the token in plain text and sends the email inside
+  the request. Ours is `password_resets` (migration `0111`, a global table like `users`: no RLS, no tenant), one row per
+  person: only the token's SHA-256 hash, `expires_at` 60 minutes after the request, `used_at`. A new request ends the
+  old link. The token is made by the worker right before the email goes (like the confirmation link), never in a queue.
+- **Routes** (public, POST, `packages/contracts/src/auth.ts`): `/auth/forgot-password` (always 204, whether the email
+  has an account or a limit was reached), `/auth/reset-password/check` (204 or 400 `password_reset_link_invalid`,
+  uses nothing up) and `/auth/reset-password` (204; `no-store`, clears the refresh cookie). Limits
+  (`auth/password-reset-limits.ts`, Redis): 1 email a minute and 5 an hour per address, 20 requests an hour per
+  network address (IPv6 /64).
+- **The reset**, in one transaction: the row locked `FOR UPDATE`, the new hash saved with `savePasswordHash()`
+  (`packages/auth`; `hashPassword()` runs before the transaction), the row used, and every `sessions` row of the
+  person deleted (their refresh tokens go with them). Devices are not revoked: the copy and its waiting changes stay
+  (H2), and a device opened offline with its PIN stays open until it is online (H7). It never confirms an unconfirmed
+  email (H4: confirming emits `workspace.created`). Then `auth.password_reset` goes into the audit log of every
+  workspace of the person, and a "Your password was changed" email (H5).
+- **Emails** go on the API's own BullMQ queue `account-mail` (`auth/account-mail-queue.ts`, kinds `password_reset`
+  and `password_changed`, the job holds only `userId`), never the outbox (a person has no tenant); the worker's
+  `AccountMailRunner` sends them in the person's language (`mail/password-reset-email.ts`,
+  `password-changed-email.ts`). The link is `${APP_ORIGIN}/reset-password#<token>`.
+- **The app:** no sign-in after the reset (H3): the tab is signed out on the device (`signOut('password_reset')`, no
+  logout call, the copy kept) and `/login` shows the notice. The staff console's passwords are out of scope (the
+  `staff` command resets them).
+
 ## Pending work (to do later)
 
 Features we agreed to build later. Nothing here is built yet. When I ask what is left, what to do next or what I
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, the rest not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f built 2026-12-10; left: Sunan Mart's first real domain on production):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -387,12 +442,6 @@ it from this list once it is done.
   untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
   keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
   cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
-- **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
-  reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
-  on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
-  once (store only the token's hash, like share links), that the answer never says whether an email has an
-  account, a rate limit per email and per address, and that a reset signs out every other session and device
-  (and what that means for the device's sealed copy and PIN). Production email goes through Resend.
 - **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
   sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
   is built. Steps:
@@ -425,17 +474,24 @@ it from this list once it is done.
   shop host); guest checkout stays; the rate limits per phone and per address; the tables and grants for the
   `omnivo_shop` role; deleting an account; and the screens, which Figma does not have yet (they go into "Storefront
   screens not in Figma" first).
-- **Delete unused workspaces after 3 months (added 2026-11-29):** a scheduled worker job that finds workspaces
-  nobody has used for 3 months and deletes them. Points to decide: what "unused" means (no sign-in, no posted
-  document, no sync, no shop order), whether a paying or launched-shop workspace is ever deleted, warning emails
-  to the owner before it happens (for example at 2 months and 1 week before), a grace period where the workspace
-  is suspended first and can be restored, freeing its subdomain and shop address, deleting its files in MinIO,
-  and that books (journal entries, VAT records) may have a legal keep period. It runs on production's real data,
-  so it needs a dry-run mode, an audit record per deletion and a backup before the first real run.
+- **Delete unused workspaces after 3 months (added 2026-11-29, timing agreed 2026-12-08):** a scheduled worker
+  job that finds workspaces nobody has signed in to for 3 months. **Agreed flow (2026-12-08):** after 3 months with
+  no sign-in, one warning email goes to every owner: the workspace is deleted in 7 days. A sign-in by any member
+  in those 7 days keeps it (the clock starts again). With no sign-in by the date, the job deletes the workspace,
+  then every person whose only workspace it was (their `users` row, sessions, devices). A person who is also in
+  another workspace keeps their account and only loses this membership. Points to decide: whether "used" also
+  counts a POS sync or a shop order (a shop that sells while nobody signs in must not vanish), that a paying
+  workspace (an active or waiting paid period) or a launched shop is never deleted by the job, freeing its
+  subdomain and shop address, deleting its files in MinIO, that books (journal entries, VAT records) may have a
+  legal keep period, and whether an account that never confirmed its email goes sooner (for example 7 days after
+  sign-up, with no warning, since the address may not be real). It runs on production's real data, so it needs a
+  dry-run mode (a list of what would go, in the console), an audit record per deletion (`platformAudit()`) and a
+  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff manage
+  people's accounts").
   **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
   `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
-  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace, at 30 days, 7 days and
-  1 day before the date. Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
+  side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace once, 7 days before the
+  date (agreed 2026-12-08; the old draft said 30, 7 and 1 days). Dates in the workspace's time zone, in the UI's format (`30 Nov 2026`; in Bangla with
   Bangla digits, `৩০ নভে, ২০২৬`). The layout has no eyebrow or title yet, so `EmailBody` gets an optional
   `title` (and `eyebrow`) for this email.
   - English. Subject: "nirvorshop will be deleted on 30 Nov 2026". Eyebrow: "Action required". Title: "Your
@@ -480,7 +536,8 @@ it from this list once it is done.
   ([docs/step-29c-bento-pages.en.md](docs/step-29c-bento-pages.en.md) § 1). The stale-answer cache (layer C) already
   ships with 29c for every shop. This item gives Classic layers A, B and D: `<ClientRouter fallback="swap" />` in
   `ClassicLayout.astro`, the header, cart drawer and category drawer persisted, intent prefetch, the gallery's small
-  photo under the large one. Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
+  photo under the large one, and `fast_navigation` in Classic's feature list (so the browser keeps a prefetched page
+  for 10 seconds, 29c.8; it also moves Classic's "within a minute" to about 70 seconds). Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
   `setInterval` cleared in `disconnectedCallback`, `CartDrawer`'s and `CategoryDrawer`'s `document` listeners removed
   there, `LoadMore`'s focus and Back keeping the loaded cards, Place Order's `window.location.assign`, and
   `data-astro-reload` on the forms that end at the gateway. The Classic guard and Classic's e2e tests must pass
@@ -502,6 +559,44 @@ it from this list once it is done.
   `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
   shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
   `og:image` in the HTML.
+- **Staff manage people's accounts (added 2026-12-08):** today the console can't help a person who is stuck. On
+  2026-12-08 Sunan Mart's owner signed up, did not open the email link in time and could not get in; the only fix
+  was SQL on the server. Build, in the console (super admin first, maybe Support later, with new staff keys such as
+  `platform.accounts.read` and `platform.accounts.manage`):
+  - **Find a person** by email: their workspaces, roles, whether the email is confirmed, last sign-in, devices.
+  - **Send the confirmation link again** (the same `account.verification_requested` event and limits as the app's
+    "Send the link again"), and **mark the email confirmed** by hand (with a required reason), for when the mail
+    never arrives.
+  - **Deactivate a person** (they can't sign in; every session, refresh token and device ends at once; nothing is
+    deleted) and **reactivate** them. Needs a new column on `users` (for example `disabled_at`), checked at
+    sign-in and at every refresh.
+  - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
+    only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
+    deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
+    not built in step 24d). **Agreed 2026-12-08: from now on fake accounts are removed here, not with SQL on the
+    server** (on 2026-12-08 `xyz@gmail.com` and its workspace `xyz` were deleted by hand with SQL). The button is on
+    the workspace's page and the person's page; the dialog first shows what goes (the person, the workspace, row
+    counts), asks for the email typed again and a reason, and the API checks every rule again inside the delete's
+    transaction. One delete function for this and the 3-month job, never two.
+  - Every action goes to `platformAudit()` with its reason. Never on a person who is on the Omnivo team
+    (`platform_staff`). The last owner of a workspace with data can be deactivated, but not deleted.
+  - Points to decide: who may do it (super admin only, or Support too), whether the person gets an email when
+    deactivated, and how the app shows "This account is turned off" at sign-in.
+- **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
+  different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
+  to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
+  product (not the shop listing, so purchase, stock and the POS can use it too) gets an optional country of origin,
+  an ISO 3166-1 alpha-2 code (`IN`, `TH`, `BD`), never free text. The shop's product card, product page, cart and
+  checkout show it as a small badge ("India", in Bangla "ভারত") next to or under the name, so the name can stay
+  "Pond's Bright Beauty". Empty = no badge, so a shop that sets nothing looks the same as today. It is shared data
+  for every design (Classic and Bento), so the column has a default and the contract field a default (rule:
+  "Shared data for every design"). Points to decide: whether it lives on the product or on each variant (one product
+  with an Indian and a Thai variant, or two products); the country names come from `Intl.DisplayNames` in the
+  shopper's language, so no list of names is kept in `en.ts`/`bn.ts`; the badge's look on Classic's card (where the
+  ribbon and badges already sit on the image box) and on Bento's; no flag emoji (no emoji in the shop) and no flag
+  pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
+  form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
+  nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
 
 ## App UI design system (approved 2026-09-24)
 
@@ -917,6 +1012,14 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   without the workspace column, with `platform.payments.read`) and "What the team did" (the platform audit rows of
   this workspace, newest first, a reason or note as a `<q>`, "Days end: 10 Dec 2026, 18:00 → 17 Dec 2026, 18:00",
   "Show more"). Nothing from inside the workspace is shown.
+- **Shop designs card (console workspace page, since 29e):** after Owners, "Shop designs" with "Designs made for one
+  client. Every shop can use Classic."; a 13.5px `ink-2` line ("Its shop draws Bento.", or "Its shop is not set up
+  yet…"), then the granted designs in a 1px `line` box (radius 10px, 1px `line` rules): a 30px `brand-soft`
+  `PaintBoard` tile, the name, "Given by Nusrat Jahan, 3 Dec 2026" or "Not given" in caption `ink-3`, a neutral "In
+  use" pill (`CheckmarkCircle02`) on the shop's own design, and with `platform.designs.manage` "Give" (secondary `sm`,
+  `PlusSign`, no question) or "Take back" (secondary `sm`, `ArrowTurnBackward`, asks first). A design in use has no
+  "Take back", and a caption line says the owner switches first. Toasts "Bento given to Sylhet Pharmacy. An owner
+  picks it in Shop appearance." and "Bento taken back from …".
 - **More days dialog:** "More trial days for Sylhet Pharmacy" or "More grace days for …", what moves in the
   description, Days (`CalendarAdd01`, 1–30, a "days" suffix), Why (a text area, required; the hint says only the team reads
   it), and a 13px `ink-3` line
@@ -1176,6 +1279,20 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   `InformationCircle` "Not tested yet." or, while the form has changes, "Save your changes first…"); on the right
   "Save gateway" alone before the first save, then "Test connection" (secondary, `Plug01`, disabled while the form
   has changes; it tests what is saved), and "Discard changes" and "Save changes" only with changes.
+- **Your own domain card (Shop settings, since 29f):** `storefront-domain-card.tsx`, its own lazy chunk under the
+  Online payment card, shown once the shop is set up (launched or not), `storefront.manage`, its own query (asked
+  every minute while pending). "Your own domain" with a pill at the header's right: neutral "Not added"
+  (`MinusSignCircle`), `brand` "Waiting for the DNS record" (`Clock01`), `good` "Active" (`CheckmarkCircle02`) or
+  `warn` "Not working" (`Alert02`, never `crit`: the shop still sells at its Omnivo address). No domain: the Domain box
+  (`Globe02`, `inputMode="url"`, no autocomplete or spell check) with the hint to use the `www.` name, and "Add domain".
+  With one: the name (a link once active, "Active since …"), what happens next, a `warn` document notice with the
+  reason on a failed one (refused, timed out, stopped) and "Cloudflare said: “…”", then "The DNS record to add" as a
+  description list in a 1px `line` box (Type CNAME, Name, Points to; values in `Geist Mono` with `wrap-anywhere`, Copy
+  on Name and Points to, each named "Copy www.sunanshop.com"); the record stays on an active domain. The footer:
+  "Remove domain" (secondary, pushed left, asks first: "Keep the domain" / "Remove domain"), "Last checked …", and
+  "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
+  available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
+  domain.
 - **Shop couriers (`/storefront/couriers`, `storefront.manage`):** the couriers the shop's parcels go with. Works
   before the shop is set up, with no "Changes show in the shop" line. The page header ("The couriers your parcels go
   with, and the one the Packed dialog books with first") with "View shop" once the shop is set up and "Add courier
@@ -1336,7 +1453,13 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   product page shows it", "As the shop shows it"). "Add section" (secondary `sm`, `PlusSign`), at most 12.
 - **Shop appearance (`/storefront/appearance`):** the page header ("Your shop's logo, colors, hero banner and home
   page") and three cards; before the shop is set up, the empty state "Set up the shop first" (`PaintBoard`) with
-  "Go to shop settings". **Logo and colors** is its own form with its own footer (no save bar): "Use the default
+  "Go to shop settings". Once set up, the first card is **Design** (29e, its own lazy chunk): the designs as radio
+  cards in a `fieldset` (two columns from `sm`, the selectable card's look with a 16:10 picture on top, radius 8px,
+  1px `line`, the name at 500, a neutral "In use" pill (`CheckmarkCircle02`) on the current one, a 13px `ink-3`
+  line); with Classic alone, "More designs come from the Omnivo team." (`InformationCircle`) and no Use button. A
+  footer above a 1px `line` rule: the preview's hint on the left, "Preview" (secondary, `LinkSquare02`, a new tab)
+  and "Use this design" (primary, disabled on the current one), which asks "Use the Bento design?" with the checkbox
+  "Use Bento’s colors too"; the toast "The shop is on Bento now". **Logo and colors** is its own form with its own footer (no save bar): "Use the default
   colors" (a text link, pushed left), "Discard changes" (secondary, only with changes) and Save; inside, the logo
   (a 64px `subtle` box, radius 8px, `object-contain`, or the Omnivo mark with "No logo. The shop shows the Omnivo
   mark.", then Upload / Replace / Remove picture, secondary `sm`), Brand color and Accent color side by side from
@@ -1802,6 +1925,23 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   sign-in has ended. A used, ended or unknown link: `crit` empty state, `LinkBackward`, "This link no longer
   works", a Sign in link (the sign-in sends a new one). No connection: `crit` empty state, `Alert02`, the error
   and Retry. The token leaves the address at once (`history.replaceState`).
+- **Forgot password (`/forgot-password`):** in `AuthLayout` (the sign-in page's frame, with the side panel). "Forgot
+  your password?" (the auth form's 28px title), one email box (`Mail01`) that starts with what the sign-in page's box
+  held, "Email me a link" (primary, full width) and a "Back to sign in" text link; offline, a neutral document notice
+  (`WifiDisconnected02`) above the box. After the submit, the empty state with `Mail01`, "Check your email", "If
+  farhana@rahmangarments.com has an Omnivo account, we sent it a link…" (it never says whether the address has an
+  account), "Send the link again" (secondary, disabled with "Send the link again in 42 s" for 60 seconds after each
+  email) and the spam-folder hint. A signed-in person is sent to the app.
+- **Reset password page (`/reset-password#<token>`):** in `AuthLayout`, open signed in or not. "Checking the link…"
+  (`role="status"`), then "Set a new password": "New password" and "Type it again" (`LockPassword`,
+  `autocomplete="new-password"`, one show/hide button for both), "Set new password" (primary, full width) and "Back to
+  sign in". A different second box is a field error under it (`password_mismatch`). A used, ended, replaced or unknown
+  link: `crit` empty state, `LinkBackward`, "This link no longer works", an "Ask for a new link" text link. No
+  connection: `crit` empty state, `Alert02`, Retry. The token leaves the address at once (`history.replaceState`).
+  After the reset, `/login` (replace) with a neutral document notice: "Your password was changed, and every device was
+  signed out…".
+- **Sign-in page's link:** "Forgot password?" (13.5px/500 `brand` text link) on the "Keep me signed in" row, on the
+  right; it wraps under the checkbox on a narrow phone and carries the typed email to `/forgot-password`.
 - **Public document page (`/d/<token>`):** no app shell and no login. The `bg` page with one centered card (at
   most 480px; padding 32px, 22px on phones): the company's logo and name, the document's name and number
   (`Geist Mono`, never broken), the customer or the supplier (`recipient`), then number, date, total (and for an invoice the due date and what
@@ -1996,6 +2136,13 @@ sticky header, tighter spacing; see "Storefront elevation and motion").
   lifts 4px over 200ms with `shadow-lift`, its photo zooms to 105% over 300ms and its name underlines; banners'
   pictures zoom to 102–104% over 500ms; buttons and chips sink to 97–98% while pressed (`active:`). Nothing
   else moves, no bounce. The base layer's `prefers-reduced-motion` rule turns all of it off.
+- **Entrances (2026-12-08, both designs, `shop.css`):** a drawer comes 24px in from its edge with a fade
+  (`motion-drawer-end` / `motion-drawer-start`), a dialog rises 8px (`motion-dialog`), a chip's menu drops 4px
+  (`chip-menu`), 220ms (menus 160ms), and the backdrop fades with them; only `translate` and `opacity`, through
+  `@starting-style`, never a full-width slide. A page change cross-fades over 160ms (Classic by the browser's
+  cross-document `@view-transition`, Bento by its router). Cards Load More adds rise 4px and fade in, 30ms apart
+  for the first 8 (`markArrived()`, `src/lib/arrive.ts`). Guide and Mac checks:
+  [docs/step-shop-motion.en.md](docs/step-shop-motion.en.md).
 - "Add to cart" answers on the button: for 1.4s it is `brand` with a `Tick02` and "Added to cart"
   (`data-added`, set by `ShopLayout`'s one listener; the accessible name does not change), and the cart badge
   pops once (`cart-bump`, 400ms).
@@ -2042,6 +2189,9 @@ the hash is kept; any wrong token is 401, an unknown parcel 200, and a body is n
 15-minute poll of the parcels on their way. Every step goes into the append-only `storefront_shipment_events` once
 (`event_key`). Picked up moves the order to Shipped (and texts the shopper), delivered to Delivered (the invoice). The
 real Steadfast API has not been run yet: book one parcel with a real account before the first live shop.
+**Open point (29d, decision E3):** the bKash, Nagad and Card buttons send SSLCommerz's `multi_card_name` from one map in
+`sslcommerz-gateway.ts` (`bkash`, `nagad`, `visacard,mastercard,amexcard`), not checked yet: there is no SSLCommerz
+account. Check them on the sandbox before the first live shop shows the buttons.
 The rider's cash (step 28b) goes into the courier account's COD account (an account that holds money, "Cash with
 Steadfast"; empty = typed by hand, as before). At Delivered, from the courier's news or from "Mark delivered", the
 invoice is posted and then a posted money receipt (method `courier`, in `RECEIPT_METHODS` only, never offered by the
@@ -2360,7 +2510,7 @@ These follow the same tokens and components. Use them exactly as written here un
   always open.
 - **Cart drawer:** opens from the cart button, from the right, 420px wide (full width on phones), `card`, with
   `overlay` behind it and no blur. A native `<dialog>` (`showModal()`), so the focus stays inside, Escape and a
-  click on the backdrop close it, and the focus goes back to the cart button. It does not slide in. The header:
+  click on the backdrop close it, and the focus goes back to the cart button. It comes 24px in from the right with a fade (see "Entrances"). The header:
   "Your Cart" `sf-title` `brand` and a close icon button, a 1px `rule` line under it. The lines are the checkout's
   at drawer size, 1px `rule` lines between them: the image box 96×80 (`canvas`, radius 8), 16px gap, the name
   16px/600 `brand` (two lines, then an ellipsis) with the line total 16px/600 `price` to its right, the pack size
@@ -2457,6 +2607,11 @@ These follow the same tokens and components. Use them exactly as written here un
   `StoreRemove01`, "No shop has this address", "Check the address for a typo…", and no button (a link to `/` would
   land here again). English, `noindex`, status 404. `/api/*` on such a host answers `404 storefront_not_found` as
   problem JSON.
+- **Design preview bar (29e, every design):** while the preview cookie is there, a `<section>` labelled "Design
+  preview" at the very top of every page, above the header: `brand` fill, `accent` 14px/600 text, padding 8px 16px
+  (32px from `md`), centered: a 16px `View` icon, "Preview of Bento. Only you see this." and "Leave preview"
+  (underlined, a POST form with a full page load). The checkout keeps working up to Place order, which is disabled
+  under the line "Orders are off in a preview. Shoppers order at the shop’s own address."
 - **Toast:** bottom center, `brand` fill, `accent` 16px/600 text, radius 8, padding 12px 16px, about 3s, e.g.
   "Added to cart".
 
@@ -2473,7 +2628,7 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a and 29b built, 29c–29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a–29f built)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
@@ -2514,10 +2669,10 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
 - **Choosing:** Shop appearance's Design card (`PUT /storefront/design`, `storefront.manage`, asks first, audited
   `storefront.design_changed`) after a **preview** (`POST /storefront/design/preview`: a 30-minute token, hash in
   Redis, an httpOnly cookie on the shop, `no-store`, `noindex`, a "Preview" bar; it also opens an unlaunched shop,
-  browse only).
+  browse only). Built in 29e (below).
 - **Granted designs** (made for one client): `storefront_design_grants`, RLS, `omnivo_app` SELECT only, written only by
-  `omnivo_platform` (`staff design grant|revoke|list`, `platformAudit()`), like `tenant_subscriptions`. A design in use
-  can't be revoked.
+  `omnivo_platform` through the console's "Shop designs" card (`platform.designs.manage`, `platformAudit()`; no staff
+  CLI, decision F1), like `tenant_subscriptions`. A design in use can't be revoked.
 - **A tenant never sends HTML, CSS or code.** A client's design is built by us in the repo (the guide's "Adding a
   design for another client"), with its own Playwright project and its own section in this file.
 - **Safety:** migrations additive (they run with the old code); the shop's existing e2e suite stays on Classic and
@@ -2540,6 +2695,98 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   `extra_badges`; with `variant_chips` a size's page has a canonical to `options[0]`. The `bento` Playwright project
   (`apps/shop/e2e/bento/`, port 4332, desktop only for now) runs in the same `test:e2e`. The Appearance route's chunk is
   at 164.5 of its 165 KB budget: anything new on that page is a lazy chunk (the design cards and the tile dialog are).
+- **Checkout extras as built (29d, 2026-12-08):** migrations `0104`–`0106`, guide § 10. Shop settings
+  `online_channels`, `delivery_slots` (at most 8: whole hours in the workspace's time zone, zones, a cut-off, an
+  optional capacity a day; ids `slot-<hex>`), `slot_days` (1–7) and `second_language_on`, each edited only in a
+  design with its feature (`online_channels`, `delivery_slots`, `language_switch`), and the header's
+  `delivery_area` and `wishlist` (Bento only). A hidden editor's field is left out of the save, which keeps what is
+  saved (never sent back: a slot naming a deleted zone would be refused). The API asks for a slot and takes a
+  channel only when the design has the feature, else ignores them (E2), so a shop back on Classic never has an order
+  refused. A channel is not a payment method: the order stays `online`, the try keeps it
+  (`storefront_payments.channel`, a retry too), and Cash on Delivery with a channel is refused. A slot's rules are pure
+  functions in `packages/contracts/src/storefront-slots.ts` (the shop's mock uses them too); the order copies the day,
+  the hours and when it closed (`delivery_slot_closes_at`), and a trigger keeps them (`storefront_orders_slot_kept`).
+  A capacity is counted under an advisory lock per shop, day and hours (`lockSlot()`); the checkout's "Full" comes
+  from `storefront_slot_taken()` (`SECURITY DEFINER`: `omnivo_public` can't read orders). Refusals `shop_slot_required`
+  (422), `shop_slot_closed` and `shop_slot_full` (409). An order confirmed after its slot closed (a late payment)
+  keeps it, `late` in `warn` on the ERP's order page (E6). The time shows on the ERP's order page, the Packed dialog,
+  the parcel label, the courier CSV's Note and the Steadfast booking's `note` (English), the shop's order and tracking
+  pages, never in the SMS (E4). The language is the httpOnly cookie `omnivo_shop_lang` (a year), set by the shop's
+  `POST /api/language` (303 back to a same-site path), read only while the shop's `languageSwitch` is on; the switch is
+  a full page load (E7). The delivery area is the cookie `omnivo_shop_zone`, written by the header's script and read by
+  the server only when it names one of the shop's zones (E9). Saved items are listing ids in `localStorage`
+  (`omnivo.shop.saved`, at most 50); `/saved` (404 without `wishlist`, `noindex`) gets its cards as HTML from the POST
+  partial `/saved/cards`, which asks `POST /public/v1/listings/lookup`; an id the shop no longer shows leaves the
+  device. Known limits: with `slotDays` 1 a zone whose times all closed today refuses the order (`shop_slot_required`),
+  and a zone whose every time is full still asks for one. Tests: API `orders/checkout-extras.int.spec.ts`, shop
+  `e2e/bento/header.e2e.ts` and `e2e/extras.e2e.ts` (Classic has none of it), app
+  `e2e/storefront-checkout-extras.e2e.ts`. The Appearance chunk is at 164.8 KB.
+- **Choosing a design as built (29e, 2026-12-09):** migrations `0107`–`0108`, guide § 11 (decisions F1–F9).
+  - **The ERP:** Shop appearance's first card, "Design" (`storefront-design-choice.tsx`, its own lazy chunk with one
+    small `.webp` picture per design; `globPatterns` covers `webp`), once the shop is set up. Routes in
+    `packages/contracts/src/storefront-design-choice.ts` (its own file, kept out of the Appearance chunk):
+    `GET`/`PUT /storefront/design` and `POST /storefront/design/preview`, all `storefront.manage`. The card lists the
+    public designs and the granted ones this workspace has; a shop with no grant sees Classic alone with "More designs
+    come from the Omnivo team." (F6). "Use this design" asks first, with "Use Bento’s colors too", ticked while the
+    shop has its design's own pair (F4); `PUT` sends `{ design, version, useDesignColors }` (the settings row's
+    version). The API updates the settings row first and checks the grant after it, in one transaction, so a revoke
+    can't slip between. "Use the default colors" (Logo and colors) now puts back the current design's own pair. Preview
+    opens an empty tab inside the click, then moves it to the link. `CHUNK_BUDGET` is 170 KB since 29e.6.
+  - **The preview:** the token is 128 bits; Redis keeps only its hash (`shop-design-preview:<sha256>`, 30 minutes,
+    with the tenant and the design). The shop's middleware posts it to `POST /public/v1/design-preview` before it
+    answers "No shop", sets the httpOnly cookie `shop_design_preview` and answers 303 to the same path without the
+    token. While the cookie is there, the shop sends the token in `x-shop-design-preview` on its reads only (never on
+    an `auth: 'shop'` route), skips its answer cache and the browser cache, and answers `no-store` and `noindex`. The
+    API checks the token against the host before its transaction; for a shop not launched yet, `ShopDb.read` sets
+    `app.preview_tenant` (F2: the `storefront_settings` public policy is "launched, or the previewed tenant"), and a
+    shop with no warehouse yet shows every card "Out of stock". A bar on every page says "Preview of Bento. Only you
+    see this." with "Leave preview" (`POST /api/design-preview/leave`). A wrong, ended or other shop's token is 404
+    `shop_preview_invalid`; the shop then drops the cookie and shows the shop as it is.
+  - **No orders in a preview (F3, F8, F9):** the API's `ShopKeyGuard` refuses every `auth: 'shop'` route that carries
+    the preview header (403 `shop_preview_no_orders`), a RESTRICTIVE policy lets `omnivo_shop` insert an order only
+    for a launched shop, the checkout says "Orders are off in a preview. Shoppers order at the shop’s own address." with
+    Place order disabled, and the order's own pages (`/checkout/verify`, `/checkout/paid`, the fake gateway,
+    `/order/…`, `/t/…`, `/track`) are "Page not found" in the preview's frame. The gateway's return and notice stay
+    open: a payment started before the preview is real money.
+  - **The console:** the workspace page's "Shop designs" card, after Owners: which design the shop draws, one row per
+    granted design (Bento now), "Give" with no question and "Take back" that asks. No "Take back" while the shop draws
+    it (the API and the trigger `storefront_design_grants_in_use` refuse it, 409 `console_design_in_use`). Routes
+    `POST /admin/workspaces/:tenantId/designs/grant` and `…/revoke` (`platform.designs.manage`, super admin); a second
+    click changes nothing and writes no audit row. The console reads the shop's design through the `SECURITY DEFINER`
+    function `platform_workspace_design()`, never the settings table.
+  - **Tests:** API `storefront/storefront-design.int.spec.ts`, `console/console-designs.int.spec.ts`,
+    `storefront/storefront-design.tenant-leak.int.spec.ts`; shop `e2e/preview.e2e.ts` (mock tokens
+    `mock-preview-classic00`, `mock-preview-bento0000`); app `e2e/storefront-design-choice.e2e.ts`; admin
+    `e2e/shop-designs.e2e.ts`.
+- **A shop on its own domain as built (29f, 2026-12-10):** migrations `0109`–`0110`, guide § 15 (decisions G1–G12).
+  Every design, Classic too.
+  - **Data:** `storefront_domains` (RLS, one row per workspace, `hostname` unique across workspaces and checked
+    against `STOREFRONT_DOMAIN_PATTERN`, `pending | active | failed` with a `failure` `refused | timed_out | stopped`,
+    `cf_hostname_id`, `waiting_since`; removing is a `DELETE`, no soft delete; a trigger keeps the tenant and the
+    name). `omnivo_public` sees only an active domain of a launched (or previewed) shop; `omnivo_worker` lists pending
+    and active rows; the host lookup is the `SECURITY DEFINER` `storefront_tenant_for_domain()` (the old
+    `storefront_tenant_for_subdomain()` stays). A never-active failed row is taken over by another workspace adding
+    the same name (`storefront_domain_release()`, G10); a pending one holds it at most 7 days.
+  - **API:** routes in `packages/contracts/src/storefront-domain.ts`: `GET`, `POST` (201) and `DELETE
+    /storefront/domain` and `POST /storefront/domain/check` (body `version`), all `storefront.manage`, no plan gate
+    (G2). Refusals `storefront_domain_format`, `_ours` (an Omnivo name), `_taken`, `_exists`, `_missing`, and 503
+    `storefront_domains_off`. Cloudflare is never called in a request: outbox `storefront.domain_requested` and
+    `storefront.domain_removed` go to the worker (`apps/api/src/domains/`: `CloudflareSaas`, `FakeHostnames` whose
+    labels `refused.`, `pending.` and `stopped.` act out each case). `DomainCheck` asks every 5 minutes about
+    pending domains (7 days, then `timed_out`) and once a day about active ones (a lost one is `stopped`, G6). The bell
+    `storefront.domain_active` / `_failed`; audit `storefront.domain_added` / `_removed`. A domain can be added before
+    the launch (G4).
+  - **Addresses:** `shopUrl(config, address)` uses the active domain everywhere (the ERP's View shop and
+    links, the SMS tracking links); the payment's return goes to the host the checkout ran on, so its cookie is there. `publicShop.ownDomain`
+    is the active name or `null`. A preview works on the shop's own active domain.
+  - **The shop:** `src/server/own-domain.ts`, called by the middleware after the preview: on the subdomain, `GET` and
+    `HEAD` answer `301` to the same address on the active domain (`private, max-age=3600`, so a failed domain's
+    subdomain works again within an hour), except `/api/*`, `/checkout*`, `/order/*` and `/saved*` (G5, G11: an
+    order in progress keeps its cookie's host; `/health` answers before the middleware).
+  - **Tests:** API `storefront/domains/storefront-domains.int.spec.ts` and `.tenant-leak.int.spec.ts`, unit
+    `own-domain.spec.ts`, `cloudflare-saas.spec.ts`, `fake-hostnames.spec.ts`; shop `src/server/own-domain.spec.ts`;
+    app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS itself has not
+    run yet: the first real run is on production with the owner's test domain, before Sunan Mart's.
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 
@@ -2591,8 +2838,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
   "We'll call to confirm" is not used.
 - **Fast navigation (agreed 2026-12-07, spec § 1):** a click inside a Bento shop never loads a new page. Bento's
-  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar, the
-  cart drawer and the category drawer are `transition:persist`. Bento's script `prefetch-intent.ts` prefetches a link
+  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar and the
+  cart drawer are `transition:persist` (Bento has no category drawer: the rail takes its place). Bento's script `prefetch-intent.ts` prefetches a link
   after the mouse rests on it 60 ms, on `touchstart`, a card on a touch screen after 400 ms on screen (at most 6, never
   with Save-Data or 2G), and the next list page when Load More nears the screen; `astro.config.ts` has `prefetch` on
   with `prefetchAll: false`. No spinner for a page change: the old page stays, and only after 400 ms a 2px `accent`
@@ -2605,10 +2852,26 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
   cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
   the background, so "within a minute" still holds.
+- **The browser keeps a prefetched page (since 2026-12-08, 29c.8):** Astro's prefetch puts the page in the browser's
+  HTTP cache and the router's click fetches it again, so without a `Cache-Control` the click went back to the server
+  and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento only) sends `Cache-Control:
+  private, max-age=10` and `Vary: Cookie` on the browsing pages only (`/`, `/c/…` and `/more`, `/search` and `/more`,
+  `/p/…`, `/pages/…`; never the checkout, an order, a tracking link, `/track` or a 404), from
+  `apps/shop/src/server/browser-cache.ts`, called by the middleware. `max-age=0` is not enough. So an ERP change can
+  take up to about 70 seconds to show on a Bento shop. Tests: the `bento-phone` Playwright project (Pixel 7, every
+  Bento test at 390px) and `e2e/bento/navigation.e2e.ts` (no page load on the way, the click's answer from the
+  prefetch cache, the cart bar never redrawn, no view-transition motion under reduced motion).
 - **Pages (spec § 2–5):** the cart bar is the only way to the cart (no header cart button); its amount and its
   free-delivery bar come from the quote, which gets `freeDeliveryFrom` and `freeDeliveryLeft` (additive, defaults).
   The phone grid is 2 columns. Order numbers use Outfit `tabular-nums`, not Geist Mono. Flow pages sit in the sheet
   (560px forms, 848px orders and text pages) with no rail and no cart bar; the no-shop page stays the shared one.
+- **Extras (29d):** the header's right side has the delivery area (from `md`: "Delivery area" or the zone's name, a
+  popover of the zones with their charges; once a zone is picked the cart bar says "৳1,320 with delivery" and the
+  checkout starts with it), the language button (only with the switch on, the other language named in its own script)
+  and a heart link to `/saved` with a count badge. Every card's heart sits top right (`aria-pressed`, "Save …"), the
+  badges under it. `/saved` is the list page's grid with an empty state ("Nothing saved yet") and a Retry. The
+  checkout's Delivery time lists each day's times as radio rows (a full one disabled, "Full"); the footer says "We
+  take" in words (E8). The fake gateway's page shows "Opened from".
 
 ## Website / Landing page
 

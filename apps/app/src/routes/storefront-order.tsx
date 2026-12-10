@@ -4,6 +4,7 @@ import {
   AlertCircleIcon,
   ArrowLeft01Icon,
   CancelCircleIcon,
+  Clock01Icon,
   CreditCardAcceptIcon,
   DeliveryTruck01Icon,
   Image01Icon,
@@ -78,6 +79,7 @@ import {
   receiptFailed,
   storefrontOrderQuery,
 } from '../lib/storefront-orders';
+import { slotText } from '../lib/storefront-slots';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
 
@@ -278,7 +280,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 // Decision 37: what the shopper typed, then the ERP customer the phone found or made
 function ShopperCard({ order }: { order: StorefrontOrder }) {
-  const { t } = useLocale();
+  const { t, format } = useLocale();
   return (
     <Card>
       <CardHeader title={t('storefront.order.shopperTitle')} />
@@ -296,6 +298,33 @@ function ShopperCard({ order }: { order: StorefrontOrder }) {
             {t(`storefront.orderPayments.${order.paymentMethod}`)}
           </Fact>
         </div>
+        {/* Step 29d.5: the slot the shopper picked, copied onto the order. Late (decision E6): an
+            online order whose money came after the slot closed keeps its slot, and the packer
+            sees in warn that the shopper may expect a call */}
+        {order.deliverySlot !== null && (
+          <Fact label={t('storefront.order.slot')}>
+            <span className="flex items-center gap-1.5 tabular-nums">
+              <HugeiconsIcon
+                icon={Clock01Icon}
+                size={15}
+                strokeWidth={1.5}
+                className="shrink-0 text-ink-3"
+              />
+              {slotText(order.deliverySlot, format)}
+            </span>
+            {order.deliverySlot.late && (
+              <span className="mt-1 flex items-start gap-1.5 text-label font-medium text-warn">
+                <HugeiconsIcon
+                  icon={Alert02Icon}
+                  size={15}
+                  strokeWidth={1.5}
+                  className="mt-0.5 shrink-0"
+                />
+                {t('storefront.order.slotLate')}
+              </span>
+            )}
+          </Fact>
+        )}
         <Fact label={t('storefront.order.customer')}>
           {order.customer === null ? (
             <span className="text-ink-3">{t('storefront.order.customerNotYet')}</span>

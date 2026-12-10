@@ -13,6 +13,8 @@ export const AUDIT_ACTIONS = [
   'auth.signed_in',
   'auth.switched_in',
   'auth.email_verified',
+  // Step 30: written in every workspace of the person, like a sign-in, so each owner sees it
+  'auth.password_reset',
   'settings.updated',
   'settings.logo_changed',
   'branch.created',
@@ -285,6 +287,14 @@ export const AUDIT_ACTIONS = [
   // to the shop too (the design is in the changes). A tile is a banner (kind: tile)
   'storefront.spotlight_updated',
   'storefront.design_settings_saved',
+  // Step 29e: the shop switched designs (from, to, and the colors when they came with it), and a
+  // preview link made (the design and until when): who let an unlaunched shop be seen, and when
+  'storefront.design_changed',
+  'storefront.design_previewed',
+  // Step 29f: the shop's own domain added (the name) and removed (the name and its status then).
+  // The worker's moves (active, failed) are not audited: nobody did them, and the bell says them
+  'storefront.domain_added',
+  'storefront.domain_removed',
   'storefront_banner.created',
   'storefront_banner.updated',
   'storefront_banner.deleted',

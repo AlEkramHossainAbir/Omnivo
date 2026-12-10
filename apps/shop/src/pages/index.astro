@@ -2,9 +2,11 @@
 import { designHas } from '@omnivo/contracts';
 
 import HomeBody from '../designs/HomeBody.astro';
+import { homeNeeds } from '../designs/needs';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -12,11 +14,15 @@ const { source } = Astro.locals;
 // Step 26a: the home page. Step 29a: this file loads the data; the shop's design draws it
 // (src/designs/HomeBody.astro; Classic's is components/pages/ClassicHomeBody.astro)
 const shop = await source.shop();
-const [locale, categories, home] = await Promise.all([
-  shopLocale(shop.language),
+// Step 29c.4: what the design's home page needs beyond the rest. Classic needs nothing more, so a
+// Classic shop's home page makes the same calls as before step 29
+const needs = homeNeeds(shop.design);
+const [locale, categories, home, checkout] = await Promise.all([
+  shopLocale(pageLanguage(shop, Astro.request)),
   source.categories(),
   // Step 29b.6: a design with size chips gets one card per product, as on its other pages
   source.home({ group: designHas(shop.design.id, 'variant_chips') }),
+  needs.checkout ? source.checkoutSettings() : null,
 ]);
 const { t } = locale;
 // Step 26d.3: the filter row works from the defaults here, so every chip leads to /c/all
@@ -29,5 +35,12 @@ const query = readListingQuery(null, new URLSearchParams(), shop.design.id);
   title={t('shop.home.title', { shop: shop.name })}
   categories={categories}
 >
-  <HomeBody shop={shop} locale={locale} categories={categories} home={home} query={query} />
+  <HomeBody
+    shop={shop}
+    locale={locale}
+    categories={categories}
+    home={home}
+    query={query}
+    checkout={checkout}
+  />
 </ShopLayout>

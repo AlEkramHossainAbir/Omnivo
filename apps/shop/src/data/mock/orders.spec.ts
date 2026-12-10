@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PlacedOrder, ShopSource } from '../types';
 import { fakePageOf, payPlaced, pressOnFakePage } from './fake-payment';
+import { mockCheckoutFor, mockSavedSlots } from './checkout';
 import { createMockSource } from './mock-source';
 import { MOCK_CODE } from './orders';
 
@@ -449,5 +450,109 @@ describe('the mock’s orders', () => {
     expect((await source.quote({ lines: ORDER.lines, couponCode: 'EID100' })).coupon.status).toBe(
       'applied',
     );
+  });
+});
+
+// Step 29d.6: what a Bento shop's checkout adds, checked the way the API checks it (decision E2:
+// a design without the features asks for neither and lets both go)
+describe('the mock’s buttons and delivery times', () => {
+  // 10:00 in Dhaka on 11 Nov: today's morning slot closed at 09:00, today's evening closes at 16:00
+  function bento(slots = mockSavedSlots) {
+    let now = new Date('2026-11-11T10:00:00+06:00');
+    const source = createMockSource(() => now, [], mockCheckoutFor('bento', slots));
+    return {
+      source,
+      wait: (hours: number) => {
+        now = new Date(now.getTime() + hours * 3600 * 1000);
+      },
+    };
+  }
+  const EVENING = { date: '2026-11-11', slotId: 'slot-evening' };
+
+  it('offers the buttons and the open times only to a design with them', async () => {
+    const settings = await bento().source.checkoutSettings();
+    expect(settings.onlineChannels).toEqual(['bkash', 'nagad', 'card']);
+    expect(settings.slots.map((slot) => `${String(slot.dayOffset)} ${slot.slotId}`)).toEqual([
+      '0 slot-evening',
+      '1 slot-morning',
+      '1 slot-evening',
+    ]);
+    const classic = await createMockSource().checkoutSettings();
+    expect(classic.onlineChannels).toEqual([]);
+    expect(classic.slots).toEqual([]);
+  });
+
+  it('asks a zone with times for one, and copies the day and the hours', async () => {
+    const { source } = bento();
+    expect(await source.placeOrder(ORDER, ADDRESS, ORIGIN)).toEqual({
+      ok: false,
+      code: 'shop_slot_required',
+    });
+    const order = await placed(source, { ...ORDER, deliverySlot: EVENING });
+    if (order.answer.next !== 'verify') throw new Error('expected the phone code');
+    await source.verifyCode(order.token, MOCK_CODE);
+    const found = await source.order('W-000001', order.token);
+    expect(found?.deliverySlot).toEqual({ date: '2026-11-11', from: '18:00', to: '20:00' });
+    // Outside Dhaka goes with a courier: no time is asked, and one sent is not kept
+    const outside = await placed(source, {
+      ...ORDER,
+      zoneId: 'outside_dhaka',
+      expectedTotal: '807',
+    });
+    expect(outside.answer.next).toBe('verify');
+  });
+
+  it('refuses a time that closed while the shopper typed', async () => {
+    const { source, wait } = bento();
+    // 16:00 in Dhaka: the evening slot's cut-off
+    wait(6);
+    expect(await source.placeOrder({ ...ORDER, deliverySlot: EVENING }, ADDRESS, ORIGIN)).toEqual({
+      ok: false,
+      code: 'shop_slot_closed',
+    });
+  });
+
+  it('refuses a full time, and the answer marks it full', async () => {
+    const [morning, evening] = mockSavedSlots;
+    if (morning === undefined || evening === undefined) throw new Error('two slots expected');
+    const { source } = bento([morning, { ...evening, capacity: 1 }]);
+    await placed(source, { ...ORDER, deliverySlot: EVENING });
+    expect(await source.placeOrder({ ...ORDER, deliverySlot: EVENING }, ADDRESS, ORIGIN)).toEqual({
+      ok: false,
+      code: 'shop_slot_full',
+    });
+    const settings = await source.checkoutSettings();
+    expect(settings.slots.find((slot) => slot.date === EVENING.date)?.full).toBe(true);
+  });
+
+  it('opens the gateway on the button tapped, and again on Try again', async () => {
+    const { source } = bento();
+    expect(
+      await source.placeOrder(
+        { ...ORDER, onlineChannel: 'bkash', deliverySlot: EVENING },
+        ADDRESS,
+        ORIGIN,
+      ),
+    ).toEqual({ ok: false, code: 'shop_payment_unavailable' });
+    const order = await placed(source, {
+      ...ONLINE,
+      onlineChannel: 'nagad',
+      deliverySlot: EVENING,
+    });
+    expect(fakePageOf(pageOf(order)).channel).toBe('nagad');
+    await pressOnFakePage(source, pageOf(order), 'failed');
+    const retry = await source.retryPayment(order.token, ORIGIN);
+    if (!retry.ok) throw new Error(retry.code);
+    expect(fakePageOf(retry.value.paymentUrl).channel).toBe('nagad');
+  });
+
+  it('lets a Classic shop take a channel and a time it never asks for', async () => {
+    const source = createMockSource(() => new Date('2026-11-11T10:00:00+06:00'));
+    const order = await placed(source, {
+      ...ONLINE,
+      onlineChannel: 'bkash',
+      deliverySlot: EVENING,
+    });
+    expect(fakePageOf(pageOf(order)).channel).toBeNull();
   });
 });

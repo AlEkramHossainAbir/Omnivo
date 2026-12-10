@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicVerifyBody from '../components/pages/ClassicVerifyBody.astro';
+import BentoVerifyBody from './bento/VerifyBody.astro';
+import type { VerifyBodyProps } from './types';
+
+// Step 29c.7: /checkout/verify, the phone code, in the shop's design. The page (src/pages/checkout/verify.astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = VerifyBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicVerifyBody;
+    case 'bento':
+      return BentoVerifyBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

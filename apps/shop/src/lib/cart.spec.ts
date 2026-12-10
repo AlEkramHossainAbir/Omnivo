@@ -13,6 +13,7 @@ import {
   withLine,
   withoutLines,
   withQuantity,
+  withStep,
   type CartLine,
 } from './cart';
 
@@ -152,5 +153,43 @@ describe('withoutLines', () => {
 
   it('returns the same cart when none of them is there', () => {
     expect(withoutLines(cart, new Set(['lst-gone']))).toBe(cart);
+  });
+});
+
+describe('withStep', () => {
+  const cart = [
+    { listingId: 'lst-a', quantity: 2 },
+    { listingId: 'lst-b', quantity: 1 },
+  ];
+
+  it('adds one with the plus, as Add does', () => {
+    expect(withStep(cart, 'lst-a', 1)).toEqual([
+      { listingId: 'lst-a', quantity: 3 },
+      { listingId: 'lst-b', quantity: 1 },
+    ]);
+    // A card's first plus is its Add: a new line of one
+    expect(withStep(cart, 'lst-c', 1)).toEqual([...cart, { listingId: 'lst-c', quantity: 1 }]);
+  });
+
+  it('keeps the limits of Add', () => {
+    expect(withStep(fullCart, 'lst-new', 1)).toBe(fullCart);
+    const most = [{ listingId: 'lst-a', quantity: MAX_QUANTITY }];
+    expect(withStep(most, 'lst-a', 1)).toBe(most);
+  });
+
+  it('takes one away with the minus', () => {
+    expect(withStep(cart, 'lst-a', -1)).toEqual([
+      { listingId: 'lst-a', quantity: 1 },
+      { listingId: 'lst-b', quantity: 1 },
+    ]);
+  });
+
+  it('takes the line out at one, so the card shows Add again', () => {
+    expect(withStep(cart, 'lst-b', -1)).toEqual([{ listingId: 'lst-a', quantity: 2 }]);
+  });
+
+  it('returns the same cart for a line that is not there', () => {
+    // Removed in another tab a moment ago: the minus here changes nothing and stores nothing
+    expect(withStep(cart, 'lst-gone', -1)).toBe(cart);
   });
 });

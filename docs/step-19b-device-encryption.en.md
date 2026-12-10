@@ -270,6 +270,11 @@ up while building it; please read them with care: they are mine.
     dialog asks again after the next sign-in. It is a field of the key's row and not a localStorage value because the
     question belongs to this copy: a sign-out deletes the copy and its PIN, and the next copy must ask again. Devices
     from before this step make their key's row at their first online opening, so they are asked once too.
+    **Changed on 2026-12-08:** asking again after every sign-out annoyed people who had said "Not now". The set-up
+    dialog closed with no PIN now also sets `pinLater` in the device's identity (localStorage, `DeviceIdentity`), which
+    outlives the sign-out, and a new copy skips the set-up question while it is `true`. Setting a PIN and "Forgot PIN?"
+    clear it, so a person who wanted a PIN is still asked after a sign-out (the PIN goes with the copy). The fifth
+    wrong PIN (the `new` dialog) is always asked. `pinAsked` in the key's row stays, for reloads inside one sign-in.
 35. **"Forgot PIN?" deletes the PIN, then ends the sign-in, also on the server.** The copy stays; the password opens
     it with the server's key, and the dialog asks for a new PIN. Ending the server's session matters: with its cookie
     still valid, a reload would sign in again without the password. Deleting the PIN matters too: a PIN that its owner
@@ -809,7 +814,8 @@ export async function renewServerKey(
   key. The new wrap replaces the old one, so the next online opening needs no PIN again.
 - **`pinAsked` remembers that the PIN dialog had its answer** (decision 34). `setPin` sets it, and so does
   `markPinAsked`, which is the dialog's "Not now". It lives in the key's row, not in localStorage, so a new copy (after
-  a sign-out or a revoke) starts with `false` and asks again.
+  a sign-out or a revoke) starts with `false` and asks again, unless the identity's `pinLater` says the person
+  already chose "Not now" on this browser (since 2026-12-08, see decision 34).
 - **`forgetPin` deletes the wrap and starts the question again** (decision 35). It keeps `pinBlocked` as it is: after a
   PIN that stopped working, the dialog still says why it asks.
 

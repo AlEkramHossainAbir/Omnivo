@@ -1,0 +1,48 @@
+---
+import { numberLocale } from '@omnivo/i18n';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.5: Bento's "Load more" under a list (docs/step-29c-bento-pages.en.md § 3.1, item 5). A
+// link to the next page, so it works with no script. With the script (list-controls.ts) the click
+// adds the next cards in place from the partial (`more`), as Classic's does. Three things are
+// Bento's own:
+// - data-prefetch-near: prefetch-intent.ts (29c.3) fetches the partial once the button is 600px from
+//   the screen, so in the normal case the click adds the cards at once, with no "Loading" (D11);
+// - its own attribute (data-bento-more), not Classic's data-load-more, so Classic's script and this
+//   one can never both act on one click;
+// - data-astro-reload: the router leaves the click alone (it would otherwise swap in the next page,
+//   20 cards alone, before list-controls.ts sees the click), and prefetch-intent.ts never fetches the
+//   whole next page on hover. When the script can't add the cards, it loads that page itself.
+interface Props {
+  // The next page, for a shopper without the script and when the partial fails
+  href: string;
+  // The same cards from the partial (/c/<slug>/more?cursor=…)
+  more: string;
+  locale: ShopLocale;
+}
+
+const { href, more, locale } = Astro.props;
+const { t } = locale;
+// The words with a count go to the script with the count left as {{count}}, as in Classic's
+const loaded = (count: number) =>
+  t('shop.listing.loaded', { count, replace: { count: '{{count}}' } });
+---
+
+<div data-load-more-box class="mt-8 flex justify-center">
+  {/* Both labels are in the markup and data-loading shows one, so the script changes an attribute
+      and the words stay here */}
+  <a
+    href={href}
+    data-astro-reload
+    data-bento-more={more}
+    data-prefetch-near={more}
+    data-number-locale={numberLocale(locale.language)}
+    data-loaded-one={loaded(1)}
+    data-loaded-other={loaded(2)}
+    class="group/more flex h-[52px] items-center rounded-full border border-field bg-card px-8 text-[15px] font-semibold text-ink transition-[border-color,scale] duration-150 ease-shop not-aria-busy:hover:border-brand not-aria-busy:active:scale-[0.97]"
+  >
+    <span class="group-data-loading/more:hidden">{t('shop.bento.loadMore')}</span>
+    <span class="hidden group-data-loading/more:inline">{t('shop.listing.loading')}</span>
+  </a>
+</div>

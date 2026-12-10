@@ -1,0 +1,130 @@
+---
+import { compareMoney } from '@omnivo/contracts';
+import { formatDateTime, formatNumber } from '@omnivo/i18n';
+
+import type { OrderBodyProps } from '../types';
+import { orderTimeline } from '../../lib/order-timeline';
+import { spacedPhone } from '../../lib/phone';
+import { orderSlotText } from '../../lib/slot-text';
+import Sheet from './Sheet.astro';
+import Steps from './Steps.astro';
+
+// Step 29c.7: one order in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.4). The number is the
+// title, in Outfit with tabular-nums (open point D12); then the order's steps, the delivery details
+// and the lines with the totals, as they were ordered (26c's decision 13), not today's prices.
+type Props = OrderBodyProps;
+
+const { shop, locale, order } = Astro.props;
+const { t, money } = locale;
+const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
+
+const steps = orderTimeline(order).map((step) => ({
+  label: t(`shop.order.statuses.${step.status}`),
+  at: step.at,
+  when: step.at === null ? null : when(step.at),
+  state: step.state,
+}));
+const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
+const details = [
+  { label: t('shop.bento.checkout.name'), value: order.name },
+  { label: t('shop.bento.checkout.phone'), value: spacedPhone(order.phone) },
+  { label: t('shop.bento.checkout.address'), value: order.address },
+  { label: t('shop.bento.checkout.area'), value: order.zoneName },
+  { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
+  // Step 29d.6: the time the shop said it would come, after the area it comes to
+  ...(order.deliverySlot === null
+    ? []
+    : [{ label: t('shop.order.slot'), value: orderSlotText(locale, order.deliverySlot) }]),
+];
+const heading = 'text-[18px] leading-6 font-extrabold text-ink';
+---
+
+<Sheet title={order.orderNo} number note={t('shop.order.placedOn', { date: when(order.placedAt) })}>
+  <div class="flex flex-col gap-8">
+    <section class="flex flex-col gap-4">
+      <h2 id="order-timeline" class={heading}>
+        {t('shop.order.timeline')}
+      </h2>
+      <Steps steps={steps} labelledBy="order-timeline" />
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={heading}>{t('shop.order.delivery')}</h2>
+      {/* A soft box; two columns from md, so a short name and phone sit side by side. The address
+          keeps the shopper's line breaks */}
+      <dl class="grid gap-4 rounded-[20px] bg-soft p-5 md:grid-cols-2">
+        {details.map(({ label, value }) => (
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-sf-small font-medium text-muted">{label}</dt>
+            <dd class="text-[15px] leading-6 wrap-break-word whitespace-pre-line text-body">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 id="order-items" class={heading}>
+        {t('shop.order.items')}
+      </h2>
+      <ul aria-labelledby="order-items" class="flex flex-col divide-y divide-rule">
+        {order.lines.map((line) => (
+          <li class="flex items-center gap-4 py-3 first:pt-0">
+            {/* The order's line has no category, so the box is the plain tint (soft) */}
+            <span class="block size-[72px] shrink-0 overflow-hidden rounded-[18px] bg-tint">
+              <img
+                src={line.image.url}
+                alt=""
+                class="size-full object-contain p-1.5 mix-blend-multiply"
+              />
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <a
+                href={`/p/${encodeURIComponent(line.slug)}`}
+                class="line-clamp-2 text-[16px] leading-5 font-bold text-ink hover:underline"
+              >
+                {line.name}
+              </a>
+              <p class="text-[13px] text-muted tabular-nums">
+                {line.packSize !== '' && <span>{line.packSize} · </span>}
+                {t('shop.order.lineQuantity', {
+                  quantity: formatNumber(line.quantity, locale.language),
+                  price: money(line.unitPrice),
+                })}
+              </p>
+            </div>
+            <span class="shrink-0 text-[16px] font-extrabold text-ink tabular-nums">
+              {money(line.lineTotal)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {/* The totals in a soft box, like the checkout's */}
+      <div class="flex flex-col gap-3 rounded-[20px] bg-soft p-5 text-[15px] text-body">
+        <p class="flex items-center justify-between gap-4">
+          <span>{t('shop.order.subtotal')}</span>
+          <span class="font-semibold text-ink tabular-nums">{money(order.subtotal)}</span>
+        </p>
+        {order.couponCode !== null && (
+          <p class="flex items-center justify-between gap-4">
+            <span>{t('shop.checkout.discount', { code: order.couponCode })}</span>
+            {/* U+2212, the minus sign, as on the checkout */}
+            <span class="font-semibold text-ink tabular-nums">−{money(order.discount)}</span>
+          </p>
+        )}
+        <p class="flex items-center justify-between gap-4">
+          <span>{t('shop.bento.checkout.delivery')}</span>
+          <span class="font-semibold text-ink tabular-nums">
+            {freeDelivery ? t('shop.order.free') : money(order.deliveryCharge)}
+          </span>
+        </p>
+        <p class="flex items-center justify-between gap-4 border-t border-rule pt-3 text-[20px] font-extrabold text-ink">
+          <span>{t('shop.checkout.total')}</span>
+          <span class="tabular-nums">{money(order.total)}</span>
+        </p>
+      </div>
+    </section>
+  </div>
+</Sheet>

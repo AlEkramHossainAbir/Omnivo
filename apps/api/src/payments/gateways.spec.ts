@@ -76,6 +76,21 @@ describe('SSLCommerz gateway (step 27d.3)', () => {
     expect(form.get('ipn_url')).toBe(REQUEST.noticeUrl);
     expect(form.get('cus_add1')).toBe('House 12 Road 4');
     expect(form.get('cus_email')).toMatch(/\.invalid$/);
+    // Step 29d.3: no button, no multi_card_name: SSLCommerz shows every way to pay
+    expect(form.has('multi_card_name')).toBe(false);
+  });
+
+  it("opens on the shop's button with multi_card_name (step 29d.3, codes not checked yet)", async () => {
+    const page = { status: 'SUCCESS', GatewayPageURL: 'https://sandbox.sslcommerz.com/x' };
+    const sent = async (channel: 'bkash' | 'nagad' | 'card') => {
+      const { calls, fetchFn } = answering(page);
+      await new SslcommerzGateway(fetchFn).openPage(ACCOUNT, { ...REQUEST, channel });
+      const form = calls[0]?.init?.body;
+      return form instanceof URLSearchParams ? form.get('multi_card_name') : null;
+    };
+    expect(await sent('bkash')).toBe('bkash');
+    expect(await sent('nagad')).toBe('nagad');
+    expect(await sent('card')).toBe('visacard,mastercard,amexcard');
   });
 
   it('says rejected when SSLCommerz refuses, and unreachable when it does not answer', async () => {
@@ -196,6 +211,12 @@ describe('fake gateway (step 27d.3)', () => {
     expect(url.pathname).toBe(SHOP_FAKE_GATEWAY_PATH);
     expect(url.searchParams.get('tranId')).toBe(TRAN);
     expect(url.searchParams.get('amount')).toBe('578.0000');
+    expect(url.searchParams.has('channel')).toBe(false);
+  });
+
+  it('tells its test page which button opened it (step 29d.3)', async () => {
+    const page = await fake.openPage(ACCOUNT, { ...REQUEST, channel: 'nagad' });
+    expect(page.ok && new URL(page.url).searchParams.get('channel')).toBe('nagad');
   });
 
   it('pays what its val_id says, less a 2.5% fee, and knows nothing by tran_id', async () => {

@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   'not_a_member',
   'email_not_verified',
   'verification_link_invalid',
+  // Step 30: a reset link that is unknown, used or past its hour
+  'password_reset_link_invalid',
   'sign_in_required',
   'session_ended',
   'access_revoked',
@@ -607,6 +609,9 @@ export const ERROR_CODES = [
   'pin_format',
   'pin_too_easy',
   'pin_mismatch',
+  // Step 30: the new password's "Type it again" box. Only the reset page checks it: the second box
+  // never reaches the API
+  'password_mismatch',
   // Step 26c: the shop's checkout. The form's own rules (a coupon with other characters, a phone
   // that is not a Bangladeshi mobile, an address too short for a courier, the terms not ticked, a
   // code that is not six digits) and what a coupon can answer in the quote
@@ -639,6 +644,11 @@ export const ERROR_CODES = [
   'shop_order_limit',
   'shop_code_expired',
   'shop_code_sends_used',
+  // Step 29d: the delivery slot. The zone has slots and none was picked, the slot picked is past
+  // its cut-off (or no longer offered), every place in it is taken
+  'shop_slot_required',
+  'shop_slot_closed',
+  'shop_slot_full',
   // Step 26e: the /track form. An order number in another shape, no order with this number and
   // phone (one code for both: the form never says which of the two is wrong), and too many tries
   // from one connection (the problem's params.minutes says how long to wait)
@@ -668,6 +678,11 @@ export const ERROR_CODES = [
   // shop" before the checklist is done (params say nothing: the page shows the checklist)
   'storefront_zone_name_taken',
   'storefront_payment_required',
+  // Step 29d: a slot that ends before it starts, one with no zone ticked, one with a zone that is
+  // not saved (a zone added in the same save has no id yet)
+  'storefront_slot_times',
+  'storefront_slot_zone_required',
+  'storefront_slot_zone_unknown',
   'storefront_warehouse_invalid',
   'storefront_not_set_up',
   'storefront_set_up_already',
@@ -714,6 +729,26 @@ export const ERROR_CODES = [
   'storefront_collections_full',
   'storefront_home_full',
   'storefront_tiles_full',
+  // Step 29e: choosing a design. An id this API does not know (an old or a new tab), and a
+  // granted design this workspace has no grant for
+  'storefront_design_unknown',
+  'storefront_design_not_granted',
+  // A design preview token that is wrong, ended (SHOP_DESIGN_PREVIEW_MINUTES) or for another shop.
+  // The shop's server drops its cookie and shows the shop as it is
+  'shop_preview_invalid',
+  // Decision F3: an order route called with a preview token. A real order from a preview would
+  // send a real SMS and hold real stock
+  'shop_preview_no_orders',
+  // Step 29f: a shop's own domain. Not a host name (storefront-domain.ts); one of ours (under the
+  // shops' base domain, or the platform's own zone); another workspace's; the shop has one already
+  // (remove it first); the shop has none (check or remove after another tab removed it); and the
+  // API without Cloudflare for SaaS (503, the card says it is not available)
+  'storefront_domain_format',
+  'storefront_domain_ours',
+  'storefront_domain_taken',
+  'storefront_domain_exists',
+  'storefront_domain_missing',
+  'storefront_domains_off',
   // A collection with no listing, one listing twice in it, or one that is not this workspace's
   'storefront_collection_empty',
   'storefront_listing_twice',
@@ -967,6 +1002,11 @@ export const ERROR_CODES = [
   'console_bank_transfer_zero',
   // A "to" day before the "from" day of a filter
   'console_dates_order',
+  // Step 29e (F1): a shop design granted to one workspace. A public design (every shop has it
+  // already), and revoking the design the shop draws now (409): the owner switches first, so a
+  // shop never loses its look without its owner knowing
+  'console_design_public',
+  'console_design_in_use',
   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
   // a number of uses that is not 1 to 1,000,000

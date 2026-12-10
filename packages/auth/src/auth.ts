@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { isAPIError } from 'better-auth/api';
-import { sessions, users, type Db } from '@omnivo/db';
+import { accounts, sessions, users, type Db } from '@omnivo/db';
 
 import { createAccessTokens, type AccessClaims, type AccessTokenConfig } from './access-token.js';
 import { AuthError } from './errors.js';
@@ -30,6 +30,14 @@ export interface Identity {
   sessionId: string;
   sessionExpiresAt: Date;
 }
+
+// A transaction of the API's database. Step 30's reset saves the new password inside its own
+// transaction (the link's row locked), so the facade takes the caller's transaction, not the pool
+export type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+// Better Auth's name for the email-and-password sign-in, in accounts.provider_id. Only this package
+// knows it: a Google sign-in later would be a second row with its own provider and no password
+const CREDENTIAL_PROVIDER = 'credential';
 
 export interface IssuedTokens {
   accessToken: string;
@@ -103,6 +111,28 @@ export function createAuth(options: AuthOptions) {
     // sign-up-এর পরের ধাপ ব্যর্থ হলে "compensating action" — cascade-এ account/session-ও মোছে
     async deleteUser(userId: string): Promise<void> {
       await db.delete(users).where(eq(users.id, userId));
+    },
+
+    // Step 30: the reset's new password, hashed exactly as sign-up hashes one (Better Auth's scrypt),
+    // so the next signIn checks it. Slow on purpose (about 100 ms of CPU), so the API calls it
+    // BEFORE its transaction: no row stays locked while it runs. Better Auth's own reset
+    // (emailAndPassword.sendResetPassword) is never turned on: it keeps the plain token in the
+    // verifications table, and ours keeps only a hash (password_resets)
+    async hashPassword(password: string): Promise<string> {
+      const context = await identity.$context;
+      return context.password.hash(password);
+    },
+
+    // Step 30: writes a hash from hashPassword into the person's password sign-in, inside the
+    // caller's transaction. false = the person has no password sign-in to change (every account
+    // today is made by signUp, so it has one; a Google-only account later would not)
+    async savePasswordHash(tx: DbTransaction, userId: string, hash: string): Promise<boolean> {
+      const rows = await tx
+        .update(accounts)
+        .set({ password: hash })
+        .where(and(eq(accounts.userId, userId), eq(accounts.providerId, CREDENTIAL_PROVIDER)))
+        .returning({ id: accounts.id });
+      return rows.length > 0;
     },
 
     async revokeSession(sessionId: string): Promise<void> {

@@ -5,6 +5,7 @@ import { fakeGatewayParamsSchema, fakeValId, SHOP_PAYMENT_RETURN_PATH } from '@o
 
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -18,13 +19,14 @@ const { source } = Astro.locals;
 const params = fakeGatewayParamsSchema.safeParse({
   tranId: Astro.url.searchParams.get('tranId'),
   amount: Astro.url.searchParams.get('amount'),
+  channel: Astro.url.searchParams.get('channel'),
 });
 // Not a page a try opened: the shop's own 404
 if (!params.success) return Astro.rewrite('/404');
-const { tranId, amount } = params.data;
+const { tranId, amount, channel } = params.data;
 
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t, money } = locale;
 
 // A test page is never one for a search engine, and it names a try: no cache keeps it
@@ -46,8 +48,15 @@ const button =
       <h1 class="trim-text text-sf-title font-semibold">{t('shop.fakeGateway.title')}</h1>
     </div>
     {/* One form, three submit buttons: the pressed button's name and value go with the post, so
-        each says its own val_id and the page needs no script */}
-    <form method="post" action={SHOP_PAYMENT_RETURN_PATH} class="flex flex-col gap-8 p-5 md:p-9">
+        each says its own val_id and the page needs no script. Step 29c.7: data-astro-reload, so
+        on a Bento shop the post is a real one, like SSLCommerz's from its own site, not one sent
+        by the router (docs/step-29c-bento-pages.en.md § 1.4). A Classic page has no router */}
+    <form
+      method="post"
+      action={SHOP_PAYMENT_RETURN_PATH}
+      data-astro-reload
+      class="flex flex-col gap-8 p-5 md:p-9"
+    >
       <input type="hidden" name="tran_id" value={tranId} />
       <p class="flex items-start gap-2 rounded-lg bg-canvas px-4 py-3 text-sf-small text-body">
         <HugeiconsIcon
@@ -65,6 +74,16 @@ const button =
         <dt class="font-semibold">{t('shop.fakeGateway.tranId')}</dt>
         {/* break-all: 20 letters with no space would push the card wider than a phone */}
         <dd class="text-right font-mono break-all text-body">{tranId}</dd>
+        {/* Step 29d.6: the button the shopper tapped. SSLCommerz's own page would open on it; this
+            one says it, so the button can be seen working without a store */}
+        {channel !== null && (
+          <>
+            <dt class="font-semibold">{t('shop.fakeGateway.channel')}</dt>
+            <dd class="text-right font-semibold text-body">
+              {t(`shop.checkout.channels.${channel}`)}
+            </dd>
+          </>
+        )}
       </dl>
       <div class="flex flex-col gap-3">
         <button

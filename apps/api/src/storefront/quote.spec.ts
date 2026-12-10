@@ -50,6 +50,8 @@ const SETTINGS: ShopCheckoutSettings = {
   paymentMethods: ['cod'],
   freeDeliveryFrom: '1000.0000',
   minimumOrder: '300.0000',
+  onlineChannels: [],
+  slots: [],
 };
 
 // Step 27c: a cart that names no coupon, or one the shop does not have
@@ -131,6 +133,45 @@ describe('quoteCart (public API)', () => {
     expect(
       quote({ lines: [{ listingId: NEEM, quantity: 5 }], zoneId: 'inside_dhaka' }),
     ).toMatchObject({ deliveryCharge: '0.0000', freeDelivery: true, total: '1145.0000' });
+  });
+
+  // Step 29c: Bento's cart bar. 3 × ৳120 = ৳360, so ৳640 more; 5 × ৳229 = ৳1,145 is past it
+  it('says how much more the items need for free delivery, and never below zero', () => {
+    expect(quote({ lines: [{ listingId: STEVIA, quantity: 3 }] })).toMatchObject({
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '640.0000',
+      freeDelivery: false,
+    });
+    expect(quote({ lines: [{ listingId: NEEM, quantity: 5 }] })).toMatchObject({
+      freeDeliveryLeft: '0.0000',
+      freeDelivery: true,
+    });
+    // An empty cart needs the whole amount
+    expect(quote({ lines: [] }).freeDeliveryLeft).toBe('1000.0000');
+  });
+
+  it('counts free delivery on the items before the coupon', () => {
+    // 3 × ৳229 + 3 × ৳120 = ৳1,047; FLAT50 takes it to ৳997, but the bar looks at ৳1,047
+    const answer = quote(
+      {
+        lines: [
+          { listingId: NEEM, quantity: 3 },
+          { listingId: STEVIA, quantity: 3 },
+        ],
+        couponCode: 'FLAT50',
+      },
+      SETTINGS,
+      { coupon: FLAT50, today: TODAY },
+    );
+    expect(answer).toMatchObject({ discount: '50.0000', freeDeliveryLeft: '0.0000' });
+  });
+
+  it('has no free-delivery amounts when the shop never delivers free', () => {
+    const answer = quote(
+      { lines: [{ listingId: STEVIA, quantity: 3 }] },
+      { ...SETTINGS, freeDeliveryFrom: null },
+    );
+    expect(answer).toMatchObject({ freeDeliveryFrom: null, freeDeliveryLeft: null });
   });
 
   it('treats a zone the shop does not have as no zone', () => {

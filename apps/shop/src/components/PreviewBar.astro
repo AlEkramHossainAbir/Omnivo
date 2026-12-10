@@ -1,0 +1,48 @@
+---
+import { ViewIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { PublicShop } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../lib/locale';
+
+// Step 29e (11.2): the bar at the top of every page of a design preview, in every design's frame
+// (ClassicLayout, Bento's Layout). Drawn only while the API says the visit is a preview, so a real
+// shop's page has nothing new in it (the Classic guard's pictures stay the same).
+// The shop's own two colors, `accent` on `brand`: both designs have them, and the pair keeps 4.5:1
+// by the contrast rules of Logo and colors. Not sticky: the Classic header is sticky at the top, and
+// two sticky bars would cover each other.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+}
+
+const { shop, locale } = Astro.props;
+const { t } = locale;
+// The page this bar is on, for "Leave preview" to come back to (server/shop-language.ts → backPath)
+const back = `${Astro.url.pathname}${Astro.url.search}`;
+---
+
+{shop.preview && (
+  <section
+    aria-label={t('shop.preview.label')}
+    class="bg-brand px-4 py-2 text-sf-small font-semibold text-accent md:px-8"
+  >
+    <div class="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <p class="flex items-center gap-2">
+        <HugeiconsIcon icon={ViewIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+        {t('shop.preview.bar', { design: t(`shop.preview.designs.${shop.design.id}`) })}
+      </p>
+      {/* data-astro-reload: a whole page load, never a router swap (Bento). The persisted
+            header and cart bar were drawn in the preview's design and must be drawn again */}
+      <form method="post" action="/api/design-preview/leave" data-astro-reload>
+        <input type="hidden" name="back" value={back} />
+        <button
+          type="submit"
+          class="underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {t('shop.preview.leave')}
+        </button>
+      </form>
+    </div>
+  </section>
+)}

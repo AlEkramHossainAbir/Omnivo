@@ -99,7 +99,9 @@ function zoneOffset(instant: number, timeZone: string): number {
 // The moment a wall clock in a time zone shows this date and whole hour. The offset is read twice:
 // the first guess can land on the other side of a clock change. An hour that a clock change skips
 // or repeats resolves to one of its neighbours, which is good enough for a report email.
-function atHourIn(isoDate: string, hour: number, timeZone: string): Date {
+// Step 29d.3: exported for the shop's delivery slots (apps/api/src/storefront/slots.ts). Bangladesh
+// has no clock change, so the neighbour rule never moves a slot there
+export function atHourIn(isoDate: string, hour: number, timeZone: string): Date {
   const wall = Date.UTC(
     Number(isoDate.slice(0, 4)),
     Number(isoDate.slice(5, 7)) - 1,

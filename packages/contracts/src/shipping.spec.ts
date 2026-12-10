@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bookShipmentInputSchema,
   collectedAmountSchema,
+  courierExportRowSchema,
   courierAccountSchema,
   createCourierAccountInputSchema,
   isOpenShipment,
@@ -239,5 +240,29 @@ describe('the routes', () => {
       expect(route.permission).toBe('storefront.order.manage');
       expect(route.path.startsWith('/storefront/orders/:id/')).toBe(true);
     }
+  });
+});
+
+// Step 29d.7 (decision E4): the export row carries the order's delivery time for the CSV's Note
+describe('courier export row', () => {
+  const row = {
+    orderId: '0190f1e2-7a1b-7c3d-8e4f-5a6b7c8d9e0f',
+    invoice: 'W-000123',
+    name: 'Nusrat Jahan',
+    address: 'House 12, Road 5, Dhanmondi',
+    phone: '01786120356',
+    amount: '578.0000',
+    itemCount: 3,
+  };
+
+  it('reads an older answer with no delivery time as none', () => {
+    expect(courierExportRowSchema.parse(row).deliverySlot).toBeNull();
+  });
+
+  it('keeps the delivery time the order has', () => {
+    const deliverySlot = { date: '2026-12-08', from: '18:00', to: '20:00' };
+    expect(courierExportRowSchema.parse({ ...row, deliverySlot }).deliverySlot).toEqual(
+      deliverySlot,
+    );
   });
 });

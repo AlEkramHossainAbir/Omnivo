@@ -1,0 +1,122 @@
+---
+import '../../styles/shop.css';
+import './bento.css';
+
+import { designHas } from '@omnivo/contracts';
+import { ClientRouter } from 'astro:transitions';
+
+import PreviewBar from '../../components/PreviewBar.astro';
+import { zoneOf } from '../../lib/delivery-zone';
+import type { LayoutProps } from '../types';
+import CartBar from './CartBar.astro';
+import CartDrawer from './CartDrawer.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+
+// Step 29c: Bento's frame of every page (docs/step-29c-bento-pages.en.md § 1.4 and § 2). Picked by
+// src/layouts/ShopLayout.astro for a shop whose design is Bento; a page whose body Bento does not
+// draw yet gets Classic's body inside this frame.
+// Fast navigation, layer A: Astro's ClientRouter swaps the page on a click instead of loading a new
+// one. Only this layout has it, so a Classic shop keeps its normal page loads (spec § 1.9).
+type Props = LayoutProps;
+
+const { shop, locale, title, description = '', canonical, search = null, categories } = Astro.props;
+const { t } = locale;
+
+// The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
+// contract checks that), so nothing else can be written into this style attribute
+const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+
+// Step 29d.7: the checkout settings for the frame: the header's delivery area menu (the zones and
+// their charges) and the footer's "We take". Asked here, in the frame, so no page has to pass them
+// down. A GET the shop's answer cache keeps (30 seconds), so a click to the next page costs no
+// request; the checkout page asks for the same answer and gets the cached one
+const checkout = await Astro.locals.source.checkoutSettings();
+// The zone the shopper's cookie names, when it is one of the shop's (E9: else nothing picked)
+const zoneId = designHas(shop.design.id, 'delivery_area')
+  ? (zoneOf(Astro.request.headers.get('Cookie'), checkout.zones)?.id ?? null)
+  : null;
+---
+
+<!doctype html>
+<html lang={locale.language} style={theme} data-design="bento">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={shop.theme.brand} />
+    <title>{title}</title>
+    {description !== '' && <meta name="description" content={description} />}
+    {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    {/* fallback="swap": a browser without view transitions (an older Safari) still swaps the
+        page without a load, with no animation. The default ("animate") would fake one there */}
+    <ClientRouter fallback="swap" />
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="sr-only rounded-lg bg-card px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+    >
+      {t('shop.skipToContent')}
+    </a>
+    {/* Step 29e: only in a design preview. Not persisted like the header: each page draws it
+        again, so its "Leave preview" always comes back to the page on screen */}
+    <PreviewBar shop={shop} locale={locale} />
+    <Header shop={shop} locale={locale} search={search} zones={checkout.zones} zoneId={zoneId} />
+    <main id="main" class="bento-container">
+      <slot />
+    </main>
+    <Footer shop={shop} locale={locale} categories={categories} checkout={checkout} />
+    {/* Step 29c.6: the cart bar and the cart drawer, persisted like the header. Direct children of
+        <body>: bento.css gives the page room at the bottom while the bar shows (body:has(> …)) */}
+    <CartBar locale={locale} />
+    <CartDrawer locale={locale} />
+
+    {/* Spec § 1.2: no spinner for a page change. The page on screen stays until the next one is
+        in; only when that takes over 400ms does this 2px accent line grow at the very top.
+        Persisted, so the script below keeps the same element across swaps */}
+    <div
+      data-nav-progress
+      transition:persist="bento-nav-progress"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-accent opacity-0 transition-[scale,opacity] duration-[2s] ease-shop data-[active]:scale-x-85 data-[active]:opacity-100"
+    ></div>
+
+    <script>
+      import { startCardControls } from './card-controls';
+      import { startListControls } from './list-controls';
+      import { startIntentPrefetch } from './prefetch-intent';
+      import { startSavedControls } from './saved-controls';
+
+      // A module script runs once per visit (the router never loads it again), so everything here
+      // is a listener on `document` that serves every page (spec § 1.4)
+
+      startIntentPrefetch();
+      // Step 29c.4: Bento's cards (size chips, Add, the stepper) on every page
+      startCardControls();
+      // Step 29c.5: the list page's "Load more", Back to a list, and the filter chips' focus
+      startListControls();
+      // Step 29d.7: the cards' hearts on every page (the saved items, saved.ts)
+      startSavedControls();
+
+      // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
+      // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a
+      // change that fails falls back to a full load, which ends it too
+      const SLOW_MS = 400;
+      let slowTimer = 0;
+      const progress = (): HTMLElement | null => document.querySelector('[data-nav-progress]');
+      document.addEventListener('astro:before-preparation', () => {
+        window.clearTimeout(slowTimer);
+        slowTimer = window.setTimeout(() => {
+          progress()?.setAttribute('data-active', '');
+        }, SLOW_MS);
+      });
+      document.addEventListener('astro:after-swap', () => {
+        window.clearTimeout(slowTimer);
+        progress()?.removeAttribute('data-active');
+      });
+
+      // Step 29c.5: no "Add to cart" listener of Classic's kind any more. Every page that has one
+      // (home, list, product) is drawn by Bento's own bodies, whose buttons card-controls.ts serves
+    </script>
+  </body>
+</html>

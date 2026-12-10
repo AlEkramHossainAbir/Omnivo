@@ -70,6 +70,9 @@ const TARGET = {
   // Step 28b: a delivered parcel whose COD receipt could not be made. The order's page has "Make
   // the receipt"; the list for a notification without the id
   'storefront.cod_receipt_failed': '/storefront/orders',
+  // Step 29f: the shop's own domain went active or failed. Its card is on Shop settings
+  'storefront.domain_active': '/storefront/settings',
+  'storefront.domain_failed': '/storefront/settings',
 } as const satisfies Record<Exclude<NotificationType, DocumentNotificationType>, string>;
 
 // A document's page from the notification's kind and id. The list of that kind when the id is

@@ -38,6 +38,7 @@ import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
 import { settingsQuery } from '../lib/queries';
 import { parcelsNewestFirst, storefrontCourierChoicesQuery } from '../lib/storefront-orders';
+import { slotText } from '../lib/storefront-slots';
 import { useTenantId, useTimeZone } from '../lib/workspace';
 import { PARCEL_PILLS, ParcelPill } from './storefront-order-pills';
 import { useShopMoney } from './storefront-parts';
@@ -538,6 +539,13 @@ export function ParcelLabel({
           {/* The address keeps the shopper's own line breaks */}
           <span className="whitespace-pre-line">{order.address}</span>
           <span>{order.zoneName}</span>
+          {/* Step 29d.7 (decision E4): the time the shopper picked, so whoever takes the parcel
+              from the shelf knows when it is due */}
+          {order.deliverySlot !== null && (
+            <span className="font-semibold">
+              {t('storefront.order.label.slot', { slot: slotText(order.deliverySlot, format) })}
+            </span>
+          )}
         </div>
         {/* Always with paisa (decision 20's amount, as the courier was told): it is printed */}
         <p className="border-2 border-ink p-2.5 text-center text-[20px] font-semibold tabular-nums">

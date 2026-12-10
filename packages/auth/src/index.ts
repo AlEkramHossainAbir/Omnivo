@@ -1,4 +1,10 @@
-export { createAuth, type Auth, type Identity, type IssuedTokens } from './auth.js';
+export {
+  createAuth,
+  type Auth,
+  type DbTransaction,
+  type Identity,
+  type IssuedTokens,
+} from './auth.js';
 export {
   createAccessTokens,
   type AccessClaims,

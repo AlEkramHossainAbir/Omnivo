@@ -1,6 +1,8 @@
 import {
   compareMoney,
   maskPhone,
+  type OpenSlot,
+  openSlots,
   readFakeValId,
   SHOP_CODE_RESEND_SECONDS,
   SHOP_CODE_SENDS,
@@ -14,6 +16,7 @@ import {
   type ShopCodeResent,
   type ShopCodeWait,
   type ShopCouponRule,
+  type ShopOnlineChannel,
   type ShopOrder,
   type ShopOrderConfirmed,
   type ShopOrderLine,
@@ -26,6 +29,8 @@ import {
   type ShopShipment,
   type ShopTracking,
   type ShopTrackRequest,
+  slotFull,
+  slotKey,
 } from '@omnivo/contracts';
 
 import type {
@@ -34,6 +39,7 @@ import type {
   ShopRetryRefusal,
   SourceResult,
 } from '../types';
+import type { MockCheckout } from './checkout';
 
 // Step 26c: the mock's orders, kept in memory (decision 3). Everything here is what step 26's API
 // will do with tables; the shape of the answers is the same, so the pages never change.
@@ -59,6 +65,9 @@ interface MockPayment {
   tranId: string;
   status: ShopPaymentStatus;
   amount: string;
+  // Step 29d.6: the button the shopper tapped (bKash, Nagad, Card), or null for one "Pay online".
+  // A retry copies it, as the API's storefront_payments.channel does
+  channel: ShopOnlineChannel | null;
 }
 
 interface MockOrder {
@@ -102,6 +111,7 @@ function trackingOf({ order, shipments }: MockOrder): ShopTracking {
     total: order.total,
     paymentMethod: order.paymentMethod,
     shipments: structuredClone(shipments),
+    deliverySlot: structuredClone(order.deliverySlot),
   };
 }
 
@@ -127,10 +137,56 @@ function newTranId(): string {
 // Step 27d: the fake gateway's page for one try, on the shop the browser is on (`origin`, from the
 // route), as the API's FakeGateway puts it on the shop's own address. A whole address, because the
 // contract wants one (shopPaymentUrlSchema), and the checkout checks the answer with it
-function fakePage(origin: string, tranId: string, amount: string): string {
+// Step 29d.6: with the channel, as the API's FakeGateway adds it, so the test page says which
+// button opened it (decision E3)
+function fakePage(
+  origin: string,
+  tranId: string,
+  amount: string,
+  channel: ShopOnlineChannel | null,
+): string {
   const url = new URL(SHOP_FAKE_GATEWAY_PATH, origin);
-  url.search = new URLSearchParams({ tranId, amount }).toString();
+  const search = new URLSearchParams({ tranId, amount });
+  if (channel !== null) search.set('channel', channel);
+  url.search = search.toString();
   return url.toString();
+}
+
+// Step 29d.6: the API's two rules for the button and the time (pickedChannel and pickedSlot in
+// apps/api/src/storefront/orders/shop-orders.service.ts), in the same order, with the same answers.
+// A channel is Pay online split: with Cash on Delivery it is a broken request. While the shop shows
+// no buttons (a design without them) it is let go
+function pickedChannel(
+  settings: MockCheckout['settings'],
+  request: ShopOrderRequest,
+): SourceResult<ShopOnlineChannel | null> {
+  const channel = request.onlineChannel;
+  if (channel === undefined) return { ok: true, value: null };
+  if (request.paymentMethod !== 'online') return { ok: false, code: 'shop_payment_unavailable' };
+  if (settings.onlineChannels.length === 0) return { ok: true, value: null };
+  if (!settings.onlineChannels.includes(channel)) {
+    return { ok: false, code: 'shop_payment_unavailable' };
+  }
+  return { ok: true, value: channel };
+}
+
+// A zone with times needs one, and it must still be open at `now`: one that closed while the
+// shopper typed, or one the shop deleted since the page loaded, is closed for this order. Whether
+// it is full is asked by place(), with the book's own counts
+function pickedSlot(
+  checkout: MockCheckout,
+  zoneId: string,
+  request: ShopOrderRequest,
+  now: Date,
+): SourceResult<OpenSlot | null> {
+  const zoneSlots = checkout.deliverySlots.filter((slot) => slot.zoneIds.includes(zoneId));
+  if (zoneSlots.length === 0) return { ok: true, value: null };
+  const picked = request.deliverySlot;
+  if (picked === undefined) return { ok: false, code: 'shop_slot_required' };
+  const open = openSlots(zoneSlots, checkout.slotDays, checkout.timeZone, now).find(
+    (candidate) => candidate.date === picked.date && candidate.slot.id === picked.slotId,
+  );
+  return open === undefined ? { ok: false, code: 'shop_slot_closed' } : { ok: true, value: open };
 }
 
 // W-000123: W for web, so a shop order is never mistaken for an ERP sales order (decision 3)
@@ -233,6 +289,20 @@ export function createOrderBook(
     return uses;
   }
 
+  // Step 29d.6: the orders in each slot, by slotKey, as the API's storefront_slot_taken() counts
+  // them: every order with the slot but a cancelled one, a pending one too (it holds its place
+  // while it waits for its code or its payment, like its stock)
+  function slotTaken(): Map<string, number> {
+    const taken = new Map<string, number>();
+    for (const { order } of byToken.values()) {
+      const slot = order.deliverySlot;
+      if (slot === null || order.status === 'cancelled') continue;
+      const key = slotKey(slot.date, slot.from, slot.to);
+      taken.set(key, (taken.get(key) ?? 0) + 1);
+    }
+    return taken;
+  }
+
   function confirm(entry: MockOrder): ShopOrderConfirmed {
     const at = now().toISOString();
     entry.order.status = 'confirmed';
@@ -243,21 +313,36 @@ export function createOrderBook(
   return {
     // Step 27c: what the quote's `used` reads (mock-source.ts)
     couponUses,
+    // Step 29d.6: what the checkout's answer marks full by (mock-source.ts)
+    slotTaken,
 
     // Confirm Order. `quote` is the cart priced again on the server from the request's own lines,
     // zone and coupon; this only decides whether the order may be placed with it.
-    // Step 27c: `coupons` are the shop's, for the rule of the code the quote applied
+    // Step 27c: `coupons` are the shop's, for the rule of the code the quote applied.
+    // Step 29d.6: `checkout` is the settings with the saved slots (checkout.ts → MockCheckout)
     place(
       request: ShopOrderRequest,
       quote: ShopCartQuote,
-      settings: ShopCheckoutSettings,
+      checkout: MockCheckout,
       coupons: readonly ShopCouponRule[],
       origin: string,
     ): SourceResult<PlacedOrder> {
+      const { settings } = checkout;
       const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
       if (!zone) return { ok: false, code: 'shop_zone_unknown' };
       if (!settings.paymentMethods.includes(request.paymentMethod)) {
         return { ok: false, code: 'shop_payment_unavailable' };
+      }
+      // Step 29d.6: the button and the time, then whether the time has a place left. The API asks
+      // the last one under the slot's lock; the mock answers one request at a time, so it needs none
+      const channel = pickedChannel(settings, request);
+      if (!channel.ok) return channel;
+      const slot = pickedSlot(checkout, zone.id, request, now());
+      if (!slot.ok) return slot;
+      if (slot.value !== null) {
+        const { date, slot: picked } = slot.value;
+        const taken = slotTaken().get(slotKey(date, picked.from, picked.to)) ?? 0;
+        if (slotFull(picked, taken)) return { ok: false, code: 'shop_slot_full' };
       }
 
       // Every line must be sold as it is in the cart. A line out of stock or gone since the last
@@ -334,6 +419,11 @@ export function createOrderBook(
         couponCode: quote.coupon.status === 'applied' ? quote.coupon.code : null,
         deliveryCharge,
         total: quote.total,
+        // Step 29d.6: the day and the hours copied, so a slot changed later keeps this order's
+        deliverySlot:
+          slot.value === null
+            ? null
+            : { date: slot.value.date, from: slot.value.slot.from, to: slot.value.slot.to },
       };
       const entry: MockOrder = {
         token,
@@ -358,11 +448,19 @@ export function createOrderBook(
       if (request.paymentMethod === 'online') {
         entry.codeSends = 0;
         const tranId = newTranId();
-        entry.payments.push({ tranId, status: 'started', amount: order.total });
+        entry.payments.push({
+          tranId,
+          status: 'started',
+          amount: order.total,
+          channel: channel.value,
+        });
         return {
           ok: true,
           value: {
-            answer: { next: 'pay', paymentUrl: fakePage(origin, tranId, order.total) },
+            answer: {
+              next: 'pay',
+              paymentUrl: fakePage(origin, tranId, order.total, channel.value),
+            },
             token,
           },
         };
@@ -500,8 +598,13 @@ export function createOrderBook(
         return { ok: false, code: 'shop_payment_unavailable' };
       }
       const tranId = newTranId();
-      entry.payments.push({ tranId, status: 'started', amount: entry.order.total });
-      return { ok: true, value: { paymentUrl: fakePage(origin, tranId, entry.order.total) } };
+      // Step 29d.6: the shopper tapped bKash once; Try again opens bKash again
+      const channel = entry.payments.at(-1)?.channel ?? null;
+      entry.payments.push({ tranId, status: 'started', amount: entry.order.total, channel });
+      return {
+        ok: true,
+        value: { paymentUrl: fakePage(origin, tranId, entry.order.total, channel) },
+      };
     },
 
     // Step 27d: "Pay on delivery instead". A second press (a double click, the Back button) gets

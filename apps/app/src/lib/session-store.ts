@@ -10,7 +10,10 @@ import { forgetMe, rememberMe, rememberWorkspace } from './remembered-session';
 // Step 19b: 'pin_reset' = "Forgot PIN?", or a PIN that stopped working, on the lock screen: the
 // password opens the copy again (the data stays). 'no_pin' = a reload with no connection on a
 // device without a PIN: its copy opens only online (decision 5).
-export type SignOutNotice = 'device_revoked' | 'session_ended' | 'pin_reset' | 'no_pin';
+// Step 30: 'password_reset' = a new password was set with an email's link. Every sign-in of the
+// person ended, and the sign-in page says to use the new password (decision H3). The copy stays (H2).
+export type SignOutNotice =
+  'device_revoked' | 'session_ended' | 'pin_reset' | 'no_pin' | 'password_reset';
 
 interface SessionState {
   // unknown = অ্যাপ সবে খুলেছে, refresh cookie দিয়ে session ফেরানো এখনো শেষ হয়নি

@@ -1,0 +1,16 @@
+---
+import type { TextPageBodyProps } from '../types';
+import Sheet from './Sheet.astro';
+
+// Step 29c.7: a text page in Bento's sheet (docs/step-29c-bento-pages.en.md § 4.7): the footer's word
+// as the title, "Last updated …" under it, then the tenant's sections in the product description's
+// prose style (bento-prose, 29c.5), each a block with a 1px rule between them
+type Props = TextPageBodyProps;
+
+const { page, title, updated } = Astro.props;
+---
+
+<Sheet title={title} note={updated}>
+  {/* set:html: the tenant's HTML, cleaned by the ERP when it was saved (26e.1), never a shopper's */}
+  <div class="bento-prose" set:html={page.html} />
+</Sheet>

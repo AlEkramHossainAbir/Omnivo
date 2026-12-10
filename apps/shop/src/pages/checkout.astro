@@ -1,11 +1,11 @@
 ---
-import { numberLocale } from '@omnivo/i18n';
+import { designHas } from '@omnivo/contracts';
 
-import OrderConfirmedDialog from '../components/OrderConfirmedDialog.astro';
-import CheckoutForm from '../islands/checkout/CheckoutForm';
-import { checkoutChoices, checkoutWords } from '../islands/checkout/words';
+import CheckoutBody from '../designs/CheckoutBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
+import { zoneOf } from '../lib/delivery-zone';
 import { shopLocale } from '../lib/locale';
+import { pageLanguage } from '../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -20,9 +20,13 @@ const [shop, settings, categories] = await Promise.all([
   source.checkoutSettings(),
   source.categories(),
 ]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+// Step 29d.7: the delivery area picked in the header, when this design has the button and the
+// cookie names one of the shop's zones (decision E9: else nothing is picked)
+const zoneId = designHas(shop.design.id, 'delivery_area')
+  ? (zoneOf(Astro.request.headers.get('Cookie'), settings.zones)?.id ?? null)
+  : null;
 const { t } = locale;
-const choices = checkoutChoices(locale, settings);
 
 // The page answers per shopper (their cookie may hold an order), so no cache may keep it
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -34,19 +38,6 @@ Astro.response.headers.set('Cache-Control', 'no-store');
   title={t('shop.checkout.pageTitle', { shop: shop.name })}
   categories={categories}
 >
-  {/* Only what is serializable goes to an island: Astro writes these props into the HTML as
-      JSON for the browser. Words, labels, amounts as strings; never a function like t() */}
-  <CheckoutForm
-    client:load
-    words={checkoutWords(locale, settings)}
-    zones={choices.zones}
-    payments={choices.payments}
-    minimumOrder={settings.minimumOrder}
-    language={locale.language}
-    numberLocale={numberLocale(locale.language)}
-  />
-  {/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is
-      confirmed here any more (Pay online confirms on /checkout/paid); the island keeps the event
-      for the contract's `confirmed` answer */}
-  <OrderConfirmedDialog locale={locale} />
+  {/* Step 29c.6: the form in the shop's design (Classic's island, or Bento's sheet) */}
+  <CheckoutBody shop={shop} locale={locale} settings={settings} zoneId={zoneId} />
 </ShopLayout>

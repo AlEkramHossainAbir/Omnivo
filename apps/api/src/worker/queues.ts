@@ -38,6 +38,10 @@ const QUEUE_OF = {
   'storefront.order_confirmed': 'jobs',
   'storefront.payment_paid': 'jobs',
   'storefront.shipment_requested': 'couriers',
+  // Step 29f: on the jobs queue. Cloudflare answers in about a second, and a domain made a minute
+  // late is still days ahead of its DNS
+  'storefront.domain_requested': 'jobs',
+  'storefront.domain_removed': 'jobs',
   // Step 24b: the receipt's PDF on the jobs queue, its email on the email queue, so a mail server
   // that is down never holds back the download on the Plan and billing page
   'billing.payment_paid': 'jobs',
@@ -58,6 +62,10 @@ export const PENDING_ORDER_SWEEP = 'storefront-orders.sweep';
 
 // Step 28a: every 15 minutes, ask the couriers about the parcels on their way (decision 9)
 export const SHIPMENT_POLL = 'storefront-shipments.poll';
+
+// Step 29f: every 5 minutes, ask Cloudflare about the shops' own domains (pending ones each time,
+// active ones once a day)
+export const DOMAIN_CHECK = 'storefront-domains.check';
 
 // Step 24a: every hour, move the trials that ended to the Free plan (decision 7)
 export const FREE_PLAN_SWEEP = 'subscriptions.free-plan-sweep';
@@ -183,6 +191,16 @@ export class Queues implements OnApplicationShutdown {
       'storefront-shipments-poll',
       { every: POLL_MS },
       { name: SHIPMENT_POLL },
+    );
+  }
+
+  // Step 29f: the same, for the own domains' check. Every 5 minutes (the card's "within 5
+  // minutes" after the CNAME is there), on the jobs queue like the couriers' poll
+  async scheduleDomainCheck(): Promise<void> {
+    await this.queues.jobs.upsertJobScheduler(
+      'storefront-domains-check',
+      { every: SWEEP_MS },
+      { name: DOMAIN_CHECK },
     );
   }
 

@@ -1,0 +1,85 @@
+---
+import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+import type { ShopLocale } from '../../lib/locale';
+
+// Step 29c.7: Bento's "Order confirmed" dialog (docs/step-29c-bento-pages.en.md § 4.2). It opens over
+// the page that confirmed the order (the verify page, /checkout/paid, the checkout) when that page
+// sends the shop:order-confirmed event, like Classic's components/OrderConfirmedDialog.astro. The
+// element's code is shared with Classic's (lib/order-confirmed-element.ts); the markup and the way
+// home differ. A HugeIcons tick on an accent circle, not Classic's two-tone drawing.
+interface Props {
+  locale: ShopLocale;
+}
+
+const { t } = Astro.props.locale;
+
+const button =
+  'flex h-[52px] items-center justify-center rounded-2xl text-[16px] font-bold transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
+---
+
+<bento-order-confirmed>
+  {/* 440px, the screen minus 32px on a phone; the browser centers a modal <dialog> */}
+  <dialog
+    aria-labelledby="order-confirmed-title"
+    aria-describedby="order-confirmed-text"
+    class="motion-dialog m-auto w-[calc(100%-32px)] max-w-[440px] rounded-[28px] border-0 bg-card px-9 pt-12 pb-9 text-center text-ink backdrop:bg-overlay"
+  >
+    <button
+      type="button"
+      data-close
+      aria-label={t('shop.confirmed.close')}
+      class="absolute top-4 right-4 grid size-9 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-soft hover:text-ink"
+    >
+      <HugeiconsIcon icon={Cancel01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+
+    {/* Decorative: the title says the same */}
+    <span class="bento-tick-in mx-auto grid size-24 place-items-center rounded-full bg-accent text-brand">
+      <HugeiconsIcon icon={Tick02Icon} size={48} strokeWidth={2} aria-hidden="true" />
+    </span>
+
+    <h2
+      id="order-confirmed-title"
+      class="mt-7 text-[28px] leading-tight font-extrabold tracking-[-0.8px] text-balance"
+    >
+      {t('shop.bento.flow.confirmedTitle')}
+    </h2>
+    {/* The shared script writes the sentence around the phone (see Classic's dialog) */}
+    <p
+      id="order-confirmed-text"
+      data-text
+      data-before={t('shop.bento.flow.confirmedBefore')}
+      data-after={t('shop.bento.flow.confirmedAfter')}
+      data-phone-class="font-bold whitespace-nowrap text-ink tabular-nums"
+      class="mt-3 text-[16px] leading-6 text-body"
+    ></p>
+
+    {/* "Continue shopping" first and with the focus: it is what most shoppers do next */}
+    <div class="mt-8 flex flex-col gap-3">
+      <a
+        data-continue
+        href="/"
+        class={`${button} bg-accent text-brand hover:bg-brand hover:text-accent`}
+      >
+        {t('shop.confirmed.continueShopping')}
+      </a>
+      {/* The script sets the order's address before the dialog opens */}
+      <a data-details href="/" class={`${button} bg-soft text-ink hover:bg-field`}>
+        {t('shop.bento.flow.details')}
+      </a>
+    </div>
+  </dialog>
+</bento-order-confirmed>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  import { defineOrderConfirmed } from '../../lib/order-confirmed-element';
+
+  // A Bento page has the router: closing the dialog swaps the home page in, with no page load
+  defineOrderConfirmed('bento-order-confirmed', (href) => {
+    void navigate(href);
+  });
+</script>

@@ -78,6 +78,9 @@ describe('quoteCart', () => {
       total: '0.0000',
       // Under the shop's ৳300: the checkout says how much more is needed
       belowMinimum: true,
+      // Step 29c: the whole ৳1,000 is still needed for free delivery
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '1000.0000',
     });
   });
 
@@ -143,6 +146,24 @@ describe('quoteCart: delivery', () => {
       deliveryCharge: '0.0000',
       total: '900.0000',
     });
+  });
+
+  // Step 29c: Bento's cart bar, the same rule as the API's quote
+  it('says how much more the items need for free delivery, and never below zero', () => {
+    expect(quote({ lines })).toMatchObject({
+      freeDeliveryFrom: '1000.0000',
+      freeDeliveryLeft: '313.0000',
+    });
+    const past = quote({ lines: [{ listingId: STEVIA, quantity: 2 }] }, steviaAt('600'));
+    expect(past).toMatchObject({ freeDeliveryLeft: '0.0000', freeDelivery: true });
+  });
+
+  it('has no free-delivery amounts when the shop never delivers free', () => {
+    const answer = quote(
+      { lines },
+      { ...context, settings: { ...context.settings, freeDeliveryFrom: null } },
+    );
+    expect(answer).toMatchObject({ freeDeliveryFrom: null, freeDeliveryLeft: null });
   });
 
   it('says when the items are under the shop’s minimum order', () => {

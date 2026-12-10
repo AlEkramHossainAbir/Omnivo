@@ -7,8 +7,10 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import {
+  FORGOT_PASSWORD_PATH,
   INVITE_PATH,
   type PayoutStatus,
+  RESET_PASSWORD_PATH,
   type StorefrontOrderView,
   VERIFY_EMAIL_PATH,
 } from '@omnivo/contracts';
@@ -50,6 +52,24 @@ const verifyEmailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: VERIFY_EMAIL_PATH,
   component: lazyRouteComponent(() => import('./routes/verify-email'), 'VerifyEmailPage'),
+});
+
+// Step 30: "Forgot password?" asks for the address. Someone signed in has nothing to reset here
+// (Setup has no "change password" yet), so it goes to the app like the sign-in page
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: FORGOT_PASSWORD_PATH,
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import('./routes/forgot-password'), 'ForgotPasswordPage'),
+});
+
+// Step 30: the email's link (/reset-password#<token>). No redirect for someone who is signed in,
+// like the confirmation link: the link may belong to another person than the one on screen, and
+// the reset signs this browser out anyway (lib/session.ts, resetPassword)
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: RESET_PASSWORD_PATH,
+  component: lazyRouteComponent(() => import('./routes/reset-password'), 'ResetPasswordPage'),
 });
 
 // Step 16: a share link (/d/<token>, sent on WhatsApp). No login, and no redirect for someone who
@@ -1313,6 +1333,8 @@ const routeTree = rootRoute.addChildren([
   billingTestPaymentRoute,
   inviteRoute,
   verifyEmailRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   publicDocumentRoute,
   onboardingRoute,
   appRoute.addChildren([
@@ -1477,5 +1499,11 @@ export const router = createRouter({
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
+  }
+  // Step 30: the sign-in page's "Forgot password?" carries the address typed there. In the
+  // history's state, not in the address (?email=): an address is kept in the browser's history and
+  // the web server's log, and an email is personal
+  interface HistoryState {
+    forgotEmail?: string;
   }
 }

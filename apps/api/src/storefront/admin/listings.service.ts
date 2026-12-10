@@ -34,7 +34,8 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
 import { idIn, isoText } from '../listing-sql.js';
-import { shopUrl } from '../shop-url.js';
+import { shopAddressOf } from '../domains/own-domain.js';
+import { type ShopAddress, shopUrl } from '../shop-url.js';
 import { slugTaken, StorefrontCategoriesService } from './categories.service.js';
 import { StorefrontImagesService } from './images.service.js';
 import { notSetUp, StorefrontSettingsService } from './settings.service.js';
@@ -383,7 +384,7 @@ export class StorefrontListingsService {
           entityId: row.id,
           changes: created({ ...snapshotOf(listing), variant: variant.sku }),
         });
-        return this.toListing(listing, shop.subdomain);
+        return this.toListing(listing, await shopAddressOf(tx, shop.subdomain));
       });
     } catch (error) {
       // Two "Add to shop" clicks for one variant: the second one finds the first's row
@@ -398,7 +399,10 @@ export class StorefrontListingsService {
     return this.withTenant(async (tx) => {
       const shop = await this.settings.find(tx, false);
       if (shop === null) throw notSetUp();
-      return this.toListing(await this.load(tx, id, shop.defaultWarehouseId), shop.subdomain);
+      return this.toListing(
+        await this.load(tx, id, shop.defaultWarehouseId),
+        await shopAddressOf(tx, shop.subdomain),
+      );
     });
   }
 
@@ -459,7 +463,7 @@ export class StorefrontListingsService {
           entityId: id,
           changes: diff(snapshotOf(before), snapshotOf(after)),
         });
-        return this.toListing(after, shop.subdomain);
+        return this.toListing(after, await shopAddressOf(tx, shop.subdomain));
       });
     } catch (error) {
       if (isUniqueViolation(error, 'storefront_listings_slug_idx')) throw slugTaken();
@@ -519,7 +523,8 @@ export class StorefrontListingsService {
       const before = await this.load(tx, id, shop.defaultWarehouseId, true);
       if (before.version !== version) throw versionConflict();
       // Already so (a second click, two tabs): what both wanted
-      if ((before.published_at !== null) === on) return this.toListing(before, shop.subdomain);
+      if ((before.published_at !== null) === on)
+        return this.toListing(before, await shopAddressOf(tx, shop.subdomain));
       if (on) {
         if (before.archived) {
           throw new AppError(
@@ -550,7 +555,10 @@ export class StorefrontListingsService {
         entityId: id,
         changes: diff({ published: !on }, { published: on }),
       });
-      return this.toListing(await this.load(tx, id, shop.defaultWarehouseId), shop.subdomain);
+      return this.toListing(
+        await this.load(tx, id, shop.defaultWarehouseId),
+        await shopAddressOf(tx, shop.subdomain),
+      );
     });
   }
 
@@ -699,7 +707,7 @@ export class StorefrontListingsService {
     };
   }
 
-  private toListing(row: Row, subdomain: string): StorefrontListing {
+  private toListing(row: Row, address: ShopAddress): StorefrontListing {
     return {
       id: row.id,
       product: {
@@ -729,7 +737,7 @@ export class StorefrontListingsService {
       inStock: row.in_stock,
       status: row.published_at === null ? 'draft' : 'published',
       publishedAt: row.published_at,
-      shopUrl: shopUrl(this.config.storefront, subdomain, `/p/${row.slug}`),
+      shopUrl: shopUrl(this.config.storefront, address, `/p/${row.slug}`),
       version: row.version,
       updatedAt: row.updated_at,
     };

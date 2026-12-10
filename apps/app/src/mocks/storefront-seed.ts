@@ -7,9 +7,11 @@ import {
   type PaymentGatewayTestProblem,
   type PayoutCsvMap,
   type ShipmentStatus,
+  SHOP_SLOT_DAYS_DEFAULT,
   type ShopCourier,
   type ShopDesignId,
   type ShopCouponRule,
+  type ShopOnlineChannel,
   type ShopPaymentMethod,
   type ShopPaymentStatus,
   type ShopShipmentStatus,
@@ -22,6 +24,7 @@ import {
   type StorefrontBanner,
   type StorefrontCategory,
   type StorefrontCollectionSummary,
+  type StorefrontDomain,
   type StorefrontHero,
   type StorefrontImage,
   type StorefrontListing,
@@ -33,7 +36,7 @@ import {
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
-import { mockShopDesign } from './fixtures';
+import { mockShopDesign, mockShopGrants } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
 import type { WorkspaceData } from './workspace-data';
@@ -203,6 +206,8 @@ export interface MockShopOrder {
   payments: MockShopPayment[];
   // Step 28a: the order's parcels, oldest first (28a.2's storefront_shipments)
   shipments: MockShipment[];
+  // Step 29d.5: the slot the shopper picked, with `late` worked out as the API's erpSlotOf() does
+  deliverySlot: StorefrontOrder['deliverySlot'];
   version: number;
   updatedAt: string;
 }
@@ -221,6 +226,8 @@ export interface MockShopPayment {
   storeAmount: string | null;
   receiptId: string | null;
   receiptError: ErrorCode | null;
+  // Step 29d.5: the Pay online button the shopper tapped (storefront_payments.channel)
+  channel: ShopOnlineChannel | null;
 }
 
 // Step 27d: the shop's SSLCommerz account, as the API's storefront_payment_gateways row keeps it.
@@ -326,6 +333,8 @@ export interface MockStorefront {
   tiles: MockTile[];
   spotlight: MockSpotlight;
   designSettings: Map<ShopDesignId, MockDesignSettings>;
+  // Step 29e: the designs the Omnivo team granted this workspace, as the table keeps them
+  designGrants: string[];
   // Step 27b: the shop's confirmed orders, newest first (storefront-order-data.ts)
   orders: MockShopOrder[];
   // Step 27c: the shop's coupons, archived ones too, in the order they were made
@@ -336,6 +345,8 @@ export interface MockStorefront {
   couriers: MockCourierAccount[];
   // Step 28c: the couriers' payouts (storefront-payout-data.ts)
   payouts: MockPayouts;
+  // Step 29f.6: the shop's own domain, null until one is added (storefront-domain-data.ts)
+  domain: StorefrontDomain | null;
 }
 
 export function emptyStorefront(): MockStorefront {
@@ -354,11 +365,13 @@ export function emptyStorefront(): MockStorefront {
     tiles: [],
     spotlight: { listingId: null, eyebrow: null },
     designSettings: new Map(),
+    designGrants: [],
     orders: [],
     coupons: [],
     gateway: null,
     couriers: [],
     payouts: { items: [], counter: 0 },
+    domain: null,
   };
 }
 
@@ -445,6 +458,10 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
   // orders were paid online
   const payments: ShopPaymentMethod[] = ['cod'];
   const logo = seedPicture(data, drawnLogo(), { width: 400, height: 400 }, 'Rahman Fashion logo');
+  // Step 29d.5: a Bento shop has its extras saved (three buttons, two delivery times inside Dhaka:
+  // the evening one closes two hours before and takes 40 orders a day); a Classic one has none, as
+  // every shop before 29d
+  const bento = mockShopDesign() === 'bento';
   data.storefront.shop = {
     subdomain: 'rahman-fashion',
     name: 'Rahman Fashion',
@@ -464,6 +481,29 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     minimumOrder: null,
     paymentMethods: payments,
     deliveryVariantId: null,
+    onlineChannels: bento ? ['bkash', 'nagad', 'card'] : [],
+    deliverySlots: bento
+      ? [
+          {
+            id: 'slot-0a1b2c3d',
+            from: '10:00',
+            to: '12:00',
+            zoneIds: ['zone-1a2b3c4d'],
+            cutoffMinutes: 60,
+            capacity: null,
+          },
+          {
+            id: 'slot-4e5f6a7b',
+            from: '18:00',
+            to: '20:00',
+            zoneIds: ['zone-1a2b3c4d'],
+            cutoffMinutes: 120,
+            capacity: 40,
+          },
+        ]
+      : [],
+    slotDays: SHOP_SLOT_DAYS_DEFAULT,
+    secondLanguageOn: false,
     launchedAt: daysAgo(12),
     // Step 29a: the demo shop draws Classic, like every shop until it picks another design.
     // Step 29b: a test of the design editors asks for Bento (fixtures.ts → MOCK_SHOP_DESIGN_KEY)
@@ -472,6 +512,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     updatedAt: daysAgo(3),
   };
   data.storefront.theme = { logoImageId: logo.id, ...STOREFRONT_DEFAULT_THEME };
+  data.storefront.designGrants = mockShopGrants();
 
   const category = (
     name: string,

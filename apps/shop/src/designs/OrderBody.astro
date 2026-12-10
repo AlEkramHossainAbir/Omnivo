@@ -1,0 +1,29 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ClassicOrderBody from '../components/pages/ClassicOrderBody.astro';
+import BentoOrderBody from './bento/OrderBody.astro';
+import type { OrderBodyProps } from './types';
+
+// Step 29c.7: /order/<no>, one order of this browser's, in the shop's design. The page (src/pages/order/[no].astro) finds what it shows;
+// this picks who draws it, like HomeBody.astro. The `never` line fails the type check when a design
+// is added to SHOP_DESIGN_IDS and this switch is not told about it
+type Props = OrderBodyProps;
+
+function bodyFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ClassicOrderBody;
+    case 'bento':
+      return BentoOrderBody;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Body = bodyFor(Astro.props.shop.design.id);
+---
+
+<Body {...Astro.props} />

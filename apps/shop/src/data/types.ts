@@ -7,7 +7,9 @@ import type {
   ShopCheckoutSettings,
   ShopCodeResent,
   ShopCodeWait,
+  ShopDesignPreview,
   ShopHome,
+  ShopListing,
   ShopListingPage,
   ShopListingQuery,
   ShopOrder,
@@ -48,7 +50,12 @@ export type ShopRefusalCode =
   | 'shop_payment_tries_used'
   | 'shop_payment_settled'
   // Step 24a: the workspace is read only, or its plan has no online shop (Confirm Order only)
-  | 'shop_not_taking_orders';
+  | 'shop_not_taking_orders'
+  // Step 29d.6: the delivery time (Confirm Order only): none picked for a zone that has times, one
+  // that closed while the shopper typed, or one whose last place went to another order
+  | 'shop_slot_required'
+  | 'shop_slot_closed'
+  | 'shop_slot_full';
 
 // Step 27d: what the two buttons on /checkout/paid may be refused with. Their own lists, as for
 // verifyCode(): "Pay on delivery" never uses up tries, so it has no reason to get that refusal
@@ -109,6 +116,11 @@ export interface ShopSource {
   // the cursor is not one this source made (edited by hand, or left from an older source); the page
   // then starts again from the first page. Not an error, like an unknown slug in product()
   listings(query: ShopListingQuery): Promise<ShopListingPage | null>;
+  // Step 29d.7 (wishlist): the cards of the listings a shopper saved on the device (/saved), by
+  // id, in the order asked. One the shop no longer shows (a draft, deleted) is left out, so the page
+  // drops it from the device. The route checks the ids first (shopListingLookupRequestSchema): at
+  // most SHOP_SAVED_MAX, each once
+  lookup(ids: readonly string[]): Promise<ShopListing[]>;
 
   // Step 26c: the checkout. The routes check every request with its schema first, as for quote()
   checkoutSettings(): Promise<ShopCheckoutSettings>;
@@ -168,4 +180,9 @@ export interface ShopSource {
   textPage(slug: ShopTextPageSlug): Promise<ShopTextPage | null>;
   // A test shop's demo orders (ShopTestTracking); null for a real shop
   readonly testTracking: readonly ShopTestTracking[] | null;
+  // Step 29e (11.2): a design preview link's token, checked once when the link is opened. The
+  // design it shows and when it ends, or null when it is not one this shop takes (ended, wrong, or
+  // made for another shop). A source made for a preview (sourceFor's second argument) answers
+  // every read in that design
+  openPreview(token: string): Promise<ShopDesignPreview | null>;
 }

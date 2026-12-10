@@ -35,14 +35,24 @@ export default defineConfig({
       testIgnore: 'bento/**',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
     },
-    // Step 29b.6: a mock shop in the Bento design, at the desktop width. 29c adds its phone width
-    // when Bento draws its own pages
+    // Step 29b.6: a mock shop in the Bento design, at the desktop width
     {
       name: 'bento',
       testDir: './bento',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
+        baseURL: `http://127.0.0.1:${String(BENTO_PORT)}`,
+      },
+    },
+    // Step 29c.8: the same Bento tests on a phone (Pixel 7: touch, no hover), since Bento draws
+    // every page itself. A test that only makes sense at one width skips itself by `isMobile`
+    {
+      name: 'bento-phone',
+      testDir: './bento',
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
         baseURL: `http://127.0.0.1:${String(BENTO_PORT)}`,
       },
     },

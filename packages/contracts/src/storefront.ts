@@ -73,6 +73,20 @@ export const publicShopSchema = z.object({
   pages: z.array(z.enum(SHOP_TEXT_PAGES)),
   // Step 29a: the design the shop draws (storefront-designs.ts). Missing or unknown = Classic
   design: shopDesignSchema,
+  // Step 29d (language_switch): the header offers the other language (the one that is not
+  // `language`). The API sends true only when the shop turned it on AND its design has the
+  // feature, so a design without the button never reads a language cookie. Default false: an API
+  // from before 29d (a deploy in progress) means no switch
+  languageSwitch: z.boolean().default(false),
+  // Step 29e: true while the shop's server sent a design preview token the API accepted
+  // (SHOP_DESIGN_PREVIEW_HEADER, storefront-design-choice.ts). `design` is then the previewed
+  // design, and the shop draws the preview bar, keeps the page out of every cache and takes no
+  // order (decision F3). Default false: an API from before 29e never previews
+  preview: z.boolean().default(false),
+  // Step 29f: the shop's own domain, only while it is active ("www.sunanshop.com"); null when it
+  // has none. The shop's server sends a visit to the omnivosoft.com address on to it with a 301
+  // (decision G5). Default null: an API from before 29f has no domains
+  ownDomain: z.string().min(1).nullable().default(null),
 });
 
 export const shopCategorySchema = z.object({
@@ -458,6 +472,13 @@ export const shopCouponResultSchema = z.discriminatedUnion('status', [
 //   checkout does not offer Confirm Order until a zone is picked
 // - belowMinimum: the subtotal is under the shop's minimum order; Confirm Order is disabled and
 //   says how much more is needed (the shop's settings have the minimum)
+// Step 29c adds what Bento's cart bar needs on every page, where the checkout settings are not
+// loaded ("৳260 more for free delivery" and its bar):
+// - freeDeliveryFrom: the shop's free-delivery amount, null when the shop never delivers free
+// - freeDeliveryLeft: how much more the items need for it, '0' once reached, null with no amount.
+//   Worked out from the subtotal like freeDelivery, so a coupon never moves it
+// Both default to null: a shop server newer than its API still reads the API's older answer (and
+// shows no bar), and Classic, which never reads them, sees no change.
 export const shopCartQuoteSchema = z.object({
   lines: z.array(shopCartQuoteLineSchema),
   itemCount: z.number().int().min(0),
@@ -468,6 +489,8 @@ export const shopCartQuoteSchema = z.object({
   freeDelivery: z.boolean(),
   total: shopMoneySchema,
   belowMinimum: z.boolean(),
+  freeDeliveryFrom: shopMoneySchema.nullable().default(null),
+  freeDeliveryLeft: shopMoneySchema.nullable().default(null),
 });
 
 export type ShopProduct = z.infer<typeof shopProductSchema>;
@@ -486,6 +509,88 @@ export type ShopCouponResult = z.infer<typeof shopCouponResultSchema>;
 // cards and internet banking as well as bKash and Nagad. The value stays `online`: it is saved on
 // every order already, and it never was the words.
 export const SHOP_PAYMENT_METHODS = ['cod', 'online'] as const;
+
+// Step 29d (online_channels): "Pay online" split into buttons, so a shopper who pays with bKash
+// taps bKash and SSLCommerz's page opens on it. A channel is not a payment method: the order is
+// still `online` (one gateway, one money account, one receipt), and the channel only says which
+// page the gateway opens first. The shop shows them in this order
+export const SHOP_ONLINE_CHANNELS = ['bkash', 'nagad', 'card'] as const;
+export type ShopOnlineChannel = (typeof SHOP_ONLINE_CHANNELS)[number];
+
+function isShopOnlineChannel(value: unknown): boolean {
+  return typeof value === 'string' && (SHOP_ONLINE_CHANNELS as readonly string[]).includes(value);
+}
+
+// The channels in an answer. A channel this shop app does not know (a newer API adds one) is
+// dropped, never a failed answer: one broken parse would take down every shop on the server. A
+// preprocess, not a transform, so openapi.json still lists the channels (as the badges do)
+const shopOnlineChannelsAnswerSchema = z.preprocess(
+  (value) => (Array.isArray(value) ? value.filter(isShopOnlineChannel) : value),
+  z.array(z.enum(SHOP_ONLINE_CHANNELS)),
+);
+
+// Step 29d (delivery_slots): delivery time slots, for the zones the shop delivers itself
+// (couriers do not promise a time). A slot is a range of whole hours in the shop's time zone,
+// written "HH:00" ("18:00"), never a Date: "6 pm in Dhaka" is a wall-clock time, the same every
+// day, and the API turns it into dates only when it works out what is open now
+export const SHOP_SLOTS_MAX = 8;
+// How many days ahead the checkout offers slots: today and tomorrow by default, at most a week
+export const SHOP_SLOT_DAYS_DEFAULT = 2;
+export const SHOP_SLOT_DAYS_MAX = 7;
+// A slot closes this long before it starts: at most 12 hours, because a later cut-off would close
+// tomorrow morning's slots before the shop opens today
+export const SHOP_SLOT_CUTOFF_MAX = 720;
+// Orders one slot takes on one day. null = no limit
+export const SHOP_SLOT_CAPACITY_MAX = 500;
+
+// "00:00" to "23:00": whole hours only. Half hours would double the editor's list for no shop we
+// know, and a whole hour is easy to say in both languages ("6 pm", "সন্ধ্যা ৬টা")
+export const shopSlotHourSchema = z.string().regex(/^([01]\d|2[0-3]):00$/);
+// A slot keeps its id when it is renamed or its hours change, like a zone, so an order made from
+// it can still be checked against it
+export const shopSlotIdSchema = z.string().regex(/^[a-z0-9-]{1,32}$/);
+
+// A slot as the shop saved it (storefront_settings.delivery_slots). The ERP's editor reads it;
+// the shop never does (it gets the open choices below)
+export const shopDeliverySlotSchema = z.object({
+  id: shopSlotIdSchema,
+  from: shopSlotHourSchema,
+  to: shopSlotHourSchema,
+  // The zones it is offered for: a slot for "Inside Dhaka" means nothing to a parcel for Sylhet
+  zoneIds: z.array(zoneIdSchema).min(1),
+  cutoffMinutes: z.number().int().min(0).max(SHOP_SLOT_CUTOFF_MAX),
+  capacity: z.number().int().min(1).max(SHOP_SLOT_CAPACITY_MAX).nullable(),
+});
+
+// One slot on one day that a shopper may still pick, worked out by the API in the shop's time
+// zone, so the shop does no time-zone math:
+// - date: the shop's local day of the slot ("2026-12-08")
+// - dayOffset: 0 today, 1 tomorrow, then the date's weekday. The shop says "Today" and "Tomorrow"
+//   from it instead of comparing dates with its own clock
+// - full: every place is taken. Shown, disabled, so the shopper sees why 6 – 8 pm is missing; a
+//   slot past its cut-off is left out
+export const shopSlotChoiceSchema = z.object({
+  date: z.iso.date(),
+  dayOffset: z
+    .number()
+    .int()
+    .min(0)
+    .max(SHOP_SLOT_DAYS_MAX - 1),
+  slotId: shopSlotIdSchema,
+  from: shopSlotHourSchema,
+  to: shopSlotHourSchema,
+  zoneIds: z.array(zoneIdSchema).min(1),
+  full: z.boolean(),
+});
+
+// The slot an order was placed for. The hours are copied onto the order, so a slot changed or
+// deleted later never changes an old order's day. Every screen draws it in its own language from
+// these three ("Tue 8 Dec, 6 – 8 pm")
+export const shopOrderSlotSchema = z.object({
+  date: z.iso.date(),
+  from: shopSlotHourSchema,
+  to: shopSlotHourSchema,
+});
 
 // A delivery zone the shop delivers to, with its charge ("Inside Dhaka — ৳80")
 export const shopDeliveryZoneSchema = z.object({
@@ -506,6 +611,16 @@ export const shopCheckoutSettingsSchema = z.object({
   // subtotal (the items before the coupon), so a coupon never takes free delivery away
   freeDeliveryFrom: shopMoneySchema.nullable(),
   minimumOrder: shopMoneySchema.nullable(),
+  // Step 29d: both empty unless the shop's design has the feature (decision E2), so Classic's
+  // checkout gets exactly the answer it had. The channels only when `online` is offered too.
+  // Defaults, so an answer from an API before 29d still reads
+  onlineChannels: shopOnlineChannelsAnswerSchema.default([]),
+  // The open slots of every zone for the next slot_days days, by day then by hour. The checkout
+  // shows the chosen zone's ones; a zone with none asks for no slot
+  slots: z
+    .array(shopSlotChoiceSchema)
+    .max(SHOP_SLOTS_MAX * SHOP_SLOT_DAYS_MAX)
+    .default([]),
 });
 
 const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
@@ -547,6 +662,14 @@ export const shopOrderRequestSchema = z.object({
     .min(10, errorCode('shop_address_too_short'))
     .max(300, errorCode('too_long')),
   paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
+  // Step 29d: the button the shopper tapped (bKash, Nagad, Card). Only with paymentMethod online,
+  // and only a channel the shop offers; the API refuses anything else (shop_payment_unavailable).
+  // Not checked here: whether it is offered is the shop's setting, which only the API reads
+  onlineChannel: z.enum(SHOP_ONLINE_CHANNELS).optional(),
+  // Step 29d: the slot picked, when the zone has any (the API refuses an order without one then,
+  // shop_slot_required, and checks again in the order's transaction that it is still open and
+  // not full). The day and the id, never the hours: the API copies the hours from the slot
+  deliverySlot: z.object({ date: z.iso.date(), slotId: shopSlotIdSchema }).optional(),
   termsAccepted: z.literal(true, errorCode('shop_terms_required')),
   expectedTotal: shopMoneySchema,
 });
@@ -771,6 +894,10 @@ export const FAKE_GATEWAY_OUTCOMES = ['paid', 'failed', 'cancelled'] as const;
 export const fakeGatewayParamsSchema = z.object({
   tranId: shopPaymentTranIdSchema,
   amount: shopMoneySchema,
+  // Step 29d.6 (decision E3): the Pay online button that opened the try (the FakeGateway adds
+  // ?channel= to the address), so the page shows it. Missing, or a word this code does not know,
+  // is none: the page is still the try's page
+  channel: z.enum(SHOP_ONLINE_CHANNELS).nullable().catch(null),
 });
 
 // What one press on the fake page says. Step 27d.3: failed and cancelled are in the val_id too.
@@ -843,6 +970,8 @@ export const shopOrderSchema = z.object({
   couponCode: shopCouponCodeSchema.nullable(),
   deliveryCharge: shopMoneySchema,
   total: shopMoneySchema,
+  // Step 29d: the slot it was placed for. null = none (no slots, or a design without them)
+  deliverySlot: shopOrderSlotSchema.nullable().default(null),
 });
 
 export type ShopPaymentMethod = (typeof SHOP_PAYMENT_METHODS)[number];
@@ -1077,6 +1206,9 @@ export const shopTrackingSchema = z.object({
   paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
   // Oldest first. Empty until the shop books the parcel with a courier
   shipments: z.array(shopShipmentSchema).max(5),
+  // Step 29d: when the shop said it would come. A day and hours name no person, so the tracking
+  // link (which can be forwarded) may show it
+  deliverySlot: shopOrderSlotSchema.nullable().default(null),
 });
 
 // The footer's four pages: SHOP_TEXT_PAGES, near the top (publicShopSchema lists the written ones)
@@ -1233,6 +1365,29 @@ export const publicOrderPlacedSchema = z.object({
 
 export type PublicOrderPlaced = z.infer<typeof publicOrderPlacedSchema>;
 
+// Step 29d (wishlist): the saved items page (/saved). The device keeps listing ids (at most
+// SHOP_SAVED_MAX, the browser's saved.ts has the same number), and the page asks for their cards.
+// Ids only: what is saved never leaves the device with a name or a phone. The same id twice is
+// asked once, in its first place, so a hand-edited list cannot ask for one card 50 times
+export const SHOP_SAVED_MAX = 50;
+export const shopListingLookupRequestSchema = z.object({
+  ids: z
+    .array(listingIdSchema)
+    .min(1)
+    .max(SHOP_SAVED_MAX)
+    .transform((ids) => [...new Set(ids)]),
+});
+// The published ones, in the order asked. A listing taken out of the shop or deleted is left out,
+// and the page drops its id from the device
+export const shopListingLookupSchema = z.object({
+  items: z.array(shopListingSchema).max(SHOP_SAVED_MAX),
+});
+export type ShopListingLookupRequest = z.infer<typeof shopListingLookupRequestSchema>;
+export type ShopListingLookup = z.infer<typeof shopListingLookupSchema>;
+export type ShopDeliverySlot = z.infer<typeof shopDeliverySlotSchema>;
+export type ShopSlotChoice = z.infer<typeof shopSlotChoiceSchema>;
+export type ShopOrderSlot = z.infer<typeof shopOrderSlotSchema>;
+
 // Orders, the phone code and tracking (step 27a) are under auth: 'shop', the read routes under
 // 'public'. The quote stays public: the cart drawer needs today's prices and stock, and it only
 // reads.
@@ -1289,6 +1444,17 @@ export const publicStorefrontRoutes = {
     status: 200,
     body: shopCartQuoteRequestSchema,
     response: shopCartQuoteSchema,
+  }),
+  // Step 29d.4: the saved items page's cards. A POST, not a GET with ids in the address: 50 ids
+  // make an address too long for some proxies, and the list is the shopper's own
+  lookup: defineRoute({
+    method: 'POST',
+    path: '/public/v1/listings/lookup',
+    summary: 'The published listings of a list of ids, in the order asked (no login)',
+    auth: 'public',
+    status: 200,
+    body: shopListingLookupRequestSchema,
+    response: shopListingLookupSchema,
   }),
   checkoutSettings: defineRoute({
     method: 'GET',

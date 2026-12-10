@@ -729,6 +729,62 @@
       "when": 1796545201690,
       "tag": "0103_storefront-variant-chips",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796709661494,
+      "tag": "0104_storefront-checkout-extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796709672437,
+      "tag": "0105_storefront-checkout-extras-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796710926588,
+      "tag": "0106_storefront-slot-taken",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796797615405,
+      "tag": "0107_storefront-design-grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796797648362,
+      "tag": "0108_storefront-design-grants-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796813372891,
+      "tag": "0109_storefront-domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796813377908,
+      "tag": "0110_storefront-domains-rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796879434670,
+      "tag": "0111_password-resets",
+      "breakpoints": true
     }
   ]
 }

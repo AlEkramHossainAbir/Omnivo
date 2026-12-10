@@ -41,6 +41,12 @@ export default defineConfig({
   // post from any site
   security: { allowedDomains: [{}], checkOrigin: false },
   build: { format: 'file' },
+  // Step 29c: fast navigation, layer B (docs/step-29c-bento-pages.en.md § 1.5). Astro's prefetch
+  // must be on for Bento's own script to call it (src/designs/bento/prefetch-intent.ts).
+  // prefetchAll: false, said out loud: with ClientRouter on a page, Astro would otherwise fetch
+  // every link the mouse crosses, and Bento's script decides when instead. A Classic page gets
+  // Astro's small prefetch module with this, and it fetches nothing: no Classic link asks for it
+  prefetch: { prefetchAll: false },
   // Step 26f.5: where the data comes from (src/data/config.ts). "secret" is Astro's word for "read
   // when the server runs, never written into the build": a public server value would be fixed when
   // the image is built, and staging could not switch the same image to the API. Neither is a

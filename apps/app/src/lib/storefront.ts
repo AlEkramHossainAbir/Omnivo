@@ -15,9 +15,7 @@ import {
   type StorefrontListingSort,
   type StorefrontSale,
   storefrontSaleSchema,
-  type StorefrontSettingsFormValues,
   type StorefrontUpload,
-  type StorefrontSetup,
   todayIn,
   updateStorefrontListingInputSchema,
 } from '@omnivo/contracts';
@@ -190,64 +188,6 @@ export function siblingPlace(
   return {
     first: siblings[0]?.id === category.id,
     last: siblings.at(-1)?.id === category.id,
-  };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Settings
-
-// The form starts from the saved shop, or before the first save from what the API suggests (the
-// workspace's slug, name, phone and address). version 1 for a new shop passes the update schema;
-// the create route never reads it (the page strips it)
-export function settingsFormValues(
-  setup: StorefrontSetup,
-  language: 'en' | 'bn',
-): StorefrontSettingsFormValues {
-  const shop = setup.shop;
-  if (shop === null) {
-    return {
-      subdomain: setup.suggested.subdomain,
-      name: setup.suggested.name,
-      language,
-      hotline: setup.suggested.hotline,
-      address: setup.suggested.address,
-      facebookUrl: '',
-      instagramUrl: '',
-      xUrl: '',
-      linkedinUrl: '',
-      defaultWarehouseId: '',
-      // One empty zone to start from: no shop opens without one, and an empty row says what to type
-      deliveryZones: [{ id: null, name: '', charge: '' }],
-      freeDeliveryFrom: '',
-      minimumOrder: '',
-      paymentMethods: ['cod'],
-      // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
-      deliveryVariantId: '',
-      version: 1,
-    };
-  }
-  return {
-    subdomain: shop.subdomain,
-    name: shop.name,
-    language: shop.language,
-    hotline: shop.hotline,
-    address: shop.address,
-    facebookUrl: shop.facebookUrl ?? '',
-    instagramUrl: shop.instagramUrl ?? '',
-    xUrl: shop.xUrl ?? '',
-    linkedinUrl: shop.linkedinUrl ?? '',
-    defaultWarehouseId: shop.defaultWarehouseId ?? '',
-    deliveryZones: shop.deliveryZones.map((zone) => ({
-      id: zone.id,
-      name: zone.name,
-      charge: plainAmount(zone.charge),
-    })),
-    freeDeliveryFrom: plainAmount(shop.freeDeliveryFrom ?? ''),
-    minimumOrder: plainAmount(shop.minimumOrder ?? ''),
-    paymentMethods: shop.paymentMethods,
-    // null (none picked yet) is the select's empty choice, ''
-    deliveryVariantId: shop.deliveryVariantId ?? '',
-    version: shop.version,
   };
 }
 

@@ -5,6 +5,19 @@
 // The keys stay under `shop.*`: the shop calls t('shop.cart.title') as before
 export const shopEn = {
   skipToContent: 'Skip to content',
+  // Step 29e (11.2): the bar on every page of a design preview, and the checkout's line. The
+  // design's name is its own word below, never the id
+  preview: {
+    label: 'Design preview',
+    bar: 'Preview of {{design}}. Only you see this.',
+    leave: 'Leave preview',
+    // Decision F3: the checkout works up to its last button, and this says why that one is off
+    ordersOff: 'Orders are off in a preview. Shoppers order at the shop’s own address.',
+    designs: {
+      classic: 'Classic',
+      bento: 'Bento',
+    },
+  },
   header: {
     home: '{{shop}} home',
     search: 'Search',
@@ -143,6 +156,9 @@ export const shopEn = {
     placing: 'Placing the order…',
     // Step 27d: the button's words while an online order goes to the payment page
     openingPayment: 'Opening the payment page…',
+    // Step 29d.6: Pay online's buttons (SHOP_ONLINE_CHANNELS), as the shop names them. Bento's
+    // checkout and the fake gateway's page say them
+    channels: { bkash: 'bKash', nagad: 'Nagad', card: 'Card' },
     // No answer from the server: the order may not have reached it
     orderFailed: 'The order was not sent. Check the connection, then try again.',
     belowMinimum: 'Orders start at {{minimum}}. Add {{more}} more to order.',
@@ -199,6 +215,8 @@ export const shopEn = {
     payment: 'Payment',
     items: 'Items',
     lineQuantity: '{{quantity}} × {{price}}',
+    // Step 29d.6: when the shop said it would come (the order's delivery time)
+    slot: 'Delivery time',
     subtotal: 'Subtotal',
     // The Delivery Charge row of an order that went out for free
     free: 'Free',
@@ -250,9 +268,20 @@ export const shopEn = {
     notice: 'This is a test page, not SSLCommerz. No money moves, whichever button you press.',
     amount: 'Amount',
     tranId: 'Transaction',
+    // Step 29d.6 (decision E3): the Pay online button the try was opened with
+    channel: 'Opened from',
     pay: 'Pay {{amount}}',
     fail: 'Fail the payment',
     cancel: 'Cancel the payment',
+  },
+  // Step 29d.6: a delivery time, in 24 hours like every time the shop shows ("Today", "18:00 –
+  // 20:00"). day = a weekday and its date ("Thu 10 Dec"); when = a day and the hours, on an order
+  slots: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    day: '{{weekday}} {{date}}',
+    hours: '{{from}} – {{to}}',
+    when: '{{day}}, {{hours}}',
   },
   // Step 26e: tracking. The /track form, and the view it shares with a tracking link (/t/<token>)
   track: {
@@ -278,6 +307,8 @@ export const shopEn = {
     // Cash on Delivery, until it is delivered: what to keep ready for the rider
     payOnDelivery: 'Keep {{amount}} ready in cash for the rider.',
     paidOnline: 'Paid online.',
+    // Step 29d.6: when the shop said it would come; when = "Thu 10 Dec, 18:00 – 20:00"
+    slot: 'Delivery time: {{when}}',
     parcel: 'Parcel',
     // "Steadfast · SFR2611120042"
     courierLine: '{{courier}} · {{code}}',
@@ -377,6 +408,184 @@ export const shopEn = {
     pageTitle: 'No shop here',
     title: 'No shop has this address',
     text: 'Check the address for a typo. A shop that is still being set up opens here once it is launched.',
+  },
+  // Step 29c: words only Bento's frame uses (docs/step-29c-bento-pages.en.md § 2). The header and
+  // footer reuse header.* and footer.* where the words are the same
+  bento: {
+    searchPlaceholder: 'Search for honey, ghee, dates…',
+    shop: 'Shop',
+    help: 'Help',
+    track: 'Track your order',
+    hotline: 'Hotline',
+    copyright: '© {{year}} {{shop}}',
+    madeWith: 'Made with Omnivo',
+    // Step 29c.4: the home page (docs/step-29c-bento-pages.en.md, CLAUDE.md → Bento design)
+    rail: 'Categories',
+    railAll: 'All',
+    gridLabel: 'Offers and picks',
+    // The spotlight's word when the tenant typed none
+    spotlight: 'Best seller',
+    everything: 'Shop everything',
+    inStock: 'In stock',
+    sort: 'Sort',
+    loadMore: 'Load more',
+    promisesTitle: 'Why shop with us',
+    card: {
+      add: 'Add',
+      addLabel: 'Add {{name}} to the basket',
+      // The stepper's group and its two buttons; the count is said on its own after each press
+      inBasket: '{{name}} in the basket',
+      less: 'One less {{name}}',
+      more: 'One more {{name}}',
+      outOfStock: 'Out of stock',
+      sizes: 'Sizes of {{name}}',
+      // The discount pill on the photo: "10% off", "৳10 off"
+      off: '{{amount}} off',
+    },
+    // The promise strip's cards when the tenant wrote none: the shop's own facts
+    promise: {
+      delivery: 'Home delivery',
+      freeDelivery: 'Free delivery',
+      freeDeliveryLine: 'On orders from {{amount}}',
+      cod: 'Cash on Delivery',
+      codLine: 'Pay the rider when your order comes',
+      codAndOnline: 'Or pay online when you order',
+      online: 'Pay online',
+      onlineLine: 'Card or mobile banking, when you order',
+      track: 'Track your order',
+      trackLine: 'With the order number and your mobile number',
+      hotline: 'Hotline',
+    },
+    // Step 29c.5: the list page (docs/step-29c-bento-pages.en.md § 3.1)
+    list: {
+      // The names of two navigation landmarks: the way up from a sub-category, and its kinds
+      trail: 'Where you are',
+      kinds: 'Kinds of {{category}}',
+      noMatchTitle: 'Nothing matches these filters',
+      noMatchText: 'Clear the filters to see everything here.',
+      clearFilters: 'Clear the filters',
+      noResultsTitle: 'Nothing found for “{{q}}”',
+      noResultsText: 'Check the spelling, or try a shorter word, like “honey”.',
+      emptyTitle: 'Nothing here yet',
+      emptyText: 'New products come soon. Until then, look in another category.',
+    },
+    // Step 29c.5: the product page (§ 3.2)
+    product: {
+      // Before the ticking time left, "01 : 12 : 10 : 32"
+      saleEndsIn: 'Sale ends in',
+      addToBasket: 'Add to basket',
+      orderNow: 'Order now',
+      orderByPhone: 'Order by phone',
+      about: 'About this product',
+      related: 'You may also like',
+    },
+    // Step 29c.6: the cart bar and the cart drawer (docs/step-29c-bento-pages.en.md § 2.3, § 3.3).
+    // Bento calls the cart a basket, as Option C does
+    basket: {
+      // The bar's round button, for a screen reader: what it is and how much is in it
+      open_one: 'Basket, {{count}} item',
+      open_other: 'Basket, {{count}} items',
+      items_one: '{{count}} item',
+      items_other: '{{count}} items',
+      moreForFree: '{{amount}} more for free delivery',
+      freeDelivery: 'Free delivery',
+      checkout: 'Checkout',
+      title: 'Your basket',
+      close: 'Close the basket',
+      outOfStock: 'Out of stock: not in the total',
+      subtotal: 'Subtotal',
+      deliveryLater: 'Delivery is added at checkout',
+      failed: 'The prices did not load. Check the connection and try again.',
+      emptyTitle: 'Your basket is empty',
+      emptyText: 'Add something you like from the shop.',
+      removed_one: '{{count}} item is no longer sold, so it left your basket.',
+      removed_other: '{{count}} items are no longer sold, so they left your basket.',
+    },
+    // Step 29c.6: the checkout sheet (CLAUDE.md → Bento design → Checkout). The form's checks, its
+    // errors and the coupon's lines are Classic's words (shop.checkout.*, errors.*)
+    checkout: {
+      title: 'Checkout',
+      basket: 'Your basket',
+      details: 'Your details',
+      name: 'Your name',
+      phone: 'Mobile number',
+      // The box's prefix says the country code; a screen reader hears it with the label
+      phoneHint: 'With or without +880',
+      address: 'Delivery address',
+      addressPlaceholder: 'House, road, area',
+      area: 'Delivery area',
+      payment: 'Payment',
+      codLine: 'Pay the rider when your order comes',
+      onlineLine: 'bKash, Nagad, a card or internet banking',
+      promoPlaceholder: 'Promo code',
+      apply: 'Apply',
+      delivery: 'Delivery',
+      placeOrder: 'Place order {{amount}}',
+      placeOrderPlain: 'Place order',
+      // Step 29d.6: the times of the picked area (only when it has some), and the Pay online
+      // buttons' lines under their names
+      time: 'Delivery time',
+      full: 'Full',
+      channelLines: {
+        bkash: 'Pay from your bKash account',
+        nagad: 'Pay from your Nagad account',
+        card: 'A debit or credit card',
+      },
+    },
+    // Step 29c.7: the flow pages in the sheet (docs/step-29c-bento-pages.en.md § 4). Their rules,
+    // errors and the rest of their words are Classic's (verify.*, paid.*, order.*, track.*); these
+    // are the ones Bento says in sentence case or in other words
+    flow: {
+      verifyTitle: 'Check your phone',
+      sent: 'We sent a 6-digit code to {{phone}}.',
+      confirm: 'Confirm order',
+      confirmedTitle: 'Order confirmed',
+      // The phone sits between two parts, in bold
+      confirmedBefore: 'We’ve got your order. We’ll send updates by SMS to ',
+      confirmedAfter: '.',
+      details: 'View order details',
+      trackTitle: 'Track your order',
+      phone: 'Mobile number',
+      orderNo: 'Order number',
+      trackSubmit: 'Track order',
+      notFoundText: 'The link may have a typo, or the product is no longer sold.',
+    },
+    // Step 29d.7: the header's right side (delivery area, language, saved items)
+    header: {
+      // The button before a zone is picked (decision E9)
+      area: 'Delivery area',
+      // Its name for a screen reader once one is: zone = "Inside Dhaka"
+      areaPicked: 'Delivery area: {{zone}}',
+      areaMenu: 'Where should we deliver?',
+      // A zone in the menu: charge = "৳80"
+      areaOption: '{{zone}} · {{charge}}',
+      // The button says the other language in its own script; its name says what it does
+      languageName: { en: 'English', bn: 'বাংলা' },
+      languageTo: { en: 'Read this shop in English', bn: 'Read this shop in Bangla' },
+      saved: 'Saved items',
+      savedCount_one: 'Saved items, {{count}} saved',
+      savedCount_other: 'Saved items, {{count}} saved',
+    },
+    // Step 29d.7: the card's heart (aria-pressed says whether it is saved)
+    save: 'Save {{name}}',
+    // Step 29d.7: the cart bar's amount once a delivery area is picked: amount = "৳1,320"
+    withDelivery: '{{amount}} with delivery',
+    // Step 29d.7: the saved items page (/saved)
+    saved: {
+      title: 'Saved items',
+      pageTitle: 'Saved items · {{shop}}',
+      onDevice: 'Kept on this device. Tap a heart to take one out.',
+      loading: 'Getting your saved items…',
+      emptyTitle: 'Nothing saved yet',
+      emptyText: 'Tap the heart on a product to keep it here for later.',
+      emptyAction: 'Shop everything',
+      failed: 'Your saved items did not load. Check the connection, then try again.',
+      retry: 'Try again',
+    },
+    // Step 29d.7 (decision E8): the footer's ways to pay, as words
+    weTake: 'We take',
+    cod: 'Cash on Delivery',
+    payOnline: 'Pay online',
   },
   footer: {
     pages: 'Shop pages',

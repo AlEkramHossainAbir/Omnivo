@@ -1,9 +1,10 @@
 ---
 import { formatDate } from '@omnivo/i18n';
 
-import PageCard from '../../components/PageCard.astro';
+import TextPageBody from '../../designs/TextPageBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
 import { dayInShop, isTextPageSlug } from '../../lib/text-page';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -18,7 +19,7 @@ const page = isTextPageSlug(slug) ? await source.textPage(slug) : null;
 if (page === null) return Astro.rewrite('/404');
 
 const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
-const locale = await shopLocale(shop.language);
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
 // The title is the footer's own word for the page (decision 15), so the link and the page it
@@ -40,10 +41,6 @@ const updated =
   title={t('shop.pages.pageTitle', { title, shop: shop.name })}
   categories={categories}
 >
-  <PageCard title={title} note={updated}>
-    {/* set:html: the tenant's HTML, cleaned by the ERP when it was saved (26e.1), never a
-        shopper's. Its sections sit in the card's 4px frame, 8px apart, like the product page's
-        description sections in their card */}
-    <div class="shop-prose mt-1" set:html={page.html} />
-  </PageCard>
+  {/* Step 29c.7: the page in the shop's design (Classic's card, or Bento's sheet) */}
+  <TextPageBody shop={shop} locale={locale} page={page} title={title} updated={updated} />
 </ShopLayout>

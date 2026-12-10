@@ -17,8 +17,15 @@ const NAME = { name: '{{name}}' };
 const MINIMUM = { minimum: '{{minimum}}' };
 const MINUTES = { minutes: '{{minutes}}' };
 
-export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSettings) {
+// Step 29e: `preview` is PublicShop.preview. In a design preview Confirm Order stays disabled, and
+// `ordersOff` says why (decision F3); null on the real shop
+export function checkoutWords(
+  { t, money }: ShopLocale,
+  settings: ShopCheckoutSettings,
+  preview: boolean,
+) {
   return {
+    ordersOff: preview ? t('shop.preview.ordersOff') : null,
     heading: t('shop.checkout.heading'),
     name: t('shop.checkout.name'),
     phone: t('shop.checkout.phone'),
@@ -74,7 +81,7 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
     removedOne: t('shop.cart.removed', { count: 1, replace: { count: '{{count}}' } }),
     removedOther: t('shop.cart.removed', { count: 2, replace: { count: '{{count}}' } }),
     // The error codes the checkout can show: the form's own checks, the order route's refusals
-    // and the promo box. 22 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
+    // and the promo box. 25 sentences, not the 400 of `errors.*`. `satisfies`: each key must be
     // a real error code, so a typo is a type error, not a missing sentence
     errors: {
       required: t('errors.required'),
@@ -102,6 +109,10 @@ export function checkoutWords({ t, money }: ShopLocale, settings: ShopCheckoutSe
       shop_coupon_used_by_phone: t('errors.shop_coupon_used_by_phone'),
       // Step 24a: Confirm Order while the shop takes no new orders
       shop_not_taking_orders: t('errors.shop_not_taking_orders'),
+      // Step 29d.6: the delivery time (Bento's checkout; Classic never asks for one)
+      shop_slot_required: t('errors.shop_slot_required'),
+      shop_slot_closed: t('errors.shop_slot_closed'),
+      shop_slot_full: t('errors.shop_slot_full'),
     } satisfies Partial<Record<ErrorCode, string>>,
   };
 }

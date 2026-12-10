@@ -1,0 +1,30 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import ListingGrid from '../components/ListingGrid.astro';
+import BentoListGrid from './bento/ListGrid.astro';
+import type { ListGridProps } from './types';
+
+// Step 29c.5: the cards "Load more" fetches (pages/c/[slug]/more.astro, pages/search/more.astro), in
+// the shop's design. The partial must draw the cards its list page drew: a Bento list given
+// Classic's cards would add cards that look and act differently under the first twenty. Classic's
+// is ListingGrid, unchanged
+type Props = ListGridProps;
+
+function gridFor(id: ShopDesignId) {
+  switch (id) {
+    case 'classic':
+      return ListingGrid;
+    case 'bento':
+      return BentoListGrid;
+    default: {
+      const missing: never = id;
+      return missing;
+    }
+  }
+}
+
+const Grid = gridFor(Astro.props.shop.design.id);
+---
+
+<Grid {...Astro.props} />

@@ -19,6 +19,7 @@ import {
   type ConsolePaymentRow,
   type ConsolePaymentSummary,
   type consolePaymentSummaryQuerySchema,
+  type ConsoleDesignInput,
   type ConsoleWorkspace,
   type ConsoleWorkspacePage,
   type consoleWorkspaceQuerySchema,
@@ -51,6 +52,7 @@ import {
   platformDayStart,
   type PaymentNote,
   type RecordBankTransferInput,
+  type ShopDesignId,
   SUBSCRIPTION_PAYMENT_METHODS,
   type SubscriptionChangeKind,
   type SubscriptionPaymentMethod,
@@ -133,9 +135,21 @@ interface MockWorkspace {
   used: Record<PlanLimitKey, number>;
   // A paid period that waits for the days now running to end (24b's next_payment_id)
   nextPaymentId: string | null;
+  // Step 29e: the design its shop draws (storefront_settings.design; null = no shop set up yet),
+  // and the granted designs the team gave it (storefront_design_grants), oldest first
+  shopDesign: ShopDesignId | null;
+  designGrants: MockDesignGrant[];
   updatedAt: Date;
   updatedBy: Person | null;
   version: number;
+}
+
+// Step 29e: one row of storefront_design_grants. granted_by is a staff id with no foreign key in
+// the API, so the person may be gone: null then
+interface MockDesignGrant {
+  design: ShopDesignId;
+  grantedAt: Date;
+  grantedBy: Person | null;
 }
 
 // A payment as the console reads it, plus what only the mock needs: its workspace and how many
@@ -356,6 +370,16 @@ function workspaceOf(workspace: MockWorkspace, now: Date): ConsoleWorkspace {
       version: workspace.version,
     },
     usage: usageOf(workspace, now),
+    // Step 29e: the API reads the design with platform_workspace_design() and the grants with a
+    // left join on the staff who gave them (console-workspace-read.ts)
+    designs: {
+      shop: workspace.shopDesign,
+      granted: workspace.designGrants.map((grant) => ({
+        design: grant.design,
+        grantedAt: grant.grantedAt.toISOString(),
+        grantedBy: grant.grantedBy === null ? null : actorOf(grant.grantedBy),
+      })),
+    },
     serverTime: now.toISOString(),
   };
 }
@@ -1077,6 +1101,55 @@ export function setCouponArchived(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Shop designs (29e, F1)
+//
+// The API's ConsoleDesignsService: a second grant or a revoke of what is not there changes nothing
+// and writes no audit row; taking back the design the shop draws is 409 console_design_in_use. The
+// contract's schema has refused a public design (console_design_public) before this runs
+
+export function grantDesign(
+  tenantId: string,
+  input: ConsoleDesignInput,
+  actor: Person,
+): ConsoleWorkspace {
+  const workspace = findWorkspace(tenantId);
+  if (!workspace.designGrants.some((grant) => grant.design === input.design)) {
+    workspace.designGrants.push({ design: input.design, grantedAt: new Date(), grantedBy: actor });
+    recordAudit({
+      action: 'workspace.design_granted',
+      entityType: 'workspace',
+      entityId: workspace.id,
+      workspaceId: workspace.id,
+      actor,
+      changes: { design: { from: null, to: input.design } },
+    });
+  }
+  return workspaceOf(workspace, new Date());
+}
+
+export function revokeDesign(
+  tenantId: string,
+  input: ConsoleDesignInput,
+  actor: Person,
+): ConsoleWorkspace {
+  const workspace = findWorkspace(tenantId);
+  if (workspace.shopDesign === input.design) throw new MockProblem(409, 'console_design_in_use');
+  const kept = workspace.designGrants.filter((grant) => grant.design !== input.design);
+  if (kept.length !== workspace.designGrants.length) {
+    workspace.designGrants = kept;
+    recordAudit({
+      action: 'workspace.design_revoked',
+      entityType: 'workspace',
+      entityId: workspace.id,
+      workspaceId: workspace.id,
+      actor,
+      changes: { design: { from: input.design, to: null } },
+    });
+  }
+  return workspaceOf(workspace, new Date());
+}
+
+// ---------------------------------------------------------------------------------------------
 // The seed
 //
 // Six workspaces, one per thing the console must show: a trial that signed up from the Growth
@@ -1155,6 +1228,8 @@ function trialWorkspace(seed: {
     entitlements: TRIAL,
     used: seed.used,
     nextPaymentId: null,
+    shopDesign: null,
+    designGrants: [],
     updatedAt: createdAt,
     updatedBy: null,
     version: 1,
@@ -1196,6 +1271,8 @@ function paidWorkspace(seed: {
     entitlements: entitlementsOf(seed.planCode, seed.addons),
     used: seed.used,
     nextPaymentId: null,
+    shopDesign: null,
+    designGrants: [],
     updatedAt: periodStartedAt,
     updatedBy: null,
     version: 2,
@@ -1352,6 +1429,25 @@ if (nirvor.accessEndsAt !== null) {
     },
   });
 }
+
+// Step 29e: the shops. Nirvor Shop sells on Classic and has nothing given, like nirvorshop in
+// production. Karim Electronics was given Bento by Nusrat (super admin) 6 days ago and its owner
+// switched to it, so the card shows "In use" and no Take back. The others never set a shop up
+const [nusrat] = STAFF;
+if (nusrat === undefined) throw new Error('The mock team has four people');
+mustWorkspace(WORKSPACE_IDS.nirvor).shopDesign = 'classic';
+const karimShop = mustWorkspace(WORKSPACE_IDS.karim);
+karimShop.shopDesign = 'bento';
+karimShop.designGrants = [{ design: 'bento', grantedAt: at(-6), grantedBy: nusrat }];
+recordAudit({
+  action: 'workspace.design_granted',
+  entityType: 'workspace',
+  entityId: karimShop.id,
+  workspaceId: karimShop.id,
+  actor: nusrat,
+  at: at(-6).toISOString(),
+  changes: { design: { from: null, to: 'bento' } },
+});
 
 function seedCoupon(seed: {
   code: string;

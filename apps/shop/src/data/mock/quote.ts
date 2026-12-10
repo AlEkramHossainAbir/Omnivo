@@ -88,6 +88,18 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
   const belowMinimum =
     settings.minimumOrder !== null && compareMoney(subtotal, settings.minimumOrder) < 0;
 
+  // Step 29c: the API's rule for Bento's cart bar (apps/api/src/storefront/quote.ts), so the mock
+  // shop shows the bar the real one shows. Never below zero: past the amount it is '0.0000'.
+  // sumMoney writes the mock's '1000' as '1000.0000', the way the API's database gives it
+  const freeDeliveryFrom =
+    settings.freeDeliveryFrom === null ? null : sumMoney([settings.freeDeliveryFrom]);
+  const freeDeliveryLeft =
+    freeDeliveryFrom === null
+      ? null
+      : freeDelivery
+        ? '0.0000'
+        : subtractMoney(freeDeliveryFrom, subtotal);
+
   // A zone id the shop does not have (any more) is treated as no zone: the checkout then says
   // "Pick a location", which is what the shopper must do. Confirm Order refuses it on its own
   const zone = settings.zones.find((candidate) => candidate.id === request.zoneId);
@@ -103,5 +115,7 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
     freeDelivery,
     total: sumMoney([subtractMoney(subtotal, discount), deliveryCharge ?? '0']),
     belowMinimum,
+    freeDeliveryFrom,
+    freeDeliveryLeft,
   };
 }

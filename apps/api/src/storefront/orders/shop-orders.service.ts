@@ -15,9 +15,14 @@ import {
   type ShopCodeWait,
   type ShopOrder,
   type ShopOrderConfirmed,
+  type ShopOnlineChannel,
   type ShopOrderRequest,
   type ShopTracking,
   type ShopTrackRequest,
+  type OpenSlot,
+  openSlots,
+  slotFull,
+  slotKey,
 } from '@omnivo/contracts';
 import {
   storefrontOrderLines,
@@ -40,11 +45,16 @@ import { codeSms, confirmedSms } from '../../sms/shop-sms.js';
 import { SmsQueue } from '../../sms/sms-queue.js';
 import { lockedCoupon, markOrdered, usedByPhone } from '../coupon-sql.js';
 import { GatewayAccounts } from '../gateway-accounts.js';
-import { checkoutSettingsOf, quotedListings } from '../public-storefront.service.js';
+import {
+  type CheckoutRules,
+  checkoutSettingsOf,
+  quotedListings,
+} from '../public-storefront.service.js';
 import { quoteCart } from '../quote.js';
 import { shopShipmentsOf } from '../shipping/shop-shipments.js';
 import { ShopDb, type ShopScope } from '../shop-db.js';
-import { shopUrl } from '../shop-url.js';
+import { checkoutAddress, type ShopAddress, shopUrl } from '../shop-url.js';
+import { lockSlot, slotTaken } from '../slots.js';
 import { confirmPendingOrder } from './confirm-order.js';
 import { codeHash, codeMatches, newCode, newToken, tokenHash } from './order-secrets.js';
 import { orderOf, type OrderRow, trackingOf } from './order-view.js';
@@ -75,6 +85,52 @@ export function refused(
   params?: Record<string, string | number>,
 ): AppError {
   return new AppError(status, code, detail, params === undefined ? {} : { params });
+}
+
+// Step 29d.3 (10.1): the button the shopper tapped, or null for the one "Pay online" page. A
+// channel is Pay online split, so one with Cash on Delivery is a broken request. While the shop
+// shows no buttons (its design has no online_channels, decision E2, or it unticked them since the
+// page loaded) a channel is let go: the gateway's own page offers every way to pay. Once it shows
+// buttons, one it does not show is refused, because the shopper picked something the shop does
+// not offer
+function pickedChannel(rules: CheckoutRules, request: ShopOrderRequest): ShopOnlineChannel | null {
+  const channel = request.onlineChannel;
+  if (channel === undefined) return null;
+  if (request.paymentMethod !== 'online') {
+    throw refused(422, 'shop_payment_unavailable', 'A payment button needs Pay online.');
+  }
+  if (rules.onlineChannels.length === 0) return null;
+  if (!rules.onlineChannels.includes(channel)) {
+    throw refused(422, 'shop_payment_unavailable', 'The shop does not show this payment button.');
+  }
+  return channel;
+}
+
+// Step 29d.3 (10.2): the slot the order is placed for, or null when its zone has none. The rules
+// hold slots only when the design has delivery_slots (decision E2), so a Classic shop never asks
+// for one and a slot sent to it is let go. A zone with slots needs one. The slot must still be
+// open now (ShopDb's clock): a slot that closed while the shopper typed, or one deleted or moved
+// to another zone since the page loaded, is closed for this order. Whether it is full is asked
+// later, under its lock (placeOrder)
+function pickedSlot(
+  rules: CheckoutRules,
+  zoneId: string,
+  request: ShopOrderRequest,
+  now: Date,
+): OpenSlot | null {
+  const zoneSlots = rules.deliverySlots.filter((slot) => slot.zoneIds.includes(zoneId));
+  if (zoneSlots.length === 0) return null;
+  const picked = request.deliverySlot;
+  if (picked === undefined) {
+    throw refused(422, 'shop_slot_required', 'Pick a delivery time.');
+  }
+  const open = openSlots(zoneSlots, rules.slotDays, rules.timeZone, now).find(
+    (candidate) => candidate.date === picked.date && candidate.slot.id === picked.slotId,
+  );
+  if (open === undefined) {
+    throw refused(409, 'shop_slot_closed', 'This delivery time is not open any more.');
+  }
+  return open;
 }
 
 function noOrder(): AppError {
@@ -144,7 +200,8 @@ type CodeCheck =
       phone: string;
       trackingToken: string;
       shop: ShopWords;
-      subdomain: string;
+      // Step 29f: the tracking link goes to the shop's own domain once it is active
+      address: ShopAddress;
     };
 
 // Step 27a: the shop's orders, the phone code and tracking (the seven 'shop' routes). Every one
@@ -218,6 +275,10 @@ export class ShopOrdersService {
           'The shop does not take this payment method.',
         );
       }
+      // Step 29d.3: the channel and the slot, before any lock: both can be refused from the
+      // settings alone
+      const channel = pickedChannel(settings, request);
+      const slot = pickedSlot(settings, zone.id, request, scope.now);
 
       // Lock the cart's variants, in one order for everyone (by id), so two orders that share two
       // variants can never each hold one lock and wait for the other's. The listings are read
@@ -242,6 +303,17 @@ export class ShopOrdersService {
       // Step 27c: then the coupon's row, and its uses counted after the lock (lockedCoupon says
       // why in two statements). A second shopper with the same code waits here for the first
       const found = await lockedCoupon(tx, scope, request.couponCode);
+      // Step 29d.3 (decision E5): then the slot's place, last, so every order takes its locks in
+      // one order (variants, coupon, slot) and two never wait for each other in a circle. Counted
+      // after the lock: an order that took the last place a moment ago has committed by now, and
+      // the count sees it. Without a capacity there is nothing to count
+      if (slot !== null && slot.slot.capacity !== null) {
+        await lockSlot(tx, scope.tenantId, slot.date, slot.slot);
+        const taken = await slotTaken(tx, slot.date, slot.date);
+        if (slotFull(slot.slot, taken.get(slotKey(slot.date, slot.slot.from, slot.slot.to)) ?? 0)) {
+          throw refused(409, 'shop_slot_full', 'This delivery time is full.');
+        }
+      }
 
       // The order is priced by the quote's own function from the rows a quote reads, so it is
       // exactly what the checkout showed, or it is refused
@@ -306,6 +378,16 @@ export class ShopOrdersService {
           // The zone was found, so the quote has its charge; `?? '0'` only satisfies the type
           deliveryCharge: quote.deliveryCharge ?? '0',
           total: quote.total,
+          // Step 29d.3: the slot's day and hours, copied (a slot changed later never changes this
+          // order), and the moment it closed, for the ERP's "late" (decision E6)
+          ...(slot === null
+            ? {}
+            : {
+                deliverySlotDate: slot.date,
+                deliverySlotFrom: slot.slot.from,
+                deliverySlotTo: slot.slot.to,
+                deliverySlotClosesAt: slot.closesAt,
+              }),
           orderTokenHash,
           // Step 27d: an online order waits for its payment, not for a code, so it has none of the
           // five code columns (storefront_orders_pending_check, 27d.2)
@@ -373,12 +455,14 @@ export class ShopOrdersService {
           ? []
           : await tx
               .insert(storefrontPayments)
-              .values(tryValues(scope.tenantId, order.id, 1, quote.total, account, scope.now))
+              .values(
+                tryValues(scope.tenantId, order.id, 1, quote.total, account, scope.now, channel),
+              )
               .returning();
       return {
         words: await shopWords(tx, scope),
         payment,
-        subdomain: scope.subdomain,
+        address: checkoutAddress(scope),
         items: sold.reduce((sum, line) => sum + line.quantity, 0),
         zoneName: zone.name,
       };
@@ -390,7 +474,7 @@ export class ShopOrdersService {
     if (placed.payment !== undefined && account !== null) {
       // Pay online: the gateway's page, asked for only now (decision 1). null when it did not
       // open: the shop sends the browser to /checkout/paid, which offers "Try again"
-      const paymentUrl = await this.pages.open(host, placed.subdomain, account, placed.payment, {
+      const paymentUrl = await this.pages.open(host, placed.address, account, placed.payment, {
         customerName: request.name,
         phone: request.phone,
         address: request.address,
@@ -452,7 +536,7 @@ export class ShopOrdersService {
 
     // Committed: the order is confirmed whether or not this SMS goes out. The buyer still has the
     // dialog, and /track with the number and the phone
-    const link = shopUrl(this.config.storefront, result.subdomain, `/t/${result.trackingToken}`);
+    const link = shopUrl(this.config.storefront, result.address, `/t/${result.trackingToken}`);
     await this.sms.send({
       to: result.phone,
       text: confirmedSms(result.shop.language, result.shop.name, result.orderNo, link),
@@ -519,7 +603,7 @@ export class ShopOrdersService {
       phone: order.phone,
       trackingToken,
       shop: await shopWords(tx, shop),
-      subdomain: shop.subdomain,
+      address: { subdomain: shop.subdomain, ownDomain: shop.ownDomain },
     };
   }
 

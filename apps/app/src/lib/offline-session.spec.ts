@@ -86,6 +86,7 @@ async function setUpDevice(pin: 'set' | 'none' | 'blocked' = 'set'): Promise<voi
     id: newDeviceId(),
     branchId: HEAD_OFFICES[garments.slug],
     later: false,
+    pinLater: false,
   });
   const db = new SyncDatabase(databaseName(garments.tenantId, me.user.id));
   try {

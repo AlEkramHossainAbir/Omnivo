@@ -2,6 +2,7 @@
 import type { ShopDesignId } from '@omnivo/contracts';
 
 import ClassicHomeBody from '../components/pages/ClassicHomeBody.astro';
+import BentoHomeBody from './bento/HomeBody.astro';
 import type { HomeBodyProps } from './types';
 
 // Step 29a: the home page inside the frame, in the shop's design. The page (src/pages/index.astro)
@@ -13,11 +14,9 @@ function bodyFor(id: ShopDesignId) {
   switch (id) {
     case 'classic':
       return ClassicHomeBody;
-    // Step 29b (way A): Bento is in the registry before its own home page exists, so the ERP and
-    // the grouped answer can be tested on a Bento mock. Until 29c it draws Classic's. A case of its
-    // own, not one more label on Classic's: 29c then changes only this line
+    // Step 29c.4: Bento's own home page (designs/bento/HomeBody.astro)
     case 'bento':
-      return ClassicHomeBody;
+      return BentoHomeBody;
     default: {
       const missing: never = id;
       return missing;

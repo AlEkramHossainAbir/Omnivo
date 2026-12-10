@@ -4,7 +4,7 @@ import { createAnswerCache } from './api/answer-cache';
 import { createApiSource } from './api/api-source';
 import { createShopApi } from './api/shop-api';
 import { shopConfigOf } from './config';
-import { mockSource, withMockDesign } from './mock/mock-source';
+import { designedMockSource, mockPreviewSource } from './mock/mock-source';
 import type { ShopSource } from './types';
 
 // Step 26a: the only door to the shop's data. No page or component imports the mock directly
@@ -25,14 +25,26 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
 // Step 27a: no mock order books here any more (26f.5's decision b kept one per host). The API keeps
 // every shop's orders in its own tables, numbered per shop
 
-// Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once
-const designedMockSource = withMockDesign(mockSource, SHOP_MOCK_DESIGN);
+// Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once.
+// Step 29d.6: with that design's checkout too (mock-source.ts → designedMockSource)
+const mockSource = designedMockSource(SHOP_MOCK_DESIGN);
 
-export function sourceFor(url: URL): ShopSource {
-  if (config.source === 'mock') return designedMockSource;
+// Step 29e: `preview` is the design preview token from the browser's cookie (null: none), which
+// the middleware reads. The real source sends it to the API with every read; the mock answers it
+// from its fixed tokens (mock/design-preview.ts)
+export function sourceFor(url: URL, preview: string | null): ShopSource {
+  if (config.source === 'mock') return preview === null ? mockSource : mockPreviewSource(preview);
   // The host without its port: the API strips it too, and "acme.localhost:4331" and
   // "acme.localhost" are one shop. URL has made it lower case already. Behind the proxy this is the
   // shopper's host, not the proxy's (security.allowedDomains in astro.config.ts)
   const host = url.hostname;
-  return createApiSource(createShopApi({ apiUrl: config.apiUrl, key: config.apiKey, host, cache }));
+  return createApiSource(
+    createShopApi({
+      apiUrl: config.apiUrl,
+      key: config.apiKey,
+      host,
+      cache,
+      preview: preview ?? undefined,
+    }),
+  );
 }

@@ -6,6 +6,7 @@ import {
   authRoutes,
   invitationRoutes,
   type LoginInput,
+  type ResetPasswordInput,
   type SignUpInput,
   type SignUpResult,
 } from '@omnivo/contracts';
@@ -125,6 +126,27 @@ export function verifyEmail(token: string): Promise<void> {
 
 export function resendVerification(email: string): Promise<void> {
   return call(authRoutes.resendVerification, { body: { email } });
+}
+
+// Step 30: "Forgot password?". Always 204, whether the address has an account or not
+export function forgotPassword(email: string): Promise<void> {
+  return call(authRoutes.forgotPassword, { body: { email } });
+}
+
+// Step 30: does the email's link still work? It changes nothing, so a page may ask more than once
+export function checkPasswordReset(token: string): Promise<void> {
+  return call(authRoutes.checkPasswordReset, { body: { token } });
+}
+
+// Step 30: the new password. The server ended every sign-in of the person and cleared this
+// browser's cookie, so this tab is signed out too, whoever was signed in here: a token still in
+// memory would keep the old sign-in on screen until it ran out. No logout call (the session is gone
+// on the server already) and no deleteLocalData (decision H2: the copy stays, and the new password
+// opens it). queryClient.clear: the next person's pages never show this one's cached data
+export async function resetPassword(input: ResetPasswordInput): Promise<void> {
+  await call(authRoutes.resetPassword, { body: input });
+  queryClient.clear();
+  sessionStore.getState().signOut('password_reset');
 }
 
 // invitation গ্রহণ = লগইন: উত্তরে একই session, আর সেই workspace-এ। আগে অন্য অ্যাকাউন্টে লগইন থাকলে

@@ -317,8 +317,12 @@ describe('the courier export file', () => {
     // As the API answers it: 4 decimals, written with paisa
     amount: '538.0000',
     itemCount: 3,
+    deliverySlot: null,
   };
-  const note = (count: number) => `${String(count)} items`;
+  const note = (line: CourierExportRow) =>
+    line.deliverySlot === null
+      ? `${String(line.itemCount)} items`
+      : `${String(line.itemCount)} items · ${line.deliverySlot.date} ${line.deliverySlot.from}`;
 
   it('writes the courier’s columns, quoted where a cell needs it', () => {
     const file = courierCsv([row], note);
@@ -329,6 +333,15 @@ describe('the courier export file', () => {
       'W-000123,ফারহানা আক্তার,"House 12, Road 5, ""Green"" Lane\nDhanmondi",01786120356,538.00,3 items',
       '',
     ]);
+  });
+
+  // Step 29d.7 (decision E4): the note is the caller's, with the row's delivery time
+  it('gives the note the whole row, so it can name the delivery time', () => {
+    const deliverySlot = { date: '2026-12-08', from: '18:00', to: '20:00' };
+    const cells = courierCsv([{ ...row, deliverySlot }], note)
+      .slice(1)
+      .split('\r\n')[1];
+    expect(cells?.endsWith(',3 items · 2026-12-08 18:00')).toBe(true);
   });
 
   it('never lets a shopper’s words run as a formula', () => {

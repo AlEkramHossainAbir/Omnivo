@@ -204,18 +204,22 @@ import {
   deleteHero,
   deletePage,
   deleteTile,
+  designChoiceOf,
   moveBlock,
   pageList,
+  previewDesign,
   saveDesignSettings,
   saveHero,
   savePage,
   saveSpotlight,
+  setDesign,
   textPageOf,
   updateBanner,
   updateCollection,
   updateTheme,
   updateTile,
 } from './storefront-appearance-data';
+import { addDomain, checkDomain, domainCardOf, removeDomain } from './storefront-domain-data';
 import {
   couponOf,
   couponPage,
@@ -956,6 +960,9 @@ function paymentSnapshot(payment: MockSupplierPayment) {
 // "unverified-password" → email_not_verified, সাইনআপে ঠিকানা "rahman-garments" → slug_taken.
 // The email check: the mock sends no email, so any token opens /verify-email#<token> (the e2e test
 // and a developer use /verify-email#mock), and "not-a-real-token" shows the "no longer works" page
+// Step 30: the reset links used in this page load (the mock's state lives in memory)
+const usedResetTokens = new Set<string>();
+
 export const handlers = [
   // Step 18a: an offline browser (Playwright's context.setOffline, DevTools' "Offline") gets what a
   // dead network gives, a failed fetch. MSW runs these handlers inside the page, so without this
@@ -1021,6 +1028,36 @@ export const handlers = [
   mock(routes.auth.resendVerification, async () => {
     await delay();
     return reply(routes.auth.resendVerification, undefined);
+  }),
+
+  // Step 30. The mock sends no email: /reset-password#<any token> opens the form (the e2e test and a
+  // developer use /reset-password#mock), "not-a-real-token" shows "This link no longer works", and
+  // "offline-check" answers like a dead network, for Retry. A token works once, like the real one
+  mock(routes.auth.forgotPassword, async () => {
+    await delay();
+    return reply(routes.auth.forgotPassword, undefined);
+  }),
+
+  mock(routes.auth.checkPasswordReset, async ({ request }) => {
+    const { token } = await readBody(routes.auth.checkPasswordReset.body, request);
+    await delay();
+    if (token === 'offline-check') return HttpResponse.error();
+    if (token === 'not-a-real-token' || usedResetTokens.has(token)) {
+      return problem(400, 'password_reset_link_invalid');
+    }
+    return reply(routes.auth.checkPasswordReset, undefined);
+  }),
+
+  mock(routes.auth.resetPassword, async ({ request }) => {
+    const { token } = await readBody(routes.auth.resetPassword.body, request);
+    await delay();
+    if (token === 'not-a-real-token' || usedResetTokens.has(token)) {
+      return problem(400, 'password_reset_link_invalid');
+    }
+    usedResetTokens.add(token);
+    // Every sign-in of the person ends (decision H2): the next refresh is refused
+    signedIn = false;
+    return reply(routes.auth.resetPassword, undefined);
   }),
 
   mock(routes.auth.switchTenant, async ({ request }) => {
@@ -6265,6 +6302,77 @@ export const handlers = [
       return reply(
         routes.storefrontAppearance.saveDesignSettings,
         saveDesignSettings(data, workspace.tenantId, body),
+      );
+    }),
+  ),
+
+  // Step 29e: the Design card (storefront-appearance-data.ts)
+  mock(
+    routes.storefrontDesign.getDesign,
+    guarded(async () => {
+      const data = shopData();
+      await delay();
+      return reply(routes.storefrontDesign.getDesign, designChoiceOf(data));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDesign.setDesign,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDesign.setDesign.body, request);
+      return reply(routes.storefrontDesign.setDesign, setDesign(data, workspace.tenantId, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDesign.previewDesign,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDesign.previewDesign.body, request);
+      return reply(
+        routes.storefrontDesign.previewDesign,
+        previewDesign(data, workspace.tenantId, body),
+      );
+    }),
+  ),
+
+  // Step 29f.6: the "Your own domain" card (storefront-domain-data.ts)
+  mock(
+    routes.storefrontDomain.getDomain,
+    guarded(async () => {
+      const data = shopData();
+      await delay();
+      return reply(routes.storefrontDomain.getDomain, domainCardOf(data));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.addDomain,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDomain.addDomain.body, request);
+      return reply(routes.storefrontDomain.addDomain, addDomain(data, workspace.tenantId, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.checkDomain,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDomain.checkDomain.body, request);
+      return reply(routes.storefrontDomain.checkDomain, checkDomain(data, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.removeDomain,
+    guarded(({ request }) => {
+      const data = shopData();
+      const query = readQuery(routes.storefrontDomain.removeDomain.query, request);
+      return reply(
+        routes.storefrontDomain.removeDomain,
+        removeDomain(data, workspace.tenantId, query),
       );
     }),
   ),

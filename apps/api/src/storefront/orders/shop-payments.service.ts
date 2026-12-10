@@ -27,7 +27,7 @@ import { SmsQueue } from '../../sms/sms-queue.js';
 import { GatewayAccounts } from '../gateway-accounts.js';
 import { checkoutSettingsOf } from '../public-storefront.service.js';
 import { ShopDb, type ShopScope } from '../shop-db.js';
-import { shopUrl } from '../shop-url.js';
+import { checkoutAddress, shopUrl } from '../shop-url.js';
 import { codeHash, newCode, tokenHash } from './order-secrets.js';
 import { PaymentPages, tryValues } from './payment-pages.js';
 import { type PaymentRow, type SettleResult, settleLocked } from './payment-settle.js';
@@ -178,10 +178,22 @@ export class ShopPaymentsService {
             'The shop does not take this payment now.',
           );
         }
+        // Step 29d.3 (10.1): the new try opens on the same button as the last one. The shopper
+        // tapped bKash; a failed bKash payment is tried again on bKash, and the gateway's page
+        // still lets them pick another way there
+        const channel = payments.at(-1)?.channel ?? null;
         const [payment] = await tx
           .insert(storefrontPayments)
           .values(
-            tryValues(shop.tenantId, order.id, payments.length + 1, order.total, account, shop.now),
+            tryValues(
+              shop.tenantId,
+              order.id,
+              payments.length + 1,
+              order.total,
+              account,
+              shop.now,
+              channel,
+            ),
           )
           .returning();
         if (payment === undefined) throw new Error('The payment try was not written');
@@ -200,7 +212,7 @@ export class ShopPaymentsService {
     }
     // account is not null here: the transaction refused the request otherwise
     if (account === null) throw new Error('The gateway account went away');
-    const paymentUrl = await this.pages.open(host, scope.subdomain, account, made.payment, {
+    const paymentUrl = await this.pages.open(host, checkoutAddress(scope), account, made.payment, {
       customerName: made.order.customerName,
       phone: made.order.phone,
       address: made.order.address,
@@ -300,11 +312,7 @@ export class ShopPaymentsService {
     if (result === null) return null;
     const { settled, words, shop } = result;
     if (settled.confirmed !== null && words !== null) {
-      const link = shopUrl(
-        this.config.storefront,
-        shop.subdomain,
-        `/t/${settled.confirmed.trackingToken}`,
-      );
+      const link = shopUrl(this.config.storefront, shop, `/t/${settled.confirmed.trackingToken}`);
       await this.sms.send({
         to: settled.confirmed.phone,
         text: confirmedSms(words.language, words.name, settled.confirmed.orderNo, link),

@@ -27,6 +27,13 @@ export const mockShop = {
   // so the e2e tests can run one server per design. Step 29b: with its settings, built the way the
   // API builds them
   design: shopDesignOf('classic', {}),
+  // Step 29d.1: Classic has no language switch. Step 29d.7: a mock in a design that has one turns
+  // it on (withMockDesign in mock-source.ts), as the API sends it for a tenant who did
+  languageSwitch: false,
+  // Step 29e: the mock shop is never a preview until 29e.5 gives the mock a preview cookie
+  preview: false,
+  // Step 29f: the mock shop has no own domain
+  ownDomain: null,
 } satisfies PublicShop;
 
 const categoryRows = [

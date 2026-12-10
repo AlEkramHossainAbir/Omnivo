@@ -1,19 +1,30 @@
-import { contractErrorMap, type ShopCartQuote, type ShopCartQuoteLine } from '@omnivo/contracts';
+import {
+  contractErrorMap,
+  type ShopCartQuote,
+  type ShopCartQuoteLine,
+  type ShopSlotChoice,
+} from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
   changedPrices,
   checkoutFormSchema,
+  choiceOf,
   discountText,
   errorText,
   fill,
   orderRequest,
   parseCouponCode,
   parseQuantity,
+  paymentChoices,
+  paymentOf,
   quoteKey,
   quoteRequest,
   refusalErrors,
   shortBy,
+  slotOf,
+  slotValue,
+  zoneSlots,
   type CheckoutFormValues,
 } from './checkout';
 import { shopLocale } from '../../lib/locale';
@@ -49,17 +60,26 @@ function quote(lines: ShopCartQuoteLine[], total = '500.0000'): ShopCartQuote {
     freeDelivery: false,
     total,
     belowMinimum: false,
+    freeDeliveryFrom: null,
+    freeDeliveryLeft: null,
   };
 }
 
 // The real English words, made the way the page makes them: errorText is tested with the
-// sentences the shopper reads, and a word that lost its placeholder fails here
-const words = checkoutWords(await shopLocale('en'), {
-  zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
-  paymentMethods: ['cod'],
-  freeDeliveryFrom: null,
-  minimumOrder: null,
-});
+// sentences the shopper reads, and a word that lost its placeholder fails here. Step 29e: the real
+// shop, not a design preview
+const words = checkoutWords(
+  await shopLocale('en'),
+  {
+    zones: [{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }],
+    paymentMethods: ['cod'],
+    freeDeliveryFrom: null,
+    minimumOrder: null,
+    onlineChannels: [],
+    slots: [],
+  },
+  false,
+);
 
 const values: CheckoutFormValues = {
   name: 'Nusrat Jahan',
@@ -67,6 +87,9 @@ const values: CheckoutFormValues = {
   address: 'House 12, Road 5, Mirpur 10, Dhaka',
   zoneId: 'inside_dhaka',
   paymentMethod: 'cod',
+  // Step 29d.6: Classic's form has neither, and sends neither
+  onlineChannel: '',
+  deliverySlot: '',
   termsAccepted: true,
 };
 
@@ -185,6 +208,34 @@ describe('orderRequest', () => {
     expect(orderRequest(values, lines, undefined, seen)).not.toHaveProperty('couponCode');
   });
 
+  // Step 29d.6
+  it('sends the button only with Pay online, and the time only once one is picked', () => {
+    const empty = orderRequest(values, lines, undefined, seen);
+    expect(empty).not.toHaveProperty('onlineChannel');
+    expect(empty).not.toHaveProperty('deliverySlot');
+    const picked = orderRequest(
+      {
+        ...values,
+        paymentMethod: 'online',
+        onlineChannel: 'bkash',
+        deliverySlot: '2026-12-09|slot-evening',
+      },
+      lines,
+      undefined,
+      seen,
+    );
+    expect(picked).toMatchObject({
+      paymentMethod: 'online',
+      onlineChannel: 'bkash',
+      deliverySlot: { date: '2026-12-09', slotId: 'slot-evening' },
+    });
+    // A channel left in the form after going back to Cash on Delivery is not sent: the API would
+    // refuse the order for it
+    expect(
+      orderRequest({ ...values, onlineChannel: 'bkash' }, lines, undefined, seen),
+    ).not.toHaveProperty('onlineChannel');
+  });
+
   it('builds nothing while the terms are not ticked', () => {
     expect(orderRequest({ ...values, termsAccepted: false }, lines, undefined, seen)).toBeNull();
   });
@@ -229,6 +280,77 @@ describe('refusalErrors', () => {
       fields: [],
       general: 'shop_order_changed',
     });
+  });
+
+  // Step 29d.6
+  it('points the three delivery time refusals at the times', () => {
+    for (const code of ['shop_slot_required', 'shop_slot_closed', 'shop_slot_full']) {
+      expect(refusalErrors({ ...problem, status: 409, code })).toEqual({
+        fields: [{ field: 'deliverySlot', code }],
+        general: null,
+      });
+    }
+  });
+});
+
+// Step 29d.6
+describe('payment choices', () => {
+  it('splits Pay online into the shop buttons, after Cash on Delivery', () => {
+    expect(paymentChoices(['cod', 'online'], ['bkash', 'nagad', 'card'])).toEqual([
+      'cod',
+      'bkash',
+      'nagad',
+      'card',
+    ]);
+    expect(paymentChoices(['cod', 'online'], [])).toEqual(['cod', 'online']);
+    // Buttons without Pay online offered show nothing extra (the API sends none then anyway)
+    expect(paymentChoices(['cod'], ['bkash'])).toEqual(['cod']);
+  });
+
+  it('turns a choice into the two fields and back', () => {
+    expect(paymentOf('nagad')).toEqual({ paymentMethod: 'online', onlineChannel: 'nagad' });
+    expect(paymentOf('cod')).toEqual({ paymentMethod: 'cod', onlineChannel: '' });
+    expect(choiceOf('online', 'nagad')).toBe('nagad');
+    expect(choiceOf('online', '')).toBe('online');
+    // Cash on Delivery wins over a button left in the form
+    expect(choiceOf('cod', 'card')).toBe('cod');
+  });
+});
+
+describe('delivery times', () => {
+  function choice(over: Partial<ShopSlotChoice>): ShopSlotChoice {
+    return {
+      date: '2026-12-08',
+      dayOffset: 0,
+      slotId: 'slot-evening',
+      from: '18:00',
+      to: '20:00',
+      zoneIds: ['inside_dhaka'],
+      full: false,
+      ...over,
+    };
+  }
+
+  it('writes a time as one radio value and reads it back', () => {
+    const value = slotValue(choice({}));
+    expect(value).toBe('2026-12-08|slot-evening');
+    expect(slotOf(value)).toEqual({ date: '2026-12-08', slotId: 'slot-evening' });
+    expect(slotOf('')).toBeNull();
+    expect(slotOf('2026-12-08|a|b')).toBeNull();
+  });
+
+  it("shows the zone's times, less the closed ones, and the refused full ones as full", () => {
+    const evening = choice({});
+    const tomorrow = choice({ date: '2026-12-09', dayOffset: 1 });
+    const outside = choice({ slotId: 'slot-far', zoneIds: ['outside_dhaka'] });
+    const all = [evening, tomorrow, outside];
+    expect(zoneSlots(all, '', new Map())).toEqual([]);
+    expect(zoneSlots(all, 'inside_dhaka', new Map())).toEqual([evening, tomorrow]);
+    const refused = new Map([
+      [slotValue(evening), 'closed' as const],
+      [slotValue(tomorrow), 'full' as const],
+    ]);
+    expect(zoneSlots(all, 'inside_dhaka', refused)).toEqual([{ ...tomorrow, full: true }]);
   });
 });
 

@@ -1,0 +1,182 @@
+---
+import { FavouriteIcon } from '@hugeicons/core-free-icons';
+
+import type { SavedBodyProps } from '../types';
+import CategoryRail from './CategoryRail.astro';
+import EmptyState from './EmptyState.astro';
+
+// Step 29d.7 (wishlist, the guide's § 10.4): the saved items page. The list is on this device, so
+// the server draws only the frame: the title, a status line, and the empty state and the error,
+// both hidden. The custom element below reads the list, asks /saved/cards for its cards (the same
+// ProductCard as every list) and shows one of the three.
+// A custom element, not a module script that runs at load: the router runs a module once per visit,
+// and a shopper may open this page many times in one (spec § 1.4). Each visit connects a new
+// element, which asks again, so a heart pressed on another page shows here.
+type Props = SavedBodyProps;
+
+const { locale, categories } = Astro.props;
+const { t } = locale;
+---
+
+<CategoryRail categories={categories} locale={locale} current={null} />
+
+<div class="mt-6">
+  <h1 class="text-[28px] leading-[1.1] font-extrabold tracking-[-0.8px] text-balance text-ink md:text-[38px] md:tracking-[-1.2px]">
+    {t('shop.bento.saved.title')}
+  </h1>
+  <p class="mt-2 text-[15px] leading-6 text-body">{t('shop.bento.saved.onDevice')}</p>
+
+  <bento-saved-list class="mt-6 block">
+    {/* polite: a screen reader hears "Getting your saved items…", then nothing more until the
+        cards (their own headings) or the empty state's title */}
+    <p data-saved-status role="status" class="text-[15px] text-muted">
+      {t('shop.bento.saved.loading')}
+    </p>
+    <div data-saved-grid></div>
+    <div data-saved-empty hidden>
+      <EmptyState
+        icon={FavouriteIcon}
+        title={t('shop.bento.saved.emptyTitle')}
+        text={t('shop.bento.saved.emptyText')}
+        action={{ href: '/c/all', label: t('shop.bento.saved.emptyAction') }}
+      />
+    </div>
+    <div
+      data-saved-failed
+      hidden
+      role="alert"
+      class="flex flex-col items-start gap-3 rounded-[26px] bg-soft p-6"
+    >
+      <p class="text-[15px] leading-6 text-body">{t('shop.bento.saved.failed')}</p>
+      <button
+        type="button"
+        data-saved-retry
+        class="h-11 rounded-2xl bg-brand px-5 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-ink"
+      >
+        {t('shop.bento.saved.retry')}
+      </button>
+    </div>
+  </bento-saved-list>
+</div>
+
+<script>
+  import { $cart } from '../../lib/cart';
+  import { $saved, dropMissing, savedNow } from '../../lib/saved';
+  import { syncCards } from './card-controls';
+  import { markHearts } from './saved-controls';
+
+  function part<T extends HTMLElement>(root: ParentNode, selector: string): T {
+    const element = root.querySelector<T>(selector);
+    // The markup is in the same file: a missing part is a bug to see at once
+    if (!element) throw new Error(`saved list: ${selector} is missing`);
+    return element;
+  }
+
+  class BentoSavedList extends HTMLElement {
+    #request: AbortController | null = null;
+    #stopSaved: (() => void) | null = null;
+    #retry: AbortController | null = null;
+
+    connectedCallback(): void {
+      this.#retry = new AbortController();
+      part(this, '[data-saved-retry]').addEventListener(
+        'click',
+        () => {
+          void this.#load();
+        },
+        { signal: this.#retry.signal },
+      );
+      void this.#load();
+    }
+
+    disconnectedCallback(): void {
+      // A page change while the cards are on the way: nobody is here to see them
+      this.#request?.abort();
+      this.#request = null;
+      this.#retry?.abort();
+      this.#retry = null;
+      this.#stopSaved?.();
+      this.#stopSaved = null;
+    }
+
+    #show(state: 'loading' | 'cards' | 'empty' | 'failed'): void {
+      part(this, '[data-saved-status]').hidden = state !== 'loading';
+      part(this, '[data-saved-grid]').hidden = state !== 'cards';
+      part(this, '[data-saved-empty]').hidden = state !== 'empty';
+      part(this, '[data-saved-failed]').hidden = state !== 'failed';
+    }
+
+    async #load(): Promise<void> {
+      const ids = [...savedNow()];
+      if (ids.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      this.#show('loading');
+      this.#request?.abort();
+      const mine = new AbortController();
+      this.#request = mine;
+
+      let html: string;
+      try {
+        // A POST with the ids in the body, like the quote: the list never goes into an address or
+        // a log line. The answer is HTML, the cards as every list draws them (pages/saved/cards)
+        const response = await fetch('/saved/cards', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/html' },
+          body: JSON.stringify({ ids }),
+          signal: mine.signal,
+        });
+        if (!response.ok) throw new Error(`saved cards answered ${String(response.status)}`);
+        html = await response.text();
+      } catch (error) {
+        if (mine.signal.aborted) return;
+        console.error(error);
+        this.#show('failed');
+        return;
+      }
+      if (mine !== this.#request) return;
+
+      // Our own route's markup. A template parses it without running anything in it
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      const cards = [...template.content.querySelectorAll<HTMLElement>('[data-bento-card]')];
+      // An id the shop no longer shows (a draft, deleted) leaves the device: its heart is gone
+      // with the card, so the count in the header should not keep it
+      dropMissing(new Set(cards.map((card) => card.dataset.listing ?? '')), ids);
+      if (cards.length === 0) {
+        this.#show('empty');
+        return;
+      }
+      part(this, '[data-saved-grid]').replaceChildren(template.content);
+      this.#show('cards');
+      // The new cards were drawn with Add and empty hearts: the cart and the list decide
+      syncCards($cart.get());
+      markHearts();
+      this.#follow();
+    }
+
+    // A heart pressed here takes the card off the page; the last one leaves the empty state
+    #follow(): void {
+      this.#stopSaved?.();
+      let before = new Set($saved.get());
+      this.#stopSaved = $saved.listen((saved) => {
+        const now = new Set(saved);
+        // Only the ids just taken out: a card whose size chip moved it to a size never saved
+        // stays, because the shopper is looking at it
+        const removed = [...before].filter((id) => !now.has(id));
+        before = now;
+        const grid = part(this, '[data-saved-grid]');
+        for (const card of grid.querySelectorAll<HTMLElement>('[data-bento-card]')) {
+          const id = card.dataset.listing;
+          if (id !== undefined && removed.includes(id)) card.closest('li')?.remove();
+        }
+        if (grid.querySelector('[data-bento-card]') === null) this.#show('empty');
+      });
+    }
+  }
+
+  if (!customElements.get('bento-saved-list')) {
+    customElements.define('bento-saved-list', BentoSavedList);
+  }
+</script>
