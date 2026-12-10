@@ -72,13 +72,15 @@ test('the next page loads at the end of the list', async ({ page }) => {
   // the rows near the screen: the last row drawn, brought into view, draws the next ones, and the
   // end of the first page asks for the second. Each step moves about one screen, and the oldest row
   // is about ten screens down on a phone: short tries at an even pace leave room for many steps
-  // (the default backoff of toPass allowed only six or seven in 15 s, and failed on 2026-12-10)
+  // (the default backoff of toPass allowed only six or seven in 15 s, and failed on 2026-12-10).
+  // The text is checked inside the same try: once the cards are measured, the list's height changes
+  // and the virtualizer may drop the row again, so a separate check after the loop found nothing on
+  // a slow CI machine. Each try scrolls the last row back into view first.
   await expect(async () => {
     await readOnlyItem(page, /./).last().scrollIntoViewIfNeeded();
-    await expect(oldest).toBeVisible({ timeout: 500 });
+    // Put there by the server's command, not by a person
+    await expect(oldest).toContainText('The staff command', { timeout: 500 });
   }).toPass({ intervals: [100], timeout: 30_000 });
-  // Put there by the server's command, not by a person
-  await expect(oldest).toContainText('The staff command');
 });
 
 test.describe('finance', () => {
