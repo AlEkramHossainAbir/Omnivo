@@ -778,6 +778,13 @@
       "when": 1796813377908,
       "tag": "0110_storefront-domains-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796879434670,
+      "tag": "0111_password-resets",
+      "breakpoints": true
     }
   ]
 }

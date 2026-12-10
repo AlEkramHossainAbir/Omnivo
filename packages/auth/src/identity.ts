@@ -35,6 +35,9 @@ export function createIdentityProvider(options: IdentityOptions) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
       autoSignIn: true,
+      // Step 30: no sendResetPassword here. Better Auth's reset keeps the plain token in the
+      // verifications table; ours keeps only its hash (password_resets) and lives in the API
+      // (auth.service.ts), with createAuth's hashPassword and savePasswordHash
     },
     advanced: {
       // ডিফল্ট random string id আমাদের uuid কলামে ঢুকবে না; বাকি টেবিলের মতো UUIDv7

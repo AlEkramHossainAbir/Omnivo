@@ -11,6 +11,7 @@ import {
 import {
   EMAIL_VERIFICATION_TTL_HOURS,
   type LoginInput,
+  PASSWORD_RESET_TTL_MINUTES,
   type MeResponse,
   type Preferences,
   type SignUpInput,
@@ -24,6 +25,7 @@ import {
   emailVerifications,
   membershipRoles,
   memberships,
+  passwordResets,
   roles,
   sessions,
   tenantSettings,
@@ -36,6 +38,7 @@ import { audit, created } from '../common/audit/audit.js';
 import { isUniqueViolation } from '../common/db/pg-errors.js';
 import { accessRevoked, AppError } from '../common/http/app-error.js';
 import { emit } from '../common/outbox/outbox.js';
+import { currentRequest } from '../common/request/request-context.js';
 import { runWithTenant } from '../common/tenant/tenant-context.js';
 import {
   setTenantContext,
@@ -45,6 +48,8 @@ import {
 import type { WithUser } from '../common/tenant/with-user.js';
 import { AUTH, DB, WITH_TENANT, WITH_USER } from '../infra/tokens.js';
 import { PermissionService } from '../rbac/permission.service.js';
+import { AccountMailQueue } from './account-mail-queue.js';
+import { PasswordResetLimits } from './password-reset-limits.js';
 import { pickWorkspace, type WorkspaceOption } from './pick-workspace.js';
 import { VerificationLimits } from './verification-limits.js';
 import { hashVerificationToken } from './verification-token.js';
@@ -83,6 +88,11 @@ function verificationLinkInvalid(): AppError {
   return new AppError(400, 'verification_link_invalid', 'This link no longer works.');
 }
 
+// Step 30: the same for a password reset link. One answer for unknown, used, ended and replaced
+function passwordResetLinkInvalid(): AppError {
+  return new AppError(400, 'password_reset_link_invalid', 'This link no longer works.');
+}
+
 function linkExpiresAt(): Date {
   return new Date(Date.now() + EMAIL_VERIFICATION_TTL_HOURS * 60 * 60 * 1000);
 }
@@ -96,6 +106,8 @@ export class AuthService {
     @Inject(WITH_USER) private readonly withUser: WithUser,
     private readonly permissionService: PermissionService,
     private readonly verificationLimits: VerificationLimits,
+    private readonly passwordResetLimits: PasswordResetLimits,
+    private readonly accountMail: AccountMailQueue,
   ) {}
 
   // The workspace is made now, but no token is given out: the session Better Auth made waits in
@@ -255,6 +267,97 @@ export class AuthService {
         await emit(tx, 'account.verification_requested', { userId: row.userId });
       }),
     );
+  }
+
+  // Step 30: "Forgot password?". Says nothing about the address, like resendVerification: no
+  // account and a limit reached end quietly, and the controller answers 204 to every request.
+  async forgotPassword(email: string): Promise<void> {
+    // The limits first, for every address typed, with an account or not (password-reset-limits.ts)
+    const address = currentRequest()?.ipAddress ?? null;
+    if (!(await this.passwordResetLimits.take(email, address))) return;
+
+    // users has no RLS (a global table). email went through emailSchema, so it is the address
+    // exactly as users.email has it
+    const [user] = await this.db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    if (!user) return;
+
+    // One row per person. A new request kills the old link at once (token_hash NULL), and sent_at
+    // NULL tells the worker this row waits for an email. used_at NULL: a used link's row is
+    // reused for the next request. expires_at is only a placeholder until the worker writes the
+    // real one when it sends (the hour counts from the email). An unconfirmed address gets a link
+    // too: whoever reads the inbox may reset the password, and the address stays unconfirmed
+    // (decision H4; resetPassword never touches email_verified)
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
+    await this.db
+      .insert(passwordResets)
+      .values({ userId: user.id, expiresAt })
+      .onConflictDoUpdate({
+        target: passwordResets.userId,
+        set: { tokenHash: null, sentAt: null, usedAt: null, expiresAt },
+      });
+    // After the commit (the insert above is its own statement), so the worker finds the row. A
+    // queue that fails is logged; the answer stays 204 and the person can ask again in a minute
+    await this.accountMail.add('password_reset', user.id);
+  }
+
+  // Step 30: the link's page asks this when it opens. Reads only: the link still works once
+  async checkPasswordReset(token: string): Promise<void> {
+    if (!(await this.findWorkingReset(this.db, hashVerificationToken(token)))) {
+      throw passwordResetLinkInvalid();
+    }
+  }
+
+  // Step 30: the new password. It ends every sign-in of the person (decision H2): each session
+  // goes, and its refresh tokens with it (ON DELETE CASCADE), so every open tab and device is
+  // signed out at its next refresh, within the access token's 15 minutes. Devices are not revoked
+  // and their copy stays: the person signs in again on them. No session is given here (H3).
+  async resetPassword(token: string, password: string): Promise<void> {
+    const hash = hashVerificationToken(token);
+    // A quick look first, without a lock: a wrong or ended link costs no password hashing, so
+    // nobody can make the API burn CPU with made-up tokens
+    if (!(await this.findWorkingReset(this.db, hash))) throw passwordResetLinkInvalid();
+
+    // Hashed before the transaction: it is slow on purpose, and no row is locked meanwhile
+    const passwordHash = await this.auth.hashPassword(password);
+
+    const now = new Date();
+    const userId = await this.db.transaction(async (tx) => {
+      // FOR UPDATE and every rule again: the same link sent twice at once (a double click, two
+      // tabs). The second waits, then finds token_hash NULL and gets "no longer works".
+      const row = await this.findWorkingReset(tx, hash, { lock: true });
+      if (!row) return null;
+
+      if (!(await this.auth.savePasswordHash(tx, row.userId, passwordHash))) {
+        // Every account today has a password sign-in (sign-up makes it). One without would be a
+        // bug, not a person's mistake, so it is a 500 and the link stays unused
+        throw new Error(`User ${row.userId} has no password sign-in to change`);
+      }
+      // token_hash NULL: a link works once. used_at is kept for support ("did they reset it?")
+      await tx
+        .update(passwordResets)
+        .set({ tokenHash: null, usedAt: now })
+        .where(eq(passwordResets.userId, row.userId));
+      // Every sign-in of the person, the staff console's too (it signs in with the same password).
+      // The cascade takes refresh_tokens and the console's refresh tokens; a confirmation link
+      // waiting for its email keeps working (email_verifications.session_id is SET NULL: the link
+      // confirms the address, then the person signs in with the new password)
+      await tx.delete(sessions).where(eq(sessions.userId, row.userId));
+      return row.userId;
+    });
+    if (userId === null) throw passwordResetLinkInvalid();
+
+    // After the commit. Each workspace's owner sees it in their own audit log, because the
+    // person's password opens all of them. A crash between the commit and here loses only these
+    // rows and the email; the password is changed either way.
+    for (const workspace of await this.listWorkspaces(userId)) {
+      await this.recordInTenant(workspace.tenantId, {
+        action: 'auth.password_reset',
+        entityType: 'user',
+        entityId: userId,
+        actorUserId: userId,
+      });
+    }
+    await this.accountMail.add('password_changed', userId);
   }
 
   async login(input: LoginInput): Promise<IssuedTokens> {
@@ -466,6 +569,28 @@ export class AuthService {
       .where(eq(users.id, principal.userId))
       .returning({ language: users.language, theme: users.theme });
     if (!row) throw sessionEnded();
+    return row;
+  }
+
+  // Step 30: the reset row of a link that works now: this hash, not used, not ended. With lock, the
+  // row is held until the caller's transaction ends (resetPassword). The hash is unique, so there
+  // is at most one row
+  private async findWorkingReset(
+    executor: Db | Transaction,
+    hash: string,
+    options: { lock: boolean } = { lock: false },
+  ): Promise<{ userId: string } | undefined> {
+    const query = executor
+      .select({ userId: passwordResets.userId })
+      .from(passwordResets)
+      .where(
+        and(
+          eq(passwordResets.tokenHash, hash),
+          isNull(passwordResets.usedAt),
+          gt(passwordResets.expiresAt, new Date()),
+        ),
+      );
+    const [row] = options.lock ? await query.for('update') : await query;
     return row;
   }
 

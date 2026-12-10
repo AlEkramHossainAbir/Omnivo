@@ -74,6 +74,9 @@ module.exports = {
           // write (outbox_events.tenant_id is NOT NULL); WebsitePurgeQueue adds its job only after
           // the release's transaction has committed
           '^apps/api/src/website/website-purge-queue\\.ts$',
+          // Step 30: the third. A password belongs to a person, not a workspace, so its emails have
+          // no outbox row either; AccountMailQueue adds a job only after the reset's row is saved
+          '^apps/api/src/auth/account-mail-queue\\.ts$',
         ],
       },
       to: { path: 'node_modules/bullmq/' },

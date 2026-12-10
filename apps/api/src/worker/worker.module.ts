@@ -65,6 +65,7 @@ import { ProvisioningHandler } from '../setup/provisioning.handler.js';
 import { StockAccountsHandler } from '../setup/stock-accounts.handler.js';
 import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
+import { PasswordResetMail } from '../auth/password-reset-mail.js';
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
 import { StorageService } from '../storage/storage.service.js';
 import { createCouriers } from '../shipping/create-couriers.js';
@@ -89,6 +90,7 @@ import { DomainRequestHandler } from '../storefront/domains/domain-request.handl
 import { DomainWork } from '../storefront/domains/domain-work.js';
 import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
 import { CloudflarePurger } from '../website/cloudflare-purge.js';
+import { AccountMailRunner } from './account-mail-runner.js';
 import { EventHandlers } from './handlers.js';
 import { JobRunner } from './job-runner.js';
 import { OutboxRelay } from './outbox-relay.js';
@@ -253,6 +255,10 @@ export class WorkerModule implements OnApplicationShutdown {
         // and queues each one in its tenant transaction; the email handler reads the team
         SubscriptionReminders,
         BillingReminderEmailHandler,
+        // Step 30: the account emails' own queue (the reset link, "password changed"). On the
+        // jobs' pool: password_resets and users are global tables omnivo_app reads
+        PasswordResetMail,
+        AccountMailRunner,
       ],
     };
   }

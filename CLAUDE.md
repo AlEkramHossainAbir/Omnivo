@@ -397,6 +397,34 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   point). On the server, `staff` runs as `docker compose run --rm -T --no-deps -e MIGRATOR_DATABASE_URL api node
   dist/staff-cli.js …`. Setup: [docs/vps-deploy.en.md](docs/vps-deploy.en.md).
 
+## Password reset (since 2026-12-10, step 30)
+
+A person who forgot their password sets a new one from an email link. Guide:
+[docs/step-30-forgot-password.en.md](docs/step-30-forgot-password.en.md) (decisions H1–H8).
+
+- **Never Better Auth's own reset** (`sendResetPassword`): it keeps the token in plain text and sends the email inside
+  the request. Ours is `password_resets` (migration `0111`, a global table like `users`: no RLS, no tenant), one row per
+  person: only the token's SHA-256 hash, `expires_at` 60 minutes after the request, `used_at`. A new request ends the
+  old link. The token is made by the worker right before the email goes (like the confirmation link), never in a queue.
+- **Routes** (public, POST, `packages/contracts/src/auth.ts`): `/auth/forgot-password` (always 204, whether the email
+  has an account or a limit was reached), `/auth/reset-password/check` (204 or 400 `password_reset_link_invalid`,
+  uses nothing up) and `/auth/reset-password` (204; `no-store`, clears the refresh cookie). Limits
+  (`auth/password-reset-limits.ts`, Redis): 1 email a minute and 5 an hour per address, 20 requests an hour per
+  network address (IPv6 /64).
+- **The reset**, in one transaction: the row locked `FOR UPDATE`, the new hash saved with `savePasswordHash()`
+  (`packages/auth`; `hashPassword()` runs before the transaction), the row used, and every `sessions` row of the
+  person deleted (their refresh tokens go with them). Devices are not revoked: the copy and its waiting changes stay
+  (H2), and a device opened offline with its PIN stays open until it is online (H7). It never confirms an unconfirmed
+  email (H4: confirming emits `workspace.created`). Then `auth.password_reset` goes into the audit log of every
+  workspace of the person, and a "Your password was changed" email (H5).
+- **Emails** go on the API's own BullMQ queue `account-mail` (`auth/account-mail-queue.ts`, kinds `password_reset`
+  and `password_changed`, the job holds only `userId`), never the outbox (a person has no tenant); the worker's
+  `AccountMailRunner` sends them in the person's language (`mail/password-reset-email.ts`,
+  `password-changed-email.ts`). The link is `${APP_ORIGIN}/reset-password#<token>`.
+- **The app:** no sign-in after the reset (H3): the tab is signed out on the device (`signOut('password_reset')`, no
+  logout call, the copy kept) and `/login` shows the notice. The staff console's passwords are out of scope (the
+  `staff` command resets them).
+
 ## Pending work (to do later)
 
 Features we agreed to build later. Nothing here is built yet. When I ask what is left, what to do next or what I
@@ -414,12 +442,6 @@ it from this list once it is done.
   untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
   keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
   cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
-- **Forgot password (added 2026-11-29):** a "Forgot password?" link on the sign-in page, an email with a one-time
-  reset link, and a page to set a new password. Today the only way back in is the password itself ("Forgot PIN?"
-  on the lock screen also falls back to the password). Points to decide: how long the link works, that it works
-  once (store only the token's hash, like share links), that the answer never says whether an email has an
-  account, a rate limit per email and per address, and that a reset signs out every other session and device
-  (and what that means for the device's sealed copy and PIN). Production email goes through Resend.
 - **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
   sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
   is built. Steps:
@@ -1903,6 +1925,23 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   sign-in has ended. A used, ended or unknown link: `crit` empty state, `LinkBackward`, "This link no longer
   works", a Sign in link (the sign-in sends a new one). No connection: `crit` empty state, `Alert02`, the error
   and Retry. The token leaves the address at once (`history.replaceState`).
+- **Forgot password (`/forgot-password`):** in `AuthLayout` (the sign-in page's frame, with the side panel). "Forgot
+  your password?" (the auth form's 28px title), one email box (`Mail01`) that starts with what the sign-in page's box
+  held, "Email me a link" (primary, full width) and a "Back to sign in" text link; offline, a neutral document notice
+  (`WifiDisconnected02`) above the box. After the submit, the empty state with `Mail01`, "Check your email", "If
+  farhana@rahmangarments.com has an Omnivo account, we sent it a link…" (it never says whether the address has an
+  account), "Send the link again" (secondary, disabled with "Send the link again in 42 s" for 60 seconds after each
+  email) and the spam-folder hint. A signed-in person is sent to the app.
+- **Reset password page (`/reset-password#<token>`):** in `AuthLayout`, open signed in or not. "Checking the link…"
+  (`role="status"`), then "Set a new password": "New password" and "Type it again" (`LockPassword`,
+  `autocomplete="new-password"`, one show/hide button for both), "Set new password" (primary, full width) and "Back to
+  sign in". A different second box is a field error under it (`password_mismatch`). A used, ended, replaced or unknown
+  link: `crit` empty state, `LinkBackward`, "This link no longer works", an "Ask for a new link" text link. No
+  connection: `crit` empty state, `Alert02`, Retry. The token leaves the address at once (`history.replaceState`).
+  After the reset, `/login` (replace) with a neutral document notice: "Your password was changed, and every device was
+  signed out…".
+- **Sign-in page's link:** "Forgot password?" (13.5px/500 `brand` text link) on the "Keep me signed in" row, on the
+  right; it wraps under the checkbox on a narrow phone and carries the typed email to `/forgot-password`.
 - **Public document page (`/d/<token>`):** no app shell and no login. The `bg` page with one centered card (at
   most 480px; padding 32px, 22px on phones): the company's logo and name, the document's name and number
   (`Geist Mono`, never broken), the customer or the supplier (`recipient`), then number, date, total (and for an invoice the due date and what

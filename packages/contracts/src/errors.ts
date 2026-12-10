@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   'not_a_member',
   'email_not_verified',
   'verification_link_invalid',
+  // Step 30: a reset link that is unknown, used or past its hour
+  'password_reset_link_invalid',
   'sign_in_required',
   'session_ended',
   'access_revoked',
@@ -607,6 +609,9 @@ export const ERROR_CODES = [
   'pin_format',
   'pin_too_easy',
   'pin_mismatch',
+  // Step 30: the new password's "Type it again" box. Only the reset page checks it: the second box
+  // never reaches the API
+  'password_mismatch',
   // Step 26c: the shop's checkout. The form's own rules (a coupon with other characters, a phone
   // that is not a Bangladeshi mobile, an address too short for a courier, the terms not ticked, a
   // code that is not six digits) and what a coupon can answer in the quote

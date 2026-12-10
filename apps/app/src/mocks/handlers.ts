@@ -960,6 +960,9 @@ function paymentSnapshot(payment: MockSupplierPayment) {
 // "unverified-password" → email_not_verified, সাইনআপে ঠিকানা "rahman-garments" → slug_taken.
 // The email check: the mock sends no email, so any token opens /verify-email#<token> (the e2e test
 // and a developer use /verify-email#mock), and "not-a-real-token" shows the "no longer works" page
+// Step 30: the reset links used in this page load (the mock's state lives in memory)
+const usedResetTokens = new Set<string>();
+
 export const handlers = [
   // Step 18a: an offline browser (Playwright's context.setOffline, DevTools' "Offline") gets what a
   // dead network gives, a failed fetch. MSW runs these handlers inside the page, so without this
@@ -1025,6 +1028,36 @@ export const handlers = [
   mock(routes.auth.resendVerification, async () => {
     await delay();
     return reply(routes.auth.resendVerification, undefined);
+  }),
+
+  // Step 30. The mock sends no email: /reset-password#<any token> opens the form (the e2e test and a
+  // developer use /reset-password#mock), "not-a-real-token" shows "This link no longer works", and
+  // "offline-check" answers like a dead network, for Retry. A token works once, like the real one
+  mock(routes.auth.forgotPassword, async () => {
+    await delay();
+    return reply(routes.auth.forgotPassword, undefined);
+  }),
+
+  mock(routes.auth.checkPasswordReset, async ({ request }) => {
+    const { token } = await readBody(routes.auth.checkPasswordReset.body, request);
+    await delay();
+    if (token === 'offline-check') return HttpResponse.error();
+    if (token === 'not-a-real-token' || usedResetTokens.has(token)) {
+      return problem(400, 'password_reset_link_invalid');
+    }
+    return reply(routes.auth.checkPasswordReset, undefined);
+  }),
+
+  mock(routes.auth.resetPassword, async ({ request }) => {
+    const { token } = await readBody(routes.auth.resetPassword.body, request);
+    await delay();
+    if (token === 'not-a-real-token' || usedResetTokens.has(token)) {
+      return problem(400, 'password_reset_link_invalid');
+    }
+    usedResetTokens.add(token);
+    // Every sign-in of the person ends (decision H2): the next refresh is refused
+    signedIn = false;
+    return reply(routes.auth.resetPassword, undefined);
   }),
 
   mock(routes.auth.switchTenant, async ({ request }) => {

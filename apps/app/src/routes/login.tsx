@@ -7,12 +7,12 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { contractErrorMap, loginInputSchema } from '@omnivo/contracts';
+import { contractErrorMap, FORGOT_PASSWORD_PATH, loginInputSchema } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import { Button, Checkbox, FormAlert, TextField } from '@omnivo/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { AuthLayout } from '../components/auth-layout';
 import { DocumentNotice } from '../components/document-notice';
@@ -47,6 +47,9 @@ export function LoginPage() {
     resolver: zodResolver(loginFormSchema, { error: contractErrorMap }),
     defaultValues: { email: '', password: '', keepSignedIn: true },
   });
+  // Step 30: what the email box holds now, for "Forgot password?" to carry on (router.tsx,
+  // HistoryState). useWatch and not getValues: the link's state is read when it renders
+  const typedEmail = useWatch({ control, name: 'email' });
 
   // handleSubmit: আগে Zod যাচাই, পাস করলে তবেই এই ফাংশন — values-এর টাইপ LoginInput
   // (trim/lowercase হয়ে গেছে)। চলার সময় isSubmitting নিজে থেকেই true
@@ -80,6 +83,11 @@ export function LoginPage() {
         {/* Step 19b (decision 31): "Forgot PIN?", or a PIN that stopped working; the copy stays */}
         {notice === 'pin_reset' && (
           <DocumentNotice tone="neutral">{t('auth.login.pinNotice')}</DocumentNotice>
+        )}
+        {/* Step 30 (decision H3): a new password was set with the email's link. Neutral: it is
+            what the person asked for, not an error */}
+        {notice === 'password_reset' && (
+          <DocumentNotice tone="neutral">{t('auth.login.passwordResetNotice')}</DocumentNotice>
         )}
         {/* Step 19b (decision 5): a device without a PIN says why its copy did not open offline,
             in the offline notice's place (it says to connect too) */}
@@ -126,22 +134,34 @@ export function LoginPage() {
             </button>
           }
         />
-        {/* Radix Checkbox আসল <input> না, তাই register চলে না — Controller মান আর onChange জোড়ে */}
-        <Controller
-          control={control}
-          name="keepSignedIn"
-          render={({ field }) => (
-            <Checkbox
-              id="keepSignedIn"
-              label={t('auth.login.keepSignedIn')}
-              checked={field.value}
-              // Radix-এর মান true | false | 'indeterminate' — আমাদের schema শুধু boolean
-              onCheckedChange={(checked) => {
-                field.onChange(checked === true);
-              }}
-            />
-          )}
-        />
+        {/* Step 30: "Forgot password?" on the checkbox's row, on the right. flex-wrap: on a narrow
+            phone the link goes under the checkbox instead of squeezing its label */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* Radix Checkbox আসল <input> না, তাই register চলে না — Controller মান আর onChange জোড়ে */}
+          <Controller
+            control={control}
+            name="keepSignedIn"
+            render={({ field }) => (
+              <Checkbox
+                id="keepSignedIn"
+                label={t('auth.login.keepSignedIn')}
+                checked={field.value}
+                // Radix-এর মান true | false | 'indeterminate' — আমাদের schema শুধু boolean
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true);
+                }}
+              />
+            )}
+          />
+          <Link
+            to={FORGOT_PASSWORD_PATH}
+            // Empty = no state, so the next page starts with an empty box, not ''
+            state={typedEmail.trim() === '' ? {} : { forgotEmail: typedEmail.trim() }}
+            className="text-body-sm font-medium text-brand underline-offset-[3px] hover:underline"
+          >
+            {t('auth.login.forgotPassword')}
+          </Link>
+        </div>
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? t('auth.login.submitting') : t('auth.login.submit')}
         </Button>

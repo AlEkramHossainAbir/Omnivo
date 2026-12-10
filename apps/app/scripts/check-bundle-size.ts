@@ -29,8 +29,10 @@ import { z } from 'zod';
 // link page's words took it to 255.5 KB; the email link page is a lazy chunk. Step 24c: 265 KB (you
 // chose this). The billing screens' words and the plan's rules took it to 259.9 KB; the two billing
 // pages, the test payment page and the plan's query are lazy chunks, and the rules the shell needs
-// are in billing-status.ts, without the billing schemas.
-const INITIAL_BUDGET = 265 * 1024;
+// are in billing-status.ts, without the billing schemas. Step 30: 270 KB (you chose this). The
+// password reset's words and contracts, and the sign-in page's link, took it to 265.3 KB; the two
+// new pages are lazy chunks.
+const INITIAL_BUDGET = 270 * 1024;
 // Step 17d: a lazy chunk is 105 KB for now. Almost every page loads the contracts' whole route
 // table (about 28 KB gz) to call the API, and 17d's three documents grew it enough to push pages
 // that 17d never touched (team, units) over 100 KB. Loading each module's routes with its own

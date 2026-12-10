@@ -522,6 +522,127 @@
         }
       }
     },
+    "/auth/forgot-password": {
+      "post": {
+        "operationId": "auth.forgotPassword",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Email a link that sets a new password, when the address has an account",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/auth/reset-password/check": {
+      "post": {
+        "operationId": "auth.checkPasswordReset",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Say whether a password reset link still works",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "operationId": "auth.resetPassword",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Set a new password with the link’s token, and sign out every device",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "auth.login",
@@ -116694,6 +116815,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -117170,6 +117292,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -117556,6 +117679,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -118032,6 +118156,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -118454,6 +118579,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -118930,6 +119056,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -119255,6 +119382,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -119731,6 +119859,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -120601,6 +120730,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -121077,6 +121207,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -121463,6 +121594,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -121939,6 +122071,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -122361,6 +122494,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -122837,6 +122971,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -123162,6 +123297,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -123638,6 +123774,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -124778,6 +124915,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -125254,6 +125392,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -125640,6 +125779,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -126116,6 +126256,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -126538,6 +126679,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -127014,6 +127156,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -127339,6 +127482,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -127815,6 +127959,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -128685,6 +128830,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -129161,6 +129307,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -129547,6 +129694,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -130023,6 +130171,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -130445,6 +130594,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -130921,6 +131071,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -131246,6 +131397,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -131722,6 +131874,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -132602,6 +132755,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -133078,6 +133232,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -133464,6 +133619,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -133940,6 +134096,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -134362,6 +134519,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -134838,6 +134996,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -135163,6 +135322,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -135639,6 +135799,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -136521,6 +136682,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -136997,6 +137159,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -137383,6 +137546,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -137859,6 +138023,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -138281,6 +138446,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -138757,6 +138923,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -139082,6 +139249,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -139558,6 +139726,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -140438,6 +140607,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -140914,6 +141084,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -141300,6 +141471,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -141776,6 +141948,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -142198,6 +142371,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -142674,6 +142848,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -142999,6 +143174,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -143475,6 +143651,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -144357,6 +144534,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -144833,6 +145011,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -145219,6 +145398,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -145695,6 +145875,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -146117,6 +146298,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -146593,6 +146775,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -146918,6 +147101,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -147394,6 +147578,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -148270,6 +148455,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -148746,6 +148932,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -149132,6 +149319,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -149608,6 +149796,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -150030,6 +150219,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -150506,6 +150696,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -150831,6 +151022,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -151307,6 +151499,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -152383,6 +152576,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -152859,6 +153053,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -153245,6 +153440,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -153721,6 +153917,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -154143,6 +154340,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -154619,6 +154817,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -154944,6 +155143,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -155420,6 +155620,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -156302,6 +156503,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -156778,6 +156980,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -157164,6 +157367,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -157640,6 +157844,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -158062,6 +158267,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -158538,6 +158744,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -158863,6 +159070,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -159339,6 +159547,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -160219,6 +160428,7 @@
                             "not_a_member",
                             "email_not_verified",
                             "verification_link_invalid",
+                            "password_reset_link_invalid",
                             "sign_in_required",
                             "session_ended",
                             "access_revoked",
@@ -160695,6 +160905,7 @@
                             "pin_format",
                             "pin_too_easy",
                             "pin_mismatch",
+                            "password_mismatch",
                             "shop_coupon_format",
                             "shop_coupon_unknown",
                             "shop_coupon_expired",
@@ -161081,6 +161292,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -161557,6 +161769,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -161979,6 +162192,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -162455,6 +162669,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",
@@ -162780,6 +162995,7 @@
                                   "not_a_member",
                                   "email_not_verified",
                                   "verification_link_invalid",
+                                  "password_reset_link_invalid",
                                   "sign_in_required",
                                   "session_ended",
                                   "access_revoked",
@@ -163256,6 +163472,7 @@
                                   "pin_format",
                                   "pin_too_easy",
                                   "pin_mismatch",
+                                  "password_mismatch",
                                   "shop_coupon_format",
                                   "shop_coupon_unknown",
                                   "shop_coupon_expired",

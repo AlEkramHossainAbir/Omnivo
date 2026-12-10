@@ -13,6 +13,8 @@ export const AUDIT_ACTIONS = [
   'auth.signed_in',
   'auth.switched_in',
   'auth.email_verified',
+  // Step 30: written in every workspace of the person, like a sign-in, so each owner sees it
+  'auth.password_reset',
   'settings.updated',
   'settings.logo_changed',
   'branch.created',

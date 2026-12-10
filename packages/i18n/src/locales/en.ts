@@ -245,6 +245,13 @@ export const en = {
       // offlineNotice, because it also says why the copy did not open
       noPinNotice:
         'This device has no PIN, so its data opens only with a connection. Connect to the internet to sign in.',
+      // Step 30. The same words as the "Your password was changed" email, which tells the person to
+      // use this link
+      forgotPassword: 'Forgot password?',
+      // Step 30 (decision H3): after a reset, here and not signed in. Every sign-in of the person
+      // ended (H2), this browser's too
+      passwordResetNotice:
+        'Your password was changed, and every device was signed out. Sign in with your new password.',
       panelLabel: 'What Omnivo does',
       panelTitle: 'Production, stock and accounts. One system.',
       panelBody:
@@ -288,6 +295,42 @@ export const en = {
       toSignIn: 'Sign in',
       // No connection, or the server failing: the link may still be good
       failedTitle: 'Your email could not be confirmed yet',
+      retry: 'Retry',
+    },
+    // Step 30: "Forgot password?" (/forgot-password). The answer never says whether the address
+    // has an account, so the sentence after it says "if"
+    forgotPassword: {
+      title: 'Forgot your password?',
+      subtitle: 'Type the email you sign in with. We email you a link to set a new password.',
+      submit: 'Email me a link',
+      submitting: 'Sending the link…',
+      backToSignIn: 'Back to sign in',
+      offlineNotice: "You're offline. Sending the link needs a connection.",
+      checkTitle: 'Check your email',
+      checkBody:
+        'If {{email}} has an Omnivo account, we sent it a link to set a new password. The link works for one hour.',
+      checkHint: 'Can’t find it? Look in the spam folder. A new link stops the old one working.',
+      resend: 'Send the link again',
+      resendIn: 'Send the link again in {{seconds}} s',
+      resent: 'If the address has an account, a new link is on its way.',
+    },
+    // Step 30: the email's link (/reset-password#<token>)
+    resetPassword: {
+      checking: 'Checking the link…',
+      title: 'Set a new password',
+      subtitle:
+        'Choose a new password for your Omnivo account. Every device you are signed in on is signed out.',
+      newPassword: 'New password',
+      repeat: 'Type it again',
+      placeholder: 'At least 8 characters',
+      submit: 'Set new password',
+      submitting: 'Setting the password…',
+      invalidTitle: 'This link no longer works',
+      invalidBody:
+        'A link works for one hour and only once, and a newer link stops it. Ask for a new one.',
+      askAgain: 'Ask for a new link',
+      // No connection, or the server failing: the link may still be good
+      failedTitle: 'The link could not be checked yet',
       retry: 'Retry',
     },
   },
@@ -7958,6 +8001,7 @@ export const en = {
         signed_in: 'Signed in',
         switched_in: 'Switched into this workspace',
         email_verified: 'Confirmed their email',
+        password_reset: 'Set a new password with an email link',
       },
       settings: { updated: 'Changed the settings', logo_changed: 'Changed the logo' },
       branch: {
@@ -9068,6 +9112,9 @@ export const en = {
       'Confirm your email first. We sent a new link to your email: open it to sign in.',
     verification_link_invalid:
       'This link no longer works. Sign in with your email and password to get a new one.',
+    // Step 30: the reset page offers "Ask for a new link" under it
+    password_reset_link_invalid:
+      'This link no longer works. It works for one hour and only once. Ask for a new link.',
     sign_in_required: 'Sign in to continue.',
     session_ended: 'Your session has ended. Sign in again.',
     access_revoked: 'You no longer have access to this workspace. Sign in again.',
@@ -9734,6 +9781,7 @@ export const en = {
     pin_format: 'Use exactly 6 digits.',
     pin_too_easy: 'Pick a PIN that is harder to guess than 123456 or 000000.',
     pin_mismatch: 'The two PINs are different. Type the same 6 digits in both boxes.',
+    password_mismatch: 'The two passwords are different. Type the same password in both boxes.',
     // Step 26c: the shop's checkout and phone code
     shop_coupon_format: 'A code has only letters, digits and dashes, up to 20.',
     shop_coupon_unknown: 'This code does not exist. Check how it is spelled.',

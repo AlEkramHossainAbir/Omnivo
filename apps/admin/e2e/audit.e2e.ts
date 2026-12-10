@@ -70,11 +70,13 @@ test('the next page loads at the end of the list', async ({ page }) => {
   await expect(oldest).toHaveCount(0);
   // The table scrolls inside its own box on a desktop and with the page on a phone, and draws only
   // the rows near the screen: the last row drawn, brought into view, draws the next ones, and the
-  // end of the first page asks for the second
+  // end of the first page asks for the second. Each step moves about one screen, and the oldest row
+  // is about ten screens down on a phone: short tries at an even pace leave room for many steps
+  // (the default backoff of toPass allowed only six or seven in 15 s, and failed on 2026-12-10)
   await expect(async () => {
     await readOnlyItem(page, /./).last().scrollIntoViewIfNeeded();
-    await expect(oldest).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
+    await expect(oldest).toBeVisible({ timeout: 500 });
+  }).toPass({ intervals: [100], timeout: 30_000 });
   // Put there by the server's command, not by a person
   await expect(oldest).toContainText('The staff command');
 });

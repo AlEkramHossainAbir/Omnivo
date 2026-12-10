@@ -107,6 +107,44 @@ export const resendVerificationInputSchema = z.object({
 });
 export type ResendVerificationInput = z.infer<typeof resendVerificationInputSchema>;
 
+// Step 30: "Forgot password?". The page that asks for the address, and the email's link,
+// /reset-password#<token>. The token sits after the # for the same reason as the confirmation
+// link's: the browser never sends it to a server, so it is never in a log or a Referer header
+export const FORGOT_PASSWORD_PATH = '/forgot-password';
+export const RESET_PASSWORD_PATH = '/reset-password';
+
+export function resetPasswordLink(appOrigin: string, token: string): string {
+  return `${appOrigin}${RESET_PASSWORD_PATH}#${token}`;
+}
+
+// How long a reset link works (decision H1). Shorter than the confirmation link's day: this link
+// changes the password, so a forgotten email in an open inbox must not stay a way in for long. An
+// hour still covers a slow mail server and a coffee
+export const PASSWORD_RESET_TTL_MINUTES = 60;
+
+export const forgotPasswordInputSchema = z.object({
+  email: emailSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordInputSchema>;
+
+// The same token shape as the confirmation link's (32 random bytes in base64url). The max only
+// keeps a huge body out
+const resetTokenSchema = z.string().min(1).max(200);
+
+export const passwordResetCheckInputSchema = z.object({
+  token: resetTokenSchema,
+});
+export type PasswordResetCheckInput = z.infer<typeof passwordResetCheckInputSchema>;
+
+// The new password has the sign-up's rules (newPasswordSchema), so a reset can never set a
+// password that sign-up would refuse. "Type it again" is the page's own check: it never reaches
+// the API
+export const resetPasswordInputSchema = z.object({
+  token: resetTokenSchema,
+  password: newPasswordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordInputSchema>;
+
 export const loginInputSchema = z.object({
   // Step 3b: a hint, not a demand. The server opens this workspace when the person belongs to
   // it, and ignores it otherwise. The sign-in page sends the workspace this browser used last.
@@ -174,6 +212,41 @@ export const authRoutes = {
     auth: 'public',
     status: 204,
     body: resendVerificationInputSchema,
+    response: z.void(),
+  }),
+  // Step 30. Always 204, like resendVerification: no account, a limit reached and a sent email all
+  // get the same answer, so the page can't be used to find out who has an account
+  forgotPassword: defineRoute({
+    method: 'POST',
+    path: '/auth/forgot-password',
+    summary: 'Email a link that sets a new password, when the address has an account',
+    auth: 'public',
+    status: 204,
+    body: forgotPasswordInputSchema,
+    response: z.void(),
+  }),
+  // Asked when the link's page opens, so nobody types a new password into a link that has ended.
+  // 204 when the link works now, else 400 password_reset_link_invalid. It changes nothing: the
+  // link still works once, for resetPassword
+  checkPasswordReset: defineRoute({
+    method: 'POST',
+    path: '/auth/reset-password/check',
+    summary: 'Say whether a password reset link still works',
+    auth: 'public',
+    status: 204,
+    body: passwordResetCheckInputSchema,
+    response: z.void(),
+  }),
+  // Sets the password and ends every sign-in of the person (decision H2). No session in the
+  // answer (H3): the person signs in with the new password, which picks the workspace and checks
+  // the email like any sign-in
+  resetPassword: defineRoute({
+    method: 'POST',
+    path: '/auth/reset-password',
+    summary: 'Set a new password with the link’s token, and sign out every device',
+    auth: 'public',
+    status: 204,
+    body: resetPasswordInputSchema,
     response: z.void(),
   }),
   login: defineRoute({
