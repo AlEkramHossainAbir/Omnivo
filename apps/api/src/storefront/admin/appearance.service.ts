@@ -33,6 +33,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
 import { bannerPictures, shopImage } from '../media.js';
+import { shopAddressOf } from '../domains/own-domain.js';
 import { shopUrl } from '../shop-url.js';
 import { StorefrontCollectionsService } from './collections.service.js';
 import { StorefrontDesignSettingsService } from './design-settings.service.js';
@@ -133,7 +134,7 @@ export class StorefrontAppearanceService {
           and(eq(storefrontBanners.tenantId, getTenantId()), eq(storefrontBanners.kind, 'hero')),
         );
       return {
-        shopUrl: shopUrl(this.config.storefront, shop.subdomain),
+        shopUrl: shopUrl(this.config.storefront, await shopAddressOf(tx, shop.subdomain)),
         theme: this.toTheme(shop),
         hero: hero === undefined ? null : this.toHero(hero),
         blocks: await this.blocks(tx),

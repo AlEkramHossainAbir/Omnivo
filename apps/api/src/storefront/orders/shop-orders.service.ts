@@ -53,7 +53,7 @@ import {
 import { quoteCart } from '../quote.js';
 import { shopShipmentsOf } from '../shipping/shop-shipments.js';
 import { ShopDb, type ShopScope } from '../shop-db.js';
-import { shopUrl } from '../shop-url.js';
+import { checkoutAddress, type ShopAddress, shopUrl } from '../shop-url.js';
 import { lockSlot, slotTaken } from '../slots.js';
 import { confirmPendingOrder } from './confirm-order.js';
 import { codeHash, codeMatches, newCode, newToken, tokenHash } from './order-secrets.js';
@@ -200,7 +200,8 @@ type CodeCheck =
       phone: string;
       trackingToken: string;
       shop: ShopWords;
-      subdomain: string;
+      // Step 29f: the tracking link goes to the shop's own domain once it is active
+      address: ShopAddress;
     };
 
 // Step 27a: the shop's orders, the phone code and tracking (the seven 'shop' routes). Every one
@@ -461,7 +462,7 @@ export class ShopOrdersService {
       return {
         words: await shopWords(tx, scope),
         payment,
-        subdomain: scope.subdomain,
+        address: checkoutAddress(scope),
         items: sold.reduce((sum, line) => sum + line.quantity, 0),
         zoneName: zone.name,
       };
@@ -473,7 +474,7 @@ export class ShopOrdersService {
     if (placed.payment !== undefined && account !== null) {
       // Pay online: the gateway's page, asked for only now (decision 1). null when it did not
       // open: the shop sends the browser to /checkout/paid, which offers "Try again"
-      const paymentUrl = await this.pages.open(host, placed.subdomain, account, placed.payment, {
+      const paymentUrl = await this.pages.open(host, placed.address, account, placed.payment, {
         customerName: request.name,
         phone: request.phone,
         address: request.address,
@@ -535,7 +536,7 @@ export class ShopOrdersService {
 
     // Committed: the order is confirmed whether or not this SMS goes out. The buyer still has the
     // dialog, and /track with the number and the phone
-    const link = shopUrl(this.config.storefront, result.subdomain, `/t/${result.trackingToken}`);
+    const link = shopUrl(this.config.storefront, result.address, `/t/${result.trackingToken}`);
     await this.sms.send({
       to: result.phone,
       text: confirmedSms(result.shop.language, result.shop.name, result.orderNo, link),
@@ -602,7 +603,7 @@ export class ShopOrdersService {
       phone: order.phone,
       trackingToken,
       shop: await shopWords(tx, shop),
-      subdomain: shop.subdomain,
+      address: { subdomain: shop.subdomain, ownDomain: shop.ownDomain },
     };
   }
 

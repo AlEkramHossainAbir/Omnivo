@@ -167,6 +167,9 @@ export class PublicStorefrontService {
         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
         // Step 29e: the shop draws the preview bar and keeps the page out of every cache
         preview: shop.preview !== null,
+        // Step 29f: the active own domain. On the subdomain, the shop's server answers 301 to it
+        // (G5); on the domain itself, it is the shop's own name
+        ownDomain: shop.ownDomain,
       };
     });
   }

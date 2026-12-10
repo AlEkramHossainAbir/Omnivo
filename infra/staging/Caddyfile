@@ -180,15 +180,8 @@ http://{$FILES_HOST} {
 }
 
 # The online shop: an Astro server that makes each page per request, so Caddy passes every request
-# on. Two kinds of host: SHOP_HOST (shop.omnivosoft.com, demo-shop.omnivosoft.com: the demo's mock
-# shop, and the health check) and every tenant's shop, <subdomain>.<SHOP_BASE_DOMAIN>
-# (nirvorshop.omnivosoft.com). Caddy matches exact hosts before a wildcard, so app., api., files.
-# and the rest keep their own blocks. The Host header goes on unchanged: the shop and the API take
-# the shop's name from it. The common block's noindex keeps the shops out of search engines for
-# now; a live tenant's shop will want its own block without it.
-http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
-	import common
-
+# on. What every shop host gets, from the two sites below.
+(shop) {
 	# Built CSS and JS have a hash in their name, like the app's /assets/. The Astro server sends
 	# them with "max-age=0", so every page view would ask for them again; header_down replaces that
 	# with a year. Pages and the mock photos (no hash in the name) keep the server's header.
@@ -206,6 +199,34 @@ http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
+}
+
+# The shops on Omnivo's own names. Two kinds of host: SHOP_HOST (shop.omnivosoft.com,
+# demo-shop.omnivosoft.com: the demo's mock shop, and the health check) and every tenant's shop,
+# <subdomain>.<SHOP_BASE_DOMAIN> (nirvorshop.omnivosoft.com). Caddy matches exact hosts before a
+# wildcard, so app., api., files. and the rest keep their own blocks. The Host header goes on
+# unchanged: the shop and the API take the shop's name from it. The common block's noindex keeps
+# these addresses out of search engines: a shop with its own domain answers 301 here (step 29f),
+# and one without stays unlisted until it has one.
+http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
+	import common
+	import shop
+}
+
+# Step 29f: the shops on their own domains (www.sunanshop.com). Cloudflare for SaaS sends such a
+# name to the fallback origin (SHOP_FALLBACK_ORIGIN, whose DNS record is this stack's tunnel) and
+# keeps the shop's own name in the Host header, so here it matches no site above. A site with no
+# host name is Caddy's catch-all: it gets every host the others do not take, whatever the order
+# in this file. The shop then asks the API which launched shop has that name as its active domain;
+# a name with none shows "No shop has this address" (404, noindex).
+# Decision G7: basics, not common. This is the address a shop wants search engines to list, and
+# the subdomain's 301 keeps them from listing a second copy.
+# Only Cloudflare reaches this server, and it sends only names it knows down the tunnel: an
+# active custom hostname of our zone, or one of our own records. So the catch-all opens nothing
+# new to the internet. The demo has no custom hostname (G8), so there it is never reached.
+http:// {
+	import basics
+	import shop
 }
 
 # Mailpit: every email staging sends. Mailpit asks for the password itself (MP_UI_AUTH).

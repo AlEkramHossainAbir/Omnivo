@@ -48290,6 +48290,6983 @@ Cloudflare for SaaS. Sunan Mart needs it before it opens, so it joins this step 
 - **Environment:** `CLOUDFLARE_ZONE_ID` (exists for the website's purge) and a new `CLOUDFLARE_SAAS_TOKEN`, both set or
   neither; without them the card says own domains are not available (development, CI, the demo unless set).
 
+### 15.0 The decisions (agreed 2026-12-09)
+
+The owner agreed to every recommendation ("R"). Where these differ from the plan above, these are right.
+
+- **G1. Who adds a domain:** the workspace itself, on a "Your own domain" card in Shop settings, with
+  `storefront.manage`. Nobody can take another person's domain: Cloudflare makes it active only once the domain's own
+  DNS points at us.
+- **G2. No plan gate in 29f.** A new plan flag would be missing from every plan release already published, so it would
+  close the card for every paying workspace. A gate can come later, as its own change.
+- **G3. One DNS record: a CNAME.** The certificate is checked over HTTP through that CNAME (Cloudflare's "HTTP DCV"),
+  so the owner adds no TXT record. The plan's TXT record is dropped.
+- **G4. A domain can be added before the shop is launched,** so its certificate is ready on opening day. The host
+  lookup still finds launched shops only (and a preview, as in 29e).
+- **G5. The subdomain answers `301`** to the same path on the active domain, for `GET` and `HEAD` only. Never for
+  `/health`, `/api/*` or the gateway's return and notice: a payment started before the domain went active comes back
+  to the old address by `POST`, and must not be lost in a redirect.
+- **G6. A domain that stops working** (its DNS changed, its certificate failed) goes back to `failed`: the subdomain
+  stops redirecting, so the shop keeps working there, the bell rings, and the card shows the problem in `warn`.
+- **G7. No `noindex` on a shop's own domain.** Caddy's catch-all site for own domains does not import the common
+  block's `noindex`. The subdomain answers `301`, so a search engine never keeps two copies.
+- **G8. Tests:** a fake Cloudflare (`DOMAINS_MODE=fake`) in development and CI, like `COURIER_MODE`. The demo does not
+  get the token. The first real run is on production with a test domain of the owner's, before Sunan Mart's.
+- **G9. The usual way of working:** a scratch clone on branch `guide-29f` from `b747d75` (the owner's 29e commit), in
+  parts 29f.1 contracts, 29f.2 DB, 29f.3 API, 29f.4 API tests, 29f.5 shop, 29f.6 ERP, 29f.7 Caddy, tunnel and runbook,
+  29f.8 finish.
+
+Three more, agreed while building:
+
+- **G10. A name nobody could use is free again (2026-12-09, 29f.3).** A name is unique across every workspace, so
+  anyone could type another shop's domain first and hold it. A domain that never went active and is `failed`
+  (Cloudflare refused it, or its record never came in 7 days) is taken over when another workspace adds the same name:
+  its row is deleted in the same transaction, and the worker deletes its Cloudflare hostname before it makes the new
+  one. A `pending` row still holds the name, at most 7 days.
+- **G11. An order in progress never moves host (2026-12-10, 29f.5).** Besides G5's paths, `/checkout` and everything
+  under it, `/order/<no>` and `/saved` never get the `301`. They live on cookies or `localStorage` of the host they
+  ran on: a payment started on the subdomain comes back there and goes on to `/checkout/paid` by `GET`, and a `301`
+  would lose the order.
+- **G12. The fallback origin is `shop.omnivosoft.com` (2026-12-10, 29f.7).** Production's `SHOP_HOST`: a proxied record
+  to the production tunnel already, and a reserved shop name, so no workspace can take the address every domain
+  points at. The tunnel needs no change: it sends every name to Caddy.
+
+**Before the first real run** (not before building): check the Cloudflare plan's price for custom hostnames, give
+the API token `SSL and Certificates: Edit` on the zone, and check that the production tunnel can end its routes with a
+catch-all to Caddy.
+
+<!-- PART 29f.1 -->
+
+#### 29f.1: the contracts
+
+This part adds the words both sides agree on: the domain card's shapes, the four routes, the error codes, the two
+bell messages, the two audit actions and the shop's `ownDomain`. Nothing visible changes. The routes are not in
+`routes.ts` yet: the API's `contract.spec.ts` asks every route there for a handler, and the handlers come in 29f.3.
+
+##### The domain card and its routes
+
+```ts
+import { z } from 'zod';
+
+import { errorCode } from './errors.js';
+import { versionSchema } from './fields.js';
+import { defineRoute } from './http.js';
+
+// Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15). The workspace
+// types www.sunanshop.com on Shop settings' "Your own domain" card (decision G1), adds one CNAME
+// record at its DNS (G3), and Cloudflare for SaaS makes the certificate. Once the domain is active,
+// the shop answers there and its omnivosoft.com address sends shoppers on with a 301 (G5).
+//
+// Its own file, like storefront-design-choice.ts: only the card (a lazy chunk) imports it, so
+// Shop settings' first load does not carry its zod calls.
+
+// ---------------------------------------------------------------------------------------------
+// The rules
+
+// pending: waiting for the CNAME and the certificate. active: the shop answers on it. failed:
+// Cloudflare refused it, it waited too long, or an active domain stopped working (G6). There is
+// no "removing": a removed domain's row goes at once, and the worker deletes it at Cloudflare
+export const STOREFRONT_DOMAIN_STATUSES = ['pending', 'active', 'failed'] as const;
+export type StorefrontDomainStatus = (typeof STOREFRONT_DOMAIN_STATUSES)[number];
+
+// Why a domain is failed, so the card can say what to do:
+// - refused: Cloudflare would not take the name (it belongs to another Cloudflare account, or it
+//   is blocked). Its own words are in `detail`.
+// - timed_out: still pending after STOREFRONT_DOMAIN_PENDING_DAYS. The CNAME was never added, or
+//   points somewhere else.
+// - stopped: it was active, and the daily check found it is not any more (G6). The shop answers on
+//   its omnivosoft.com address again until it is fixed.
+export const STOREFRONT_DOMAIN_FAILURES = ['refused', 'timed_out', 'stopped'] as const;
+export type StorefrontDomainFailure = (typeof STOREFRONT_DOMAIN_FAILURES)[number];
+
+// How long a new domain may wait for its DNS record. A week covers a registrar that is slow to
+// publish, and a client who adds the record on the next working day
+export const STOREFRONT_DOMAIN_PENDING_DAYS = 7;
+
+// How often the worker asks Cloudflare about a pending domain. An active one is asked once a day
+export const STOREFRONT_DOMAIN_CHECK_MINUTES = 5;
+
+// A host name as typed: www.sunanshop.com, shop.sunan.com.bd. Each label is 1–63 letters, digits
+// or hyphens, never starting or ending with a hyphen; at least two labels; the last one (the top
+// level domain) starts with a letter, so an IP address never passes. "xn--" labels (a name in
+// Bangla letters, as the browser sends it) pass as they are.
+//
+// Not refused here: a bare domain (sunanshop.com). Nothing in the name says it is one (sunan.com.bd
+// has three labels and is bare too), so the card only recommends www. (the plan's "bare domain"
+// point). Not refused here either: our own domains, because the shops' base domain is the API's
+// setting (SHOP_BASE_DOMAIN); the API refuses them with storefront_domain_ours
+const HOSTNAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+// Typed by a person, so it forgives what a person adds: spaces around it, capitals (DNS names
+// have none), and the final dot of a fully qualified name. It does not cut "https://" or a path
+// off: a name the API would store must be exactly what the person sees, so those are an error
+// whose words say to type the name alone
+export const storefrontDomainNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .overwrite((name) => name.replace(/\.$/, ''))
+  .min(1, errorCode('required'))
+  // 253: the longest name DNS allows
+  .max(253, errorCode('too_long'))
+  .regex(HOSTNAME, errorCode('storefront_domain_format'));
+
+// ---------------------------------------------------------------------------------------------
+// The card
+
+export const storefrontDomainSchema = z.object({
+  hostname: z.string(),
+  status: z.enum(STOREFRONT_DOMAIN_STATUSES),
+  // Only on a failed domain
+  failure: z.enum(STOREFRONT_DOMAIN_FAILURES).nullable(),
+  // Cloudflare's own words about the problem ("custom hostname does not CNAME to this zone"), in
+  // English, as the courier's error on a parcel. null when Cloudflare said nothing
+  detail: z.string().nullable(),
+  // When the worker last asked Cloudflare. null until the first answer
+  checkedAt: z.iso.datetime().nullable(),
+  // When it went active (the last time, after a "stopped" was fixed)
+  activeAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  version: z.number().int(),
+});
+export type StorefrontDomain = z.infer<typeof storefrontDomainSchema>;
+
+// The card's one read, and the answer of every change
+export const storefrontDomainCardSchema = z.object({
+  // false when the API has no Cloudflare for SaaS settings (development without the fake, the
+  // demo): the card says own domains are not available, and adding answers 503
+  available: z.boolean(),
+  // The CNAME's target, the same for every shop: our fallback origin ("shops.omnivosoft.com").
+  // null when not available
+  cnameTarget: z.string().nullable(),
+  // The shop's domain, or null when it has none. One per shop (the plan: "one active domain per
+  // shop at first"); a new one means removing the old one first
+  domain: storefrontDomainSchema.nullable(),
+});
+export type StorefrontDomainCard = z.infer<typeof storefrontDomainCardSchema>;
+
+export const addStorefrontDomainInputSchema = z.object({ hostname: storefrontDomainNameSchema });
+export type AddStorefrontDomainInput = z.infer<typeof addStorefrontDomainInputSchema>;
+
+// "Check again": a pending or failed domain is asked about now, and a failed one starts waiting
+// again (a refused one is made again at Cloudflare). The version, because a remove and a check
+// from two tabs must not cross: a check of a domain that was removed and added again would act on
+// the new one
+export const checkStorefrontDomainInputSchema = z.object({ version: versionSchema });
+export type CheckStorefrontDomainInput = z.infer<typeof checkStorefrontDomainInputSchema>;
+
+// "Remove": the version in the query, as every other storefront DELETE (a DELETE has no body). Its
+// own copy of storefront-admin.ts's deleteStorefrontVersionQuerySchema: importing that file would
+// bring all of it into the card's chunk
+export const removeStorefrontDomainQuerySchema = z.object({
+  version: z.coerce.number<number>().int().min(1),
+});
+export type RemoveStorefrontDomainQuery = z.infer<typeof removeStorefrontDomainQuerySchema>;
+
+// ---------------------------------------------------------------------------------------------
+// The routes (routes.ts: storefrontDomain, in 29f.3 with their handlers)
+
+export const storefrontDomainRoutes = {
+  getDomain: defineRoute({
+    method: 'GET',
+    path: '/storefront/domain',
+    summary: "The shop's own domain, and the DNS record it needs",
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    response: storefrontDomainCardSchema,
+  }),
+  // "add", not "create": decision G2, no plan gate. gating.spec asks about create… and restore…
+  // routes only, so this name keeps it out of PLAN_GATED_ROUTES on purpose
+  addDomain: defineRoute({
+    method: 'POST',
+    path: '/storefront/domain',
+    summary: 'Add the shop’s own domain; Cloudflare is asked by the worker, never in the request',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 201,
+    body: addStorefrontDomainInputSchema,
+    response: storefrontDomainCardSchema,
+  }),
+  checkDomain: defineRoute({
+    method: 'POST',
+    path: '/storefront/domain/check',
+    summary: 'Ask Cloudflare about the domain now, and wait for a failed one again',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    body: checkStorefrontDomainInputSchema,
+    response: storefrontDomainCardSchema,
+  }),
+  // The shop answers on its omnivosoft.com address again at once
+  removeDomain: defineRoute({
+    method: 'DELETE',
+    path: '/storefront/domain',
+    summary: 'Remove the shop’s own domain',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    query: removeStorefrontDomainQuerySchema,
+    response: storefrontDomainCardSchema,
+  }),
+};
+```
+
+Why it is written this way:
+
+- **Its own file.** A contracts file's top-level zod calls are never tree-shaken (24a.5's lesson). Only the "Your own
+  domain" card, a lazy chunk in 29f.6, imports this file, so Shop settings' first load does not grow. For the same
+  reason `removeStorefrontDomainQuerySchema` is a copy of `storefront-admin.ts`'s `deleteStorefrontVersionQuerySchema`:
+  importing that file would pull all of it into the card's chunk.
+- **Three statuses, no "removing".** Removing a domain deletes its row in the request's transaction, and an outbox event
+  tells the worker to delete it at Cloudflare. So the shop stops redirecting at once, and there is no row that is
+  half gone. The worker that made the hostname checks that its row is still there after Cloudflare answers, and deletes
+  the hostname again if not (29f.3), so a remove during a create leaves nothing behind at Cloudflare.
+- **`failure` is ours, `detail` is Cloudflare's.** The card needs a reason it can turn into words in both languages
+  (`refused`, `timed_out`, `stopped`). Cloudflare's own message is only shown as a quote, in English, like the
+  courier's error on a parcel. Mapping Cloudflare's many messages to our codes would break each time it changes them.
+- **The name schema forgives only what is safe to forgive.** Spaces, capitals and a final dot change nothing about
+  the name (DNS names have no case, and `www.sunanshop.com.` is the same host). `https://` or a path is refused with
+  `storefront_domain_format`, never cut off quietly: the API must store exactly the name the person sees on the card.
+  `.overwrite()` (zod 4) keeps the type a plain `string`, where `.transform()` would make the input and output types
+  differ and break the form's `z.input` type.
+- **The regex.** Labels of 1–63 letters, digits or hyphens, never starting or ending with a hyphen, at least two
+  labels, and a last label that starts with a letter. That last rule is what keeps `192.168.0.1` out. `xn--` labels
+  (a name in Bangla letters, as the browser sends it) pass.
+- **A bare domain is not refused.** Nothing in a name says it is bare: `sunanshop.com` has two labels, but
+  `sunan.com.bd` is bare with three. The card only recommends `www.` (the plan's "bare domain" point).
+- **Our own domains are not refused here.** The shops' base domain is an API setting (`SHOP_BASE_DOMAIN`), which the
+  contracts do not know. The API refuses them with `storefront_domain_ours` (29f.3).
+- **`addDomain`, not `createDomain`.** Decision G2 says no plan gate. `gating.spec.ts` asks only about routes whose
+  names start with `create` or `restore`, so this name keeps the route out of `PLAN_GATED_ROUTES` on purpose, and the
+  comment says so.
+- **`checkDomain` takes the version.** "Check again" in one tab and "Remove" in another must not cross. Without the
+  version, a check sent after a remove and a new add would act on the new domain.
+
+##### The shop's own domain in the public answer
+
+```diff
+@@ -83,6 +83,10 @@ export const publicShopSchema = z.object({
+   // design, and the shop draws the preview bar, keeps the page out of every cache and takes no
+   // order (decision F3). Default false: an API from before 29e never previews
+   preview: z.boolean().default(false),
++  // Step 29f: the shop's own domain, only while it is active ("www.sunanshop.com"); null when it
++  // has none. The shop's server sends a visit to the omnivosoft.com address on to it with a 301
++  // (decision G5). Default null: an API from before 29f has no domains
++  ownDomain: z.string().min(1).nullable().default(null),
+ });
+ 
+ export const shopCategorySchema = z.object({
+```
+
+The shop's server needs the active domain to send a visit on with a `301` (decision G5, 29f.5). It is `null` with a
+default, like every field added to the public answer since 29a: a shop server that is newer than the API (a deploy in
+progress) reads an answer without it as "no domain", and never redirects to nothing.
+
+```diff
+@@ -72,6 +72,7 @@ export * from './stock-transfers.js';
+ export * from './storefront.js';
+ export * from './storefront-designs.js';
+ export * from './storefront-design-choice.js';
++export * from './storefront-domain.js';
+ export * from './storefront-content.js';
+ export * from './storefront-coupons.js';
+ export * from './storefront-admin.js';
+```
+
+##### The error codes, the bell and the audit log
+
+```diff
+@@ -734,6 +734,16 @@ export const ERROR_CODES = [
+   // Decision F3: an order route called with a preview token. A real order from a preview would
+   // send a real SMS and hold real stock
+   'shop_preview_no_orders',
++  // Step 29f: a shop's own domain. Not a host name (storefront-domain.ts); one of ours (under the
++  // shops' base domain, or the platform's own zone); another workspace's; the shop has one already
++  // (remove it first); the shop has none (check or remove after another tab removed it); and the
++  // API without Cloudflare for SaaS (503, the card says it is not available)
++  'storefront_domain_format',
++  'storefront_domain_ours',
++  'storefront_domain_taken',
++  'storefront_domain_exists',
++  'storefront_domain_missing',
++  'storefront_domains_off',
+   // A collection with no listing, one listing twice in it, or one that is not this workspace's
+   'storefront_collection_empty',
+   'storefront_listing_twice',
+```
+
+Six codes, each with its own words, because each needs a different action: fix the typing (`format`), use a domain
+you own (`ours`), talk to us (`taken`), remove the old one first (`exists`), reload (`missing`, another tab removed
+it), or wait (`domains_off`, 503 on a stack without Cloudflare for SaaS). `storefront_domain_taken` says that another
+shop uses the name. That does tell a person that the name is in use, but nothing more (not which workspace), the same
+as `storefront_subdomain_taken`.
+
+```diff
+@@ -39,6 +39,11 @@ import { pageOf, pageQuerySchema } from './pagination.js';
+ // storefront.cod_receipt_failed: params { id, number, courier } — a delivered shop order's COD
+ // receipt could not be made (step 28b, decision 4: the courier's news delivered it, nobody was
+ // there to see the error); sent like shipment_failed, and the bell opens the order
++// storefront.domain_active: params { hostname } — the shop's own domain and its certificate are
++// ready (step 29f), so the shop answers there now; sent to the owners and the people with
++// storefront.manage, and the bell opens Shop settings
++// storefront.domain_failed: params { hostname } — the domain waited too long, Cloudflare refused
++// it, or an active one stopped working (decision G6); sent and opened like domain_active
+ export const NOTIFICATION_TYPES = [
+   'workspace.ready',
+   'member.joined',
+@@ -61,6 +66,8 @@ export const NOTIFICATION_TYPES = [
+   'storefront.order_confirmed',
+   'storefront.shipment_failed',
+   'storefront.cod_receipt_failed',
++  'storefront.domain_active',
++  'storefront.domain_failed',
+ ] as const;
+ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+ 
+```
+
+Two bell messages, sent by the worker (29f.3): the domain went active, or it failed (decision G6). Nobody is looking
+at the card when that happens, often days after the domain was added, so the bell is the only way the owner learns.
+
+```diff
+@@ -289,6 +289,10 @@ export const AUDIT_ACTIONS = [
+   // preview link made (the design and until when): who let an unlaunched shop be seen, and when
+   'storefront.design_changed',
+   'storefront.design_previewed',
++  // Step 29f: the shop's own domain added (the name) and removed (the name and its status then).
++  // The worker's moves (active, failed) are not audited: nobody did them, and the bell says them
++  'storefront.domain_added',
++  'storefront.domain_removed',
+   'storefront_banner.created',
+   'storefront_banner.updated',
+   'storefront_banner.deleted',
+```
+
+Only the two things a person does are audited. The worker's moves (active, failed) have no person behind them, and
+the bell already reports them.
+
+##### The words
+
+```diff
+@@ -8215,6 +8215,9 @@ export const en = {
+         // Step 29e
+         design_changed: 'Switched the shop to another design',
+         design_previewed: 'Made a link to preview the shop in a design',
++        // Step 29f
++        domain_added: 'Added the shop’s own domain',
++        domain_removed: 'Removed the shop’s own domain',
+       },
+       storefront_banner: {
+         created: 'Added a shop banner',
+@@ -8950,6 +8953,9 @@ export const en = {
+         // Step 28b: {{courier}} is the account's name, as above
+         cod_receipt_failed:
+           '{{number}} was delivered by {{courier}}, but its COD receipt could not be made. Open the order to make it.',
++        // Step 29f: {{hostname}} is the domain as typed ("www.sunanshop.com")
++        domain_active: 'Your shop now opens at {{hostname}}.',
++        domain_failed: '{{hostname}} is not working for your shop. Open Shop settings to see why.',
+       },
+     },
+   },
+@@ -9773,6 +9779,14 @@ export const en = {
+     shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
+     shop_preview_no_orders:
+       'Orders are off in a preview. Open the shop’s own address to place an order.',
++    // Step 29f: the shop's own domain
++    storefront_domain_format:
++      'Type the domain name alone, like www.sunanshop.com, with no https:// and no / at the end.',
++    storefront_domain_ours: 'This is an Omnivo address. Type a domain your business owns.',
++    storefront_domain_taken: 'Another shop on Omnivo uses this domain already.',
++    storefront_domain_exists: 'The shop has a domain already. Remove it first to add another.',
++    storefront_domain_missing: 'The shop has no domain now. Reload the page to see the card again.',
++    storefront_domains_off: 'Own domains are not available here yet.',
+     storefront_collection_empty: 'Add at least one product to the collection.',
+     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
+     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',
+```
+
+```diff
+@@ -7533,6 +7533,9 @@ export const bn: Messages = {
+         // Step 29e
+         design_changed: 'শপের ডিজাইন বদলেছেন',
+         design_previewed: 'শপটা একটা ডিজাইনে দেখার লিংক বানিয়েছেন',
++        // Step 29f
++        domain_added: 'শপের নিজের ডোমেইন যোগ করেছেন',
++        domain_removed: 'শপের নিজের ডোমেইন সরিয়েছেন',
+       },
+       storefront_banner: {
+         created: 'শপের ব্যানার যোগ করেছেন',
+@@ -8206,6 +8209,10 @@ export const bn: Messages = {
+         // Step 28b
+         cod_receipt_failed:
+           '{{courier}} {{number}} পৌঁছে দিয়েছে, কিন্তু এর COD রিসিট বানানো যায়নি। বানাতে অর্ডারটা খুলুন।',
++        // Step 29f
++        domain_active: 'আপনার শপ এখন {{hostname}}-এ খোলে।',
++        domain_failed:
++          '{{hostname}} আপনার শপের জন্য কাজ করছে না। কেন, তা দেখতে Shop settings খুলুন।',
+       },
+     },
+   },
+@@ -8995,6 +9002,14 @@ export const bn: Messages = {
+       'এই ডিজাইনটা আপনার শপের জন্য খোলা নেই। ব্যবহার করতে চাইলে Omnivo টিমকে বলুন।',
+     shop_preview_invalid: 'এই প্রিভিউ লিংকের মেয়াদ শেষ। Shop appearance থেকে নতুন একটা খুলুন।',
+     shop_preview_no_orders: 'প্রিভিউতে অর্ডার নেওয়া বন্ধ। অর্ডার দিতে শপের নিজের ঠিকানা খুলুন।',
++    // Step 29f
++    storefront_domain_format:
++      'শুধু ডোমেইনের নামটা লিখুন, যেমন www.sunanshop.com — https:// বা শেষে / ছাড়া।',
++    storefront_domain_ours: 'এটা Omnivo-র ঠিকানা। আপনার ব্যবসার নিজের একটা ডোমেইন লিখুন।',
++    storefront_domain_taken: 'Omnivo-র আরেকটা শপ এই ডোমেইন আগে থেকেই ব্যবহার করছে।',
++    storefront_domain_exists: 'শপের একটা ডোমেইন আগেই আছে। আরেকটা যোগ করতে আগে সেটা সরান।',
++    storefront_domain_missing: 'শপের এখন কোনো ডোমেইন নেই। কার্ডটা আবার দেখতে পেজটা রিলোড করুন।',
++    storefront_domains_off: 'নিজের ডোমেইন এখানে এখনো চালু নেই।',
+     storefront_collection_empty: 'কালেকশনে অন্তত একটা প্রোডাক্ট দিন।',
+     storefront_listing_twice: 'এই প্রোডাক্ট কালেকশনে দুইবার আছে। একটা সরান।',
+     storefront_listing_invalid: 'শপের ক্যাটালগ থেকে একটা প্রোডাক্ট বাছুন।',
+```
+
+The error words say what to do, without apologies. The bell's `{{hostname}}` is the domain as typed: it is a name,
+not a sentence, so it needs no translation.
+
+The bell's map in the app must name every notification type (`satisfies Record<…>`), so the two new types need their
+page now, or the app stops type-checking:
+
+```diff
+@@ -70,6 +70,9 @@ const TARGET = {
+   // Step 28b: a delivered parcel whose COD receipt could not be made. The order's page has "Make
+   // the receipt"; the list for a notification without the id
+   'storefront.cod_receipt_failed': '/storefront/orders',
++  // Step 29f: the shop's own domain went active or failed. Its card is on Shop settings
++  'storefront.domain_active': '/storefront/settings',
++  'storefront.domain_failed': '/storefront/settings',
+ } as const satisfies Record<Exclude<NotificationType, DocumentNotificationType>, string>;
+ 
+ // A document's page from the notification's kind and id. The list of that kind when the id is
+```
+
+Shop settings is where the card will be (29f.6). Until then the link opens the page without the card, which is
+harmless: no domain can be added before 29f.3 either.
+
+##### The API and the mock send "no domain"
+
+`PublicShop` is the schema's output type, where `ownDomain` is required (the default fills it in on parse). Code
+that builds a `PublicShop` must now send it, so the API and the shop's mock send `null` until 29f.3 gives the API the
+domains.
+
+```diff
+@@ -167,6 +167,8 @@ export class PublicStorefrontService {
+         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
+         // Step 29e: the shop draws the preview bar and keeps the page out of every cache
+         preview: shop.preview !== null,
++        // Step 29f: the domains come in 29f.3 (ShopDb's host lookup); until then none
++        ownDomain: null,
+       };
+     });
+   }
+```
+
+```diff
+@@ -32,6 +32,8 @@ export const mockShop = {
+   languageSwitch: false,
+   // Step 29e: the mock shop is never a preview until 29e.5 gives the mock a preview cookie
+   preview: false,
++  // Step 29f: the mock shop has no own domain
++  ownDomain: null,
+ } satisfies PublicShop;
+ 
+ const categoryRows = [
+```
+
+##### The tests
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { publicShopSchema } from './storefront.js';
+import {
+  addStorefrontDomainInputSchema,
+  removeStorefrontDomainQuerySchema,
+  storefrontDomainCardSchema,
+  storefrontDomainNameSchema,
+} from './storefront-domain.js';
+
+// Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15)
+
+// The error code the name schema gives, or null when it passes
+function codeOf(name: string): string | null {
+  const result = storefrontDomainNameSchema.safeParse(name);
+  return result.success ? null : (result.error.issues[0]?.message ?? 'no message');
+}
+
+describe('a domain name', () => {
+  it('takes the names a shop uses', () => {
+    for (const name of [
+      'www.sunanshop.com',
+      'shop.sunan.com.bd',
+      'sunanshop.com',
+      'a-b.example.org',
+      // A name in Bangla letters, as the browser sends it (punycode)
+      'www.xn--45bl4db.com',
+    ]) {
+      expect(codeOf(name), name).toBeNull();
+    }
+  });
+
+  // What a person adds by habit: spaces, capitals, the final dot of a fully qualified name
+  it('forgives spaces, capitals and a final dot', () => {
+    expect(storefrontDomainNameSchema.parse('  WWW.SunanShop.com. ')).toBe('www.sunanshop.com');
+  });
+
+  // The API stores exactly what the person sees, so an address is an error, never cut quietly
+  it('refuses an address, a path, a port and an IP address', () => {
+    for (const name of [
+      'https://www.sunanshop.com',
+      'www.sunanshop.com/',
+      'www.sunanshop.com:443',
+      '192.168.0.1',
+      'localhost',
+      'www..sunanshop.com',
+      '-www.sunanshop.com',
+      'www-.sunanshop.com',
+      'www.sunan_shop.com',
+      'www.sunanshop.123',
+    ]) {
+      expect(codeOf(name), name).toBe('storefront_domain_format');
+    }
+  });
+
+  it('says required when empty, and too long past 253 characters', () => {
+    expect(codeOf('   ')).toBe('required');
+    const long = `${'a'.repeat(60)}.`.repeat(5) + 'com';
+    expect(long.length).toBeGreaterThan(253);
+    expect(codeOf(long)).toBe('too_long');
+  });
+
+  // 63 is the longest label DNS allows
+  it('refuses a label longer than 63 characters', () => {
+    expect(codeOf(`${'a'.repeat(63)}.com`)).toBeNull();
+    expect(codeOf(`${'a'.repeat(64)}.com`)).toBe('storefront_domain_format');
+  });
+
+  it('is what the add form sends', () => {
+    expect(addStorefrontDomainInputSchema.parse({ hostname: 'WWW.sunanshop.com' })).toEqual({
+      hostname: 'www.sunanshop.com',
+    });
+  });
+});
+
+describe('the card', () => {
+  it('reads a card with no domain, and one with a failed domain', () => {
+    expect(
+      storefrontDomainCardSchema.parse({ available: false, cnameTarget: null, domain: null }),
+    ).toEqual({ available: false, cnameTarget: null, domain: null });
+
+    const failed = {
+      hostname: 'www.sunanshop.com',
+      status: 'failed',
+      failure: 'timed_out',
+      detail: null,
+      checkedAt: '2026-12-16T10:00:00.000Z',
+      activeAt: null,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      version: 3,
+    };
+    expect(
+      storefrontDomainCardSchema.parse({
+        available: true,
+        cnameTarget: 'shops.omnivosoft.com',
+        domain: failed,
+      }).domain,
+    ).toEqual(failed);
+  });
+
+  // The version comes in the query, as a string
+  it('reads the remove query', () => {
+    expect(removeStorefrontDomainQuerySchema.parse({ version: '4' })).toEqual({ version: 4 });
+    expect(removeStorefrontDomainQuerySchema.safeParse({ version: '0' }).success).toBe(false);
+  });
+});
+
+describe("the shop's own domain in the public answer", () => {
+  const SHOP = {
+    name: 'Sunan Mart',
+    logo: null,
+    language: 'bn',
+    theme: { brand: '#0b3b24', accent: '#2bb24c' },
+    hotline: '+880 1786 120356',
+    timeZone: 'Asia/Dhaka',
+    address: 'Zindabazar, Sylhet 3100',
+    social: { facebook: null, instagram: null, x: null, linkedin: null },
+    pages: [],
+    design: { id: 'bento', settings: {} },
+  };
+
+  // An API from before 29f sends none: the shop then never redirects
+  it('is null when the API does not send it', () => {
+    expect(publicShopSchema.parse(SHOP).ownDomain).toBeNull();
+  });
+
+  it('keeps the domain the API sends', () => {
+    expect(publicShopSchema.parse({ ...SHOP, ownDomain: 'www.sunanshop.com' }).ownDomain).toBe(
+      'www.sunanshop.com',
+    );
+  });
+});
+```
+
+The name tests cover both sides of each rule: the names a shop uses pass, and each kind of wrong input fails with
+`storefront_domain_format` (an address, a path, a port, an IP address, a single label, empty labels, hyphens at a
+label's edge, an underscore, a number as the top level domain). The length tests check the exact edge: 63 characters
+in a label pass and 64 fail; more than 253 in all is `too_long`.
+
+```diff
+@@ -91,12 +91,13 @@ describe('public shop', () => {
+   };
+ 
+   // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch.
+-  // Step 29e: and one without preview is no preview
++  // Step 29e: and one without preview is no preview. Step 29f: and one without ownDomain has none
+   it('takes the workspace time zone', () => {
+     expect(publicShopSchema.parse(SHOP)).toEqual({
+       ...SHOP,
+       languageSwitch: false,
+       preview: false,
++      ownDomain: null,
+     });
+   });
+ 
+```
+
+##### Check this part
+
+```sh
+pnpm --filter @omnivo/contracts --filter @omnivo/i18n --filter @omnivo/db build
+for p in contracts i18n db shop app admin api; do pnpm --filter @omnivo/$p typecheck; done
+pnpm --filter @omnivo/contracts test
+pnpm --filter @omnivo/shop test
+pnpm --filter @omnivo/admin test
+pnpm --filter @omnivo/app test
+pnpm --filter @omnivo/api test
+```
+
+Build `db` again after the contracts: its built types carry the audit action lists, and the API's `audit()` insert
+does not type-check against an older copy.
+
+Result on the Mac (2026-12-09): every type check passes; unit tests contracts 919, shop 414, admin 42, app 314,
+api 344, all passing.
+
+<!-- PART 29f.2 -->
+
+#### 29f.2: the database
+
+> Built and checked on 2026-12-09 on top of 29f.1. Checked: every migration on a new database, and the table's rules
+> role by role (below); `drizzle-kit generate` says "No schema changes"; the type checks of `contracts`, `db` and
+> `api`; the unit tests of `contracts` (919); ESLint and Prettier on every changed file. The API does not use the table
+> yet (29f.3).
+
+Two migrations, as in 29e: `0109` makes the table from the Drizzle schema, and `0110` is written by hand with the
+rules Drizzle can't say (row-level security, grants, policies, a trigger and a function). The old API keeps running
+while they run: it never reads the new table, and the old host lookup is not touched.
+
+##### The pattern, shared with the database
+
+`packages/contracts/src/storefront-domain.ts`:
+
+```diff
+@@ -47,7 +47,10 @@ export const STOREFRONT_DOMAIN_CHECK_MINUTES = 5;
+ // has three labels and is bare too), so the card only recommends www. (the plan's "bare domain"
+ // point). Not refused here either: our own domains, because the shops' base domain is the API's
+ // setting (SHOP_BASE_DOMAIN); the API refuses them with storefront_domain_ours
+-const HOSTNAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
++// Exported for the database's check on storefront_domains.hostname (migration 0109), so the two can
++// never disagree
++export const STOREFRONT_DOMAIN_PATTERN =
++  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+ 
+ // Typed by a person, so it forgives what a person adds: spaces around it, capitals (DNS names
+ // have none), and the final dot of a fully qualified name. It does not cut "https://" or a path
+@@ -61,7 +64,7 @@ export const storefrontDomainNameSchema = z
+   .min(1, errorCode('required'))
+   // 253: the longest name DNS allows
+   .max(253, errorCode('too_long'))
+-  .regex(HOSTNAME, errorCode('storefront_domain_format'));
++  .regex(STOREFRONT_DOMAIN_PATTERN, errorCode('storefront_domain_format'));
+ 
+ // ---------------------------------------------------------------------------------------------
+ // The card
+```
+
+29f.1 kept the name's pattern private. The database checks the same pattern (below), so it is exported and read from
+one place. If the two were typed twice, a later fix to one would let the API accept a name the database refuses (a
+500 for the member), or the other way round (a row only SQL could have made).
+
+##### The table
+
+`packages/db/src/schema/storefront-domains.ts` (new):
+
+```ts
+import {
+  STOREFRONT_DOMAIN_FAILURES,
+  STOREFRONT_DOMAIN_PATTERN,
+  STOREFRONT_DOMAIN_STATUSES,
+} from '@omnivo/contracts';
+import { sql } from 'drizzle-orm';
+import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { uuidv7 } from 'uuidv7';
+import { tenants } from './tenants.js';
+
+// Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15). One row per
+// workspace that typed a domain on Shop settings' "Your own domain" card. Cloudflare for SaaS
+// makes the certificate once the domain's CNAME points at us (G3); the worker asks Cloudflare and
+// moves the row from pending to active, or to failed. Migration 0110 gives the table its rules.
+
+// A list from the contracts as SQL ('pending', 'active', …). Written by code only, never by a
+// person, so sql.raw is safe here
+function sqlList(values: readonly string[]) {
+  return sql.raw(values.map((value) => `'${value}'`).join(', '));
+}
+
+export const storefrontDomains = pgTable(
+  'storefront_domains',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    // The whole host, as the browser sends it: www.sunanshop.com. Lower case, no final dot (the
+    // contract's storefrontDomainNameSchema makes it so before it gets here)
+    hostname: text('hostname').notNull(),
+    status: text('status', { enum: STOREFRONT_DOMAIN_STATUSES }).notNull().default('pending'),
+    // Why it failed (refused, timed_out, stopped); only on a failed row
+    failure: text('failure', { enum: STOREFRONT_DOMAIN_FAILURES }),
+    // Cloudflare's own words about the problem, as it sent them. Not shown as a field error, only
+    // as a line on the card, so it is kept as it came
+    detail: text('detail'),
+    // Cloudflare's id of the custom hostname. NULL until the worker made it there: the request
+    // never calls Cloudflare (the plan: "in the worker, on a queue, never in the request")
+    cfHostnameId: text('cf_hostname_id'),
+    // When the worker last had Cloudflare's answer
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    // When it went active, the last time
+    activeAt: timestamp('active_at', { withTimezone: true }),
+    // Since when it waits for its CNAME: its add, or the last "Check again" of a failed one. The
+    // worker fails a domain still pending STOREFRONT_DOMAIN_PENDING_DAYS after it (timed_out).
+    // Not created_at: the trigger keeps that one fixed, and "Check again" must give a domain whose
+    // DNS was fixed late a new week
+    waitingSince: timestamp('waiting_since', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    updatedBy: uuid('updated_by'),
+    version: integer('version').notNull().default(1),
+    // No deleted_at: a removed domain's row goes at once, so its name is free for its real owner
+    // (an archived row would hold the unique name below)
+  },
+  (table) => [
+    // One domain per shop (the plan: "one active domain per shop at first"). A new one means
+    // removing the old one first, so a shop never has two addresses to redirect between
+    uniqueIndex('storefront_domains_tenant_idx').on(table.tenantId),
+    // One shop per domain, across every workspace: the host lookup reads this index. Cloudflare
+    // keeps one custom hostname per name in our zone anyway, so a second workspace's row could
+    // never work
+    uniqueIndex('storefront_domains_hostname_idx').on(table.hostname),
+    // The contract's pattern, so a row the API would refuse can't come in another way. It asks for
+    // lower case, so "WWW.sunanshop.com" and "www.sunanshop.com" can never be two rows. 253: the
+    // longest name DNS allows
+    check(
+      'storefront_domains_hostname_check',
+      sql`${table.hostname} ~ ${sql.raw(`'${STOREFRONT_DOMAIN_PATTERN.source}'`)} AND length(${table.hostname}) <= 253`,
+    ),
+    check(
+      'storefront_domains_status_check',
+      sql`${table.status} IN (${sqlList(STOREFRONT_DOMAIN_STATUSES)})`,
+    ),
+    // A failure only on a failed row, and every failed row says why: the card picks its words by it
+    check(
+      'storefront_domains_failure_check',
+      sql`(${table.status} = 'failed') = (${table.failure} IS NOT NULL) AND coalesce(${table.failure} IN (${sqlList(STOREFRONT_DOMAIN_FAILURES)}), true)`,
+    ),
+    // An active domain was made at Cloudflare and went active at some time: the shop's 301 and the
+    // daily check both need it
+    check(
+      'storefront_domains_active_check',
+      sql`${table.status} <> 'active' OR (${table.cfHostnameId} IS NOT NULL AND ${table.activeAt} IS NOT NULL)`,
+    ),
+  ],
+);
+```
+
+- **No `baseColumns()`.** It brings `deleted_at`, and a removed domain must not stay as an archived row: the unique
+  name would stay taken, and the domain's real owner could never add it to their own shop. So the row is deleted, and
+  the other columns of `baseColumns()` are written out.
+- **`id` has no database default,** like every table here: the API makes a `uuidv7()` (`$defaultFn`). A test that
+  inserts by SQL must give one.
+- **Two unique indexes.** `tenant_id`: one domain per shop, as the plan says ("one active domain per shop at first"),
+  so a shop never has two addresses to send shoppers between. `hostname`: one shop per name across every workspace.
+  Cloudflare keeps one custom hostname per name in our zone anyway, so a second workspace's row could never work, and
+  the host lookup below reads this index.
+- **The name's check** uses the contract's pattern, which allows lower case only. So `WWW.sunanshop.com` can't become
+  a second row beside `www.sunanshop.com`; the API lower-cases first (29f.1's schema). It also refuses an IP address,
+  `localhost` and a final dot. A name in Bangla letters comes as `xn--…` and passes.
+- **The failure's check** has two halves. `(status = 'failed') = (failure IS NOT NULL)`: a failed row always says why
+  (the card picks its words by it) and no other row has a reason left over from before. The `coalesce(… IN …, true)`
+  is the list of reasons; `IN` on a `NULL` is `NULL`, which a check would pass anyway, but `coalesce` says it plainly.
+- **`waiting_since`** (added while building 29f.3): since when the domain waits for its CNAME. The worker fails a
+  domain still pending 7 days after it. It is not `created_at`, because the trigger below keeps `created_at` fixed,
+  and "Check again" on a failed domain must give it a new week.
+- **The active check:** an active row has Cloudflare's id and the time it went active. The daily check asks Cloudflare
+  by that id, and the shop's 301 must never point at a name nobody made at Cloudflare.
+
+`packages/db/src/schema/index.ts`:
+
+```diff
+@@ -58,6 +58,7 @@ export * from './storefront-orders.js';
+ export * from './storefront-coupons.js';
+ export * from './storefront-payments.js';
+ export * from './storefront-shipping.js';
++export * from './storefront-domains.js';
+ export * from './storefront-payouts.js';
+ export * from './platform.js';
+ export * from './plans.js';
+```
+
+##### The migrations
+
+`packages/db/migrations/0109_storefront-domains.sql`, made by `pnpm --filter @omnivo/db generate` (with
+`MIGRATOR_DATABASE_URL` set to anything; the command does not connect):
+
+```sql
+CREATE TABLE "storefront_domains" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"hostname" text NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"failure" text,
+	"detail" text,
+	"cf_hostname_id" text,
+	"checked_at" timestamp with time zone,
+	"active_at" timestamp with time zone,
+	"waiting_since" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid,
+	"version" integer DEFAULT 1 NOT NULL,
+	CONSTRAINT "storefront_domains_hostname_check" CHECK ("storefront_domains"."hostname" ~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$' AND length("storefront_domains"."hostname") <= 253),
+	CONSTRAINT "storefront_domains_status_check" CHECK ("storefront_domains"."status" IN ('pending', 'active', 'failed')),
+	CONSTRAINT "storefront_domains_failure_check" CHECK (("storefront_domains"."status" = 'failed') = ("storefront_domains"."failure" IS NOT NULL) AND coalesce("storefront_domains"."failure" IN ('refused', 'timed_out', 'stopped'), true)),
+	CONSTRAINT "storefront_domains_active_check" CHECK ("storefront_domains"."status" <> 'active' OR ("storefront_domains"."cf_hostname_id" IS NOT NULL AND "storefront_domains"."active_at" IS NOT NULL))
+);
+--> statement-breakpoint
+ALTER TABLE "storefront_domains" ADD CONSTRAINT "storefront_domains_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "storefront_domains_tenant_idx" ON "storefront_domains" USING btree ("tenant_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "storefront_domains_hostname_idx" ON "storefront_domains" USING btree ("hostname");
+```
+
+`packages/db/migrations/0110_storefront-domains-rules.sql`, made empty by
+`pnpm --filter @omnivo/db exec drizzle-kit generate --custom --name=storefront-domains-rules`, then written by hand:
+
+```sql
+-- Custom SQL migration file, put your code below! --
+-- Step 29f: the rules for a shop's own domain. 0109 made storefront_domains; this file gives it the
+-- tenant rules, keeps a row's name fixed, lets the shop read its own active domain, lets the
+-- worker find the workspaces whose domain it must ask Cloudflare about, and finds a launched shop
+-- by its own domain.
+--
+-- Safe while the old API still runs: the old code never reads the new table or the new function,
+-- and storefront_tenant_for_subdomain() is left exactly as it is.
+
+-- 1) Row-level security, like every table with a tenant_id (rls-coverage.tenant-leak.int.spec.ts).
+--    New and empty, so FORCE needs no backfill. omnivo_app keeps the rights the init script's
+--    default privileges gave it (01-roles.sql): the ERP's card adds and removes the row, and the
+--    worker's jobs move its status, both as omnivo_app inside the workspace
+ALTER TABLE storefront_domains ENABLE ROW LEVEL SECURITY;
+ALTER TABLE storefront_domains FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON storefront_domains
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+-- 2) A row's workspace and name never change. Cloudflare's custom hostname, the certificate and
+--    every check belong to that one name, so "another name" is a remove and an add (the card has
+--    no rename), and a row moved to another workspace would hand it a domain whose DNS another
+--    workspace's owner set up. The API never does either; this is the rule for every other way in.
+--    Not SECURITY DEFINER: it reads only the row it is given
+CREATE FUNCTION storefront_domains_fixed() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.tenant_id <> OLD.tenant_id OR NEW.hostname <> OLD.hostname
+    OR NEW.created_at <> OLD.created_at THEN
+    RAISE EXCEPTION 'a shop domain keeps its workspace and its name (%)', OLD.hostname
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'storefront_domains_fixed';
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER storefront_domains_fixed
+  BEFORE UPDATE ON storefront_domains
+  FOR EACH ROW EXECUTE FUNCTION storefront_domains_fixed();
+
+-- 3) The shop reads its own domain (publicShopSchema.ownDomain, 29f.1): with it, the subdomain
+--    answers 301 to the domain (G5). As omnivo_public, so omnivo_shop gets it too (0071: INHERIT
+--    TRUE). Only the three columns the answer needs: never Cloudflare's id or its words, which are
+--    the ERP's business.
+--    RESTRICTIVE, so it is AND-ed with tenant_isolation: only an active domain (a pending one does
+--    not work yet, and a failed one stopped working, G6: the shop stays on its subdomain), and only
+--    of a shop the role may see. The settings row's subquery runs as omnivo_public under 0064's
+--    storefront_public_launched policy, so it follows that policy by itself: a launched shop, or
+--    the shop this transaction previews (0108, F2)
+GRANT SELECT (tenant_id, hostname, status) ON storefront_domains TO omnivo_public;
+CREATE POLICY storefront_public_active ON storefront_domains
+  AS RESTRICTIVE FOR SELECT TO omnivo_public
+  USING (
+    status = 'active'
+    AND EXISTS (SELECT 1 FROM storefront_settings s WHERE s.tenant_id = storefront_domains.tenant_id)
+  );
+
+-- 4) The worker asks Cloudflare about the pending domains every 5 minutes and the active ones once
+--    a day (STOREFRONT_DOMAIN_CHECK_MINUTES), in EVERY workspace, so tenant_isolation alone would
+--    show it nothing. As 0078's parcel poll: it reads as omnivo_worker the workspace and the status
+--    of those rows only, enough to know which workspaces to visit. The Cloudflare calls then run as
+--    omnivo_app inside each one. A failed domain is not asked about: only "Check again" (one
+--    workspace, from the card) starts it again
+GRANT SELECT (tenant_id, status) ON storefront_domains TO omnivo_worker;
+CREATE POLICY storefront_domains_check ON storefront_domains
+  FOR SELECT
+  TO omnivo_worker
+  USING (status IN ('pending', 'active'));
+
+-- 5) From the host to the workspace, for a host that is not under the shops' base domain
+--    (www.sunanshop.com). The sibling of 0064's storefront_tenant_for_subdomain(), with the same
+--    shape: one id for one name, never a list, so nobody can walk through every shop's domain with
+--    it. Only an active domain (a pending one has no certificate yet, a failed one stopped working,
+--    G6), of a launched shop (G4: a domain can be added before the launch, and the shop opens on it
+--    on launch day), of a workspace that is not deleted.
+--    Not one function for both kinds of host: the API knows which kind it has (under
+--    SHOP_BASE_DOMAIN or not), and a single function would let a label like "www" match a domain's
+--    first part. 0064's function stays as it is, because the old API calls it while this runs.
+--    SECURITY DEFINER: it runs as its owner, the migrator. FORCE RLS holds for the owner too, so the
+--    migrator gets a policy of its own to read across workspaces, as 0064 gave it on
+--    storefront_settings (that policy is how the join below sees the settings row). search_path is
+--    fixed for 0064's reason: a caller can't slip in a table of its own with the same name
+CREATE POLICY storefront_host_lookup ON storefront_domains
+  FOR SELECT TO omnivo_migrator
+  USING (true);
+
+CREATE FUNCTION storefront_tenant_for_domain(host text) RETURNS uuid
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public
+AS $$
+  SELECT d.tenant_id
+  FROM storefront_domains d
+  JOIN storefront_settings s ON s.tenant_id = d.tenant_id
+  JOIN tenants t ON t.id = d.tenant_id
+  -- lower(): the Host header may come in capitals, and the rows are lower case (0109's check)
+  WHERE d.hostname = lower(host) AND d.status = 'active'
+    AND s.launched_at IS NOT NULL AND t.deleted_at IS NULL
+$$;
+
+-- Every role may run a new function (PUBLIC); this one is for the public API only (omnivo_shop
+-- inherits it, as it does storefront_tenant_for_subdomain())
+REVOKE EXECUTE ON FUNCTION storefront_tenant_for_domain(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION storefront_tenant_for_domain(text) TO omnivo_public;
+
+-- 6) Decision G10 (agreed 2026-12-09): a name nobody could make work does not block its real owner.
+--    hostname is UNIQUE across every workspace (0109), so a workspace that typed another business's
+--    domain first would hold it for good: Cloudflare never makes it active (its DNS is not theirs),
+--    and the real owner gets storefront_domain_taken. So a row that failed and was never active
+--    (refused, or timed_out after its 7 days) gives the name up to the next workspace that adds it.
+--    A pending row keeps it (at most 7 days, then it times out), and so does a row that was once
+--    active (failed as stopped): that workspace did own the domain, and may fix its DNS.
+--    The API calls this just before its INSERT, in the same transaction, as omnivo_app inside the
+--    adding workspace. It deletes at most one row, never one of the caller's own workspace (that
+--    one is storefront_domain_exists), and answers whether it did. The old row's Cloudflare
+--    hostname is not deleted here (no call to Cloudflare from the database or a request): the new
+--    row's worker job finds it by its name and makes it again (domains/, 29f.3).
+--    SECURITY DEFINER for the reason of (5): omnivo_app sees only its own workspace's rows. The
+--    migrator gets a DELETE policy for exactly those rows, so even a bug in this function cannot
+--    delete a pending or an active domain of another shop
+CREATE POLICY storefront_domain_release ON storefront_domains
+  FOR DELETE TO omnivo_migrator
+  USING (status = 'failed' AND active_at IS NULL);
+
+CREATE FUNCTION storefront_domain_release(host text) RETURNS boolean
+  LANGUAGE sql
+  VOLATILE
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public
+AS $$
+  WITH released AS (
+    DELETE FROM storefront_domains
+    WHERE hostname = lower(host) AND status = 'failed' AND active_at IS NULL
+      -- The caller's workspace, as tenant_isolation reads it. NULLIF: no workspace set is no
+      -- workspace, and then the row is never "another workspace's" by mistake: nothing is deleted
+      AND tenant_id IS DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), '')::uuid
+      AND NULLIF(current_setting('app.tenant_id', true), '') IS NOT NULL
+    RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM released)
+$$;
+
+REVOKE EXECUTE ON FUNCTION storefront_domain_release(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION storefront_domain_release(text) TO omnivo_app;
+```
+
+The comments in the file give each block's reason. The main points:
+
+1. **Row-level security** like every table with a `tenant_id`; `rls-coverage.tenant-leak.int.spec.ts` fails on a new
+   one without it. `omnivo_app` keeps every right: the ERP's card adds and removes the row, and the worker moves its
+   status as `omnivo_app` inside the workspace, as with the parcels.
+2. **The name and the workspace never change** (`storefront_domains_fixed`). Cloudflare's hostname and its certificate
+   belong to the name, so another name is a remove and an add. Moving a row to another workspace would hand it a
+   domain whose DNS somebody else pointed at us. The API never does either; the trigger is for every other way in.
+3. **The shop reads its own active domain**, for the 301 (G5). Only `tenant_id`, `hostname` and `status`, never
+   Cloudflare's id or words. The policy is restrictive (AND-ed with `tenant_isolation`) and asks for `active`: a
+   pending domain has no certificate yet, and a failed one stopped working, so the shop must stay on its subdomain
+   (G6). It also asks for the shop's settings row, and that subquery runs under 0064's policy, as changed by 0108: a
+   launched shop, or the shop this transaction previews. `omnivo_shop` gets it too, because it inherits
+   `omnivo_public` (0071).
+4. **The worker's list.** The 5-minute job must find pending domains in every workspace, which `tenant_isolation`
+   hides. As 0078 did for the parcel poll: `omnivo_worker` reads `tenant_id` and `status` of the pending and active
+   rows only, then the job works inside each workspace as `omnivo_app`. A failed row is left out on purpose: only
+   "Check again" on the card starts it again.
+5. **`storefront_tenant_for_domain(host)`**, the sibling of `storefront_tenant_for_subdomain(label)`: one workspace for
+   one name, only an active domain of a launched shop of a workspace that is not deleted (G4: a domain can be added
+   before the launch; the shop opens on it on launch day). Two functions, not one: the API already knows whether a
+   host is under `SHOP_BASE_DOMAIN`, and one function for both would let a label like `www` match a domain's first
+   part. The old function stays untouched, because the old API calls it while the migration runs. Like 0064's, it is
+   `SECURITY DEFINER` with a fixed `search_path`, and the migrator gets a `SELECT` policy of its own, because `FORCE`
+   row-level security holds for the table's owner too.
+6. **`storefront_domain_release(host)`, decision G10** (agreed while building 29f.3). The name is unique across every
+   workspace, so a workspace that typed another business's domain first would hold it for good: Cloudflare never makes
+   it active, and the real owner gets `storefront_domain_taken`. So a row that failed and was never active (refused,
+   or timed out after its week) gives the name up to the next workspace that adds it. The API calls the function just
+   before its `INSERT`, in the same transaction. A pending row keeps the name (at most 7 days), and so does a row that
+   was once active: that workspace did own the domain. The function never deletes the caller's own row, nor anything
+   when no workspace is set. The migrator's `DELETE` policy allows exactly those rows, so a bug in the function still
+   can't delete a working domain of another shop. Only `omnivo_app` may run it.
+
+##### Check this part
+
+Every migration on a new database, on other ports than the dev stack (the compose project is called `omnivo`, so
+`pnpm db:up` in a second copy would reuse your dev database):
+
+```bash
+docker run -d --name omnivo29f2-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=omnivo -p 55432:5432 \
+  -v "$PWD/infra/docker/postgres/init:/docker-entrypoint-initdb.d:ro" postgres:17-alpine
+cd packages/db
+MIGRATOR_DATABASE_URL=postgres://omnivo_migrator:migrator_dev_password@localhost:55432/omnivo pnpm exec tsx src/migrate.ts
+```
+
+Then, as the superuser, five workspaces: A a launched shop with an active domain, B a launched shop with a pending one,
+C a shop not launched with an active one, D a launched shop with an active one in a deleted workspace, E none. (A
+launched shop needs a warehouse and a zone; the throwaway database dropped `storefront_settings_launch_check` to keep
+the rows short.) Each line in its own transaction with `SET LOCAL ROLE`:
+
+| Who | What | Answer |
+|---|---|---|
+| `omnivo_public` | `storefront_tenant_for_domain()` of A's name, the same in capitals | A, A |
+| `omnivo_public` | of B's (pending), C's (not launched), D's (deleted), an unknown name, `a29f` | `NULL` each |
+| `omnivo_public` | `storefront_tenant_for_subdomain('a29f')` (unchanged) | A |
+| `omnivo_shop` | `storefront_tenant_for_domain()` of A's name | A |
+| `omnivo_app`, `omnivo_worker` | `storefront_tenant_for_domain()` | permission denied |
+| `omnivo_public` in A; in B; in C | read the domains | A's row; 0; 0 |
+| `omnivo_public` in C, previewing C; in A, previewing C | read the domains | C's row; A's only |
+| `omnivo_public` | read `cf_hostname_id` | permission denied |
+| `omnivo_shop` | change a domain | permission denied |
+| `omnivo_worker` | read the domains; read `hostname` | A, B, C, D with their status; permission denied |
+| `omnivo_app` in A | read; set A to `failed`/`stopped` | A's row only; done |
+| then | the lookup of A's name; `omnivo_public` in A; the worker's list | `NULL`; 0; B, C, D |
+| `omnivo_app` in A | rename A's domain | refused, `storefront_domains_fixed` |
+| `omnivo_app` in A | `pending` with a failure left; `active` with no Cloudflare id; failure `gone` | refused: failure check, active check, failure check |
+| `omnivo_app` in A | a second domain for A | refused, `storefront_domains_tenant_idx` |
+| `omnivo_app` in E | B's name | refused, `storefront_domains_hostname_idx` |
+| anyone | `Www.X.com`, `10.0.0.1`, `www.x.com.`, `http://www.x.com`, `localhost` | refused, `storefront_domains_hostname_check` |
+| anyone | `xn--p5b2bfp.com` | added |
+| `omnivo_app` in A | a row for B | refused by row-level security |
+
+Then G10 (`.guide/work/verify-29f3.sql`): A refused, B timed out, C stopped (was active), D pending, each in its own
+workspace; E calls `storefront_domain_release()`:
+
+| Who | What | Answer |
+|---|---|---|
+| anyone | a new row's `waiting_since` | set (its default) |
+| `omnivo_app` in E | A's name; B's in capitals; C's; D's; an unknown name | `true`, `true`, `false`, `false`, `false` |
+| then | the rows left | C and D |
+| `omnivo_app` in E | E's own failed row | `false` (that is `storefront_domain_exists`) |
+| `omnivo_app`, no workspace set | a failed row of A | `false` |
+| `omnivo_public`, `omnivo_worker` | the function | permission denied |
+
+And the usual checks:
+
+```bash
+pnpm --filter @omnivo/db generate          # "No schema changes": the snapshot matches the schema
+pnpm --filter @omnivo/contracts build
+pnpm --filter @omnivo/contracts test
+pnpm --filter @omnivo/db typecheck
+pnpm --filter @omnivo/db build             # the API reads db's built types
+pnpm --filter @omnivo/api typecheck
+```
+
+On a Mac with little free memory the API's type check can be killed (exit code 137); give it more room with
+`NODE_OPTIONS=--max-old-space-size=4096`.
+
+#### 29f.3: the API and the worker
+
+> Built and checked on 2026-12-09 on top of 29f.2. Checked: the type checks of `contracts`, `db`, `api`, `shop`, `app`
+> and `admin`; the API's unit tests (45 files, 383 tests, with the new ones below); ESLint and Prettier on every changed
+> file; `gen:openapi`; G10's function on a new database (29f.2's "Check this part"). The integration tests of the card,
+> the worker and the host lookup are 29f.4.
+
+What this part does, in order:
+
+1. **Config:** `DOMAINS_MODE` (`fake | live`) and the three Cloudflare for SaaS names, read the same way by the API and
+   the worker.
+2. **The adapter:** `CustomHostnames`, with the real `CloudflareSaas` and a `FakeHostnames` for development and CI (G8).
+3. **The card's four routes:** the request writes the row and an outbox event, and never calls Cloudflare.
+4. **The worker:** a job after an add or a "Check again", a job after a remove, and a check every 5 minutes.
+5. **The shop's side:** `ShopDb` finds a shop by its own domain, the public answer says `ownDomain`, and every link to
+   the shop (the ERP's "View shop", the tracking link in an SMS, the design preview) uses the active domain.
+
+##### Config
+
+`apps/api/src/config.ts`:
+
+```diff
+@@ -68,11 +68,43 @@ const shippingEnvSchema = z.object({
+   COURIER_MODE: z.enum(['fake', 'live']).optional(),
+ });
+ 
++// Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15, decisions G3 and
++// G8). Both processes read it, through one function (domainsConfig), so the two never disagree: the
++// API says on the card whether own domains work here and which name the CNAME points at, and the
++// worker asks Cloudflare for SaaS to make and check each domain
++const domainsEnvSchema = z.object({
++  // fake: an answer in Cloudflare's shapes from this process itself (domains/fake-hostnames.ts),
++  // for development, CI and the tests; it makes nothing at Cloudflare and is refused in
++  // production. live: Cloudflare's API. Left out: live in production, fake everywhere else, like
++  // COURIER_MODE
++  DOMAINS_MODE: z.enum(['fake', 'live']).optional(),
++  // The zone the shops' fallback origin lives in (omnivosoft.com). Step 23c's website purge uses
++  // the same zone, so it is one name for both
++  CLOUDFLARE_ZONE_ID: z
++    .string()
++    .regex(/^[0-9a-f]{32}$/, {
++      message: 'CLOUDFLARE_ZONE_ID is 32 hex digits (the zone overview)',
++    })
++    .optional(),
++  // A token that may edit that zone's custom hostnames ("SSL and Certificates: Edit"). Its own
++  // token, never the purge token: each one can do only its own job, so a leaked purge token can't
++  // add a domain to the zone
++  CLOUDFLARE_SAAS_TOKEN: z.string().min(20).optional(),
++  // The name every shop's CNAME points at (shop.omnivosoft.com, production's SHOP_HOST): the zone's
++  // fallback origin, whose own DNS record goes to the tunnel. One DNS name, lower case, no port and
++  // no dot at either end, like SHOP_BASE_DOMAIN
++  SHOP_FALLBACK_ORIGIN: z
++    .string()
++    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/)
++    .optional(),
++});
++
+ // process.env-এর সব মান string | undefined — এখানে একবার যাচাই করে টাইপ-নিরাপদ Config বানানো
+ const envSchema = sharedEnvSchema
+   .extend(storageEnvSchema.shape)
+   .extend(paymentEnvSchema.shape)
+   .extend(shippingEnvSchema.shape)
++  .extend(domainsEnvSchema.shape)
+   .extend({
+     PORT: z.coerce.number().int().positive().default(3000),
+     API_BASE_URL: z.url(),
+@@ -114,6 +146,7 @@ const workerEnvSchema = sharedEnvSchema
+   .extend(storageEnvSchema.shape)
+   .extend(paymentEnvSchema.shape)
+   .extend(shippingEnvSchema.shape)
++  .extend(domainsEnvSchema.shape)
+   .extend({
+     // The relay's own database role (omnivo_worker): it may read every tenant's outbox rows, and
+     // nothing else. The jobs themselves use DATABASE_URL (omnivo_app) with a tenant context.
+@@ -131,17 +164,12 @@ const workerEnvSchema = sharedEnvSchema
+     // outside production only (smsConfig)
+     SMS_SMTP_URL: z.url().optional(),
+     // Step 23c: clearing the CDN's copy of the website's pricing page after a release (decision
+-    // 3). SITE_ORIGIN is the website's public address (https://omnivosoft.com); the zone and a
+-    // token that may only purge that zone's cache come from Cloudflare. The zone and the token
+-    // turn it on, and then SITE_ORIGIN is needed too. Without them (development, CI, a stack
+-    // whose .env has no token yet) the job does nothing and the CDN's 5 minutes do the work
++    // 3). SITE_ORIGIN is the website's public address (https://omnivosoft.com); the zone
++    // (CLOUDFLARE_ZONE_ID, with the domains' names above since 29f) and a token that may only
++    // purge that zone's cache come from Cloudflare. The token turns it on, and then SITE_ORIGIN
++    // and the zone are needed too. Without it (development, CI, a stack whose .env has no token
++    // yet) the job does nothing and the CDN's 5 minutes do the work
+     SITE_ORIGIN: z.url().optional(),
+-    CLOUDFLARE_ZONE_ID: z
+-      .string()
+-      .regex(/^[0-9a-f]{32}$/, {
+-        message: 'CLOUDFLARE_ZONE_ID is 32 hex digits (the zone overview)',
+-      })
+-      .optional(),
+     CLOUDFLARE_PURGE_TOKEN: z.string().min(20).optional(),
+   });
+ 
+@@ -245,19 +273,19 @@ function smsConfig(e: z.output<typeof workerEnvSchema>) {
+   return { mailUrl: e.SMS_SMTP_URL ?? e.SMTP_URL };
+ }
+ 
+-// Step 23c: what the worker's website job clears, or null when it clears nothing. The zone and the
+-// token switch it on. compose.yml always gives the worker SITE_ORIGIN (it is built from SITE_HOST),
+-// so SITE_ORIGIN alone means "no Cloudflare here", not a typo. Half of the pair, or the pair
+-// without SITE_ORIGIN, is a typo in .env, and a typo here would only show as prices that take 5
+-// minutes to change: the worker refuses to start instead, and says which name is missing
++// Step 23c: what the worker's website job clears, or null when it clears nothing. The purge token
++// switches it on. compose.yml always gives the worker SITE_ORIGIN (it is built from SITE_HOST),
++// so SITE_ORIGIN alone means "no Cloudflare here", not a typo. Since 29f the zone alone is not one
++// either: it may be there for the shops' own domains (domainsConfig). The token without the zone
++// or SITE_ORIGIN is a typo in .env, and a typo here would only show as prices that take 5 minutes
++// to change: the worker refuses to start instead, and says which name is missing
+ function websitePurgeConfig(e: z.output<typeof workerEnvSchema>) {
+   const { SITE_ORIGIN: site, CLOUDFLARE_ZONE_ID: zoneId, CLOUDFLARE_PURGE_TOKEN: token } = e;
+-  if (zoneId === undefined && token === undefined) return null;
+-  if (site === undefined || zoneId === undefined || token === undefined) {
++  if (token === undefined) return null;
++  if (site === undefined || zoneId === undefined) {
+     const missing = [
+       site === undefined && 'SITE_ORIGIN',
+       zoneId === undefined && 'CLOUDFLARE_ZONE_ID',
+-      token === undefined && 'CLOUDFLARE_PURGE_TOKEN',
+     ].filter((name) => name !== false);
+     throw new Error(
+       `Invalid environment — the website's purge needs SITE_ORIGIN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_PURGE_TOKEN together. Missing: ${missing.join(', ')}.`,
+@@ -269,6 +297,48 @@ function websitePurgeConfig(e: z.output<typeof workerEnvSchema>) {
+   return { zoneId, token, urls: WEBSITE_PRICING_PATHS.map((path) => new URL(path, origin).href) };
+ }
+ 
++// Step 29f (G8): how this process reaches Cloudflare for SaaS, or null when own domains are off
++// here (the card says so, and adding one answers 503 storefront_domains_off).
++// - fake: the domains go active by themselves (domains/fake-hostnames.ts). The fallback origin is
++//   only words on the card, so it has a default
++// - live: the zone, the token and the fallback origin, all three or none. None is a stack that
++//   does not offer own domains (the demo, G8). One or two of them is a typo in .env, which would
++//   only show as domains that wait forever: both processes refuse to start, and say what is missing.
++//   The zone alone is not a typo: step 23c's website purge may use it
++function domainsConfig(e: z.output<typeof domainsEnvSchema> & { NODE_ENV: string }) {
++  const production = e.NODE_ENV === 'production';
++  const mode = e.DOMAINS_MODE ?? (production ? 'live' : 'fake');
++  // The fake makes every domain active without Cloudflare: on production the card would say
++  // "active" for a domain no shopper can reach. Refused before the process takes any work
++  if (production && mode === 'fake') {
++    throw new Error(
++      'Invalid environment — DOMAINS_MODE=fake makes no domain for real, so production cannot use it.',
++    );
++  }
++  if (mode === 'fake') {
++    return { mode, fallbackOrigin: e.SHOP_FALLBACK_ORIGIN ?? 'shops.localhost' } as const;
++  }
++  const {
++    CLOUDFLARE_ZONE_ID: zoneId,
++    CLOUDFLARE_SAAS_TOKEN: token,
++    SHOP_FALLBACK_ORIGIN: fallbackOrigin,
++  } = e;
++  if (token === undefined && fallbackOrigin === undefined) return null;
++  if (zoneId === undefined || token === undefined || fallbackOrigin === undefined) {
++    const missing = [
++      zoneId === undefined && 'CLOUDFLARE_ZONE_ID',
++      token === undefined && 'CLOUDFLARE_SAAS_TOKEN',
++      fallbackOrigin === undefined && 'SHOP_FALLBACK_ORIGIN',
++    ].filter((name) => name !== false);
++    throw new Error(
++      `Invalid environment — own shop domains need CLOUDFLARE_ZONE_ID, CLOUDFLARE_SAAS_TOKEN and SHOP_FALLBACK_ORIGIN together. Missing: ${missing.join(', ')}.`,
++    );
++  }
++  return { mode, zoneId, token, fallbackOrigin } as const;
++}
++
++export type DomainsConfig = ReturnType<typeof domainsConfig>;
++
+ function parseEnv<S extends z.ZodType>(schema: S, env: Record<string, string | undefined>) {
+   const parsed = schema.safeParse(env);
+   if (!parsed.success) {
+@@ -321,6 +391,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
+     payments,
+     // Step 28a: the couriers (fake or live) and the same key, for the courier accounts' keys
+     shipping: shippingConfig(e, payments),
++    // Step 29f: the shops' own domains (the card's words; the API never calls Cloudflare)
++    domains: domainsConfig(e),
+     // Step 23b: the Admin console. origin is what a browser sends in Origin: scheme, host and
+     // port, never a path or a "/" at the end, so a .env that writes "https://admin.x.com/" still
+     // matches. The key seals each staff member's authenticator secret, like a gateway password;
+@@ -386,6 +458,8 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
+     payments,
+     // Step 28a: the worker books the API parcels and polls the ones on their way
+     shipping: shippingConfig(e, payments),
++    // Step 29f: the shops' own domains: the worker makes and checks them at Cloudflare
++    domains: domainsConfig(e),
+     // Step 23c: the CDN purge after a release; null = nothing to clear
+     websitePurge: websitePurgeConfig(e),
+     relay: {
+```
+
+- **One function for both processes** (`domainsConfig`). The API needs only two things from it (is the card available,
+  and the CNAME's target), but if the two processes read the names differently, the API could take a domain that the
+  worker never makes. So both read the same three names and refuse the same mistakes.
+- **All three or none, in live mode.** None is a stack that does not offer own domains (the demo, G8): the card says
+  so. One or two of them is a typo in `.env` that would only show as domains that wait forever, so both processes
+  refuse to start and name what is missing.
+- **`CLOUDFLARE_ZONE_ID` moved** from the worker's own list to the domains' list, because both features use the same
+  zone. That changes step 23c's purge in one way: its switch is now the purge token alone. Before, the zone without the
+  token was a typo; now it may be there for the domains.
+- **Two tokens, never one.** The SaaS token may edit custom hostnames; the purge token may only clear the cache. A
+  leaked purge token must not be able to add a domain to our zone.
+- **The fake is refused in production,** like `COURIER_MODE=fake`: the card would say "active" for a domain no
+  shopper can reach. Outside production the fake is the default, and its fallback origin (`shops.localhost`) is only
+  words on the card.
+
+`apps/api/src/config.spec.ts`:
+
+```diff
+@@ -303,6 +303,15 @@ describe('website purge config', () => {
+     ).toThrow(/Missing: CLOUDFLARE_ZONE_ID\./);
+   });
+ 
++  // Step 29f: the zone may be there for the shops' own domains, with no purge token
++  it('clears nothing with the zone alone', () => {
++    expect(
++      loadWorkerConfig(
++        workerEnv({ SITE_ORIGIN: 'https://omnivosoft.com', CLOUDFLARE_ZONE_ID: ZONE }),
++      ).websitePurge,
++    ).toBeNull();
++  });
++
+   it('refuses a zone id that is not one', () => {
+     expect(() =>
+       loadWorkerConfig(
+@@ -315,3 +324,75 @@ describe('website purge config', () => {
+     ).toThrow(/CLOUDFLARE_ZONE_ID/);
+   });
+ });
++
++// Step 29f (G8): the shops' own domains. Fake outside production, live and off-by-default in it
++describe('domains config', () => {
++  const production = { NODE_ENV: 'production', STOREFRONT_MEDIA_URL: 'https://files.example.com' };
++  const ZONE = '023e105f4ecef8ad9ca31a8372d0c353';
++  const TOKEN = 'cf-saas-token-at-least-twenty-chars';
++  const live = {
++    CLOUDFLARE_ZONE_ID: ZONE,
++    CLOUDFLARE_SAAS_TOKEN: TOKEN,
++    SHOP_FALLBACK_ORIGIN: 'shops.omnivosoft.com',
++  };
++
++  it('uses the fake outside production, with a fallback origin to show', () => {
++    expect(loadConfig(env({})).domains).toEqual({
++      mode: 'fake',
++      fallbackOrigin: 'shops.localhost',
++    });
++    expect(
++      loadWorkerConfig(workerEnv({ SHOP_FALLBACK_ORIGIN: 'shops.omnivo.test' })).domains,
++    ).toEqual({ mode: 'fake', fallbackOrigin: 'shops.omnivo.test' });
++  });
++
++  // The demo (G8): production, and no token. The zone alone is the website purge's
++  it('is off in production without the Cloudflare for SaaS settings', () => {
++    expect(loadConfig(env(production)).domains).toBeNull();
++    expect(loadConfig(env({ ...production, CLOUDFLARE_ZONE_ID: ZONE })).domains).toBeNull();
++  });
++
++  it('is live with all three, the same for the API and the worker', () => {
++    const want = {
++      mode: 'live',
++      zoneId: ZONE,
++      token: TOKEN,
++      fallbackOrigin: 'shops.omnivosoft.com',
++    };
++    expect(loadConfig(env({ ...production, ...live })).domains).toEqual(want);
++    expect(
++      loadWorkerConfig(workerEnv({ ...production, ...live, SMS_SMTP_URL: 'smtp://mail:1025' }))
++        .domains,
++    ).toEqual(want);
++  });
++
++  it('refuses one or two of the three, and names what is missing', () => {
++    expect(() => loadConfig(env({ ...production, CLOUDFLARE_SAAS_TOKEN: TOKEN }))).toThrow(
++      /Missing: CLOUDFLARE_ZONE_ID, SHOP_FALLBACK_ORIGIN\./,
++    );
++    expect(() =>
++      loadConfig(
++        env({
++          ...production,
++          CLOUDFLARE_ZONE_ID: ZONE,
++          SHOP_FALLBACK_ORIGIN: 'shops.omnivosoft.com',
++        }),
++      ),
++    ).toThrow(/Missing: CLOUDFLARE_SAAS_TOKEN\./);
++  });
++
++  it('refuses the fake in production', () => {
++    expect(() => loadConfig(env({ ...production, DOMAINS_MODE: 'fake' }))).toThrow(
++      /DOMAINS_MODE=fake/,
++    );
++  });
++
++  it('refuses a fallback origin that is not a host name', () => {
++    expect(() => loadConfig(env({ SHOP_FALLBACK_ORIGIN: 'https://shops.omnivosoft.com' }))).toThrow(
++      /SHOP_FALLBACK_ORIGIN/,
++    );
++    expect(() => loadConfig(env({ SHOP_FALLBACK_ORIGIN: 'localhost' }))).toThrow(
++      /SHOP_FALLBACK_ORIGIN/,
++    );
++  });
++});
+```
+
+##### The adapter
+
+`apps/api/src/domains/custom-hostnames.ts` (new):
+
+```ts
+// Step 29f: what the worker needs from Cloudflare for SaaS, for a shop on its own domain
+// (docs/step-29-storefront-designs.en.md § 15). Two adapters: CloudflareSaas (the real API) and
+// FakeHostnames (DOMAINS_MODE=fake, G8), chosen by create-hostnames.ts. Like the couriers'
+// adapters (shipping/courier.ts), the rest of the code never sees Cloudflare's own shapes: only
+// the four states below.
+//
+// Errors: a method resolves with Cloudflare's answer about the domain, and throws only when the
+// call itself went wrong (no answer, 429, 5xx, a refused token). A throw is never the domain's
+// fault, so the job tries again later and the domain keeps its status; a wrong token shows in the
+// worker's log, never as a red card in every shop.
+
+// Where a domain stands at Cloudflare:
+// - active: the CNAME points at us and the certificate is issued. The shop answers on it
+// - pending: still waiting (the CNAME is not there yet, or the certificate is being issued).
+//   detail: Cloudflare's own words about what it waits for, when it said any
+// - refused: Cloudflare will not serve it (blocked, or it belongs to another Cloudflare account)
+// - gone: it was there and is not any more (the CNAME moved away, or it was deleted)
+export type HostnameState =
+  | { kind: 'active' }
+  | { kind: 'pending'; detail: string | null }
+  | { kind: 'refused'; detail: string | null }
+  | { kind: 'gone'; detail: string | null };
+
+// One custom hostname at Cloudflare. id is Cloudflare's own (storefront_domains.cf_hostname_id)
+export interface CustomHostname {
+  id: string;
+  hostname: string;
+  state: HostnameState;
+}
+
+// What a create ends with. refused: Cloudflare said no to the name itself (another account has it,
+// it is not a name it takes); its words go on the card
+export type CreateAnswer =
+  { kind: 'made'; hostname: CustomHostname } | { kind: 'refused'; detail: string };
+
+export interface CustomHostnames {
+  // Make the custom hostname, with a certificate checked over HTTP through the CNAME (G3: the
+  // owner adds no TXT record)
+  create(hostname: string): Promise<CreateAnswer>;
+  // The one with this name, or null. The worker asks this before it makes one: a create whose
+  // answer was lost (a timeout after Cloudflare made it) must not make a second, and a name taken
+  // over from another workspace (G10) still has the old one there
+  find(hostname: string): Promise<CustomHostname | null>;
+  // By Cloudflare's id. null when it is not there any more
+  get(id: string): Promise<CustomHostname | null>;
+  // Delete it. One that is not there any more is not an error: the work is done
+  remove(id: string): Promise<void>;
+}
+
+// Cloudflare's words are kept on the row and shown on the card: short, one line
+export function detailOf(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line === '') return null;
+  return line.length > 300 ? `${line.slice(0, 299)}…` : line;
+}
+```
+
+The rest of the code sees four states and never Cloudflare's own words. The important rule is in the header: a method
+**throws only when the call itself went wrong** (no answer, 429, 5xx, a refused token). A throw is never the domain's
+fault, so the domain keeps its status and the job tries again. If a wrong token marked domains as refused, one typo in
+`.env` would turn every shop's card red.
+
+`apps/api/src/domains/cloudflare-saas.ts` (new):
+
+```ts
+import { z } from 'zod';
+
+import {
+  type CreateAnswer,
+  type CustomHostname,
+  type CustomHostnames,
+  detailOf,
+  type HostnameState,
+} from './custom-hostnames.js';
+
+// Step 29f: Cloudflare for SaaS's custom hostnames API, on the zone of the shops' fallback origin
+// (config.ts → domainsConfig). Four calls, all under /zones/<zone>/custom_hostnames.
+
+const API = 'https://api.cloudflare.com/client/v4/zones';
+
+// Cloudflare answers in about a second; 15 seconds is a slow network, not an answer to wait for.
+// The job or the next 5-minute check asks again
+const TIMEOUT_MS = 15_000;
+
+export interface CloudflareSaasSettings {
+  zoneId: string;
+  token: string;
+}
+
+// The two statuses of a custom hostname, as Cloudflare names them. Only the ones the code acts
+// on: any other word is "pending" (Cloudflare adds new ones from time to time, and a word this
+// code does not know must never fail a check or mark a shop's domain as refused)
+const BLOCKED = new Set(['blocked', 'pending_blocked', 'test_blocked']);
+const GONE = new Set(['moved', 'deleted', 'pending_deletion']);
+const SERVING = new Set(['active', 'active_redeploying']);
+
+// Only what the code reads: a field added to the answer must not fail a check that worked.
+// .catch on the words: an answer whose status is missing or not a string is "pending" (above)
+const hostnameSchema = z.object({
+  id: z.string().min(1),
+  hostname: z.string(),
+  status: z.string().catch('pending'),
+  ssl: z
+    .object({
+      status: z.string().catch('pending'),
+      validation_errors: z.array(z.object({ message: z.string() })).catch([]),
+    })
+    .partial()
+    .nullish(),
+  verification_errors: z.array(z.string()).catch([]).optional(),
+});
+type HostnameBody = z.infer<typeof hostnameSchema>;
+
+const envelopeSchema = z.object({
+  success: z.boolean(),
+  errors: z.array(z.object({ code: z.number(), message: z.string() })).catch([]),
+  // Missing on an error answer
+  result: z.unknown().optional(),
+});
+
+// What Cloudflare's answer says about the domain. A certificate that is not issued yet keeps a
+// serving hostname "pending": the shop must not open on a name the browser would warn about
+function stateOf(body: HostnameBody): HostnameState {
+  const words =
+    detailOf(body.verification_errors?.[0]) ?? detailOf(body.ssl?.validation_errors?.[0]?.message);
+  if (BLOCKED.has(body.status)) return { kind: 'refused', detail: words };
+  if (GONE.has(body.status)) return { kind: 'gone', detail: words };
+  if (SERVING.has(body.status) && body.ssl?.status === 'active') return { kind: 'active' };
+  return { kind: 'pending', detail: words };
+}
+
+function toHostname(body: HostnameBody): CustomHostname {
+  return { id: body.id, hostname: body.hostname, state: stateOf(body) };
+}
+
+// Thrown when the call went wrong, never for the domain's own answer (custom-hostnames.ts). The
+// message names the HTTP status and Cloudflare's codes only: never the token
+export class CloudflareCallError extends Error {}
+
+export class CloudflareSaas implements CustomHostnames {
+  // fetch is a parameter so the unit test can answer for Cloudflare (as the purge's test does)
+  constructor(
+    private readonly settings: CloudflareSaasSettings,
+    private readonly fetchFn: typeof fetch = fetch,
+  ) {}
+
+  async create(hostname: string): Promise<CreateAnswer> {
+    const answer = await this.call('POST', '', {
+      hostname,
+      // G3: the certificate is checked over HTTP through the CNAME itself, so the owner adds one
+      // DNS record and no TXT. TLS 1.2 at least, as on the rest of the zone
+      ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } },
+    });
+    if (answer.ok)
+      return { kind: 'made', hostname: toHostname(hostnameSchema.parse(answer.result)) };
+    // A 4xx with Cloudflare's own errors is its word on the name (taken by another account, not a
+    // name it takes): the card shows it. 401, 403 and 429 are about us, not the name: tried again
+    if (answer.status >= 400 && answer.status < 500 && ![401, 403, 429].includes(answer.status)) {
+      return {
+        kind: 'refused',
+        detail: detailOf(answer.errors.map((error) => error.message).join('; ')) ?? 'refused',
+      };
+    }
+    throw this.failure(answer);
+  }
+
+  async find(hostname: string): Promise<CustomHostname | null> {
+    const answer = await this.call('GET', `?${new URLSearchParams({ hostname }).toString()}`);
+    if (!answer.ok) throw this.failure(answer);
+    // ?hostname= is an exact match at Cloudflare; the filter is for a name in other letters case
+    const list = z.array(hostnameSchema).parse(answer.result);
+    const found = list.find((body) => body.hostname.toLowerCase() === hostname);
+    return found === undefined ? null : toHostname(found);
+  }
+
+  async get(id: string): Promise<CustomHostname | null> {
+    const answer = await this.call('GET', `/${encodeURIComponent(id)}`);
+    if (answer.ok) return toHostname(hostnameSchema.parse(answer.result));
+    if (answer.status === 404) return null;
+    throw this.failure(answer);
+  }
+
+  async remove(id: string): Promise<void> {
+    const answer = await this.call('DELETE', `/${encodeURIComponent(id)}`);
+    if (answer.ok || answer.status === 404) return;
+    throw this.failure(answer);
+  }
+
+  private async call(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    errors: { code: number; message: string }[];
+    result: unknown;
+  }> {
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${API}/${this.settings.zoneId}/custom_hostnames${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${this.settings.token}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      // A timeout or a network error: its name only, never the request (it has the token)
+      throw new CloudflareCallError(
+        `Cloudflare did not answer (${error instanceof Error ? error.name : 'unknown'})`,
+      );
+    }
+    // A body that is not Cloudflare's JSON (a proxy's HTML page) is no answer: an empty envelope,
+    // so a 502 page is a failure with its status and a 200 page is not a success
+    const parsed = envelopeSchema.safeParse(await response.json().catch(() => null));
+    const envelope = parsed.success ? parsed.data : { success: false, errors: [], result: null };
+    return {
+      ok: response.ok && envelope.success,
+      status: response.status,
+      errors: envelope.errors,
+      result: envelope.result,
+    };
+  }
+
+  private failure(answer: { status: number; errors: { code: number }[] }): CloudflareCallError {
+    const codes = answer.errors.map((error) => String(error.code)).join(', ') || 'none';
+    return new CloudflareCallError(
+      `Cloudflare's custom hostnames failed (HTTP ${String(answer.status)}, codes ${codes})`,
+    );
+  }
+}
+```
+
+- **`ssl: { method: 'http' }`** is decision G3: Cloudflare checks the certificate over HTTP through the CNAME, so the
+  owner adds one DNS record and no TXT.
+- **Active needs both** the hostname's status and the certificate's. A shop must not open on a name whose certificate
+  is not issued yet: the browser would warn every shopper. `active_redeploying` still serves, so it counts as active.
+- **A word the code does not know is "pending",** never a failure (`.catch('pending')`). Cloudflare adds statuses from
+  time to time, and a new word must not mark a working shop's domain as refused.
+- **`result` is `.optional()`:** an error answer has no `result`, and in Zod 4 a `z.unknown()` key is still required.
+  Without `.optional()` every error answer failed to parse, and its codes were lost (the unit test caught it).
+- **Which 4xx is the name's fault:** a 4xx with Cloudflare's errors on a create is its word on the name (another
+  Cloudflare account has it, or it is not a name Cloudflare takes), and goes on the card. 401, 403 and 429 are about
+  us, so they throw.
+- **The token never appears in an error.** The messages name the HTTP status and Cloudflare's codes only, because the
+  worker's log is read by more people than may hold the token.
+
+`apps/api/src/domains/cloudflare-saas.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { CloudflareCallError, CloudflareSaas } from './cloudflare-saas.js';
+
+const SETTINGS = {
+  zoneId: '023e105f4ecef8ad9ca31a8372d0c353',
+  token: 'cf-saas-token-at-least-twenty-chars',
+};
+const BASE =
+  'https://api.cloudflare.com/client/v4/zones/023e105f4ecef8ad9ca31a8372d0c353/custom_hostnames';
+
+// A fetch that answers one body and remembers what it was asked, as the purge's test does
+function answering(body: unknown, status = 200) {
+  const calls: { url: string; init: RequestInit | undefined }[] = [];
+  const fetchFn: typeof fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    calls.push({ url, init });
+    return Promise.resolve(
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  };
+  return { calls, fetchFn, saas: new CloudflareSaas(SETTINGS, fetchFn) };
+}
+
+function hostname(status: string, ssl: string, extra: Record<string, unknown> = {}) {
+  return { id: 'cf-1', hostname: 'www.sunanshop.com', status, ssl: { status: ssl }, ...extra };
+}
+
+const ok = (result: unknown) => ({ success: true, errors: [], result });
+
+describe('Cloudflare for SaaS (step 29f)', () => {
+  it('makes the hostname with a certificate checked over HTTP (G3), the token as a bearer', async () => {
+    const { calls, saas } = answering(ok(hostname('pending', 'initializing')));
+    const answer = await saas.create('www.sunanshop.com');
+    expect(answer).toEqual({
+      kind: 'made',
+      hostname: {
+        id: 'cf-1',
+        hostname: 'www.sunanshop.com',
+        state: { kind: 'pending', detail: null },
+      },
+    });
+    expect(calls[0]?.url).toBe(BASE);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(new Headers(calls[0]?.init?.headers).get('Authorization')).toBe(
+      `Bearer ${SETTINGS.token}`,
+    );
+    const body = calls[0]?.init?.body;
+    expect(typeof body === 'string' ? JSON.parse(body) : body).toEqual({
+      hostname: 'www.sunanshop.com',
+      ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } },
+    });
+  });
+
+  // Active only when both are: a shop must not open on a name whose certificate is not issued
+  it.each([
+    ['active', 'active', { kind: 'active' }],
+    ['active_redeploying', 'active', { kind: 'active' }],
+    ['active', 'pending_validation', { kind: 'pending', detail: null }],
+    ['pending', 'pending_validation', { kind: 'pending', detail: null }],
+    ['blocked', 'active', { kind: 'refused', detail: null }],
+    ['moved', 'active', { kind: 'gone', detail: null }],
+    ['deleted', 'deleted', { kind: 'gone', detail: null }],
+    // A word this code does not know is pending, never a failure
+    ['something_new', 'something_new', { kind: 'pending', detail: null }],
+  ])('reads %s / %s', async (status, ssl, state) => {
+    const { saas } = answering(ok(hostname(status, ssl)));
+    expect((await saas.get('cf-1'))?.state).toEqual(state);
+  });
+
+  it("keeps Cloudflare's words about what it waits for, on one short line", async () => {
+    const { saas } = answering(
+      ok(
+        hostname('pending', 'pending_validation', {
+          verification_errors: ['custom hostname does not\n CNAME to this zone.'],
+        }),
+      ),
+    );
+    expect((await saas.get('cf-1'))?.state).toEqual({
+      kind: 'pending',
+      detail: 'custom hostname does not CNAME to this zone.',
+    });
+  });
+
+  it('finds a hostname by its name, and answers null for none', async () => {
+    const found = answering(ok([hostname('active', 'active')]));
+    expect((await found.saas.find('www.sunanshop.com'))?.id).toBe('cf-1');
+    expect(found.calls[0]?.url).toBe(`${BASE}?hostname=www.sunanshop.com`);
+    expect(await answering(ok([])).saas.find('www.sunanshop.com')).toBeNull();
+  });
+
+  it('answers null for a hostname that is gone, and deleting one is done', async () => {
+    const missing = {
+      success: false,
+      errors: [{ code: 1436, message: 'not found' }],
+      result: null,
+    };
+    expect(await answering(missing, 404).saas.get('cf-1')).toBeNull();
+    await expect(answering(missing, 404).saas.remove('cf-1')).resolves.toBeUndefined();
+    const deleted = answering(ok({ id: 'cf-1' }));
+    await deleted.saas.remove('cf-1');
+    expect(deleted.calls[0]?.init?.method).toBe('DELETE');
+    expect(deleted.calls[0]?.url).toBe(`${BASE}/cf-1`);
+  });
+
+  // Cloudflare's no about the name goes on the card
+  it("gives a refused create Cloudflare's words", async () => {
+    const { saas } = answering(
+      { success: false, errors: [{ code: 1406, message: 'Duplicate custom hostname found.' }] },
+      409,
+    );
+    expect(await saas.create('www.sunanshop.com')).toEqual({
+      kind: 'refused',
+      detail: 'Duplicate custom hostname found.',
+    });
+  });
+
+  // About us, not the name: a throw, so the domain keeps its status and the job tries again
+  it.each([401, 403, 429, 500, 503])('throws on HTTP %i, never with the token', async (status) => {
+    const { saas } = answering(
+      { success: false, errors: [{ code: 10000, message: 'Authentication error' }] },
+      status,
+    );
+    const create = saas.create('www.sunanshop.com');
+    await expect(create).rejects.toBeInstanceOf(CloudflareCallError);
+    await expect(create).rejects.toThrow(`HTTP ${String(status)}, codes 10000`);
+    await expect(create).rejects.not.toThrow(SETTINGS.token);
+  });
+
+  it('throws on a 200 that is not a success, or not JSON', async () => {
+    await expect(answering('<html>Bad gateway</html>').saas.get('cf-1')).rejects.toThrow(
+      'HTTP 200',
+    );
+    await expect(
+      answering({ success: false, errors: [] }).saas.find('www.sunanshop.com'),
+    ).rejects.toThrow('HTTP 200');
+  });
+
+  it('throws when Cloudflare does not answer, naming only the error', async () => {
+    const timeout: typeof fetch = () =>
+      Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'));
+    await expect(new CloudflareSaas(SETTINGS, timeout).get('cf-1')).rejects.toThrow(
+      'Cloudflare did not answer (TimeoutError)',
+    );
+  });
+});
+```
+
+`apps/api/src/domains/fake-hostnames.ts` (new):
+
+```ts
+import { randomUUID } from 'node:crypto';
+
+import type {
+  CreateAnswer,
+  CustomHostname,
+  CustomHostnames,
+  HostnameState,
+} from './custom-hostnames.js';
+
+// Step 29f (G8): Cloudflare for SaaS as this process plays it, for development, CI and the tests
+// (DOMAINS_MODE=fake; config.ts refuses it in production). The domain's first label says how it
+// goes, so a person trying the card and a test can both pick an ending:
+// - refused.sunanshop.test: Cloudflare will not take it (the card's "refused")
+// - pending.sunanshop.test: it never gets its CNAME (waits, then "timed out" after 7 days)
+// - anything else (www.sunanshop.test): active at once, the next check finds it so
+// The hostnames live in this process's memory, so a restarted worker forgets them: the next check
+// then finds none and makes it again, as after a hostname deleted at Cloudflare by hand.
+// set() is for the tests: a hostname that stops working (G6) is not something a name can say.
+export class FakeHostnames implements CustomHostnames {
+  private readonly byId = new Map<string, CustomHostname>();
+
+  create(hostname: string): Promise<CreateAnswer> {
+    const label = hostname.split('.')[0];
+    if (label === 'refused') {
+      return Promise.resolve({ kind: 'refused', detail: 'The custom hostname is blocked (fake).' });
+    }
+    // Cloudflare's own rule: one custom hostname per name in a zone
+    if ([...this.byId.values()].some((made) => made.hostname === hostname)) {
+      return Promise.resolve({ kind: 'refused', detail: 'Duplicate custom hostname found.' });
+    }
+    const state: HostnameState =
+      label === 'pending'
+        ? { kind: 'pending', detail: 'custom hostname does not CNAME to this zone (fake).' }
+        : { kind: 'active' };
+    const made = { id: randomUUID(), hostname, state };
+    this.byId.set(made.id, made);
+    return Promise.resolve({ kind: 'made', hostname: made });
+  }
+
+  find(hostname: string): Promise<CustomHostname | null> {
+    const found = [...this.byId.values()].find((made) => made.hostname === hostname);
+    return Promise.resolve(found ?? null);
+  }
+
+  get(id: string): Promise<CustomHostname | null> {
+    return Promise.resolve(this.byId.get(id) ?? null);
+  }
+
+  remove(id: string): Promise<void> {
+    this.byId.delete(id);
+    return Promise.resolve();
+  }
+
+  // Tests only: move a made hostname to another state (an active one that stops working)
+  set(hostname: string, state: HostnameState): void {
+    for (const made of this.byId.values()) {
+      if (made.hostname === hostname) made.state = state;
+    }
+  }
+}
+```
+
+The domain's first label decides how it goes (`refused.…`, `pending.…`, anything else becomes active), so a person
+trying the card and a test can both choose. The hostnames live in the worker's memory; after a restart the next check
+finds none and makes it again, which is the same path as a hostname deleted at Cloudflare by hand. `set()` is for the
+tests: "it stopped working" (G6) is not something a name can say.
+
+`apps/api/src/domains/fake-hostnames.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { FakeHostnames } from './fake-hostnames.js';
+
+// Step 29f (G8): the fake's names say how they go
+describe('FakeHostnames', () => {
+  it('makes a name active, finds it, and forgets it once removed', async () => {
+    const fake = new FakeHostnames();
+    const made = await fake.create('www.sunanshop.test');
+    if (made.kind !== 'made') throw new Error('not made');
+    expect(made.hostname.state).toEqual({ kind: 'active' });
+    expect((await fake.find('www.sunanshop.test'))?.id).toBe(made.hostname.id);
+    expect((await fake.get(made.hostname.id))?.hostname).toBe('www.sunanshop.test');
+    await fake.remove(made.hostname.id);
+    expect(await fake.get(made.hostname.id)).toBeNull();
+    expect(await fake.find('www.sunanshop.test')).toBeNull();
+  });
+
+  it('refuses refused.…, keeps pending.… waiting, and refuses a second of one name', async () => {
+    const fake = new FakeHostnames();
+    expect((await fake.create('refused.sunanshop.test')).kind).toBe('refused');
+    const pending = await fake.create('pending.sunanshop.test');
+    expect(pending.kind === 'made' && pending.hostname.state.kind).toBe('pending');
+    expect(await fake.create('pending.sunanshop.test')).toEqual({
+      kind: 'refused',
+      detail: 'Duplicate custom hostname found.',
+    });
+  });
+
+  it('lets a test stop an active name (G6)', async () => {
+    const fake = new FakeHostnames();
+    const made = await fake.create('www.sunanshop.test');
+    if (made.kind !== 'made') throw new Error('not made');
+    fake.set('www.sunanshop.test', { kind: 'gone', detail: null });
+    expect((await fake.get(made.hostname.id))?.state.kind).toBe('gone');
+  });
+});
+```
+
+`apps/api/src/domains/create-hostnames.ts` (new):
+
+```ts
+import type { DomainsConfig } from '../config.js';
+import { CloudflareSaas } from './cloudflare-saas.js';
+import type { CustomHostnames } from './custom-hostnames.js';
+import { FakeHostnames } from './fake-hostnames.js';
+
+// Step 29f: the adapter of this process, by DOMAINS_MODE (config.ts → domainsConfig), like
+// shipping/create-couriers.ts. null where own domains are off (the demo): the worker's jobs then
+// leave every domain as it is, and the API refuses to add one
+export function createHostnames(config: DomainsConfig): CustomHostnames | null {
+  if (config === null) return null;
+  return config.mode === 'fake'
+    ? new FakeHostnames()
+    : new CloudflareSaas({ zoneId: config.zoneId, token: config.token });
+}
+```
+
+`apps/api/src/infra/tokens.ts`:
+
+```diff
+@@ -25,3 +25,8 @@ export const COURIERS = Symbol('COURIERS');
+ // Step 23c: the worker's Cloudflare purge for the website, or null where none is set up
+ // (website/cloudflare-purge.ts)
+ export const WEBSITE_PURGER = Symbol('WEBSITE_PURGER');
++
++// Step 29f: the shops' own domains. The config part (both processes), and the worker's adapter
++// made from it (domains/custom-hostnames.ts), or null where own domains are off
++export const DOMAINS_CONFIG = Symbol('DOMAINS_CONFIG');
++export const CUSTOM_HOSTNAMES = Symbol('CUSTOM_HOSTNAMES');
+```
+
+##### The outbox events
+
+`packages/db/src/schema/outbox-events.ts`:
+
+```diff
+@@ -42,6 +42,12 @@ export const OUTBOX_EVENT_TYPES = [
+   // Step 28a: a shop order's parcel waits to be booked with a courier's API (Packed, "Book
+   // courier" or "Book again"). The worker calls the courier, on its own queue (decision 4)
+   'storefront.shipment_requested',
++  // Step 29f: a shop's own domain was added, or "Check again" was pressed. The worker makes it at
++  // Cloudflare for SaaS (or finds it there) and asks where it stands, never the request (§ 15)
++  'storefront.domain_requested',
++  // Step 29f: a shop's own domain was removed. Its row is gone already; the worker deletes the
++  // custom hostname at Cloudflare by the id the event carries
++  'storefront.domain_removed',
+   // Step 24b: a workspace's payment for its plan was paid and has its receipt number. The worker
+   // draws the receipt's PDF and keeps it in storage
+   'billing.payment_paid',
+```
+
+`apps/api/src/common/outbox/outbox.ts`:
+
+```diff
+@@ -70,6 +70,12 @@ export const outboxPayloadSchemas = {
+   // Step 28a: one parcel in `booking`. Its row has the rest (the account, the invoice, the amount);
+   // the worker reads the order's name, phone and address when it calls. Never the account's keys
+   'storefront.shipment_requested': z.object({ shipmentId: z.uuid() }),
++  // Step 29f: the storefront_domains row. The worker reads its name and status when it runs: a
++  // domain removed meanwhile is nothing to do
++  'storefront.domain_requested': z.object({ domainId: z.uuid() }),
++  // Step 29f: Cloudflare's id of the removed domain's custom hostname, the only thing left of the
++  // row (an id, not data). Sent only when the worker had made one
++  'storefront.domain_removed': z.object({ cfHostnameId: z.string().min(1).max(64) }),
+   // Step 24b: one subscription payment, paid. Its row has the rest (the lines, the money, the
+   // receipt number); the worker draws its PDF. Never the gateway's val_id
+   'billing.payment_paid': z.object({ paymentId: z.uuid() }),
+```
+
+Two events. `storefront.domain_requested` carries the row's id only, as every event does: the worker reads the name
+and the status when it runs, so a domain removed in the meantime is simply nothing to do. `storefront.domain_removed`
+carries Cloudflare's id, because the row is gone by then and that id is the only thing left to delete. Both go on the
+`jobs` queue: Cloudflare answers in about a second, and a domain made a minute late is still days ahead of its DNS.
+The type list is plain text in the database (no check), so no migration.
+
+##### The card's routes
+
+`packages/contracts/src/routes.ts`:
+
+```diff
+@@ -33,6 +33,7 @@ import { storefrontRoutes } from './storefront-admin.js';
+ import { storefrontAppearanceRoutes } from './storefront-appearance.js';
+ import { storefrontCouponRoutes } from './storefront-coupons.js';
+ import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
++import { storefrontDomainRoutes } from './storefront-domain.js';
+ import { storefrontOrderDeliveryRoutes, storefrontOrderRoutes } from './storefront-orders.js';
+ import { shippingRoutes } from './shipping.js';
+ import { storefrontPaymentRoutes } from './storefront-payments.js';
+@@ -188,6 +189,8 @@ type Routes = Readonly<{
+   // Step 29e: the Design card, and the shop server's check of a preview link
+   storefrontDesign: typeof storefrontDesignRoutes;
+   publicDesignPreview: typeof publicDesignPreviewRoutes;
++  // Step 29f: the "Your own domain" card
++  storefrontDomain: typeof storefrontDomainRoutes;
+   shipping: typeof shippingRoutes;
+   // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
+   adminPlans: typeof adminPlanRoutes;
+@@ -296,6 +299,7 @@ export const routes: Routes = {
+   storefrontPayouts: storefrontPayoutRoutes,
+   storefrontDesign: storefrontDesignRoutes,
+   publicDesignPreview: publicDesignPreviewRoutes,
++  storefrontDomain: storefrontDomainRoutes,
+   shipping: shippingRoutes,
+   adminPlans: adminPlanRoutes,
+   adminPlanReleases: adminPlanReleaseRoutes,
+```
+
+29f.1 left the routes out of `routes.ts` on purpose: the API's `contract.spec.ts` fails for a route with no handler.
+They go in now, with the controller.
+
+`apps/api/src/storefront/domains/own-domain.ts` (new):
+
+```ts
+import { storefrontDomains } from '@omnivo/db';
+import { and, eq } from 'drizzle-orm';
+
+import { getTenantId } from '../../common/tenant/tenant-context.js';
+import type { Transaction } from '../../common/tenant/with-tenant.js';
+import type { ShopAddress } from '../shop-url.js';
+
+// Step 29f: the workspace's active own domain ("www.sunanshop.com"), or null. For the ERP's links
+// to the shop (shop-url.ts): "View shop", a listing's and a text page's "View in the shop", and
+// the design preview. As omnivo_app inside the workspace (tenant_isolation). Only an active one:
+// a pending domain does not answer yet, and a failed one stopped (G6), so the shop is on its
+// Omnivo address until it works
+export async function activeDomainOf(tx: Transaction): Promise<string | null> {
+  const [row] = await tx
+    .select({ hostname: storefrontDomains.hostname })
+    .from(storefrontDomains)
+    .where(
+      and(eq(storefrontDomains.tenantId, getTenantId()), eq(storefrontDomains.status, 'active')),
+    );
+  return row?.hostname ?? null;
+}
+
+// The shop's address for the ERP's links, from its subdomain (the settings row the caller has
+// already read) and its active domain
+export async function shopAddressOf(tx: Transaction, subdomain: string): Promise<ShopAddress> {
+  return { subdomain, ownDomain: await activeDomainOf(tx) };
+}
+
+// Whether a name is one of ours, so no workspace can make it its own domain (storefront_domain_ours):
+// the shops' base domain and every name under it (another shop's address, or the base itself),
+// and the zone of the fallback origin with every name under it (the app, the API, the console:
+// shop.omnivosoft.com → omnivosoft.com). In development both are "localhost"-like names, which
+// the contract's pattern refuses anyway (no dot)
+export function isOurName(
+  hostname: string,
+  ours: { baseDomain: string; fallbackOrigin: string },
+): boolean {
+  const zone = ours.fallbackOrigin.split('.').slice(1).join('.');
+  return [ours.baseDomain, zone].some(
+    (name) => name !== '' && (hostname === name || hostname.endsWith(`.${name}`)),
+  );
+}
+```
+
+- **`activeDomainOf()` reads only an active domain.** A pending domain does not answer yet, and a failed one stopped
+  (G6). Until it works, every link stays on the Omnivo address.
+- **`isOurName()`** refuses the shops' base domain and every name under it (another shop's address), and the zone of
+  the fallback origin (`shop.omnivosoft.com` gives `omnivosoft.com`: the app, the API, the console). On the demo the
+  two differ (`demo-shop.omnivosoft.com` and `omnivosoft.com`), so both are checked. A name that only ends with the
+  same letters (`myomnivosoft.com`) is not ours: the check needs the dot.
+
+`apps/api/src/storefront/domains/own-domain.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { isOurName } from './own-domain.js';
+
+const OURS = { baseDomain: 'omnivosoft.com', fallbackOrigin: 'shops.omnivosoft.com' };
+
+// Step 29f: storefront_domain_ours
+describe('isOurName', () => {
+  it("refuses the base domain, another shop's address and the platform's names", () => {
+    expect(isOurName('omnivosoft.com', OURS)).toBe(true);
+    expect(isOurName('nirvor.omnivosoft.com', OURS)).toBe(true);
+    expect(isOurName('api.omnivosoft.com', OURS)).toBe(true);
+    expect(isOurName('shops.omnivosoft.com', OURS)).toBe(true);
+  });
+
+  it("takes a workspace's own names, even ones ending with the same letters", () => {
+    expect(isOurName('www.sunanshop.com', OURS)).toBe(false);
+    expect(isOurName('www.myomnivosoft.com', OURS)).toBe(false);
+  });
+
+  // The demo's shops sit under demo-shop.omnivosoft.com; the platform's zone is still refused
+  it('refuses both when the base domain is not the zone', () => {
+    const demo = { baseDomain: 'demo-shop.omnivosoft.com', fallbackOrigin: 'shops.omnivosoft.com' };
+    expect(isOurName('nirvor.demo-shop.omnivosoft.com', demo)).toBe(true);
+    expect(isOurName('demo.omnivosoft.com', demo)).toBe(true);
+  });
+});
+```
+
+`apps/api/src/storefront/domains/domains.service.ts` (new):
+
+```ts
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  AddStorefrontDomainInput,
+  CheckStorefrontDomainInput,
+  RemoveStorefrontDomainQuery,
+  StorefrontDomainCard,
+} from '@omnivo/contracts';
+import { storefrontDomains } from '@omnivo/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { audit } from '../../common/audit/audit.js';
+import { isUniqueViolation } from '../../common/db/pg-errors.js';
+import { AppError, versionConflict } from '../../common/http/app-error.js';
+import { emit } from '../../common/outbox/outbox.js';
+import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-context.js';
+import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
+import type { Config } from '../../config.js';
+import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+import { notSetUp, StorefrontSettingsService } from '../admin/settings.service.js';
+import { isOurName } from './own-domain.js';
+
+type DomainRow = typeof storefrontDomains.$inferSelect;
+
+// 503: this stack does not offer own domains (config.ts → domainsConfig is null: the demo, G8).
+// The card says so before anyone types; this is for an old tab or a direct call
+function domainsOff(): AppError {
+  return new AppError(503, 'storefront_domains_off', 'Own domains are not available here.');
+}
+
+// The name is under our own domains: another shop's address, the app, the API
+function domainOurs(): AppError {
+  return new AppError(422, 'storefront_domain_ours', 'That name is one of Omnivo’s own.', {
+    fieldErrors: { hostname: ['storefront_domain_ours'] },
+  });
+}
+
+// Another workspace's domain, pending or once active (G10: a failed one that never worked is
+// given up instead). The words never say which workspace
+function domainTaken(): AppError {
+  return new AppError(409, 'storefront_domain_taken', 'Another shop has this domain.', {
+    fieldErrors: { hostname: ['storefront_domain_taken'] },
+  });
+}
+
+// One domain per shop (the plan): another name is a remove, then an add
+function domainExists(): AppError {
+  return new AppError(409, 'storefront_domain_exists', 'This shop has a domain already.');
+}
+
+// Check again or remove, and there is no domain (removed in another tab)
+function domainMissing(): AppError {
+  return new AppError(404, 'storefront_domain_missing', 'This shop has no domain.');
+}
+
+const releasedSchema = z.object({ released: z.boolean() });
+
+// Step 29f (G1): the "Your own domain" card on Shop settings, behind storefront.manage (the
+// contract says so; the guard reads it). No plan gate (G2). The request never calls Cloudflare
+// (the plan): it writes the row and an outbox event in one transaction, and the worker does the
+// rest (storefront/domains/domain-work.ts). So adding works the same with Cloudflare slow or down,
+// and a domain is never made at Cloudflare for a request that rolled back.
+@Injectable()
+export class StorefrontDomainsService {
+  constructor(
+    @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly settings: StorefrontSettingsService,
+  ) {}
+
+  get(): Promise<StorefrontDomainCard> {
+    return this.withTenant(async (tx) => this.card(await this.find(tx, false)));
+  }
+
+  add(input: AddStorefrontDomainInput): Promise<StorefrontDomainCard> {
+    const domains = this.config.domains;
+    if (domains === null) return Promise.reject(domainsOff());
+    // Before the transaction: a name of ours is refused whatever the database holds
+    if (
+      isOurName(input.hostname, {
+        baseDomain: this.config.storefront.baseDomain,
+        fallbackOrigin: domains.fallbackOrigin,
+      })
+    ) {
+      return Promise.reject(domainOurs());
+    }
+    return this.withTenant(async (tx) => {
+      // The settings row FOR UPDATE: two adds from two tabs wait for each other here, so the
+      // second one sees the first one's row and answers "exists", not a unique-key error. A shop
+      // not set up has no Shop settings page, so no card (G4 is "before the launch", not before
+      // the set-up)
+      if ((await this.settings.find(tx, true)) === null) throw notSetUp();
+      if ((await this.find(tx, false)) !== null) throw domainExists();
+
+      // G10: another workspace's row for this name that failed without ever being active gives
+      // the name up (migration 0110's storefront_domain_release()). In this transaction, just
+      // before the INSERT: a request that then rolls back gives nothing up. The answer is not
+      // used: the INSERT below is the one word on whether the name is free
+      z.array(releasedSchema).parse(
+        await tx.execute(sql`SELECT storefront_domain_release(${input.hostname}) AS released`),
+      );
+
+      let row: DomainRow | undefined;
+      try {
+        [row] = await tx
+          .insert(storefrontDomains)
+          .values({
+            tenantId: getTenantId(),
+            hostname: input.hostname,
+            createdBy: currentPrincipal().userId,
+            updatedBy: currentPrincipal().userId,
+          })
+          .returning();
+      } catch (error) {
+        if (isUniqueViolation(error, 'storefront_domains_hostname_idx')) throw domainTaken();
+        throw error;
+      }
+      if (row === undefined) throw new Error('The domain was not inserted');
+      await emit(tx, 'storefront.domain_requested', { domainId: row.id });
+      // The name only: Cloudflare's words come later and belong to the card, not the log
+      await audit(tx, {
+        action: 'storefront.domain_added',
+        entityType: 'storefront',
+        entityId: row.tenantId,
+        changes: { hostname: { from: null, to: row.hostname } },
+      });
+      return this.card(row);
+    });
+  }
+
+  // "Check again": ask Cloudflare now. A failed domain starts waiting again, with a new week
+  // (waiting_since); the worker makes a refused one again at Cloudflare. A pending or an active
+  // one only gets its answer sooner than the 5-minute check
+  check(input: CheckStorefrontDomainInput): Promise<StorefrontDomainCard> {
+    if (this.config.domains === null) return Promise.reject(domainsOff());
+    return this.withTenant(async (tx) => {
+      const before = await this.find(tx, true);
+      if (before === null) throw domainMissing();
+      if (before.version !== input.version) throw versionConflict();
+      let row = before;
+      if (before.status === 'failed') {
+        const [after] = await tx
+          .update(storefrontDomains)
+          .set({
+            status: 'pending',
+            failure: null,
+            detail: null,
+            waitingSince: sql`now()`,
+            version: sql`${storefrontDomains.version} + 1`,
+            updatedBy: currentPrincipal().userId,
+          })
+          .where(this.mine(before.id))
+          .returning();
+        if (after === undefined) throw domainMissing();
+        row = after;
+      }
+      await emit(tx, 'storefront.domain_requested', { domainId: row.id });
+      return this.card(row);
+    });
+  }
+
+  // "Remove": the row goes at once (no "removing" status, 29f.1): the shop stops answering on the
+  // domain with this commit, and the subdomain stops its 301. The worker then deletes it at
+  // Cloudflare. Allowed with own domains off too: a stack whose token was taken away must still
+  // let a shop let go of its name
+  remove(query: RemoveStorefrontDomainQuery): Promise<StorefrontDomainCard> {
+    return this.withTenant(async (tx) => {
+      const before = await this.find(tx, true);
+      if (before === null) throw domainMissing();
+      if (before.version !== query.version) throw versionConflict();
+      await tx.delete(storefrontDomains).where(this.mine(before.id));
+      // No hostname made at Cloudflare yet: nothing to delete there. A worker job still running
+      // for it finds the row gone and deletes what it made itself (domain-work.ts)
+      if (before.cfHostnameId !== null) {
+        await emit(tx, 'storefront.domain_removed', { cfHostnameId: before.cfHostnameId });
+      }
+      // The name and how it stood: a shop that removed a working domain is worth knowing about
+      await audit(tx, {
+        action: 'storefront.domain_removed',
+        entityType: 'storefront',
+        entityId: before.tenantId,
+        changes: {
+          hostname: { from: before.hostname, to: null },
+          status: { from: before.status, to: null },
+        },
+      });
+      return this.card(null);
+    });
+  }
+
+  private async find(tx: Transaction, forUpdate: boolean): Promise<DomainRow | null> {
+    const query = tx
+      .select()
+      .from(storefrontDomains)
+      .where(eq(storefrontDomains.tenantId, getTenantId()));
+    const [row] = forUpdate ? await query.for('update') : await query;
+    return row ?? null;
+  }
+
+  private mine(id: string) {
+    return and(eq(storefrontDomains.tenantId, getTenantId()), eq(storefrontDomains.id, id));
+  }
+
+  private card(row: DomainRow | null): StorefrontDomainCard {
+    const domains = this.config.domains;
+    return {
+      available: domains !== null,
+      cnameTarget: domains?.fallbackOrigin ?? null,
+      domain:
+        row === null
+          ? null
+          : {
+              hostname: row.hostname,
+              status: row.status,
+              failure: row.failure,
+              detail: row.detail,
+              checkedAt: row.checkedAt?.toISOString() ?? null,
+              activeAt: row.activeAt?.toISOString() ?? null,
+              createdAt: row.createdAt.toISOString(),
+              version: row.version,
+            },
+    };
+  }
+}
+```
+
+- **No call to Cloudflare in a request** (the plan). The row and the outbox event commit together. So adding works the
+  same while Cloudflare is slow or down, and a domain is never made at Cloudflare for a request that rolled back.
+- **The settings row `FOR UPDATE` first.** Two adds from two tabs wait for each other there, so the second one sees
+  the first one's row and gets `storefront_domain_exists`, not a raw unique-key error. A shop not set up has no Shop
+  settings page, so adding needs the settings row (G4 is "before the launch", not "before the set-up").
+- **G10 just before the `INSERT`.** `storefront_domain_release()` gives up another workspace's dead row in the same
+  transaction, so a request that then fails gives nothing up. Its answer is not used: the `INSERT` and its unique
+  index are the one word on whether the name is free, which also covers two workspaces adding the same name at once.
+- **"Check again" on a failed domain** moves it back to `pending`, clears the reason and the words, and starts a new
+  week (`waiting_since`). On a pending or an active one it only asks sooner than the 5-minute check, and the version
+  stays.
+- **Remove deletes the row at once.** The shop stops answering on the name with that commit, and the subdomain stops
+  its 301. The Cloudflare side is tidied by the worker, and only when the worker had made a hostname (`cf_hostname_id`).
+  Remove works with own domains off too: a stack whose token was taken away must still let a shop let go of its name.
+- **The audit rows** keep the name (added), and the name with its status (removed). Cloudflare's words are not in the
+  log: they change every 5 minutes and belong to the card.
+
+`apps/api/src/storefront/domains/domains.controller.ts` (new):
+
+```ts
+import { Controller } from '@nestjs/common';
+import { type RouteInput, type RouteResponse, routes } from '@omnivo/contracts';
+
+import { Endpoint } from '../../common/http/endpoint.js';
+import { StorefrontDomainsService } from './domains.service.js';
+
+type Routes = typeof routes.storefrontDomain;
+
+// Step 29f: the "Your own domain" card's four routes, behind storefront.manage (the contract says
+// so; the guard reads it). Its own controller, as the contract has its own group
+// (storefront-domain.ts), like 29e's Design card
+@Controller()
+export class StorefrontDomainsController {
+  constructor(private readonly domains: StorefrontDomainsService) {}
+
+  @Endpoint(routes.storefrontDomain.getDomain)
+  getDomain(): Promise<RouteResponse<Routes['getDomain']>> {
+    return this.domains.get();
+  }
+
+  @Endpoint(routes.storefrontDomain.addDomain)
+  addDomain({
+    body,
+  }: RouteInput<Routes['addDomain']>): Promise<RouteResponse<Routes['addDomain']>> {
+    return this.domains.add(body);
+  }
+
+  @Endpoint(routes.storefrontDomain.checkDomain)
+  checkDomain({
+    body,
+  }: RouteInput<Routes['checkDomain']>): Promise<RouteResponse<Routes['checkDomain']>> {
+    return this.domains.check(body);
+  }
+
+  @Endpoint(routes.storefrontDomain.removeDomain)
+  removeDomain({
+    query,
+  }: RouteInput<Routes['removeDomain']>): Promise<RouteResponse<Routes['removeDomain']>> {
+    return this.domains.remove(query);
+  }
+}
+```
+
+`apps/api/src/storefront/storefront.module.ts`:
+
+```diff
+@@ -18,6 +18,8 @@ import { StorefrontSettingsService } from './admin/settings.service.js';
+ import { StorefrontAdminController } from './admin/storefront-admin.controller.js';
+ import { StorefrontAppearanceController } from './admin/storefront-appearance.controller.js';
+ import { StorefrontDesignController } from './admin/storefront-design.controller.js';
++import { StorefrontDomainsController } from './domains/domains.controller.js';
++import { StorefrontDomainsService } from './domains/domains.service.js';
+ import { StorefrontCouponsController } from './admin/storefront-coupons.controller.js';
+ import { StorefrontPaymentGatewayService } from './admin/payment-gateway.service.js';
+ import { StorefrontPaymentsController } from './admin/storefront-payments.controller.js';
+@@ -66,7 +68,8 @@ import { ShopDb } from './shop-db.js';
+ // booking job and the poll run in the worker. Step 28c adds the courier's payout (payouts/), a
+ // document of its own with its number and its entry, so it imports the journal and the numbering.
+ // Step 29e adds the Design card (admin/design.service.ts, its own controller) and the preview links
+-// (design-previews.ts, in Redis), which ShopDb checks before a public read
++// (design-previews.ts, in Redis), which ShopDb checks before a public read. Step 29f adds the "Your
++// own domain" card (domains/, its own controller); its Cloudflare work runs in the worker only
+ @Module({
+   imports: [AttachmentsModule, SalesModule, ProductsModule, JournalModule, NumberingModule],
+   controllers: [
+@@ -75,6 +78,7 @@ import { ShopDb } from './shop-db.js';
+     StorefrontAdminController,
+     StorefrontAppearanceController,
+     StorefrontDesignController,
++    StorefrontDomainsController,
+     StorefrontOrdersController,
+     StorefrontCouponsController,
+     StorefrontPaymentsController,
+@@ -97,6 +101,8 @@ import { ShopDb } from './shop-db.js';
+     StorefrontDesignSettingsService,
+     // Step 29e: the Design card, and the preview links that ShopDb checks
+     StorefrontDesignService,
++    // Step 29f: the own domain card (the row and its outbox events; never a call to Cloudflare)
++    StorefrontDomainsService,
+     DesignPreviews,
+     StorefrontPagesService,
+     ShopSalesOrderMaker,
+```
+
+##### The worker
+
+`apps/api/src/storefront/domains/domain-work.ts` (new):
+
+```ts
+import { randomUUID } from 'node:crypto';
+
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { STOREFRONT_DOMAIN_PENDING_DAYS } from '@omnivo/contracts';
+import { storefrontDomains } from '@omnivo/db';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
+
+import { getTenantId } from '../../common/tenant/tenant-context.js';
+import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
+import type {
+  CustomHostname,
+  CustomHostnames,
+  HostnameState,
+} from '../../domains/custom-hostnames.js';
+import { CUSTOM_HOSTNAMES, WITH_TENANT } from '../../infra/tokens.js';
+import { notify } from '../../notifications/notify.js';
+import { membersWhoMay } from '../../notifications/recipients.js';
+
+type DomainRow = typeof storefrontDomains.$inferSelect;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// What every answer writes, whatever it says: when it came, the custom hostname it is about, and a
+// new version (the card's "Check again" and "Remove" send the version they saw)
+interface Kept {
+  checkedAt: Date;
+  cfHostnameId: string | null;
+  version: SQL;
+}
+
+// What Cloudflare said about one domain: its state, and the custom hostname it said it about
+// (null when there is none: a create Cloudflare refused)
+interface Answer {
+  state: HostnameState;
+  cfHostnameId: string | null;
+}
+
+// Step 29f: the worker's half of a shop's own domain, for one row. The outbox handler (after an
+// add or a "Check again") and the 5-minute check (domain-check.ts) both come here. Two steps, and
+// no lock held while Cloudflare thinks, like 28a's parcel booking:
+// 1. ask Cloudflare (ask()): make the custom hostname if the row has none, else read it
+// 2. write the answer (write()), in its own transaction with the row locked. Every move starts
+//    from the row's status as it is then, so two runs at once (the job and the check) move it once
+//    and ring the bell once.
+// A call that goes wrong throws (custom-hostnames.ts): the row stays as it is and the next run
+// asks again. Provided by WorkerModule only; never in a request (the plan).
+@Injectable()
+export class DomainWork {
+  private readonly logger = new Logger(DomainWork.name);
+
+  constructor(
+    @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
+    @Inject(CUSTOM_HOSTNAMES) private readonly hostnames: CustomHostnames | null,
+  ) {}
+
+  // The row's domain, made or asked about, and its answer written. Nothing for a row that is gone
+  // (removed), or failed (only "Check again" starts one again: it moves it to pending first)
+  async run(domainId: string): Promise<void> {
+    // Own domains off in this process (no token): every domain stays as it is. The API refuses
+    // to add one; a row from before the token was taken away waits for it to come back
+    if (this.hostnames === null) return;
+    const row = await this.read(domainId);
+    if (row === null || row.status === 'failed') return;
+    const answer = await this.ask(this.hostnames, row);
+    const kept = await this.withTenant((tx) => this.write(tx, domainId, answer));
+    // Removed (or removed and added again) while Cloudflare was asked: a custom hostname this run
+    // made is nobody's now, and the remove's own event did not know its id. Deleted here, so the
+    // zone keeps no name for a shop that let it go
+    if (!kept && answer.cfHostnameId !== null && answer.cfHostnameId !== row.cfHostnameId) {
+      await this.hostnames.remove(answer.cfHostnameId);
+    }
+  }
+
+  private async read(domainId: string): Promise<DomainRow | null> {
+    const [row] = await this.withTenant((tx) =>
+      tx
+        .select()
+        .from(storefrontDomains)
+        .where(
+          and(eq(storefrontDomains.tenantId, getTenantId()), eq(storefrontDomains.id, domainId)),
+        ),
+    );
+    return row ?? null;
+  }
+
+  private async ask(hostnames: CustomHostnames, row: DomainRow): Promise<Answer> {
+    // By its id when the row has one; else by its name, so a create whose answer was lost (the
+    // worker died after Cloudflare made it), or a name taken over from another workspace (G10),
+    // finds the one that is there instead of making a second (Cloudflare refuses a second anyway)
+    let found: CustomHostname | null =
+      row.cfHostnameId === null
+        ? await hostnames.find(row.hostname)
+        : await hostnames.get(row.cfHostnameId);
+
+    if (row.status === 'active') {
+      // An active domain is only asked about. Not there any more (deleted at Cloudflare by hand)
+      // is the same as gone: it stopped (G6)
+      return found === null
+        ? { state: { kind: 'gone', detail: null }, cfHostnameId: row.cfHostnameId }
+        : { state: found.state, cfHostnameId: found.id };
+    }
+
+    // A pending domain starts again at Cloudflare when what is there can't work any more: refused
+    // (after a "Check again" of a refused one: maybe the other account let the name go), or gone
+    // (another workspace's old one, taken over by G10, that stopped). Deleted, then made again
+    if (found !== null && (found.state.kind === 'refused' || found.state.kind === 'gone')) {
+      await hostnames.remove(found.id);
+      found = null;
+    }
+    if (found !== null) return { state: found.state, cfHostnameId: found.id };
+
+    const made = await hostnames.create(row.hostname);
+    if (made.kind === 'made') {
+      return { state: made.hostname.state, cfHostnameId: made.hostname.id };
+    }
+    // Refused, but maybe only because the job and the check made it at the same moment: the one
+    // that is there now is this domain's
+    const again = await hostnames.find(row.hostname);
+    if (again !== null) return { state: again.state, cfHostnameId: again.id };
+    return { state: { kind: 'refused', detail: made.detail }, cfHostnameId: null };
+  }
+
+  // Whether the row was still there to write to
+  private async write(tx: Transaction, domainId: string, answer: Answer): Promise<boolean> {
+    const tenantId = getTenantId();
+    const [row] = await tx
+      .select()
+      .from(storefrontDomains)
+      .where(and(eq(storefrontDomains.tenantId, tenantId), eq(storefrontDomains.id, domainId)))
+      .for('update');
+    if (row === undefined) return false;
+    // Failed meanwhile (a check that timed it out while this job asked): its answer is old news.
+    // "Check again" sends a new job
+    if (row.status === 'failed') return true;
+
+    const now = new Date();
+    const where = and(eq(storefrontDomains.tenantId, tenantId), eq(storefrontDomains.id, domainId));
+    const kept: Kept = {
+      checkedAt: now,
+      cfHostnameId: answer.cfHostnameId ?? row.cfHostnameId,
+      version: sql`${storefrontDomains.version} + 1`,
+    };
+    const { state } = answer;
+
+    if (state.kind === 'active') {
+      await tx
+        .update(storefrontDomains)
+        .set({
+          ...kept,
+          status: 'active',
+          detail: null,
+          // The first time, or again after a "stopped" was fixed: the card says since when
+          activeAt: row.status === 'active' ? row.activeAt : now,
+        })
+        .where(where);
+      if (row.status !== 'active') await this.ring(tx, 'storefront.domain_active', row.hostname);
+      return true;
+    }
+
+    if (row.status === 'active') {
+      // An active domain that Cloudflare still has but is renewing its certificate (pending):
+      // it still serves, so it stays active. Refused or gone: it stopped working (G6)
+      if (state.kind === 'pending') {
+        await tx.update(storefrontDomains).set(kept).where(where);
+        return true;
+      }
+      await this.fail(tx, row, kept, 'stopped', state.detail);
+      return true;
+    }
+
+    // Pending
+    if (state.kind === 'refused') {
+      await this.fail(tx, row, kept, 'refused', state.detail);
+      return true;
+    }
+    // Still waiting: Cloudflare's words on the card, until the week since it started waiting is
+    // over (decision: STOREFRONT_DOMAIN_PENDING_DAYS). Then it fails, and the bell says so
+    if (now.getTime() - row.waitingSince.getTime() > STOREFRONT_DOMAIN_PENDING_DAYS * DAY_MS) {
+      await this.fail(tx, row, kept, 'timed_out', state.detail);
+      return true;
+    }
+    await tx
+      .update(storefrontDomains)
+      .set({ ...kept, detail: state.detail })
+      .where(where);
+    return true;
+  }
+
+  private async fail(
+    tx: Transaction,
+    row: DomainRow,
+    kept: Kept,
+    failure: 'refused' | 'timed_out' | 'stopped',
+    detail: string | null,
+  ): Promise<void> {
+    await tx
+      .update(storefrontDomains)
+      .set({ ...kept, status: 'failed', failure, detail })
+      .where(and(eq(storefrontDomains.tenantId, row.tenantId), eq(storefrontDomains.id, row.id)));
+    this.logger.log(`domain ${row.id} (tenant ${row.tenantId}) failed: ${failure}`);
+    await this.ring(tx, 'storefront.domain_failed', row.hostname);
+  }
+
+  // The people who can act on the card: storefront.manage. A new key per ring: a domain may go
+  // active, stop and go active again, and each is news. A second run of the same move never comes
+  // here (the row's status already moved), so one move is one bell
+  private async ring(
+    tx: Transaction,
+    type: 'storefront.domain_active' | 'storefront.domain_failed',
+    hostname: string,
+  ): Promise<void> {
+    const eventId = randomUUID();
+    for (const member of await membersWhoMay(tx, 'storefront.manage')) {
+      await notify(tx, { userId: member.userId, type, params: { hostname }, eventId });
+    }
+  }
+}
+```
+
+This is the one place that moves a domain's status. The job and the 5-minute check both call `run()`.
+
+- **Two steps, no lock while Cloudflare thinks** (as 28a's parcel booking). `ask()` talks to Cloudflare outside any
+  transaction; `write()` then locks the row and decides from its status **as it is then**. So when the job and the
+  check run at the same moment, the domain moves once and the bell rings once.
+- **By id, else by name.** A row with no Cloudflare id asks by its name first. That finds a hostname whose create
+  answer was lost (the worker died after Cloudflare made it), and a hostname left by another workspace whose dead row
+  was taken over (G10), instead of making a second one, which Cloudflare would refuse anyway.
+- **A pending domain starts again at Cloudflare** when what is there can't work: refused (after "Check again" on a
+  refused one, the other account may have let the name go) or gone. It is deleted and made again.
+- **A refused create asks by name once more.** The job and the check may make it at the same moment; the second create
+  is refused as a duplicate, and the one that is there is this domain's.
+- **An active domain is only read, never made.** Cloudflare still having it but renewing its certificate (pending) keeps
+  it active: it still serves. Refused, gone, or not there at all means it stopped (G6): the subdomain stops its 301 and
+  the shop works there again.
+- **The week:** a pending domain fails as `timed_out` 7 days after `waiting_since`.
+- **Removed while asked:** if the row is gone when the answer is written, a hostname this run made is nobody's, and the
+  remove's own event did not know its id. `run()` deletes it, so the zone keeps no name for a shop that let it go.
+- **The bell** goes to everyone with `storefront.manage`, with a new key each time: a domain may go active, stop and go
+  active again, and each is news. A second run of the same move never rings, because the row's status already moved.
+
+`apps/api/src/storefront/domains/domain-request.handler.ts` (new):
+
+```ts
+import { Injectable } from '@nestjs/common';
+
+import type { EventHandler, OutboxEvent } from '../../common/outbox/outbox.js';
+import { DomainWork } from './domain-work.js';
+
+// Step 29f: a domain was added, or "Check again" was pressed: make it at Cloudflare (or find it
+// there) and write where it stands. The jobs queue's five tries over about 30 seconds ride out a
+// Cloudflare hiccup; after them nothing is lost, because the 5-minute check asks again
+@Injectable()
+export class DomainRequestHandler implements EventHandler<'storefront.domain_requested'> {
+  constructor(private readonly work: DomainWork) {}
+
+  handle(event: OutboxEvent<'storefront.domain_requested'>): Promise<void> {
+    return this.work.run(event.payload.domainId);
+  }
+}
+```
+
+`apps/api/src/storefront/domains/domain-remove.handler.ts` (new):
+
+```ts
+import { Inject, Injectable, Logger } from '@nestjs/common';
+
+import type { EventHandler, OutboxEvent } from '../../common/outbox/outbox.js';
+import type { CustomHostnames } from '../../domains/custom-hostnames.js';
+import { CUSTOM_HOSTNAMES } from '../../infra/tokens.js';
+
+// Step 29f: a removed domain's custom hostname, deleted at Cloudflare by its id. The row is gone
+// already (the shop stopped answering on the name at the remove's commit), so this only tidies
+// the zone. One already gone is done (custom-hostnames.ts).
+// If another shop added the same name in the meantime and its job found this hostname by the name
+// and kept it, this deletes it from under that shop: its next check finds none and makes it again,
+// within 5 minutes. Rare, and it heals by itself, so no lock across workspaces for it
+@Injectable()
+export class DomainRemoveHandler implements EventHandler<'storefront.domain_removed'> {
+  private readonly logger = new Logger(DomainRemoveHandler.name);
+
+  constructor(@Inject(CUSTOM_HOSTNAMES) private readonly hostnames: CustomHostnames | null) {}
+
+  async handle(event: OutboxEvent<'storefront.domain_removed'>): Promise<void> {
+    if (this.hostnames === null) {
+      // Own domains off here since the domain was made: the hostname stays in the zone. Logged
+      // with its id, so it can be deleted in Cloudflare's dashboard
+      this.logger.warn(`custom hostname ${event.payload.cfHostnameId} left at Cloudflare`);
+      return;
+    }
+    await this.hostnames.remove(event.payload.cfHostnameId);
+  }
+}
+```
+
+One rare case is allowed on purpose: if another shop added the same name meanwhile and kept the old hostname, this
+delete takes it from under that shop. Its next check finds none and makes it again within 5 minutes. A lock across
+workspaces for this would cost more than it saves.
+
+`apps/api/src/storefront/domains/domain-check.ts` (new):
+
+```ts
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { type Db, storefrontDomains } from '@omnivo/db';
+import { and, eq, inArray } from 'drizzle-orm';
+
+import { getTenantId, runWithTenant } from '../../common/tenant/tenant-context.js';
+import type { WithTenant } from '../../common/tenant/with-tenant.js';
+import { RELAY_DB, WITH_TENANT } from '../../infra/tokens.js';
+import { DomainWork } from './domain-work.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Step 29f: every 5 minutes (STOREFRONT_DOMAIN_CHECK_MINUTES), the shops' own domains. A pending
+// one is asked about each time, so a shop goes live within 5 minutes of its CNAME (and times out
+// after its week); an active one once a day, which is how a domain that stopped working is found
+// (G6). Two halves on two roles, like 28a's parcel poll:
+// 1. as omnivo_worker (RELAY_DB): which workspaces have a pending or an active domain. 0110 lets
+//    it read the workspace and the status of those rows only
+// 2. as omnivo_app inside each one: its row, and DomainWork as the job does it
+// Provided by WorkerModule only.
+@Injectable()
+export class DomainCheck {
+  private readonly logger = new Logger(DomainCheck.name);
+
+  constructor(
+    @Inject(RELAY_DB) private readonly relayDb: Db,
+    @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
+    private readonly work: DomainWork,
+  ) {}
+
+  // The number of domains asked about
+  async run(): Promise<number> {
+    const tenants = await this.relayDb
+      .selectDistinct({ tenantId: storefrontDomains.tenantId })
+      .from(storefrontDomains)
+      .where(inArray(storefrontDomains.status, ['pending', 'active']));
+    let asked = 0;
+    for (const { tenantId } of tenants) {
+      try {
+        asked += await runWithTenant(tenantId, () => this.check());
+      } catch (error) {
+        // One workspace's failure (Cloudflare down for a moment) must not stop the others; the
+        // next check, 5 minutes later, asks again
+        this.logger.warn(`domain (tenant ${tenantId}): ${String(error)}`);
+      }
+    }
+    return asked;
+  }
+
+  private async check(): Promise<number> {
+    const [row] = await this.withTenant((tx) =>
+      tx
+        .select({
+          id: storefrontDomains.id,
+          status: storefrontDomains.status,
+          checkedAt: storefrontDomains.checkedAt,
+        })
+        .from(storefrontDomains)
+        .where(
+          and(
+            eq(storefrontDomains.tenantId, getTenantId()),
+            inArray(storefrontDomains.status, ['pending', 'active']),
+          ),
+        ),
+    );
+    if (row === undefined) return 0;
+    // Active and asked about in the last day: nothing to ask yet
+    if (
+      row.status === 'active' &&
+      row.checkedAt !== null &&
+      Date.now() - row.checkedAt.getTime() < DAY_MS
+    ) {
+      return 0;
+    }
+    await this.work.run(row.id);
+    return 1;
+  }
+}
+```
+
+Every 5 minutes, as 28a's parcel poll: first as `omnivo_worker`, which may read only the workspace and the status of
+pending and active rows (0110), then inside each workspace as `omnivo_app`. A pending domain is asked each time, so a
+shop goes live within 5 minutes of its CNAME. An active one is asked once a day, which is how a domain that stopped
+working is found (G6). One workspace's failure never stops the others.
+
+`apps/api/src/worker/queues.ts`, `handlers.ts`, `job-runner.ts` and `worker.module.ts`:
+
+```diff
+@@ -38,6 +38,10 @@ const QUEUE_OF = {
+   'storefront.order_confirmed': 'jobs',
+   'storefront.payment_paid': 'jobs',
+   'storefront.shipment_requested': 'couriers',
++  // Step 29f: on the jobs queue. Cloudflare answers in about a second, and a domain made a minute
++  // late is still days ahead of its DNS
++  'storefront.domain_requested': 'jobs',
++  'storefront.domain_removed': 'jobs',
+   // Step 24b: the receipt's PDF on the jobs queue, its email on the email queue, so a mail server
+   // that is down never holds back the download on the Plan and billing page
+   'billing.payment_paid': 'jobs',
+@@ -59,6 +63,10 @@ export const PENDING_ORDER_SWEEP = 'storefront-orders.sweep';
+ // Step 28a: every 15 minutes, ask the couriers about the parcels on their way (decision 9)
+ export const SHIPMENT_POLL = 'storefront-shipments.poll';
+ 
++// Step 29f: every 5 minutes, ask Cloudflare about the shops' own domains (pending ones each time,
++// active ones once a day)
++export const DOMAIN_CHECK = 'storefront-domains.check';
++
+ // Step 24a: every hour, move the trials that ended to the Free plan (decision 7)
+ export const FREE_PLAN_SWEEP = 'subscriptions.free-plan-sweep';
+ 
+@@ -186,6 +194,16 @@ export class Queues implements OnApplicationShutdown {
+     );
+   }
+ 
++  // Step 29f: the same, for the own domains' check. Every 5 minutes (the card's "within 5
++  // minutes" after the CNAME is there), on the jobs queue like the couriers' poll
++  async scheduleDomainCheck(): Promise<void> {
++    await this.queues.jobs.upsertJobScheduler(
++      'storefront-domains-check',
++      { every: SWEEP_MS },
++      { name: DOMAIN_CHECK },
++    );
++  }
++
+   // Step 24a: the same, for the trial-to-Free sweep. Hourly is enough: the status follows the
+   // dates without it, so a trial that ended at 10:01 is in its grace until the sweep moves it
+   async scheduleFreePlanSweep(): Promise<void> {
+```
+
+```diff
+@@ -28,6 +28,8 @@ import { StorefrontImageHandler } from '../storefront/image.handler.js';
+ import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
+ import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js';
+ import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.js';
++import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
++import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
+ 
+ // Which handler runs for which event — the one place to look. The mapped type ties each key to a
+ // handler of exactly that event, so wiring the invitation handler to 'member.joined' (or leaving
+@@ -63,6 +65,8 @@ export class EventHandlers {
+     orderConfirmed: OrderConfirmedHandler,
+     paymentPaid: PaymentPaidHandler,
+     shipmentBooking: ShipmentBookingHandler,
++    domainRequest: DomainRequestHandler,
++    domainRemove: DomainRemoveHandler,
+     receiptFile: BillingReceiptFileHandler,
+     receiptEmail: BillingReceiptEmailHandler,
+     reminderEmail: BillingReminderEmailHandler,
+@@ -91,6 +95,8 @@ export class EventHandlers {
+       'storefront.order_confirmed': orderConfirmed,
+       'storefront.payment_paid': paymentPaid,
+       'storefront.shipment_requested': shipmentBooking,
++      'storefront.domain_requested': domainRequest,
++      'storefront.domain_removed': domainRemove,
+       'billing.payment_paid': receiptFile,
+       'billing.receipt_email': receiptEmail,
+       'billing.reminder_email': reminderEmail,
+```
+
+```diff
+@@ -23,6 +23,7 @@ import { CONFIG } from '../infra/tokens.js';
+ import { ReportScheduleSweep } from '../reports/report-schedule-sweep.js';
+ import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
+ import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
++import { DomainCheck } from '../storefront/domains/domain-check.js';
+ import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
+ import { EventHandlers } from './handlers.js';
+ import { OutboxRelay } from './outbox-relay.js';
+@@ -30,6 +31,7 @@ import {
+   eventJobDataSchema,
+   type EventJobData,
+   BILLING_SWEEP,
++  DOMAIN_CHECK,
+   FREE_PLAN_SWEEP,
+   isOutboxEventType,
+   OUTBOX_CLEANUP,
+@@ -60,6 +62,7 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
+     private readonly reportSweep: ReportScheduleSweep,
+     private readonly orderSweep: PendingOrderSweep,
+     private readonly shipmentPoll: ShipmentPoll,
++    private readonly domainCheck: DomainCheck,
+     private readonly freePlanSweep: FreePlanSweep,
+     private readonly billingSweep: BillingSweep,
+     private readonly reminders: SubscriptionReminders,
+@@ -82,6 +85,7 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
+     await this.queues.scheduleReportSweep();
+     await this.queues.schedulePendingOrderSweep();
+     await this.queues.scheduleShipmentPoll();
++    await this.queues.scheduleDomainCheck();
+     await this.queues.scheduleFreePlanSweep();
+     await this.queues.scheduleBillingSweep();
+     await this.queues.scheduleSubscriptionReminders();
+@@ -122,6 +126,12 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
+       if (asked > 0) this.logger.log(`parcels: asked the couriers about ${String(asked)}`);
+       return;
+     }
++    // Step 29f: like the couriers' poll, no retries of its own; the next check is 5 minutes later
++    if (job.name === DOMAIN_CHECK) {
++      const asked = await this.domainCheck.run();
++      if (asked > 0) this.logger.log(`domains: asked Cloudflare about ${String(asked)}`);
++      return;
++    }
+     // Step 24a: like the sweeps, no retries of its own; the next one is an hour later
+     if (job.name === FREE_PLAN_SWEEP) {
+       const moved = await this.freePlanSweep.run();
+```
+
+```diff
+@@ -17,7 +17,9 @@ import type { WorkerConfig } from '../config.js';
+ import {
+   CONFIG,
+   COURIERS,
++  CUSTOM_HOSTNAMES,
+   DB,
++  DOMAINS_CONFIG,
+   PAYMENT_GATEWAY,
+   PAYMENTS_CONFIG,
+   REDIS,
+@@ -66,6 +68,7 @@ import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
+ import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
+ import { StorageService } from '../storage/storage.service.js';
+ import { createCouriers } from '../shipping/create-couriers.js';
++import { createHostnames } from '../domains/create-hostnames.js';
+ import { SMS_MAIL, SMS_SENDER, MailSmsSender } from '../sms/sms-sender.js';
+ import { SmsQueue } from '../sms/sms-queue.js';
+ import { StorefrontImageHandler } from '../storefront/image.handler.js';
+@@ -80,6 +83,10 @@ import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.j
+ import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
+ import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
+ import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
++import { DomainCheck } from '../storefront/domains/domain-check.js';
++import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
++import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
++import { DomainWork } from '../storefront/domains/domain-work.js';
+ import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
+ import { CloudflarePurger } from '../website/cloudflare-purge.js';
+ import { EventHandlers } from './handlers.js';
+@@ -212,6 +219,15 @@ export class WorkerModule implements OnApplicationShutdown {
+         ValueAccess,
+         SmsQueue,
+         { provide: REDIS, useFactory: () => new Redis(config.redisUrl, { lazyConnect: true }) },
++        // Step 29f: the shops' own domains. The adapter (fake, Cloudflare, or null where own
++        // domains are off), the work on one domain, the jobs after an add or a remove, and the
++        // 5-minute check
++        { provide: DOMAINS_CONFIG, useValue: config.domains },
++        { provide: CUSTOM_HOSTNAMES, useFactory: () => createHostnames(config.domains) },
++        DomainWork,
++        DomainRequestHandler,
++        DomainRemoveHandler,
++        DomainCheck,
+         // Step 23c: after a release, clear the website's pricing page from the CDN. null where
+         // .env sets no Cloudflare (development, CI): the runner then only marks the job done
+         {
+```
+
+##### The shop's side
+
+`apps/api/src/storefront/shop-host.ts`:
+
+```diff
+@@ -2,6 +2,8 @@
+ // contracts). The shop's server sends its own Host header in it, as the shopper's browser sent it:
+ // "acme.omnivo.shop", or "acme.localhost:4331" in dev.
+ 
++import { STOREFRONT_DOMAIN_PATTERN } from '@omnivo/contracts';
++
+ // One DNS label, lower case: the same rule as storefront_settings_subdomain_check (migration 0063),
+ // so a label that passes here is one the database can hold
+ const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+@@ -12,14 +14,31 @@ const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+ // "acme.omnivo.shop.", is the same host), and the case: DNS names have none, and the browser
+ // sends lower case anyway.
+ export function subdomainOf(host: string | undefined, baseDomain: string): string | null {
++  const name = hostNameOf(host);
++  if (name === null) return null;
++  const suffix = `.${baseDomain}`;
++  if (!name.endsWith(suffix)) return null;
++  const label = name.slice(0, -suffix.length);
++  return LABEL.test(label) ? label : null;
++}
++
++// Step 29f: the header's host as a name: no port, no final dot, lower case. The same steps as
++// subdomainOf() above, so "WWW.SunanShop.com:443." and "www.sunanshop.com" are one host
++function hostNameOf(host: string | undefined): string | null {
+   if (host === undefined) return null;
+-  const name = host
++  return host
+     .trim()
+     .replace(/:\d{1,5}$/, '')
+     .replace(/\.$/, '')
+     .toLowerCase();
+-  const suffix = `.${baseDomain}`;
+-  if (!name.endsWith(suffix)) return null;
+-  const label = name.slice(0, -suffix.length);
+-  return LABEL.test(label) ? label : null;
++}
++
++// Step 29f: a host that may be a shop's own domain ("www.sunanshop.com"), or null: not under the
++// shops' base domain (those are subdomains, above, never looked up as a domain: a label like "www"
++// must never match a domain's first part), and a name the database could hold (29f.1's pattern,
++// the same as 0109's check). Anything else costs no database work
++export function ownDomainOf(host: string | undefined, baseDomain: string): string | null {
++  const name = hostNameOf(host);
++  if (name === null || name === baseDomain || name.endsWith(`.${baseDomain}`)) return null;
++  return name.length <= 253 && STOREFRONT_DOMAIN_PATTERN.test(name) ? name : null;
+ }
+```
+
+`ownDomainOf()` answers `null` for any host under the base domain. A subdomain is never looked up as a domain, so a
+label like `www` can never match the first part of some shop's domain. A host that is not a name the database could
+hold (an IP address, `localhost`) costs no database work.
+
+`apps/api/src/storefront/shop-host.spec.ts`:
+
+```diff
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import { subdomainOf } from './shop-host.js';
++import { ownDomainOf, subdomainOf } from './shop-host.js';
+ 
+ describe('subdomainOf', () => {
+   it('takes the label in front of the base domain', () => {
+@@ -29,3 +29,25 @@ describe('subdomainOf', () => {
+     expect(subdomainOf(`${'a'.repeat(64)}.omnivo.shop`, 'omnivo.shop')).toBeNull();
+   });
+ });
++
++// Step 29f: a host that may be a shop's own domain
++describe('ownDomainOf', () => {
++  it('takes a name outside the base domain, as a name', () => {
++    expect(ownDomainOf('www.sunanshop.com', 'omnivosoft.com')).toBe('www.sunanshop.com');
++    expect(ownDomainOf('WWW.SunanShop.com.', 'omnivosoft.com')).toBe('www.sunanshop.com');
++    expect(ownDomainOf('www.sunanshop.com:443', 'omnivosoft.com')).toBe('www.sunanshop.com');
++  });
++
++  // A subdomain is never looked up as a domain, and the base domain is no shop
++  it('answers null under the base domain', () => {
++    expect(ownDomainOf('sunan.omnivosoft.com', 'omnivosoft.com')).toBeNull();
++    expect(ownDomainOf('omnivosoft.com', 'omnivosoft.com')).toBeNull();
++  });
++
++  it('answers null for what is not a host name', () => {
++    expect(ownDomainOf(undefined, 'omnivosoft.com')).toBeNull();
++    expect(ownDomainOf('localhost', 'omnivosoft.com')).toBeNull();
++    expect(ownDomainOf('127.0.0.1', 'omnivosoft.com')).toBeNull();
++    expect(ownDomainOf('www.sunan_shop.com', 'omnivosoft.com')).toBeNull();
++  });
++});
+```
+
+`apps/api/src/storefront/shop-db.ts`:
+
+```diff
+@@ -1,7 +1,7 @@
+ import { Inject, Injectable } from '@nestjs/common';
+ import { type ShopDesignId, shopDesignIdOf } from '@omnivo/contracts';
+-import { type Db, storefrontSettings } from '@omnivo/db';
+-import { eq, type SQL, sql } from 'drizzle-orm';
++import { type Db, storefrontDomains, storefrontSettings } from '@omnivo/db';
++import { and, eq, type SQL, sql } from 'drizzle-orm';
+ import { z } from 'zod';
+ 
+ import { AppError } from '../common/http/app-error.js';
+@@ -9,7 +9,7 @@ import { setTenantContext, type Transaction } from '../common/tenant/with-tenant
+ import type { Config } from '../config.js';
+ import { CONFIG, DB } from '../infra/tokens.js';
+ import { type DesignPreview, DesignPreviews, previewInvalid } from './design-previews.js';
+-import { subdomainOf } from './shop-host.js';
++import { ownDomainOf, subdomainOf } from './shop-host.js';
+ import type { ShopVisit } from './shop-visit.decorator.js';
+ 
+ // The one answer for every address that is not a launched shop: no such subdomain, a shop not
+@@ -19,11 +19,19 @@ export function storefrontNotFound(): AppError {
+   return new AppError(404, 'storefront_not_found', 'There is no shop at this address.');
+ }
+ 
+-// What every public read knows about its shop once it is found
++// What every public read knows about its shop once it is found. Step 29f: it is a ShopAddress
++// (shop-url.ts), so shopUrl(config, shop, …) takes it as it is
+ export interface ShopScope {
+   tenantId: string;
+-  // Step 27a: the shop's own label ("nirvor"), for the tracking link the confirm SMS carries
++  // Step 27a: the shop's own label ("nirvor"), for the tracking link the confirm SMS carries.
++  // Step 29f: read from the shop's settings, so it is there on a request to the own domain too
+   subdomain: string;
++  // Step 29f: the shop's active own domain ("www.sunanshop.com"), or null. The tracking link in an
++  // SMS goes there, and the public answer tells the shop's server (its 301, G5)
++  ownDomain: string | null;
++  // Step 29f: whether this request came on the own domain. The payment page sends the shopper
++  // back to the host the checkout ran on, because the checkout's cookie belongs to that host
++  onOwnDomain: boolean;
+   // Where the shop counts its stock (decision 3)
+   warehouseId: string;
+   // One clock for the whole answer: a sale that ends during the request is either on in every
+@@ -103,9 +111,11 @@ export class ShopDb {
+     preview: DesignPreview | null = null,
+   ): Promise<T> {
+     // Before any database work: a host that cannot be a shop of ours costs nothing. With a token
+-    // too: a token is for one shop's address, and no address is no shop
++    // too: a token is for one shop's address, and no address is no shop. Step 29f: a host under
++    // the base domain is a subdomain and only that; any other host may be a shop's own domain
+     const label = subdomainOf(host, this.config.storefront.baseDomain);
+-    if (label === null)
++    const domain = label === null ? ownDomainOf(host, this.config.storefront.baseDomain) : null;
++    if (label === null && domain === null)
+       return Promise.reject(preview === null ? storefrontNotFound() : previewInvalid());
+ 
+     return this.db.transaction(
+@@ -114,7 +124,8 @@ export class ShopDb {
+         // the next request, as with set_config(…, true) in setTenantContext. The role is one of
+         // the two written above, never a value from the request
+         await tx.execute(sql`SET LOCAL ROLE ${role}`);
+-        const tenantId = preview === null ? await this.launchedShop(tx, label) : preview.tenantId;
++        const tenantId =
++          preview === null ? await this.launchedShop(tx, label, domain) : preview.tenantId;
+ 
+         if (preview !== null) {
+           // Migration 0108's policy on storefront_settings: "launched, or the workspace this
+@@ -126,13 +137,24 @@ export class ShopDb {
+         }
+         // From here on, the same tenant_isolation as the ERP's own requests
+         await setTenantContext(tx, tenantId);
++        // Step 29f: with the shop's active own domain. 0110's storefront_public_active shows these
++        // roles an active domain of a shop they may see (launched, or the one previewed), and only
++        // its name, workspace and status
+         const [settings] = await tx
+           .select({
+             warehouseId: storefrontSettings.defaultWarehouseId,
+             subdomain: storefrontSettings.subdomain,
+             design: storefrontSettings.design,
++            ownDomain: storefrontDomains.hostname,
+           })
+           .from(storefrontSettings)
++          .leftJoin(
++            storefrontDomains,
++            and(
++              eq(storefrontDomains.tenantId, storefrontSettings.tenantId),
++              eq(storefrontDomains.status, 'active'),
++            ),
++          )
+           .where(eq(storefrontSettings.tenantId, tenantId));
+ 
+         if (preview !== null) {
+@@ -140,11 +162,17 @@ export class ShopDb {
+           // shop: a token made for one shop never opens another one's address (the shop's server
+           // keeps the cookie per host anyway, so this is a pasted or a forged header). No row: the
+           // shop was never set up, or its workspace is gone. Its address changed since the link
+-          // was made: the old address shows nothing, as for a shopper
+-          if (settings?.subdomain !== label) throw previewInvalid();
++          // was made: the old address shows nothing, as for a shopper. Step 29f: on an own domain,
++          // the shop's active domain must be this host (a preview opens on a shop's own domain only
++          // once it works, and only that shop's)
++          const here =
++            label === null ? settings?.ownDomain === domain : settings?.subdomain === label;
++          if (settings === undefined || !here) throw previewInvalid();
+           return fn(tx, {
+             tenantId,
+-            subdomain: label,
++            subdomain: settings.subdomain,
++            ownDomain: settings.ownDomain,
++            onOwnDomain: domain !== null,
+             warehouseId: settings.warehouseId ?? NO_WAREHOUSE,
+             now: new Date(),
+             design: preview.design,
+@@ -158,7 +186,9 @@ export class ShopDb {
+ 
+         return fn(tx, {
+           tenantId,
+-          subdomain: label,
++          subdomain: settings.subdomain,
++          ownDomain: settings.ownDomain,
++          onOwnDomain: domain !== null,
+           warehouseId: settings.warehouseId,
+           now: new Date(),
+           // Step 29a's rule: an id this code does not know (written by a newer version, then rolled
+@@ -171,13 +201,22 @@ export class ShopDb {
+     );
+   }
+ 
+-  // The one look across workspaces, through the database's own function: it answers one id for a
+-  // launched shop, or NULL. A preview never comes here: the token already names its workspace
+-  private async launchedShop(tx: Transaction, label: string): Promise<string> {
++  // The one look across workspaces, through the database's own functions: each answers one id for
++  // a launched shop, or NULL. A preview never comes here: the token already names its workspace.
++  // Step 29f: a domain through 0110's storefront_tenant_for_domain() (an active domain only)
++  private async launchedShop(
++    tx: Transaction,
++    label: string | null,
++    domain: string | null,
++  ): Promise<string> {
+     const [found] = z
+       .array(tenantRowSchema)
+       .parse(
+-        await tx.execute(sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`),
++        await tx.execute(
++          label !== null
++            ? sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`
++            : sql`SELECT storefront_tenant_for_domain(${domain})::text AS tenant_id`,
++        ),
+       );
+     const tenantId = found?.tenant_id ?? null;
+     if (tenantId === null) throw storefrontNotFound();
+```
+
+- **Two lookups, chosen by the host:** a subdomain through the old function, any other name through 0110's
+  `storefront_tenant_for_domain()`.
+- **The subdomain now comes from the settings row,** not from the host: on the own domain there is no label to take.
+- **The active domain comes with the settings row** (a left join). 0110's policy shows these roles an active domain of
+  a shop they may see, so the same query serves a shopper and a preview.
+- **A preview on the own domain** must be that shop's active domain, as on the subdomain it must be that shop's label.
+  A token never opens another shop's address.
+- **`onOwnDomain`** says which host the request came on; the payment page needs it (below).
+
+`apps/api/src/storefront/public-storefront.service.ts`:
+
+```diff
+@@ -167,6 +167,9 @@ export class PublicStorefrontService {
+         languageSwitch: settings.secondLanguageOn && designHas(designId, 'language_switch'),
+         // Step 29e: the shop draws the preview bar and keeps the page out of every cache
+         preview: shop.preview !== null,
++        // Step 29f: the active own domain. On the subdomain, the shop's server answers 301 to it
++        // (G5); on the domain itself, it is the shop's own name
++        ownDomain: shop.ownDomain,
+       };
+     });
+   }
+```
+
+`apps/api/src/storefront/shop-url.ts`:
+
+```diff
+@@ -1,9 +1,32 @@
+ import type { Config } from '../config.js';
+ 
++// Step 29f: where a shop answers. Its Omnivo address always works (the subdomain), and its own
++// domain once it is active (null before, and while it is pending or failed)
++export interface ShopAddress {
++  subdomain: string;
++  ownDomain: string | null;
++}
++
+ // Step 26g: a shop's own address, made the way the shop's server reads it (26f.5's middleware
+ // takes the subdomain off SHOP_BASE_DOMAIN): "nirvor" → https://nirvor.omnivosoft.com in
+-// production, http://nirvor.localhost:4321 in dev. path starts with "/" ("/p/neem-face-wash")
+-export function shopUrl(config: Config['storefront'], subdomain: string, path = ''): string {
++// production, http://nirvor.localhost:4321 in dev. path starts with "/" ("/p/neem-face-wash").
++// Step 29f: the shop's own domain when it has an active one (https://www.sunanshop.com/p/…), so
++// "View shop", the tracking link in an SMS and the design preview never go through the 301 (G5).
++// The scheme and the port are the same for both: in dev a domain of the fake (DOMAINS_MODE=fake)
++// is reached on the shop's own port, through /etc/hosts
++export function shopUrl(
++  config: Pick<Config['storefront'], 'baseDomain' | 'shopScheme' | 'shopPort'>,
++  shop: ShopAddress,
++  path = '',
++): string {
+   const port = config.shopPort === null ? '' : `:${String(config.shopPort)}`;
+-  return `${config.shopScheme}://${subdomain}.${config.baseDomain}${port}${path}`;
++  const host = shop.ownDomain ?? `${shop.subdomain}.${config.baseDomain}`;
++  return `${config.shopScheme}://${host}${port}${path}`;
++}
++
++// Step 29f: the address a payment page sends the shopper back to: the host the checkout ran on.
++// The checkout's cookie belongs to that host, so a shopper who paid on the subdomain must come
++// back to the subdomain (a POST there is never sent on, G5), and one on the own domain to it
++export function checkoutAddress(shop: ShopAddress & { onOwnDomain: boolean }): ShopAddress {
++  return { subdomain: shop.subdomain, ownDomain: shop.onOwnDomain ? shop.ownDomain : null };
+ }
+```
+
+- **`shopUrl()` takes a `ShopAddress`** and uses the active domain when there is one. "View shop", a listing's link,
+  the tracking link in the SMS and the design preview then never go through the 301 (G5). `ShopScope` has the same
+  two fields, so the order code passes it as it is.
+- **It takes only the three config fields it reads** (`Pick<…>`), so its test needs no cast.
+- **`checkoutAddress()`: the payment page returns to the host the checkout ran on.** The checkout's cookie belongs to
+  that host. A shopper who started paying on the subdomain must come back to the subdomain (a POST there is never
+  redirected, G5), and one on the own domain to it. The SMS link is different: it starts a new visit, so it uses the
+  own domain.
+
+`apps/api/src/storefront/shop-url.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { checkoutAddress, shopUrl } from './shop-url.js';
+
+// Only the three fields shopUrl reads
+type UrlConfig = Parameters<typeof shopUrl>[0];
+const PRODUCTION: UrlConfig = { baseDomain: 'omnivosoft.com', shopScheme: 'https', shopPort: null };
+const DEV: UrlConfig = { baseDomain: 'localhost', shopScheme: 'http', shopPort: 4321 };
+
+describe('shopUrl (step 29f)', () => {
+  it('uses the subdomain until the shop has an active own domain', () => {
+    const shop = { subdomain: 'sunan', ownDomain: null };
+    expect(shopUrl(PRODUCTION, shop, '/p/dates')).toBe('https://sunan.omnivosoft.com/p/dates');
+    expect(shopUrl(DEV, shop)).toBe('http://sunan.localhost:4321');
+  });
+
+  it('uses the own domain once it is active', () => {
+    const shop = { subdomain: 'sunan', ownDomain: 'www.sunanshop.com' };
+    expect(shopUrl(PRODUCTION, shop, '/t/abc')).toBe('https://www.sunanshop.com/t/abc');
+  });
+
+  // The payment page comes back to the host the checkout ran on (its cookie is there)
+  it('sends the gateway back to the host of the checkout', () => {
+    const shop = { subdomain: 'sunan', ownDomain: 'www.sunanshop.com' };
+    expect(checkoutAddress({ ...shop, onOwnDomain: false })).toEqual({
+      subdomain: 'sunan',
+      ownDomain: null,
+    });
+    expect(checkoutAddress({ ...shop, onOwnDomain: true })).toEqual(shop);
+  });
+});
+```
+
+The callers, each now passing the shop's address:
+
+```diff
+@@ -33,6 +33,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
+ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { bannerPictures, shopImage } from '../media.js';
++import { shopAddressOf } from '../domains/own-domain.js';
+ import { shopUrl } from '../shop-url.js';
+ import { StorefrontCollectionsService } from './collections.service.js';
+ import { StorefrontDesignSettingsService } from './design-settings.service.js';
+@@ -133,7 +134,7 @@ export class StorefrontAppearanceService {
+           and(eq(storefrontBanners.tenantId, getTenantId()), eq(storefrontBanners.kind, 'hero')),
+         );
+       return {
+-        shopUrl: shopUrl(this.config.storefront, shop.subdomain),
++        shopUrl: shopUrl(this.config.storefront, await shopAddressOf(tx, shop.subdomain)),
+         theme: this.toTheme(shop),
+         hero: hero === undefined ? null : this.toHero(hero),
+         blocks: await this.blocks(tx),
+```
+
+```diff
+@@ -21,6 +21,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
+ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { DesignPreviews } from '../design-previews.js';
++import { shopAddressOf } from '../domains/own-domain.js';
+ import { shopUrl } from '../shop-url.js';
+ import { notSetUp, StorefrontSettingsService } from './settings.service.js';
+ 
+@@ -140,7 +141,8 @@ export class StorefrontDesignService {
+         entityId: row.tenantId,
+         changes: { design: { from: null, to: input.design } },
+       });
+-      return { tenantId: row.tenantId, subdomain: row.subdomain };
++      // Step 29f: on the shop's own domain once it works (ShopDb previews there too)
++      return { tenantId: row.tenantId, address: await shopAddressOf(tx, row.subdomain) };
+     });
+     // After the commit: a link that Redis keeps for a request that then rolled back would open a
+     // shop with no record of who opened it. The other way round (the commit, then Redis down) is
+@@ -148,7 +150,7 @@ export class StorefrontDesignService {
+     const { token, expiresAt } = await this.previews.create(shop.tenantId, input.design);
+     const query = new URLSearchParams({ [SHOP_DESIGN_PREVIEW_PARAM]: token });
+     return {
+-      url: shopUrl(this.config.storefront, shop.subdomain, `/?${query.toString()}`),
++      url: shopUrl(this.config.storefront, shop.address, `/?${query.toString()}`),
+       expiresAt: expiresAt.toISOString(),
+     };
+   }
+```
+
+```diff
+@@ -34,7 +34,8 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
+ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { idIn, isoText } from '../listing-sql.js';
+-import { shopUrl } from '../shop-url.js';
++import { shopAddressOf } from '../domains/own-domain.js';
++import { type ShopAddress, shopUrl } from '../shop-url.js';
+ import { slugTaken, StorefrontCategoriesService } from './categories.service.js';
+ import { StorefrontImagesService } from './images.service.js';
+ import { notSetUp, StorefrontSettingsService } from './settings.service.js';
+@@ -383,7 +384,7 @@ export class StorefrontListingsService {
+           entityId: row.id,
+           changes: created({ ...snapshotOf(listing), variant: variant.sku }),
+         });
+-        return this.toListing(listing, shop.subdomain);
++        return this.toListing(listing, await shopAddressOf(tx, shop.subdomain));
+       });
+     } catch (error) {
+       // Two "Add to shop" clicks for one variant: the second one finds the first's row
+@@ -398,7 +399,10 @@ export class StorefrontListingsService {
+     return this.withTenant(async (tx) => {
+       const shop = await this.settings.find(tx, false);
+       if (shop === null) throw notSetUp();
+-      return this.toListing(await this.load(tx, id, shop.defaultWarehouseId), shop.subdomain);
++      return this.toListing(
++        await this.load(tx, id, shop.defaultWarehouseId),
++        await shopAddressOf(tx, shop.subdomain),
++      );
+     });
+   }
+ 
+@@ -459,7 +463,7 @@ export class StorefrontListingsService {
+           entityId: id,
+           changes: diff(snapshotOf(before), snapshotOf(after)),
+         });
+-        return this.toListing(after, shop.subdomain);
++        return this.toListing(after, await shopAddressOf(tx, shop.subdomain));
+       });
+     } catch (error) {
+       if (isUniqueViolation(error, 'storefront_listings_slug_idx')) throw slugTaken();
+@@ -519,7 +523,8 @@ export class StorefrontListingsService {
+       const before = await this.load(tx, id, shop.defaultWarehouseId, true);
+       if (before.version !== version) throw versionConflict();
+       // Already so (a second click, two tabs): what both wanted
+-      if ((before.published_at !== null) === on) return this.toListing(before, shop.subdomain);
++      if ((before.published_at !== null) === on)
++        return this.toListing(before, await shopAddressOf(tx, shop.subdomain));
+       if (on) {
+         if (before.archived) {
+           throw new AppError(
+@@ -550,7 +555,10 @@ export class StorefrontListingsService {
+         entityId: id,
+         changes: diff({ published: !on }, { published: on }),
+       });
+-      return this.toListing(await this.load(tx, id, shop.defaultWarehouseId), shop.subdomain);
++      return this.toListing(
++        await this.load(tx, id, shop.defaultWarehouseId),
++        await shopAddressOf(tx, shop.subdomain),
++      );
+     });
+   }
+ 
+@@ -699,7 +707,7 @@ export class StorefrontListingsService {
+     };
+   }
+ 
+-  private toListing(row: Row, subdomain: string): StorefrontListing {
++  private toListing(row: Row, address: ShopAddress): StorefrontListing {
+     return {
+       id: row.id,
+       product: {
+@@ -729,7 +737,7 @@ export class StorefrontListingsService {
+       inStock: row.in_stock,
+       status: row.published_at === null ? 'draft' : 'published',
+       publishedAt: row.published_at,
+-      shopUrl: shopUrl(this.config.storefront, subdomain, `/p/${row.slug}`),
++      shopUrl: shopUrl(this.config.storefront, address, `/p/${row.slug}`),
+       version: row.version,
+       updatedAt: row.updated_at,
+     };
+```
+
+```diff
+@@ -16,7 +16,8 @@ import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-contex
+ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
+ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+-import { shopUrl } from '../shop-url.js';
++import { shopAddressOf } from '../domains/own-domain.js';
++import { type ShopAddress, shopUrl } from '../shop-url.js';
+ import { notSetUp, StorefrontSettingsService } from './settings.service.js';
+ 
+ type PageRow = typeof storefrontPages.$inferSelect;
+@@ -41,7 +42,7 @@ export class StorefrontPagesService {
+   // Always the four, in the footer's order, written or not
+   list(): Promise<{ items: StorefrontPageSummary[] }> {
+     return this.withTenant(async (tx) => {
+-      const subdomain = await this.subdomain(tx);
++      const address = await this.address(tx);
+       const rows = await tx
+         .select()
+         .from(storefrontPages)
+@@ -49,7 +50,7 @@ export class StorefrontPagesService {
+       const bySlug = new Map(rows.map((row) => [row.slug, row]));
+       return {
+         items: SHOP_TEXT_PAGES.map((slug) => {
+-          const { sections, ...page } = this.toPage(subdomain, slug, bySlug.get(slug));
++          const { sections, ...page } = this.toPage(address, slug, bySlug.get(slug));
+           return { ...page, sectionCount: sections.length };
+         }),
+       };
+@@ -58,14 +59,14 @@ export class StorefrontPagesService {
+ 
+   get(slug: ShopTextPageSlug): Promise<StorefrontPage> {
+     return this.withTenant(async (tx) => {
+-      const subdomain = await this.subdomain(tx);
+-      return this.toPage(subdomain, slug, await this.find(tx, slug));
++      const address = await this.address(tx);
++      return this.toPage(address, slug, await this.find(tx, slug));
+     });
+   }
+ 
+   save(slug: ShopTextPageSlug, input: SaveStorefrontPageInput): Promise<StorefrontPage> {
+     return this.withTenant(async (tx) => {
+-      const subdomain = await this.subdomain(tx);
++      const address = await this.address(tx);
+       const before = await this.find(tx, slug);
+       // As the hero (decision 13): version null is "not written yet". A row and no version, or a
+       // version and no row: another tab wrote or deleted the page since this form opened
+@@ -106,7 +107,7 @@ export class StorefrontPagesService {
+         // headings, and diff() would leave the page out of its own entry
+         changes: { [slug]: { from: headings(before?.sections), to: headings(after.sections) } },
+       });
+-      return this.toPage(subdomain, slug, after);
++      return this.toPage(address, slug, after);
+     });
+   }
+ 
+@@ -127,12 +128,12 @@ export class StorefrontPagesService {
+     });
+   }
+ 
+-  // The shop's subdomain, for the pages' addresses. A shop not set up has no address yet, and its
+-  // screens show "Set up the shop first" (the catalog's rule)
+-  private async subdomain(tx: Transaction): Promise<string> {
++  // The shop's address, for the pages' addresses. A shop not set up has no address yet, and its
++  // screens show "Set up the shop first" (the catalog's rule). Step 29f: its own domain once active
++  private async address(tx: Transaction): Promise<ShopAddress> {
+     const shop = await this.settings.find(tx, false);
+     if (shop === null) throw notSetUp();
+-    return shop.subdomain;
++    return shopAddressOf(tx, shop.subdomain);
+   }
+ 
+   private async find(tx: Transaction, slug: ShopTextPageSlug): Promise<PageRow | undefined> {
+@@ -145,14 +146,14 @@ export class StorefrontPagesService {
+   }
+ 
+   private toPage(
+-    subdomain: string,
++    address: ShopAddress,
+     slug: ShopTextPageSlug,
+     row: PageRow | undefined,
+   ): StorefrontPage {
+     return {
+       slug,
+       sections: row?.sections ?? [],
+-      shopUrl: shopUrl(this.config.storefront, subdomain, `/pages/${slug}`),
++      shopUrl: shopUrl(this.config.storefront, address, `/pages/${slug}`),
+       version: row?.version ?? null,
+       updatedAt: row?.updatedAt.toISOString() ?? null,
+     };
+```
+
+```diff
+@@ -34,6 +34,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
+ import type { Config } from '../../config.js';
+ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+ import { onlineReady } from '../online-ready.js';
++import { shopAddressOf } from '../domains/own-domain.js';
+ import { shopUrl } from '../shop-url.js';
+ 
+ type SettingsRow = typeof storefrontSettings.$inferSelect;
+@@ -536,7 +537,7 @@ export class StorefrontSettingsService {
+   private async toSettings(tx: Transaction, row: SettingsRow): Promise<StorefrontSettings> {
+     return {
+       subdomain: row.subdomain,
+-      shopUrl: shopUrl(this.config.storefront, row.subdomain),
++      shopUrl: shopUrl(this.config.storefront, await shopAddressOf(tx, row.subdomain)),
+       name: row.name,
+       language: row.language,
+       hotline: row.hotline,
+```
+
+```diff
+@@ -14,7 +14,7 @@ import { CONFIG, PAYMENT_GATEWAY } from '../../infra/tokens.js';
+ import type { PaymentGateway } from '../../payments/gateway.js';
+ import type { OpenGatewayAccount } from '../gateway-accounts.js';
+ import { ShopDb } from '../shop-db.js';
+-import { shopUrl } from '../shop-url.js';
++import { type ShopAddress, shopUrl } from '../shop-url.js';
+ 
+ const TRAN_ID_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+ 
+@@ -75,7 +75,8 @@ export class PaymentPages {
+ 
+   async open(
+     host: string | undefined,
+-    subdomain: string,
++    // Step 29f: the host the checkout ran on (checkoutAddress())
++    address: ShopAddress,
+     account: OpenGatewayAccount,
+     payment: { id: string; tranId: string; amount: string; channel: ShopOnlineChannel | null },
+     order: PageOrder,
+@@ -85,8 +86,8 @@ export class PaymentPages {
+     const page = await this.gateway.openPage(account, {
+       tranId: payment.tranId,
+       amount: payment.amount,
+-      returnUrl: shopUrl(this.config.storefront, subdomain, SHOP_PAYMENT_RETURN_PATH),
+-      noticeUrl: shopUrl(this.config.storefront, subdomain, SHOP_PAYMENT_NOTICE_PATH),
++      returnUrl: shopUrl(this.config.storefront, address, SHOP_PAYMENT_RETURN_PATH),
++      noticeUrl: shopUrl(this.config.storefront, address, SHOP_PAYMENT_NOTICE_PATH),
+       customer: {
+         name: order.customerName,
+         phone: order.phone,
+```
+
+```diff
+@@ -53,7 +53,7 @@ import {
+ import { quoteCart } from '../quote.js';
+ import { shopShipmentsOf } from '../shipping/shop-shipments.js';
+ import { ShopDb, type ShopScope } from '../shop-db.js';
+-import { shopUrl } from '../shop-url.js';
++import { checkoutAddress, type ShopAddress, shopUrl } from '../shop-url.js';
+ import { lockSlot, slotTaken } from '../slots.js';
+ import { confirmPendingOrder } from './confirm-order.js';
+ import { codeHash, codeMatches, newCode, newToken, tokenHash } from './order-secrets.js';
+@@ -200,7 +200,8 @@ type CodeCheck =
+       phone: string;
+       trackingToken: string;
+       shop: ShopWords;
+-      subdomain: string;
++      // Step 29f: the tracking link goes to the shop's own domain once it is active
++      address: ShopAddress;
+     };
+ 
+ // Step 27a: the shop's orders, the phone code and tracking (the seven 'shop' routes). Every one
+@@ -461,7 +462,7 @@ export class ShopOrdersService {
+       return {
+         words: await shopWords(tx, scope),
+         payment,
+-        subdomain: scope.subdomain,
++        address: checkoutAddress(scope),
+         items: sold.reduce((sum, line) => sum + line.quantity, 0),
+         zoneName: zone.name,
+       };
+@@ -473,7 +474,7 @@ export class ShopOrdersService {
+     if (placed.payment !== undefined && account !== null) {
+       // Pay online: the gateway's page, asked for only now (decision 1). null when it did not
+       // open: the shop sends the browser to /checkout/paid, which offers "Try again"
+-      const paymentUrl = await this.pages.open(host, placed.subdomain, account, placed.payment, {
++      const paymentUrl = await this.pages.open(host, placed.address, account, placed.payment, {
+         customerName: request.name,
+         phone: request.phone,
+         address: request.address,
+@@ -535,7 +536,7 @@ export class ShopOrdersService {
+ 
+     // Committed: the order is confirmed whether or not this SMS goes out. The buyer still has the
+     // dialog, and /track with the number and the phone
+-    const link = shopUrl(this.config.storefront, result.subdomain, `/t/${result.trackingToken}`);
++    const link = shopUrl(this.config.storefront, result.address, `/t/${result.trackingToken}`);
+     await this.sms.send({
+       to: result.phone,
+       text: confirmedSms(result.shop.language, result.shop.name, result.orderNo, link),
+@@ -602,7 +603,7 @@ export class ShopOrdersService {
+       phone: order.phone,
+       trackingToken,
+       shop: await shopWords(tx, shop),
+-      subdomain: shop.subdomain,
++      address: { subdomain: shop.subdomain, ownDomain: shop.ownDomain },
+     };
+   }
+ 
+```
+
+```diff
+@@ -27,7 +27,7 @@ import { SmsQueue } from '../../sms/sms-queue.js';
+ import { GatewayAccounts } from '../gateway-accounts.js';
+ import { checkoutSettingsOf } from '../public-storefront.service.js';
+ import { ShopDb, type ShopScope } from '../shop-db.js';
+-import { shopUrl } from '../shop-url.js';
++import { checkoutAddress, shopUrl } from '../shop-url.js';
+ import { codeHash, newCode, tokenHash } from './order-secrets.js';
+ import { PaymentPages, tryValues } from './payment-pages.js';
+ import { type PaymentRow, type SettleResult, settleLocked } from './payment-settle.js';
+@@ -212,7 +212,7 @@ export class ShopPaymentsService {
+     }
+     // account is not null here: the transaction refused the request otherwise
+     if (account === null) throw new Error('The gateway account went away');
+-    const paymentUrl = await this.pages.open(host, scope.subdomain, account, made.payment, {
++    const paymentUrl = await this.pages.open(host, checkoutAddress(scope), account, made.payment, {
+       customerName: made.order.customerName,
+       phone: made.order.phone,
+       address: made.order.address,
+@@ -312,11 +312,7 @@ export class ShopPaymentsService {
+     if (result === null) return null;
+     const { settled, words, shop } = result;
+     if (settled.confirmed !== null && words !== null) {
+-      const link = shopUrl(
+-        this.config.storefront,
+-        shop.subdomain,
+-        `/t/${settled.confirmed.trackingToken}`,
+-      );
++      const link = shopUrl(this.config.storefront, shop, `/t/${settled.confirmed.trackingToken}`);
+       await this.sms.send({
+         to: settled.confirmed.phone,
+         text: confirmedSms(words.language, words.name, settled.confirmed.orderNo, link),
+```
+
+The ERP's reads (`shopAddressOf()`) cost one small indexed query each; they are screens, not the shop's pages.
+
+`packages/contracts/openapi.json`: regenerated (`pnpm --filter @omnivo/contracts gen:openapi`), with the four new
+routes.
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/contracts --filter @omnivo/db build
+NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @omnivo/api typecheck
+pnpm --filter @omnivo/api test          # unit tests only: 45 files, 383 tests
+pnpm --filter @omnivo/contracts gen:openapi
+pnpm --filter @omnivo/shop typecheck && pnpm --filter @omnivo/app typecheck && pnpm --filter @omnivo/admin typecheck
+NODE_OPTIONS=--max-old-space-size=4096 pnpm exec eslint apps/api/src/domains apps/api/src/storefront apps/api/src/worker apps/api/src/config.ts
+```
+
+Left for later parts: the integration tests of all of the above (29f.4); the shop's 301 (29f.5); the new `.env` names
+in `.env.example`, `compose.yml` and both stacks' `.env` (29f.7).
+
+#### 29f.4: the API tests
+
+Two new test files, both against a real Postgres and a real Redis (testcontainers), like every other integration
+test of the API. Nothing in the API's code changes in this part. Each file says at its top what it sets up. Its
+describes run in order and build on each other, so read a failure from the first one that failed.
+
+##### The card, the worker and the shop on its domain
+
+`apps/api/src/storefront/domains/storefront-domains.int.spec.ts` (new):
+
+```ts
+import type { INestApplicationContext } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  problemSchema,
+  publicShopSchema,
+  SHOP_DESIGN_PREVIEW_HEADER,
+  SHOP_DESIGN_PREVIEW_PARAM,
+  storefrontAppearanceSchema,
+  storefrontDesignPreviewLinkSchema,
+  type StorefrontDomainCard,
+  storefrontDomainCardSchema,
+} from '@omnivo/contracts';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { FakeHostnames } from '../../domains/fake-hostnames.js';
+import { CUSTOM_HOSTNAMES } from '../../infra/tokens.js';
+import {
+  createTestApp,
+  createTestWorker,
+  eventually,
+  testConfig,
+  testWorkerConfig,
+} from '../../testing/app.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../../testing/http.js';
+import { tenantIdOf } from '../../testing/storefront.js';
+import { DomainCheck } from './domain-check.js';
+
+// Step 29f: a shop on its own domain, against a real database and a real Redis, with the API and
+// the worker in this process and Cloudflare played by the fake (DOMAINS_MODE's default outside
+// production, G8). The fake's first label says how a domain goes: "refused." is refused,
+// "pending." waits forever, anything else is active at once.
+// Sunan Mart is set up but not launched at first; Nirvor's shop is launched; Acme's is set up and
+// is the third workspace the name rules need. The describes run in order and build on each other:
+// read a failure from the first one that failed.
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let worker: INestApplicationContext;
+// The superuser: reads what no route shows, and moves the clock of a row (a week of waiting, a day
+// since the last check) without waiting for it
+let sql: postgres.Sql;
+let fake: FakeHostnames;
+let sunan: SignedIn;
+let nirvor: SignedIn;
+let acme: SignedIn;
+let sunanId: string;
+let nirvorId: string;
+
+const SUNAN_DOMAIN = 'www.sunanshop.test';
+const NIRVOR_REFUSED = 'refused.nirvorshop.test';
+const NIRVOR_PENDING = 'pending.nirvorshop.test';
+
+type Inject = Awaited<ReturnType<NestFastifyApplication['inject']>>;
+
+function send(who: SignedIn, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {
+  return app.inject({
+    method,
+    url,
+    headers: bearer(who.accessToken),
+    ...(payload && { payload }),
+  });
+}
+
+// A public read as the shop's server makes it: the host the shopper's browser sent
+function visit(host: string, token?: string) {
+  return app.inject({
+    method: 'GET',
+    url: '/public/v1/shop',
+    headers: {
+      'x-shop-host': host,
+      ...(token !== undefined && { [SHOP_DESIGN_PREVIEW_HEADER]: token }),
+    },
+  });
+}
+
+function ok<T>(res: Inject, schema: { parse: (value: unknown) => T }, status = 200): T {
+  expect(res.statusCode, res.body).toBe(status);
+  return schema.parse(res.json());
+}
+
+function problem(res: Inject, status: number) {
+  expect(res.statusCode, res.body).toBe(status);
+  return problemSchema.parse(res.json());
+}
+
+async function card(who: SignedIn): Promise<StorefrontDomainCard> {
+  return ok(await send(who, 'GET', '/storefront/domain'), storefrontDomainCardSchema);
+}
+
+function add(who: SignedIn, hostname: string) {
+  return send(who, 'POST', '/storefront/domain', { hostname });
+}
+
+function check(who: SignedIn, version: number) {
+  return send(who, 'POST', '/storefront/domain/check', { version });
+}
+
+function remove(who: SignedIn, version: number) {
+  return send(who, 'DELETE', `/storefront/domain?version=${String(version)}`);
+}
+
+// The card once the worker has written what it waits for. The worker runs on the outbox, a moment
+// after the request's commit
+async function cardWhen(
+  who: SignedIn,
+  done: (domain: NonNullable<StorefrontDomainCard['domain']>) => boolean,
+) {
+  return eventually(async () => {
+    const { domain } = await card(who);
+    if (domain === null || !done(domain)) throw new Error(`not yet: ${JSON.stringify(domain)}`);
+    return domain;
+  });
+}
+
+// The bell rows of one kind about one domain, as the owner gets them
+async function bells(type: string, hostname: string) {
+  return z.array(z.object({ userId: z.string() })).parse(
+    await sql`
+      SELECT user_id::text AS "userId" FROM notifications
+       WHERE type = ${type} AND params->>'hostname' = ${hostname}`,
+  );
+}
+
+async function auditOf(tenantId: string, action: string) {
+  return z.array(z.object({ changes: z.unknown() })).parse(
+    await sql`
+      SELECT payload->'changes' AS changes FROM audit_logs
+       WHERE tenant_id = ${tenantId} AND action = ${action} ORDER BY created_at, id`,
+  );
+}
+
+async function outboxCount(type: string) {
+  const [row] = z
+    .array(z.object({ n: z.number() }))
+    .parse(await sql`SELECT count(*)::int AS n FROM outbox_events WHERE type = ${type}`);
+  return row?.n ?? 0;
+}
+
+async function cfIdOf(hostname: string): Promise<string | null> {
+  const [row] = z
+    .array(z.object({ id: z.string().nullable() }))
+    .parse(
+      await sql`SELECT cf_hostname_id AS id FROM storefront_domains WHERE hostname = ${hostname}`,
+    );
+  return row?.id ?? null;
+}
+
+// A branch and a warehouse by hand: the workspace's setup job is not what this file tests
+async function warehouseOf(tenantId: string): Promise<string> {
+  const [row] = z.array(z.object({ id: z.string() })).parse(
+    await sql`
+      WITH branch AS (
+        INSERT INTO branches (id, tenant_id, code, name)
+        VALUES (gen_random_uuid(), ${tenantId}, 'HQ', 'Head office') RETURNING id)
+      INSERT INTO warehouses (id, tenant_id, branch_id, code, name)
+      SELECT gen_random_uuid(), ${tenantId}, id, 'WH1', 'Main warehouse' FROM branch
+      RETURNING id::text`,
+  );
+  if (row === undefined) throw new Error('No warehouse');
+  return row.id;
+}
+
+// A shop row by hand: set up, and launched when a warehouse is given
+async function shopRow(tenantId: string, subdomain: string, name: string, warehouse?: string) {
+  await sql`
+    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones,
+      default_warehouse_id, launched_at)
+    VALUES (${tenantId}, ${subdomain}, ${name}, '09612-000000', 'Mirpur 10, Dhaka',
+      ${sql.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }])},
+      ${warehouse ?? null}, ${warehouse === undefined ? null : new Date()})`;
+}
+
+async function viewShop(who: SignedIn): Promise<string> {
+  return ok(await send(who, 'GET', '/storefront/appearance'), storefrontAppearanceSchema).shopUrl;
+}
+
+async function previewToken(who: SignedIn) {
+  const link = ok(
+    await send(who, 'POST', '/storefront/design/preview', { design: 'classic' }),
+    storefrontDesignPreviewLinkSchema,
+    201,
+  );
+  return { url: link.url, token: new URL(link.url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) };
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+  worker = await createTestWorker(
+    testWorkerConfig({
+      databaseUrl: pg.appUrl,
+      workerDatabaseUrl: pg.workerUrl,
+      redisUrl: redis.url,
+    }),
+  );
+  sql = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+  // The worker's own fake, so a test can make a domain stop working (G6) and see what it holds
+  const hostnames: unknown = worker.get(CUSTOM_HOSTNAMES);
+  if (!(hostnames instanceof FakeHostnames)) throw new Error('The worker is not on the fake');
+  fake = hostnames;
+
+  sunan = await signUp(app, {
+    companyName: 'Sunan Mart',
+    workspaceSlug: 'sunan',
+    fullName: 'Sadia Sunan',
+    email: 'sadia@sunanmart.com',
+    password: 'Sunan-mart-2026',
+  });
+  sunanId = await tenantIdOf(sql, 'sunan');
+
+  nirvor = await signUp(app, {
+    companyName: 'Nirvor Pharmacy',
+    workspaceSlug: 'nirvor',
+    fullName: 'Nusrat Jahan',
+    email: 'nusrat@nirvor.com',
+    password: 'Nirvor-pharmacy-2026',
+  });
+  nirvorId = await tenantIdOf(sql, 'nirvor');
+  await shopRow(nirvorId, 'nirvor', 'Nirvor Pharmacy', await warehouseOf(nirvorId));
+
+  acme = await signUp(app, {
+    companyName: 'Acme Traders',
+    workspaceSlug: 'acme',
+    fullName: 'Abdul Karim',
+    email: 'karim@acmetraders.com.bd',
+    password: 'Acme-traders-2026',
+  });
+  await shopRow(await tenantIdOf(sql, 'acme'), 'acme', 'Acme Traders');
+});
+
+afterAll(async () => {
+  await sql.end();
+  await worker.close();
+  await app.close();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('before the shop is set up', () => {
+  it('shows an empty card with the CNAME target, and refuses an add', async () => {
+    expect(await card(sunan)).toEqual({
+      available: true,
+      cnameTarget: 'shops.localhost',
+      domain: null,
+    });
+    expect(problem(await add(sunan, SUNAN_DOMAIN), 409).code).toBe('storefront_not_set_up');
+    expect(await outboxCount('storefront.domain_requested')).toBe(0);
+
+    // Set up, not launched (G4: a domain can be added before the launch)
+    await shopRow(sunanId, 'sunan', 'Sunan Mart');
+  });
+});
+
+describe('adding a domain', () => {
+  it('refuses a name that is not a host name, and one of our own', async () => {
+    for (const typed of ['https://www.sunanshop.test', 'www.sunanshop.test/shop', 'sunanshop']) {
+      expect(problem(await add(sunan, typed), 400).fieldErrors).toEqual({
+        hostname: ['storefront_domain_format'],
+      });
+    }
+    // Another shop's address, and the zone of the fallback origin (the app, the API)
+    for (const ours of ['nirvor.localhost', 'api.localhost']) {
+      expect(problem(await add(sunan, ours), 422).fieldErrors).toEqual({
+        hostname: ['storefront_domain_ours'],
+      });
+    }
+    expect((await card(sunan)).domain).toBeNull();
+  });
+
+  it('keeps the name as the person meant it, and waits for the worker', async () => {
+    const added = ok(await add(sunan, '  WWW.SunanShop.Test. '), storefrontDomainCardSchema, 201);
+    expect(added.domain).toMatchObject({
+      hostname: SUNAN_DOMAIN,
+      status: 'pending',
+      failure: null,
+      checkedAt: null,
+      activeAt: null,
+      version: 1,
+    });
+    expect((await auditOf(sunanId, 'storefront.domain_added')).map((row) => row.changes)).toEqual([
+      { hostname: { from: null, to: SUNAN_DOMAIN } },
+    ]);
+  });
+
+  it('goes active once Cloudflare says so, and rings the bell once', async () => {
+    const domain = await cardWhen(sunan, (d) => d.status === 'active');
+    expect(domain.checkedAt).not.toBeNull();
+    expect(domain.activeAt).not.toBeNull();
+    expect(domain.version).toBe(2);
+    expect(await cfIdOf(SUNAN_DOMAIN)).not.toBeNull();
+    expect(await bells('storefront.domain_active', SUNAN_DOMAIN)).toHaveLength(1);
+  });
+
+  it('keeps one domain per shop', async () => {
+    expect(problem(await add(sunan, 'shop.sunanshop.test'), 409).code).toBe(
+      'storefront_domain_exists',
+    );
+  });
+
+  it("never gives another workspace a shop's name", async () => {
+    const taken = problem(await add(acme, SUNAN_DOMAIN), 409);
+    expect(taken.fieldErrors).toEqual({ hostname: ['storefront_domain_taken'] });
+    expect((await card(acme)).domain).toBeNull();
+  });
+});
+
+describe('the shop on its own domain (G4, G5)', () => {
+  it('opens nothing on the domain until the shop is launched', async () => {
+    expect(problem(await visit(SUNAN_DOMAIN), 404).code).toBe('storefront_not_found');
+
+    await sql`
+      UPDATE storefront_settings
+         SET default_warehouse_id = ${await warehouseOf(sunanId)}, launched_at = now()
+       WHERE tenant_id = ${sunanId}`;
+  });
+
+  it('answers on the domain and on the subdomain, each naming the domain', async () => {
+    const onDomain = ok(await visit(SUNAN_DOMAIN), publicShopSchema);
+    expect(onDomain.ownDomain).toBe(SUNAN_DOMAIN);
+    expect(onDomain.name).toBe('Sunan Mart');
+    // The subdomain names it too: the shop's server answers 301 there (29f.5)
+    expect(ok(await visit('sunan.localhost:4331'), publicShopSchema).ownDomain).toBe(SUNAN_DOMAIN);
+    // The browser's capitals, a port and the final dot are the same host
+    expect(ok(await visit('WWW.SunanShop.Test.:443'), publicShopSchema).name).toBe('Sunan Mart');
+    // A shop without a domain is as before
+    expect(ok(await visit('nirvor.localhost:4331'), publicShopSchema).ownDomain).toBeNull();
+  });
+
+  it("sends the ERP's links to the domain", async () => {
+    expect(await viewShop(sunan)).toBe(`http://${SUNAN_DOMAIN}:4321`);
+    expect(await viewShop(nirvor)).toBe('http://nirvor.localhost:4321');
+    const { url } = await previewToken(sunan);
+    expect(new URL(url).host).toBe(`${SUNAN_DOMAIN}:4321`);
+  });
+
+  it("opens a preview on the domain only with that shop's token", async () => {
+    const own = await previewToken(sunan);
+    expect(ok(await visit(SUNAN_DOMAIN, own.token ?? ''), publicShopSchema).preview).toBe(true);
+
+    const other = await previewToken(nirvor);
+    expect(problem(await visit(SUNAN_DOMAIN, other.token ?? ''), 404).code).toBe(
+      'shop_preview_invalid',
+    );
+  });
+});
+
+describe('a refused domain', () => {
+  it('fails with Cloudflare’s words and rings the bell', async () => {
+    ok(await add(nirvor, NIRVOR_REFUSED), storefrontDomainCardSchema, 201);
+    const domain = await cardWhen(nirvor, (d) => d.status === 'failed');
+    expect(domain).toMatchObject({ failure: 'refused', activeAt: null });
+    expect(domain.detail).toContain('blocked');
+    expect(await bells('storefront.domain_failed', NIRVOR_REFUSED)).toHaveLength(1);
+    // Never made at Cloudflare
+    expect(await cfIdOf(NIRVOR_REFUSED)).toBeNull();
+  });
+
+  it('is asked again on "Check again", and fails again', async () => {
+    const before = await card(nirvor);
+    const again = ok(await check(nirvor, before.domain?.version ?? 0), storefrontDomainCardSchema);
+    expect(again.domain).toMatchObject({ status: 'pending', failure: null, detail: null });
+    await cardWhen(
+      nirvor,
+      (d) => d.status === 'failed' && d.version > (again.domain?.version ?? 0),
+    );
+    expect(await bells('storefront.domain_failed', NIRVOR_REFUSED)).toHaveLength(2);
+  });
+
+  it('is removed with nothing to delete at Cloudflare', async () => {
+    const removed = await outboxCount('storefront.domain_removed');
+    const { domain } = await card(nirvor);
+    expect(ok(await remove(nirvor, domain?.version ?? 0), storefrontDomainCardSchema).domain).toBe(
+      null,
+    );
+    expect(await outboxCount('storefront.domain_removed')).toBe(removed);
+    expect((await auditOf(nirvorId, 'storefront.domain_removed')).map((r) => r.changes)).toEqual([
+      { hostname: { from: NIRVOR_REFUSED, to: null }, status: { from: 'failed', to: null } },
+    ]);
+  });
+});
+
+describe('a domain that waits too long, and its name given up (G10)', () => {
+  it('waits with Cloudflare’s words, and holds the name while it waits', async () => {
+    ok(await add(nirvor, NIRVOR_PENDING), storefrontDomainCardSchema, 201);
+    const domain = await cardWhen(nirvor, (d) => d.checkedAt !== null);
+    expect(domain).toMatchObject({ status: 'pending', failure: null });
+    expect(domain.detail).toContain('CNAME');
+    expect(problem(await add(acme, NIRVOR_PENDING), 409).code).toBe('storefront_domain_taken');
+    // Not on the shop: a pending domain has no certificate yet
+    expect(problem(await visit(NIRVOR_PENDING), 404).code).toBe('storefront_not_found');
+  });
+
+  it('fails as timed out after its week, at the 5-minute check', async () => {
+    await sql`
+      UPDATE storefront_domains SET waiting_since = now() - interval '8 days'
+       WHERE hostname = ${NIRVOR_PENDING}`;
+    // Sunan's active domain was asked about less than a day ago: only Nirvor's is asked
+    expect(await worker.get(DomainCheck).run()).toBe(1);
+    const domain = await cardWhen(nirvor, (d) => d.status === 'failed');
+    expect(domain.failure).toBe('timed_out');
+    expect(await bells('storefront.domain_failed', NIRVOR_PENDING)).toHaveLength(1);
+    // Failed domains are not asked about any more
+    expect(await worker.get(DomainCheck).run()).toBe(0);
+  });
+
+  it('gives the name to the next workspace, which keeps the hostname Cloudflare has', async () => {
+    const old = await cfIdOf(NIRVOR_PENDING);
+    expect(old).not.toBeNull();
+    const taken = ok(await add(acme, NIRVOR_PENDING), storefrontDomainCardSchema, 201);
+    expect(taken.domain?.status).toBe('pending');
+    expect((await card(nirvor)).domain).toBeNull();
+    // The worker found the old one by its name, instead of making a second
+    await cardWhen(acme, (d) => d.checkedAt !== null);
+    expect(await cfIdOf(NIRVOR_PENDING)).toBe(old);
+    // Now it is Acme's pending one: Nirvor can't have it back
+    expect(problem(await add(nirvor, NIRVOR_PENDING), 409).code).toBe('storefront_domain_taken');
+  });
+});
+
+describe('a domain that stops working (G6)', () => {
+  it('is asked about once a day, and fails as stopped when Cloudflare lost it', async () => {
+    const before = await card(sunan);
+    fake.set(SUNAN_DOMAIN, { kind: 'gone', detail: 'The CNAME points elsewhere (fake).' });
+    await sql`
+      UPDATE storefront_domains SET checked_at = now() - interval '25 hours'
+       WHERE hostname = ${SUNAN_DOMAIN}`;
+    // Sunan's (a day old) and Acme's (pending)
+    expect(await worker.get(DomainCheck).run()).toBe(2);
+
+    const domain = await cardWhen(sunan, (d) => d.status === 'failed');
+    expect(domain).toMatchObject({
+      failure: 'stopped',
+      detail: 'The CNAME points elsewhere (fake).',
+      // When it last worked stays on the card
+      activeAt: before.domain?.activeAt,
+    });
+    expect(await bells('storefront.domain_failed', SUNAN_DOMAIN)).toHaveLength(1);
+  });
+
+  it('takes the shop back to its subdomain at once', async () => {
+    expect(problem(await visit(SUNAN_DOMAIN), 404).code).toBe('storefront_not_found');
+    expect(ok(await visit('sunan.localhost:4331'), publicShopSchema).ownDomain).toBeNull();
+    expect(await viewShop(sunan)).toBe('http://sunan.localhost:4321');
+  });
+
+  it('still holds the name: the workspace did own it', async () => {
+    expect(problem(await add(nirvor, SUNAN_DOMAIN), 409).code).toBe('storefront_domain_taken');
+  });
+
+  it('works again after "Check again", with a new bell', async () => {
+    const { domain } = await card(sunan);
+    const version = domain?.version ?? 0;
+    expect(problem(await check(sunan, version + 1), 409).code).toBe('version_conflict');
+
+    ok(await check(sunan, version), storefrontDomainCardSchema);
+    const active = await cardWhen(sunan, (d) => d.status === 'active');
+    expect(active.failure).toBeNull();
+    expect(Date.parse(active.activeAt ?? '')).toBeGreaterThan(Date.parse(domain?.activeAt ?? ''));
+    expect(await bells('storefront.domain_active', SUNAN_DOMAIN)).toHaveLength(2);
+    expect(ok(await visit(SUNAN_DOMAIN), publicShopSchema).ownDomain).toBe(SUNAN_DOMAIN);
+  });
+});
+
+describe('removing a domain', () => {
+  it('needs the version the card saw', async () => {
+    const { domain } = await card(sunan);
+    expect(problem(await remove(sunan, (domain?.version ?? 0) + 1), 409).code).toBe(
+      'version_conflict',
+    );
+    expect((await card(sunan)).domain?.status).toBe('active');
+  });
+
+  it('stops the shop on the domain at once, and deletes it at Cloudflare after', async () => {
+    const { domain } = await card(sunan);
+    const cfId = await cfIdOf(SUNAN_DOMAIN);
+    expect(cfId).not.toBeNull();
+    ok(await remove(sunan, domain?.version ?? 0), storefrontDomainCardSchema);
+
+    expect(problem(await visit(SUNAN_DOMAIN), 404).code).toBe('storefront_not_found');
+    expect(ok(await visit('sunan.localhost:4331'), publicShopSchema).ownDomain).toBeNull();
+    expect((await auditOf(sunanId, 'storefront.domain_removed')).map((r) => r.changes)).toEqual([
+      { hostname: { from: SUNAN_DOMAIN, to: null }, status: { from: 'active', to: null } },
+    ]);
+    await eventually(async () => {
+      expect(await fake.get(cfId ?? '')).toBeNull();
+    });
+  });
+
+  it('answers 404 for a check or a remove of no domain', async () => {
+    expect(problem(await check(sunan, 1), 404).code).toBe('storefront_domain_missing');
+    expect(problem(await remove(sunan, 1), 404).code).toBe('storefront_domain_missing');
+  });
+});
+
+describe('at the same moment', () => {
+  it('lets one of two adds from one shop through', async () => {
+    const answers = await Promise.all([
+      add(sunan, 'a.sunanshop.test'),
+      add(sunan, 'b.sunanshop.test'),
+    ]);
+    expect(answers.map((res) => res.statusCode).sort()).toEqual([201, 409]);
+    const refused = answers.find((res) => res.statusCode === 409);
+    expect(refused && problemSchema.parse(refused.json()).code).toBe('storefront_domain_exists');
+    // Removed again, so the next test starts with Sunan free
+    const domain = await cardWhen(sunan, (d) => d.status === 'active');
+    ok(await remove(sunan, domain.version), storefrontDomainCardSchema);
+  });
+
+  it('gives one name to one of two workspaces', async () => {
+    const answers = await Promise.all([
+      add(sunan, 'shop.bothways.test'),
+      add(nirvor, 'shop.bothways.test'),
+    ]);
+    expect(answers.map((res) => res.statusCode).sort()).toEqual([201, 409]);
+    const refused = answers.find((res) => res.statusCode === 409);
+    expect(refused && problemSchema.parse(refused.json()).code).toBe('storefront_domain_taken');
+    const [row] = z
+      .array(z.object({ n: z.number() }))
+      .parse(
+        await sql`SELECT count(*)::int AS n FROM storefront_domains WHERE hostname = 'shop.bothways.test'`,
+      );
+    expect(row?.n).toBe(1);
+  });
+});
+
+describe('own domains off on this stack (G8)', () => {
+  let off: NestFastifyApplication;
+
+  beforeAll(async () => {
+    // The demo: no Cloudflare for SaaS settings, so domainsConfig() is null
+    off = await createTestApp({
+      ...testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }),
+      domains: null,
+    });
+  });
+
+  afterAll(async () => {
+    await off.close();
+  });
+
+  function sendOff(method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {
+    return off.inject({
+      method,
+      url,
+      headers: bearer(acme.accessToken),
+      ...(payload && { payload }),
+    });
+  }
+
+  it('says so on the card, and refuses an add and a check', async () => {
+    const offCard = ok(await sendOff('GET', '/storefront/domain'), storefrontDomainCardSchema);
+    expect(offCard).toMatchObject({ available: false, cnameTarget: null });
+    // A domain from before still shows, so it can be removed
+    expect(offCard.domain?.hostname).toBe(NIRVOR_PENDING);
+
+    const added = await sendOff('POST', '/storefront/domain', { hostname: 'www.acme.test' });
+    expect(problem(added, 503).code).toBe('storefront_domains_off');
+    const checked = await sendOff('POST', '/storefront/domain/check', {
+      version: offCard.domain?.version ?? 0,
+    });
+    expect(problem(checked, 503).code).toBe('storefront_domains_off');
+  });
+
+  it('still lets a shop let go of its name', async () => {
+    const { domain } = ok(await sendOff('GET', '/storefront/domain'), storefrontDomainCardSchema);
+    const removed = await sendOff(
+      'DELETE',
+      `/storefront/domain?version=${String(domain?.version ?? 0)}`,
+    );
+    expect(ok(removed, storefrontDomainCardSchema).domain).toBeNull();
+  });
+});
+```
+
+- **The worker runs in the test, on the fake.** `DOMAINS_MODE` is `fake` outside production (G8), so the worker the
+  test starts holds a `FakeHostnames`. The test takes that same object from the worker (`CUSTOM_HOSTNAMES`) and
+  checks it with `instanceof`, not a cast: if a later change put the worker on the real adapter in tests, the file
+  would stop at once with a clear message instead of calling Cloudflare. The fake's first label picks the ending:
+  `refused.` is refused, `pending.` waits forever, anything else goes active at once.
+- **Three workspaces on purpose.** Sunan is set up and not launched at first (G4). Nirvor is launched. Acme is set
+  up and has no domain: the add checks "this shop has a domain" before "another shop has it", so a test of a taken
+  name needs a workspace with no domain of its own.
+- **Clocks moved by SQL, not by waiting.** A week of waiting (`waiting_since`) and a day since the last check
+  (`checked_at`) are written back by the superuser. Then the test calls `DomainCheck.run()` itself, which is what the
+  5-minute job calls. Its answer (how many domains it asked about) shows that an active domain is asked once a day
+  and a failed one never.
+- **Format and "ours".** A scheme, a path or a single label is 400 `storefront_domain_format` on the box. Another
+  shop's address (`nirvor.localhost`) and a name in the fallback origin's zone (`api.localhost`) are 422
+  `storefront_domain_ours`. The name typed with spaces, capitals and a final dot is stored as
+  `www.sunanshop.test`: the contract cleans it before the service sees it.
+- **One bell per move.** The test counts the `notifications` rows of each kind for the domain: one
+  `storefront.domain_active` after the add, one `storefront.domain_failed` when it stops, and a second
+  `domain_active` after "Check again". A second run of the same move must never ring again.
+- **The shop's side (G4, G5).** Before the launch the domain answers "no shop". After it, the domain and the
+  subdomain both answer with `ownDomain` (the subdomain needs it for its 301 in 29f.5). A Host header with capitals, a
+  port and a final dot is the same shop. The ERP's "View shop" (`/storefront/appearance`) and the design preview link
+  go to the domain once it is active, and back to the subdomain when it stops.
+- **A preview on a domain.** The shop's own token opens it. Another shop's token is 404 `shop_preview_invalid`,
+  the same answer as every other token that opens nothing.
+- **Refused.** Cloudflare's words go on the card, nothing is made at Cloudflare (`cf_hostname_id` stays NULL), and a
+  remove of it sends no `storefront.domain_removed` event: there is nothing to delete there.
+- **Timed out, then given up (G10).** A pending domain holds its name (Acme gets 409 `storefront_domain_taken`) and
+  is not on the shop. After its week it fails as `timed_out`. Then Acme's add takes it over, Nirvor's card is empty,
+  and the worker keeps the Cloudflare hostname that was already there (the same `cf_hostname_id`), instead of making a
+  second one.
+- **Stopped (G6).** The fake is told the hostname is gone. The daily check fails it as `stopped`, keeps `activeAt`
+  (the card says when it last worked), and the shop is back on its subdomain at once. A stopped domain still holds
+  its name: that workspace did own it, and may fix its DNS. "Check again" with an old version is 409; with the right
+  one the worker deletes the dead hostname, makes it again, and the domain is active with a new `activeAt`.
+- **Remove.** An old version is 409 and changes nothing. With the right one, the shop stops answering on the domain
+  in the same request, and the worker deletes the hostname at Cloudflare a moment later (`eventually`). A check or a
+  remove with no domain is 404 `storefront_domain_missing`.
+- **At the same moment.** Two adds from one shop: one 201, one 409 `storefront_domain_exists` (the settings row's
+  lock). The same name from two workspaces: one 201, one 409 `storefront_domain_taken` (the unique index), and one
+  row in the table.
+- **Own domains off (G8).** A second app on the same database with `domains: null`, as on the demo. The card says
+  `available: false` and still shows a domain from before; add and check are 503 `storefront_domains_off`; remove
+  still works, so a shop can always let go of its name.
+
+##### What must never leak
+
+`apps/api/src/storefront/domains/storefront-domains.tenant-leak.int.spec.ts` (new):
+
+```ts
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  problemSchema,
+  publicShopSchema,
+  SHOP_DESIGN_PREVIEW_HEADER,
+  SHOP_DESIGN_PREVIEW_PARAM,
+  storefrontDesignPreviewLinkSchema,
+  storefrontDomainCardSchema,
+} from '@omnivo/contracts';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createTestApp, testConfig } from '../../testing/app.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../../testing/http.js';
+import { tenantIdOf } from '../../testing/storefront.js';
+
+// Step 29f: what a shop's own domain must never open. Acme's shop is launched with an active
+// domain; Sunan's is set up, not launched, with an active domain (G4); Meghna's is launched and its
+// domain still pending. The table is read by each workspace for itself, by the shop only for an
+// active domain of a shop it may see (three columns), and by the worker only as "which workspaces
+// to visit"; the two database functions answer one name at a time and give up only a name nobody
+// could make work (G10).
+
+const DENIED = '42501'; // insufficient_privilege (a column, a function, or a row RLS refuses)
+const CHECK = '23514'; // check_violation (the trigger storefront_domains_fixed)
+
+const ACME_DOMAIN = 'www.acmetraders.test';
+const SUNAN_DOMAIN = 'www.sunanshop.test';
+const MEGHNA_DOMAIN = 'pending.meghna.test';
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let superuser: postgres.Sql;
+// The API's own login, one connection, as the other leak tests use it
+let appRole: postgres.Sql;
+// The worker's relay login (omnivo_worker), which the 5-minute check reads with
+let workerRole: postgres.Sql;
+let acme: SignedIn;
+let sunan: SignedIn;
+let acmeId: string;
+let sunanId: string;
+let meghnaId: string;
+
+type Role = 'omnivo_app' | 'omnivo_public' | 'omnivo_shop';
+
+// Runs `run` in its own transaction as `role`, inside `tenant` (and previewing `preview` when
+// given), and answers its rows, or the SQLSTATE it failed with
+async function as<T>(
+  role: Role,
+  { tenant, preview }: { tenant?: string; preview?: string },
+  run: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T | { failed: string }> {
+  try {
+    // postgres's begin() types its answer as the rows of a query; `run` answers rows already
+    const rows: T = (await appRole.begin(async (tx) => {
+      if (tenant !== undefined) await tx`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+      if (preview !== undefined) {
+        await tx`SELECT set_config('app.preview_tenant', ${preview}, true)`;
+      }
+      // One of the three names above, never a value from outside the test
+      if (role !== 'omnivo_app') await tx.unsafe(`SET LOCAL ROLE ${role}`);
+      return run(tx);
+    })) as T;
+    return rows;
+  } catch (error) {
+    if (error instanceof postgres.PostgresError) return { failed: error.code };
+    throw error;
+  }
+}
+
+async function asWorker<T>(
+  run: (sql: postgres.Sql) => Promise<T>,
+): Promise<T | { failed: string }> {
+  try {
+    return await run(workerRole);
+  } catch (error) {
+    if (error instanceof postgres.PostgresError) return { failed: error.code };
+    throw error;
+  }
+}
+
+const domainsSeen = (tx: postgres.TransactionSql) =>
+  tx<{ tenant: string; hostname: string; status: string }[]>`
+    SELECT tenant_id::text AS tenant, hostname, status FROM storefront_domains ORDER BY hostname`;
+
+const tenantFor = (tx: postgres.TransactionSql, host: string) =>
+  tx<{ tenant: string | null }[]>`SELECT storefront_tenant_for_domain(${host})::text AS tenant`;
+
+const release = (tx: postgres.TransactionSql, host: string) =>
+  tx<{ released: boolean }[]>`SELECT storefront_domain_release(${host}) AS released`;
+
+async function warehouseOf(tenantId: string): Promise<string> {
+  const [row] = await superuser<{ id: string }[]>`
+    WITH branch AS (
+      INSERT INTO branches (id, tenant_id, code, name)
+      VALUES (gen_random_uuid(), ${tenantId}, 'HQ', 'Head office') RETURNING id)
+    INSERT INTO warehouses (id, tenant_id, branch_id, code, name)
+    SELECT gen_random_uuid(), ${tenantId}, id, 'WH1', 'Main warehouse' FROM branch
+    RETURNING id::text`;
+  if (row === undefined) throw new Error('No warehouse');
+  return row.id;
+}
+
+async function shopRow(tenantId: string, subdomain: string, name: string, launched: boolean) {
+  const warehouse = launched ? await warehouseOf(tenantId) : null;
+  await superuser`
+    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones,
+      default_warehouse_id, launched_at)
+    VALUES (${tenantId}, ${subdomain}, ${name}, '09612-000000', 'Mirpur 10, Dhaka',
+      ${superuser.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '80' }])},
+      ${warehouse}, ${launched ? new Date() : null})`;
+}
+
+// A domain row as the worker leaves it: active ones were checked and went active
+async function domainRow(tenantId: string, hostname: string, status: 'active' | 'pending') {
+  const active = status === 'active';
+  await superuser`
+    INSERT INTO storefront_domains (id, tenant_id, hostname, status, cf_hostname_id, checked_at,
+      active_at)
+    VALUES (gen_random_uuid(), ${tenantId}, ${hostname}, ${status}, ${`cf-${hostname}`},
+      ${active ? new Date() : null}, ${active ? new Date() : null})`;
+}
+
+// Meghna's row moved by hand to how the worker would leave it
+async function meghnaAs(state: 'pending' | 'timed_out' | 'stopped') {
+  await superuser`
+    UPDATE storefront_domains
+       SET status = ${state === 'pending' ? 'pending' : 'failed'},
+           failure = ${state === 'pending' ? null : state},
+           active_at = ${state === 'stopped' ? new Date() : null}
+     WHERE tenant_id = ${meghnaId}`;
+}
+
+async function meghnaRows(): Promise<number> {
+  const [row] = await superuser<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM storefront_domains WHERE tenant_id = ${meghnaId}`;
+  return row?.n ?? 0;
+}
+
+async function workspace(slug: string, companyName: string, fullName: string, email: string) {
+  const who = await signUp(app, {
+    companyName,
+    workspaceSlug: slug,
+    fullName,
+    email,
+    password: `${companyName.replace(/\s/g, '-')}-2026`,
+  });
+  return { who, id: await tenantIdOf(superuser, slug) };
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  superuser = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+  appRole = postgres(pg.appUrl, { max: 1 });
+  workerRole = postgres(pg.workerUrl, { max: 1 });
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+
+  ({ who: acme, id: acmeId } = await workspace(
+    'acme',
+    'Acme Traders',
+    'Abdul Karim',
+    'karim@acmetraders.com.bd',
+  ));
+  await shopRow(acmeId, 'acme', 'Acme Traders', true);
+  await domainRow(acmeId, ACME_DOMAIN, 'active');
+
+  ({ who: sunan, id: sunanId } = await workspace(
+    'sunan',
+    'Sunan Mart',
+    'Sadia Sunan',
+    'sadia@sunanmart.com',
+  ));
+  await shopRow(sunanId, 'sunan', 'Sunan Mart', false);
+  await domainRow(sunanId, SUNAN_DOMAIN, 'active');
+
+  ({ id: meghnaId } = await workspace(
+    'meghna',
+    'Meghna Foods',
+    'Mahmud Hasan',
+    'mahmud@meghnafoods.com',
+  ));
+  await shopRow(meghnaId, 'meghna', 'Meghna Foods', true);
+  await domainRow(meghnaId, MEGHNA_DOMAIN, 'pending');
+});
+
+afterAll(async () => {
+  await Promise.all([superuser.end(), appRole.end(), workerRole.end()]);
+  await app.close();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('the table, as the ERP reads it (omnivo_app)', () => {
+  it('shows each workspace its own row, and none without a workspace', async () => {
+    expect(await as('omnivo_app', { tenant: acmeId }, domainsSeen)).toEqual([
+      { tenant: acmeId, hostname: ACME_DOMAIN, status: 'active' },
+    ]);
+    expect(await as('omnivo_app', {}, domainsSeen)).toEqual([]);
+  });
+
+  it("never writes another workspace's row", async () => {
+    const insert = await as(
+      'omnivo_app',
+      { tenant: acmeId },
+      (tx) => tx`
+        INSERT INTO storefront_domains (id, tenant_id, hostname)
+        VALUES (gen_random_uuid(), ${sunanId}, 'www.stolen.test')`,
+    );
+    expect(insert).toEqual({ failed: DENIED });
+    // RLS hides the row, so the update and the delete touch nothing
+    const touched = await as(
+      'omnivo_app',
+      { tenant: acmeId },
+      (tx) => tx`
+        WITH up AS (UPDATE storefront_domains SET detail = 'x' WHERE tenant_id = ${sunanId}
+                    RETURNING 1),
+             del AS (DELETE FROM storefront_domains WHERE tenant_id = ${meghnaId} RETURNING 1)
+        SELECT (SELECT count(*) FROM up)::int AS up, (SELECT count(*) FROM del)::int AS del`,
+    );
+    expect(touched).toEqual([{ up: 0, del: 0 }]);
+  });
+
+  it('keeps a row’s workspace and name, even its own', async () => {
+    const rename = await as(
+      'omnivo_app',
+      { tenant: acmeId },
+      (tx) => tx`UPDATE storefront_domains SET hostname = 'www.other.test'`,
+    );
+    expect(rename).toEqual({ failed: CHECK });
+  });
+});
+
+describe('the table, as the shop reads it (omnivo_public, omnivo_shop)', () => {
+  it('shows an active domain of a launched shop, and only three columns of it', async () => {
+    for (const role of ['omnivo_public', 'omnivo_shop'] as const) {
+      expect(await as(role, { tenant: acmeId }, domainsSeen)).toEqual([
+        { tenant: acmeId, hostname: ACME_DOMAIN, status: 'active' },
+      ]);
+      const secret = await as(
+        role,
+        { tenant: acmeId },
+        (tx) => tx`SELECT cf_hostname_id, detail FROM storefront_domains`,
+      );
+      expect(secret).toEqual({ failed: DENIED });
+    }
+  });
+
+  it('hides a pending domain, and a domain of a shop not launched unless it is previewed', async () => {
+    expect(await as('omnivo_public', { tenant: meghnaId }, domainsSeen)).toEqual([]);
+    expect(await as('omnivo_public', { tenant: sunanId }, domainsSeen)).toEqual([]);
+    expect(await as('omnivo_public', { tenant: sunanId, preview: sunanId }, domainsSeen)).toEqual([
+      { tenant: sunanId, hostname: SUNAN_DOMAIN, status: 'active' },
+    ]);
+    // A preview widens "launched", never tenant_isolation
+    expect(await as('omnivo_public', { tenant: acmeId, preview: sunanId }, domainsSeen)).toEqual([
+      { tenant: acmeId, hostname: ACME_DOMAIN, status: 'active' },
+    ]);
+  });
+});
+
+describe('the table, as the 5-minute check reads it (omnivo_worker)', () => {
+  it('lists the workspaces with a pending or active domain, and nothing more', async () => {
+    const seen = await asWorker(
+      (sql) => sql<{ tenant: string; status: string }[]>`
+        SELECT tenant_id::text AS tenant, status FROM storefront_domains ORDER BY tenant_id`,
+    );
+    expect(seen).toEqual(
+      [
+        { tenant: acmeId, status: 'active' },
+        { tenant: sunanId, status: 'active' },
+        { tenant: meghnaId, status: 'pending' },
+      ].sort((a, b) => a.tenant.localeCompare(b.tenant)),
+    );
+    expect(await asWorker((sql) => sql`SELECT hostname FROM storefront_domains`)).toEqual({
+      failed: DENIED,
+    });
+  });
+
+  it('does not list a failed domain', async () => {
+    await meghnaAs('timed_out');
+    const seen = await asWorker(
+      (sql) => sql<{ tenant: string }[]>`SELECT tenant_id::text AS tenant FROM storefront_domains`,
+    );
+    expect(seen).not.toContainEqual({ tenant: meghnaId });
+    await meghnaAs('pending');
+  });
+});
+
+describe('from a host to a shop: storefront_tenant_for_domain()', () => {
+  it('answers the workspace of an active domain of a launched shop, in any case', async () => {
+    expect(await as('omnivo_public', {}, (tx) => tenantFor(tx, ACME_DOMAIN))).toEqual([
+      { tenant: acmeId },
+    ]);
+    expect(await as('omnivo_shop', {}, (tx) => tenantFor(tx, 'WWW.AcmeTraders.TEST'))).toEqual([
+      { tenant: acmeId },
+    ]);
+  });
+
+  it('answers nothing for a shop not launched, a pending domain or an unknown name', async () => {
+    for (const host of [SUNAN_DOMAIN, MEGHNA_DOMAIN, 'www.nobody.test', 'acme.localhost']) {
+      expect(await as('omnivo_public', {}, (tx) => tenantFor(tx, host))).toEqual([
+        { tenant: null },
+      ]);
+    }
+  });
+
+  it('answers nothing once the workspace is deleted', async () => {
+    await superuser`UPDATE tenants SET deleted_at = now() WHERE id = ${acmeId}`;
+    try {
+      expect(await as('omnivo_public', {}, (tx) => tenantFor(tx, ACME_DOMAIN))).toEqual([
+        { tenant: null },
+      ]);
+    } finally {
+      await superuser`UPDATE tenants SET deleted_at = NULL WHERE id = ${acmeId}`;
+    }
+  });
+
+  it('is the shop’s alone', async () => {
+    expect(await as('omnivo_app', { tenant: acmeId }, (tx) => tenantFor(tx, ACME_DOMAIN))).toEqual({
+      failed: DENIED,
+    });
+  });
+});
+
+describe('giving a name up: storefront_domain_release() (G10)', () => {
+  it('keeps a pending domain and one that was once active', async () => {
+    for (const state of ['pending', 'stopped'] as const) {
+      await meghnaAs(state);
+      expect(
+        await as('omnivo_app', { tenant: acmeId }, (tx) => release(tx, MEGHNA_DOMAIN)),
+      ).toEqual([{ released: false }]);
+      expect(await meghnaRows()).toBe(1);
+    }
+  });
+
+  it('never gives up a name of the caller’s own workspace, or with no workspace set', async () => {
+    await meghnaAs('timed_out');
+    expect(
+      await as('omnivo_app', { tenant: meghnaId }, (tx) => release(tx, MEGHNA_DOMAIN)),
+    ).toEqual([{ released: false }]);
+    expect(await as('omnivo_app', {}, (tx) => release(tx, MEGHNA_DOMAIN))).toEqual([
+      { released: false },
+    ]);
+    expect(await meghnaRows()).toBe(1);
+  });
+
+  it('is not the shop’s to call', async () => {
+    expect(await as('omnivo_public', {}, (tx) => release(tx, MEGHNA_DOMAIN))).toEqual({
+      failed: DENIED,
+    });
+  });
+
+  it('gives up a never-active failed domain to another workspace', async () => {
+    expect(await as('omnivo_app', { tenant: acmeId }, (tx) => release(tx, MEGHNA_DOMAIN))).toEqual([
+      { released: true },
+    ]);
+    expect(await meghnaRows()).toBe(0);
+  });
+});
+
+describe('through the API', () => {
+  function visit(host: string, token?: string) {
+    return app.inject({
+      method: 'GET',
+      url: '/public/v1/shop',
+      headers: { 'x-shop-host': host, ...(token && { [SHOP_DESIGN_PREVIEW_HEADER]: token }) },
+    });
+  }
+
+  async function previewToken(who: SignedIn): Promise<string> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/storefront/design/preview',
+      headers: bearer(who.accessToken),
+      payload: { design: 'classic' },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const { url } = storefrontDesignPreviewLinkSchema.parse(res.json());
+    return new URL(url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
+  }
+
+  it("shows each workspace's card its own domain only", async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/storefront/domain',
+      headers: bearer(sunan.accessToken),
+    });
+    expect(storefrontDomainCardSchema.parse(res.json()).domain?.hostname).toBe(SUNAN_DOMAIN);
+  });
+
+  it('opens each domain on its own shop, and a shop not launched on none', async () => {
+    expect(publicShopSchema.parse((await visit(ACME_DOMAIN)).json()).name).toBe('Acme Traders');
+    expect(problemSchema.parse((await visit(SUNAN_DOMAIN)).json()).code).toBe(
+      'storefront_not_found',
+    );
+  });
+
+  it("opens a preview on its own shop's domain only", async () => {
+    const token = await previewToken(sunan);
+    const own = await visit(SUNAN_DOMAIN, token);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(publicShopSchema.parse(own.json())).toMatchObject({ name: 'Sunan Mart', preview: true });
+
+    const other = await visit(ACME_DOMAIN, token);
+    expect(other.statusCode).toBe(404);
+    expect(problemSchema.parse(other.json()).code).toBe('shop_preview_invalid');
+
+    const acmeToken = await previewToken(acme);
+    expect((await visit(SUNAN_DOMAIN, acmeToken)).statusCode).toBe(404);
+  });
+});
+```
+
+It runs with the other leak tests (`pnpm test:tenant-leak`), as its name ends in `tenant-leak.int.spec.ts`. The rows
+are written by the superuser, so this file needs no worker.
+
+- **`as()`** is 29e's helper: one statement in its own transaction, as one role, inside one workspace (and
+  previewing one when asked), answering the rows or the SQLSTATE. **`asWorker()`** uses the worker's own login
+  (`omnivo_worker`), because `omnivo_app` is not a member of that role and can't `SET ROLE` to it.
+- **The ERP's role** sees its own row only and nothing without a workspace. It can't insert a row for another
+  workspace (42501), and an update or delete of another workspace's row touches nothing (RLS hides it). Even its own
+  row can't be renamed: the `storefront_domains_fixed` trigger answers 23514.
+- **The shop's roles** see an active domain of a launched shop, and only three columns: `cf_hostname_id` and
+  `detail` are 42501. A pending domain is hidden, and so is the domain of a shop not launched, unless that shop is
+  previewed. A preview widens "launched", never `tenant_isolation`: previewing Sunan from inside Acme still shows
+  Acme's row alone.
+- **The worker's role** sees the workspace and the status of pending and active domains in every workspace, never a
+  failed one, and never the name (42501).
+- **`storefront_tenant_for_domain()`** answers the workspace of an active domain of a launched shop, in any case,
+  and NULL for a shop not launched, a pending domain, an unknown name, a subdomain, and a deleted workspace. The
+  ERP's role may not call it.
+- **`storefront_domain_release()`** keeps a pending row and a once-active one (`stopped`), never gives up a name of
+  the caller's own workspace or with no workspace set, and is not the shop's role's to call. Only then does it give
+  up a never-active failed row to another workspace. The rules are tested here one by one, in the database, because
+  through the API most of them only show as the same 409.
+- **Through the API.** Each card shows its own domain. A domain opens its own shop; a domain of a shop not launched
+  opens none. A preview token opens its own shop's domain only, before the launch too (F2), and never another
+  shop's.
+
+`rls-coverage.tenant-leak.int.spec.ts` needs no change: it finds every table with a `tenant_id` column, so it checks
+`storefront_domains` (RLS on, forced, with policies) by itself. `gating.spec.ts` passes as it is: the add route is
+named `addDomain` on purpose (G2, 29f.1).
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/api typecheck
+pnpm exec eslint apps/api/src/storefront/domains
+pnpm --filter @omnivo/api test
+cd apps/api && npx vitest run src/storefront/domains/storefront-domains \
+  src/common/tenant/rls-coverage.tenant-leak.int.spec.ts src/storefront/public-storefront.int.spec.ts \
+  src/storefront/storefront-design src/storefront/storefront.tenant-leak.int.spec.ts \
+  src/worker/outbox.tenant-leak.int.spec.ts src/storefront/storefront-appearance.int.spec.ts --maxWorkers=2
+```
+
+Two checks were also run by breaking the code on purpose. With the call to `storefront_domain_release()` replaced by
+`false`, the G10 test fails (the timed-out name stays taken). With `ShopDb`'s "the preview's shop must own this
+domain" check removed, both preview tests fail (in this file and the leak file). Both were put back.
+
+#### 29f.5: the shop
+
+> Built and checked on 2026-12-10 on top of 29f.4. Checked: the shop's type check; the shop's unit tests (44 files,
+> 426 tests, with the new ones below); ESLint and Prettier on every changed file; one break on purpose (below). Not
+> run here: a real shop server on a real own domain. The mock shop has no own domain (`ownDomain: null`), so the e2e
+> tests can't see the 301; the first real run is on production with the owner's test domain (G8).
+
+Since 29f.3 the API already finds a shop by its own domain (`ShopDb`), and its answer on the subdomain says
+`ownDomain` once that domain is active. So the shop's server needs no change to open on `www.sunanshop.com`: it
+sends the host it was asked on, as before. This part adds the one thing left, decision G5: on the subdomain, a page
+answers `301` to the same address on the own domain.
+
+One rule is added to G5 here, because 29f.3 found it: **the order's own pages stay on the host they were asked on.**
+A payment that left from the subdomain comes back to the subdomain (the API's `checkoutAddress()`), and the gateway's
+return then sends the shopper on to `/checkout/paid` with a `GET`. The checkout cookie belongs to the subdomain only.
+A `301` there would move the shopper to the own domain without the cookie, and the page would send them back to an
+empty checkout: the order would look lost. The same goes for every page that reads something this host keeps.
+
+##### The redirect
+
+`apps/shop/src/server/own-domain.ts` (new):
+
+```ts
+// Step 29f (decision G5): once a shop's own domain is active, its subdomain sends every visit on
+// to the same address on that domain with a 301, so a shopper and a search engine see one address.
+// A plain function of the request and the shop's answer, so the tests check the rules without
+// Astro (src/middleware.ts calls it).
+
+// How long a browser may keep the 301. A 301 with no Cache-Control is kept for good by most
+// browsers, so a shopper who once followed it would still be sent to the domain after it stopped
+// working, and G6 promises the subdomain works again then. One hour: short enough for that, long
+// enough that a returning shopper does not ask the subdomain on every click. `private` keeps it
+// out of Cloudflare's cache: the answer depends on the shop's state, not on the address alone.
+export const REDIRECT_KEEP_SECONDS = 3600;
+
+// The paths that stay on the address they were asked on. Each of them reads something the browser
+// keeps for this one host (a cookie, or the cart and saved items in localStorage), which the own
+// domain does not have:
+// - /checkout and everything under it: the cart (localStorage), the checkout cookie of the phone
+//   code and the payment (/checkout/verify, /checkout/paid), and the fake gateway's page, whose
+//   form posts back to this host. A payment that left from the subdomain comes back to it (the
+//   API's checkoutAddress()), then goes on to /checkout/paid with a GET: a 301 there would lose
+//   the order
+// - /order/<no>: the cookie that says this browser placed the order
+// - /saved and its cards: the saved items (localStorage)
+// /api/* is never sent on either (G5): a script's fetch, the language switch's POST and the
+// gateway's notice. /health answers before the middleware looks at a shop at all.
+const STAYS = [/^\/api\//, /^\/checkout(\/|$)/, /^\/order\//, /^\/saved(\/|$)/];
+
+// The 301, or null when the request stays here. `url` is the request's own address as Astro sees
+// it (Astro.url: the shopper's host and https, behind the proxy too), and `ownDomain` is the shop
+// answer's ownDomain: the active domain, or null while there is none (pending, failed: G6).
+export function ownDomainRedirect(
+  request: Request,
+  url: URL,
+  ownDomain: string | null,
+): Response | null {
+  if (ownDomain === null) return null;
+  // Already on the domain. URL has made the host lower case, and the API sends it lower case
+  if (url.hostname === ownDomain) return null;
+  // GET and HEAD only (G5). A POST that is sent on comes back as a GET with no body, so a form
+  // posted to the old address would be lost
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (STAYS.some((pattern) => pattern.test(url.pathname))) return null;
+  // The same address with only the host changed: the path, the query (a filter, ?add=1) and the
+  // scheme stay. The port too, which is empty behind the proxy and kept in development
+  const target = new URL(url.href);
+  target.hostname = ownDomain;
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: target.href,
+      'Cache-Control': `private, max-age=${String(REDIRECT_KEEP_SECONDS)}`,
+    },
+  });
+}
+```
+
+- **A plain function, not code inside the middleware.** It takes the request, the address and the shop's
+  `ownDomain`, and answers a `Response` or `null`. The tests below call it with plain `Request` objects, without
+  Astro, the same way `browser-cache.ts` and `origin-check.ts` are tested.
+- **`ownDomain === null` first.** A shop with no domain, a pending one or a failed one (G6) gets `null` from the API,
+  so the subdomain works as it does today. When a domain stops working, the API's answer says `null` again, and the
+  shop's answer cache (30 seconds fresh, 60 seconds at most) drops the redirect within a minute.
+- **`url.hostname === ownDomain`:** on the own domain itself, nothing moves. Without this check the domain would
+  redirect to itself forever. `URL` makes the host lower case, and the API sends the name lower case (the contract's
+  name schema, 29f.1), so the two compare as plain strings.
+- **`GET` and `HEAD` only (G5).** A browser follows a `301` to a `POST` with a `GET` and no body, so a form sent to the
+  old address (the `/track` form, the gateway's return) would arrive empty. `HEAD` is answered like `GET`, because a
+  search engine's check may use it.
+- **`STAYS`, the paths that never move.** `/api/*` is G5's own rule: the cart's quote, the order routes, the language
+  switch and the gateway's notice are fetches and posts, never pages. The other three are the pages that read
+  something the browser keeps for this one host: `/checkout` and everything under it (the cart in `localStorage`,
+  the checkout cookie of `/checkout/verify` and `/checkout/paid`, and the fake gateway's page, whose form posts back to
+  this host), `/order/<no>` (the cookie that says this browser placed the order) and `/saved` (the saved items in
+  `localStorage`). Each pattern ends with `(\/|$)` or `\/`, so `/checkouts` (no page) still moves and its 404 is drawn
+  on the domain. `/health` is not in the list: the middleware answers it before it reads any shop.
+- **`new URL(url.href)` and only the host changed.** The path and the query stay, so a link with filters
+  (`?sort=price_asc&offer=1`) or Facebook's `?add=1` lands on the same view. The scheme stays too: behind Caddy,
+  `Astro.url` is `https` (Caddy keeps cloudflared's `X-Forwarded-Proto`), and in development it is `http` with a
+  port, which is kept so `sunanmart.localhost:4331` moves to `www.sunanshop.com:4331`.
+- **`Cache-Control: private, max-age=3600`.** A `301` with no `Cache-Control` is kept by most browsers for good. Then
+  a shopper who once followed it would be sent to the domain even after it stopped working, which breaks G6's promise
+  that the subdomain works again. One hour is short enough for that and long enough that a returning shopper does not
+  ask the subdomain on every visit. `private` keeps Cloudflare from keeping it: the answer depends on the shop's state,
+  not on the address alone.
+
+What is lost at the switch, and why it is accepted: the cart, the saved items, the language and the delivery area
+are kept per host (in `localStorage` or in a cookie), so a shopper who was browsing the subdomain when the domain went
+active finds them empty on the domain. This happens once per shopper, on the day the domain goes active (usually
+before the shop opens, G4). Carrying them across would need a cross-site hand-over, which is more code than the loss is
+worth.
+
+##### The middleware
+
+`apps/shop/src/middleware.ts`:
+
+```diff
+@@ -14,6 +14,7 @@ import {
+   previewToken,
+ } from './server/design-preview';
+ import { crossSiteForbidden, isForbiddenCrossSite } from './server/origin-check';
++import { ownDomainRedirect } from './server/own-domain';
+ import { problemResponse } from './server/problem';
+ 
+ // Step 26f.5: runs before every page and API route. It gives the request its data source (the one
+@@ -85,6 +86,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
+     return previewAnswer(response);
+   }
+ 
++  // Step 29f (G5): on the subdomain of a shop whose own domain is active, a page is sent on to the
++  // same address there. After the preview, which never moves: its cookie belongs to this host
++  const redirect = ownDomainRedirect(context.request, context.url, shop.ownDomain);
++  if (redirect !== null) return redirect;
++
+   // Step 29c.8: a browsing page of a shop with fast navigation may stay in the browser for a few
+   // seconds, so the router uses the page its prefetch fetched (server/browser-cache.ts)
+   const response = await next();
+```
+
+The redirect sits **after** the preview's branch and **before** the page runs:
+
+- After the "No shop" check, because it needs the shop's answer (`shop.ownDomain`). A host with no shop has nothing
+  to move to.
+- After the preview, which returns before it. The preview cookie belongs to the host it was set on; moving a preview
+  to the domain would drop the cookie and show the real shop. The ERP's preview link already uses the domain when
+  one is active (29f.3), so a preview on the subdomain only happens while there is none.
+- Before `next()`, so a moved page costs no page work and no other request to the API (the shop's answer was already
+  needed for the check above).
+
+`apps/shop/src/boundaries.spec.ts` names, module by module, what the middleware may import from `src/server` (a
+module there may pull Zod into a browser's `<script>` if a component imported it). The new module joins that list:
+
+```diff
+@@ -78,6 +78,7 @@ describe('shop imports', () => {
+     // browsing pages (server/browser-cache.ts)
+     // Step 29e: the middleware turns a design preview link into its cookie and stops a preview's
+     // orders (server/design-preview.ts)
++    // Step 29f: the middleware sends a subdomain on to the shop's own domain (server/own-domain.ts)
+     const pageMay = (path: string, name: string) =>
+       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
+       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
+@@ -85,6 +86,7 @@ describe('shop imports', () => {
+       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
+       (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
+       (path === './middleware.ts' && name.endsWith('/server/design-preview')) ||
++      (path === './middleware.ts' && name.endsWith('/server/own-domain')) ||
+       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
+     const offenders = Object.entries(files)
+       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))
+```
+
+##### The tests
+
+`apps/shop/src/server/own-domain.spec.ts` (new):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { ownDomainRedirect, REDIRECT_KEEP_SECONDS } from './own-domain';
+
+// Step 29f (G5): the subdomain of a shop with an active own domain sends a page on to that domain;
+// the order's own pages, the API and every POST stay where they were asked
+
+const SUBDOMAIN = 'https://sunanmart.omnivosoft.com';
+const DOMAIN = 'www.sunanshop.com';
+
+function ask(path: string, method = 'GET', base = SUBDOMAIN): { request: Request; url: URL } {
+  const url = new URL(`${base}${path}`);
+  return { request: new Request(url, { method }), url };
+}
+
+function redirectOf(path: string, method = 'GET', base = SUBDOMAIN): Response | null {
+  const { request, url } = ask(path, method, base);
+  return ownDomainRedirect(request, url, DOMAIN);
+}
+
+describe('ownDomainRedirect', () => {
+  it('sends a browsing page on with a 301, keeping the path and the query', () => {
+    const response = redirectOf('/c/skin-care?sort=price_asc&offer=1');
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('Location')).toBe(
+      'https://www.sunanshop.com/c/skin-care?sort=price_asc&offer=1',
+    );
+  });
+
+  it('sends the home page, a product, a tracking link and /track on', () => {
+    for (const path of ['/', '/p/neem-face-wash-150ml', '/t/abcdefghijklmnopqrstuv', '/track']) {
+      expect(redirectOf(path)?.status, path).toBe(301);
+    }
+  });
+
+  it('answers HEAD like GET, so a search engine sees the move too', () => {
+    expect(redirectOf('/', 'HEAD')?.status).toBe(301);
+  });
+
+  it('lets a browser keep the 301 for an hour only, and never Cloudflare', () => {
+    expect(redirectOf('/')?.headers.get('Cache-Control')).toBe(
+      `private, max-age=${String(REDIRECT_KEEP_SECONDS)}`,
+    );
+  });
+
+  it('keeps the port in development', () => {
+    const response = redirectOf('/', 'GET', 'http://sunanmart.localhost:4331');
+    expect(response?.headers.get('Location')).toBe('http://www.sunanshop.com:4331/');
+  });
+
+  it('does nothing on the domain itself', () => {
+    expect(redirectOf('/', 'GET', `https://${DOMAIN}`)).toBeNull();
+  });
+
+  it('does nothing while the shop has no active domain (pending, failed)', () => {
+    const { request, url } = ask('/');
+    expect(ownDomainRedirect(request, url, null)).toBeNull();
+  });
+
+  it('never moves a POST: the gateway’s return, the /track form', () => {
+    for (const path of ['/checkout/pay/return', '/track', '/']) {
+      expect(redirectOf(path, 'POST'), path).toBeNull();
+    }
+  });
+
+  it('never moves the API, the gateway’s notice included', () => {
+    for (const path of ['/api/cart/quote', '/api/payments/notice', '/api/language']) {
+      expect(redirectOf(path), path).toBeNull();
+    }
+  });
+
+  it('keeps the pages that read this host’s cookies or the cart on the device', () => {
+    for (const path of [
+      '/checkout',
+      '/checkout/verify',
+      '/checkout/paid',
+      '/checkout/fake-gateway',
+      '/order/W-000123',
+      '/saved',
+      '/saved/cards',
+    ]) {
+      expect(redirectOf(path), path).toBeNull();
+    }
+  });
+
+  it('moves a page whose name only starts like a kept one', () => {
+    // "/checkouts" or "/savedx" are no page: the 404 is drawn on the domain
+    expect(redirectOf('/checkouts')?.status).toBe(301);
+    expect(redirectOf('/savedx')?.status).toBe(301);
+  });
+});
+```
+
+They check each rule above: a browsing page moves with its query, `HEAD` moves, the `Cache-Control`, the port in
+development, nothing on the domain itself, nothing without a domain, no `POST`, no `/api/*`, none of the kept pages,
+and the last test that a path which only starts like a kept one still moves.
+
+`apps/shop/src/data/api/api-source.spec.ts` gets one test: the API's `ownDomain` comes through the shop's parse of
+the answer (`publicShopSchema`, 29f.1), so the middleware sees it:
+
+```diff
+@@ -240,6 +240,18 @@ describe('the API source', () => {
+     );
+   });
+ 
++  // Step 29f: the active own domain comes through, so the middleware can send the subdomain on to
++  // it (server/own-domain.ts)
++  it('passes on the shop’s own domain', async () => {
++    const data = createMockSource();
++    const api = fakeApi({
++      ...data,
++      shop: async () => ({ ...(await data.shop()), ownDomain: 'www.sunanshop.com' }),
++    });
++    const { source } = setup({ api });
++    expect((await source.shop()).ownDomain).toBe('www.sunanshop.com');
++  });
++
+   it('sends a listing query with only what is set', async () => {
+     const { source, api } = setup();
+     const first = await source.listings({
+```
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/shop typecheck
+cd apps/shop && npx vitest run && cd ../..
+pnpm exec eslint apps/shop/src/middleware.ts apps/shop/src/server/own-domain.ts \
+  apps/shop/src/server/own-domain.spec.ts apps/shop/src/data/api/api-source.spec.ts apps/shop/src/boundaries.spec.ts
+pnpm exec prettier --check apps/shop/src
+```
+
+Break it on purpose: take `/^\/checkout(\/|$)/` out of `STAYS`. The test "keeps the pages that read this host's
+cookies or the cart on the device" fails. Put it back.
+
+#### 29f.6: the ERP's "Your own domain" card
+
+The card the owner uses (G1): Shop settings, under the Online payment card, for anyone with `storefront.manage`. It
+shows once the shop is set up, launched or not (G4), so the certificate can be ready on opening day. It has four
+states, each with its own pill:
+
+| State | Pill | What the card shows |
+| --- | --- | --- |
+| No domain | neutral "Not added" (`MinusSignCircle`) | the Domain box (`Globe02`) and "Add domain" |
+| Pending | `brand` "Waiting for the DNS record" (`Clock01`) | the name, what happens next, the record, "Check again" |
+| Active | `good` "Active" (`CheckmarkCircle02`) | the name as a link to the domain, since when, the record |
+| Failed | `warn` "Not working" (`Alert02`) | a `warn` notice that says what to do, Cloudflare's words, the record, "Check again" |
+
+Every state with a domain has "Remove domain" (pushed left, asks first) and "Last checked …" in the footer. On a
+stack without Cloudflare for SaaS (`available: false`, the demo, G8) the card says own domains are not available, with
+no box; a domain added before the token was taken away still shows, so it can be removed.
+
+##### The words
+
+The card's words are a `storefront.domain` block, after `storefront.gateway`. The error codes (`storefront_domain_*`)
+are 29f.1's.
+
+```diff
+@@ -5634,6 +5634,68 @@ export const en = {
+       updated: 'Payment gateway saved',
+       loadFailed: "Couldn't load the payment gateway. Refresh the page to try again.",
+     },
++    // Step 29f.6 (G1, G3, G6): Shop settings' "Your own domain" card, storefront.manage. One domain
++    // per shop. hostname = www.sunanshop.com; minutes and days come from the contract's constants
++    domain: {
++      title: 'Your own domain',
++      description: 'Open the shop at your business’s own address, like www.sunanshop.com.',
++      // The card's pill: no domain, waiting for the record, working, or a problem (G6)
++      statuses: {
++        none: 'Not added',
++        pending: 'Waiting for the DNS record',
++        active: 'Active',
++        failed: 'Not working',
++      },
++      // G8: a stack without Cloudflare for SaaS (the demo, development without the fake)
++      off: 'Own domains are not available here yet. The shop opens at its Omnivo address.',
++      hostname: 'Domain',
++      hostnamePlaceholder: 'www.sunanshop.com',
++      // The plan's "bare domain" point: the card recommends www.
++      hostnameHint:
++        'Type the name alone, without https://. Use the www. name: most domain companies can’t point the bare name (sunanshop.com) here, so set the bare name to forward to www. at your domain company.',
++      add: 'Add domain',
++      adding: 'Adding…',
++      added: '{{hostname}} added. Add its DNS record next.',
++      // The one record (G3: a CNAME, no TXT)
++      record: 'The DNS record to add',
++      recordHelp:
++        'Add this record where you bought the domain, in its DNS settings. Some panels want only the first part of the name, like www.',
++      recordType: 'Type',
++      recordName: 'Name',
++      recordTarget: 'Points to',
++      copy: 'Copy',
++      copyLabel: 'Copy {{value}}',
++      copied: 'Copied',
++      pending:
++        'Omnivo checks the record every {{minutes}} minutes. The shop opens at {{hostname}} once the record works and its certificate is ready, usually within an hour. A domain waits for its record up to {{days}} days.',
++      active:
++        'The shop opens at {{hostname}}. Its Omnivo address sends shoppers here, so old links keep working.',
++      activeSince: 'Active since {{date}}.',
++      // checkedAt, in the workspace's time zone
++      checked: 'Last checked {{date}}.',
++      notChecked: 'Not checked yet.',
++      // Why a domain is failed (STOREFRONT_DOMAIN_FAILURES). Each says what to do
++      failures: {
++        refused:
++          'Cloudflare would not take this domain. It may be set up in another Cloudflare account, or typed wrong. Remove it and add the right name, or free it there and check again.',
++        timed_out:
++          'The DNS record was not found in {{days}} days, so Omnivo stopped waiting. Add the record below, then check again.',
++        stopped:
++          'The domain stopped working: its DNS record changed, or its certificate failed. The shop opens at its Omnivo address until it works again. Put the record back, then check again.',
++      },
++      // Cloudflare's own words, in English
++      detail: 'Cloudflare said: “{{detail}}”',
++      check: 'Check again',
++      checking: 'Checking…',
++      checkStarted: 'Omnivo is checking {{hostname}}',
++      remove: 'Remove domain',
++      removeTitle: 'Remove {{hostname}}?',
++      removeBody:
++        'The shop opens at its Omnivo address again at once. Links to {{hostname}} stop working, so change them where you shared them.',
++      keep: 'Keep the domain',
++      removed: '{{hostname}} removed',
++      loadFailed: "Couldn't load the shop's domain. Refresh the page to try again.",
++    },
+     // Step 28a: Storefront → Shop couriers (/storefront/couriers, decision 15), storefront.manage.
+     // An account books with the courier's API (Steadfast) or names a courier the shop books by
+     // hand (decision 14)
+```
+
+```diff
+@@ -5214,6 +5214,59 @@ export const bn: Messages = {
+       loadFailed: 'পেমেন্ট গেটওয়ে আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+     },
+     // Step 28a
++    domain: {
++      title: 'নিজের ডোমেইন',
++      description: 'শপটা খুলুন আপনার ব্যবসার নিজের ঠিকানায়, যেমন www.sunanshop.com।',
++      statuses: {
++        none: 'যোগ করা হয়নি',
++        pending: 'DNS রেকর্ডের অপেক্ষায়',
++        active: 'চালু',
++        failed: 'কাজ করছে না',
++      },
++      off: 'নিজের ডোমেইন এখানে এখনো চালু নেই। শপটা খোলে তার Omnivo ঠিকানায়।',
++      hostname: 'ডোমেইন',
++      hostnamePlaceholder: 'www.sunanshop.com',
++      hostnameHint:
++        'শুধু নামটা লিখুন, https:// ছাড়া। www. নামটা ব্যবহার করুন: বেশির ভাগ ডোমেইন কোম্পানি খালি নামটা (sunanshop.com) এখানে আনতে পারে না, তাই ডোমেইন কোম্পানিতে খালি নামটা www.-এ পাঠিয়ে দেওয়ার ব্যবস্থা করুন।',
++      add: 'ডোমেইন যোগ করুন',
++      adding: 'যোগ হচ্ছে…',
++      added: '{{hostname}} যোগ হয়েছে। এবার এর DNS রেকর্ডটা যোগ করুন।',
++      record: 'যে DNS রেকর্ড যোগ করতে হবে',
++      recordHelp:
++        'যেখান থেকে ডোমেইনটা কিনেছেন, সেখানে এর DNS সেটিংসে এই রেকর্ডটা যোগ করুন। কিছু প্যানেলে নামের শুধু প্রথম অংশটা চায়, যেমন www।',
++      recordType: 'ধরন',
++      recordName: 'নাম',
++      recordTarget: 'যেদিকে যায়',
++      copy: 'কপি',
++      copyLabel: '{{value}} কপি করুন',
++      copied: 'কপি হয়েছে',
++      pending:
++        'Omnivo প্রতি {{minutes}} মিনিটে রেকর্ডটা দেখে। রেকর্ড কাজ করলে আর সার্টিফিকেট তৈরি হলে শপটা {{hostname}}-এ খুলবে, সাধারণত এক ঘণ্টার মধ্যে। একটা ডোমেইন তার রেকর্ডের জন্য {{days}} দিন পর্যন্ত অপেক্ষা করে।',
++      active:
++        'শপটা খোলে {{hostname}}-এ। এর Omnivo ঠিকানা ক্রেতাদের এখানে পাঠিয়ে দেয়, তাই পুরনো লিংকও কাজ করে।',
++      activeSince: '{{date}} থেকে চালু।',
++      checked: 'শেষ দেখা হয়েছে {{date}}।',
++      notChecked: 'এখনো দেখা হয়নি।',
++      failures: {
++        refused:
++          'Cloudflare ডোমেইনটা নেয়নি। হয়তো এটা আরেকটা Cloudflare অ্যাকাউন্টে সেট আপ করা, অথবা নামটা ভুল লেখা। এটা সরিয়ে ঠিক নামটা যোগ করুন, অথবা সেখান থেকে ছাড়িয়ে আবার দেখুন।',
++        timed_out:
++          '{{days}} দিনে DNS রেকর্ডটা পাওয়া যায়নি, তাই Omnivo অপেক্ষা থামিয়েছে। নিচের রেকর্ডটা যোগ করে আবার দেখুন।',
++        stopped:
++          'ডোমেইনটা কাজ করা থামিয়েছে: এর DNS রেকর্ড বদলেছে, অথবা সার্টিফিকেটে সমস্যা হয়েছে। আবার কাজ না করা পর্যন্ত শপটা তার Omnivo ঠিকানায় খোলে। রেকর্ডটা আগের মতো করে আবার দেখুন।',
++      },
++      detail: 'Cloudflare বলেছে: “{{detail}}”',
++      check: 'আবার দেখুন',
++      checking: 'দেখা হচ্ছে…',
++      checkStarted: 'Omnivo {{hostname}} দেখছে',
++      remove: 'ডোমেইন সরান',
++      removeTitle: '{{hostname}} সরাবেন?',
++      removeBody:
++        'শপটা সঙ্গে সঙ্গে আবার তার Omnivo ঠিকানায় খুলবে। {{hostname}}-এর লিংকগুলো আর কাজ করবে না, তাই যেখানে শেয়ার করেছেন সেখানে বদলে নিন।',
++      keep: 'ডোমেইন রাখুন',
++      removed: '{{hostname}} সরানো হয়েছে',
++      loadFailed: 'শপের ডোমেইন আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
++    },
+     couriers: {
+       title: 'শপের কুরিয়ার',
+       description:
+```
+
+Notes on the words:
+
+- `hostnameHint` is where the plan's "bare domain" point lands: nothing in a name tells the API it is a bare domain
+  (`sunan.com.bd` has three labels and is bare too), so the card can only recommend the `www.` name and say to forward
+  the bare one at the domain company.
+- `pending` takes `minutes` and `days` from the contract's constants (`STOREFRONT_DOMAIN_CHECK_MINUTES`,
+  `STOREFRONT_DOMAIN_PENDING_DAYS`), so the words can never promise a different rhythm from the worker's.
+- The three `failures` each say what to do next, which is the rule for every error in the app. `stopped` says the
+  shop works at its Omnivo address meanwhile (G6), so the owner does not think the shop is down.
+- `detail` quotes Cloudflare's own English words. They are not translated: the owner may need to search for them or
+  send them to us.
+
+##### The card
+
+`apps/app/src/components/storefront-domain-card.tsx` (new):
+
+```tsx
+import {
+  Alert02Icon,
+  ArrowReloadHorizontalIcon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  Copy01Icon,
+  Delete02Icon,
+  Globe02Icon,
+  InformationCircleIcon,
+  LinkSquare02Icon,
+  MinusSignCircleIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  addStorefrontDomainInputSchema,
+  contractErrorMap,
+  routes,
+  STOREFRONT_DOMAIN_CHECK_MINUTES,
+  STOREFRONT_DOMAIN_PENDING_DAYS,
+  type StorefrontDomain,
+  type StorefrontDomainCard,
+} from '@omnivo/contracts';
+import { useLocale } from '@omnivo/i18n';
+import {
+  Button,
+  Card,
+  CardHeader,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  FormAlert,
+  Pill,
+  TextField,
+  toast,
+} from '@omnivo/ui';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+
+import { DocumentNotice } from './document-notice';
+import { ApiRequestError, call } from '../lib/api';
+import { applyApiError } from '../lib/field-errors';
+import { useTenantId, useTimeZone } from '../lib/workspace';
+import { useStorefrontRefresh } from './storefront-parts';
+
+// Step 29f.6 (decisions G1, G3, G6): the "Your own domain" card on Shop settings. A lazy chunk of
+// its own, like 29e's Design card: only this card imports storefront-domain.ts's zod calls, so
+// Shop settings' first load stays as it was. It reads its own route, not the settings answer:
+// the domain has its own version and its own life (the worker moves it while the page is open).
+
+// Under ['storefront', tenantId] like the rest of the menu, so useStorefrontRefresh() reads it
+// again with every other storefront answer
+function storefrontDomainQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'domain'],
+    queryFn: () => call(routes.storefrontDomain.getDomain),
+  });
+}
+
+// While a domain waits, ask again every minute: the worker checks it every
+// STOREFRONT_DOMAIN_CHECK_MINUTES, so a minute is soon enough to see "Active", and seldom enough
+// for a tab left open all day. React Query stops asking while the tab is hidden
+const PENDING_REFETCH_MS = 60_000;
+
+type CardStatus = 'none' | StorefrontDomain['status'];
+
+const STATUS_PILLS = {
+  none: { tone: 'neutral', icon: MinusSignCircleIcon },
+  // Work on its way is brand, not warn: nothing is wrong yet (the app's pill rule)
+  pending: { tone: 'brand', icon: Clock01Icon },
+  active: { tone: 'good', icon: CheckmarkCircle02Icon },
+  // G6: the member must act, so warn. Not crit: the shop still works at its Omnivo address
+  failed: { tone: 'warn', icon: Alert02Icon },
+} as const satisfies Record<
+  CardStatus,
+  { tone: 'neutral' | 'brand' | 'good' | 'warn'; icon: IconSvgElement }
+>;
+
+function errorCodeOf(error: unknown): string {
+  return error instanceof ApiRequestError ? error.code : 'unknown_error';
+}
+
+// ---------------------------------------------------------------------------------------------
+// The record to add (G3: one CNAME)
+
+// The browser's clipboard can refuse (an old browser, a page not on HTTPS): then the person selects
+// the value, which is plain text in the row, and copies it themselves (the share dialog's rule)
+function CopyButton({ value }: { value: string }) {
+  const { t } = useLocale();
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="shrink-0"
+      aria-label={t('storefront.domain.copyLabel', { value })}
+      onClick={() => {
+        navigator.clipboard.writeText(value).then(
+          () => {
+            toast(t('storefront.domain.copied'));
+          },
+          () => {
+            toast(t('documentOutput.copyFailed'));
+          },
+        );
+      }}
+    >
+      <HugeiconsIcon icon={Copy01Icon} size={17} strokeWidth={1.5} />
+      {t('storefront.domain.copy')}
+    </Button>
+  );
+}
+
+function RecordBox({ hostname, target }: { hostname: string; target: string }) {
+  const { t } = useLocale();
+  // A description list, so a screen reader says "Name, www.sunanshop.com" for each row. Values
+  // in Geist Mono and wrap-anywhere: a long name breaks inside the box, never past the page
+  const rows = [
+    { label: t('storefront.domain.recordType'), value: 'CNAME', copy: false },
+    { label: t('storefront.domain.recordName'), value: hostname, copy: true },
+    { label: t('storefront.domain.recordTarget'), value: target, copy: true },
+  ];
+  return (
+    <div className="grid gap-2">
+      <p className="text-label font-medium text-ink">{t('storefront.domain.record')}</p>
+      <dl className="rounded-control border border-line">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 border-t border-line px-3 py-2.5 first:border-t-0 sm:grid-cols-[120px_minmax(0,1fr)_auto]"
+          >
+            <dt className="text-caption text-ink-3">{row.label}</dt>
+            <dd className="font-mono text-body-sm wrap-anywhere text-ink">{row.value}</dd>
+            {/* On a phone the button takes its own line under the value, so the value keeps
+                the width it needs */}
+            <dd className="col-span-2 sm:col-span-1">
+              {row.copy && <CopyButton value={row.value} />}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-label text-ink-3">{t('storefront.domain.recordHelp')}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// No domain yet: the form
+
+function AddForm({ onAdded }: { onAdded: (card: StorefrontDomainCard) => void }) {
+  const { t } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(addStorefrontDomainInputSchema, { error: contractErrorMap }),
+    defaultValues: { hostname: '' },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      const card = await call(routes.storefrontDomain.addDomain, { body: values });
+      toast(t('storefront.domain.added', { hostname: card.domain?.hostname ?? values.hostname }));
+      onAdded(card);
+    } catch (error) {
+      // storefront_domain_format, _ours and _taken name the box; _exists (another tab added one)
+      // and storefront_domains_off do not, so they show above the box
+      applyApiError(error, ['hostname'], setError);
+    }
+  });
+  const serverError = errors.root?.server?.message;
+
+  return (
+    <form
+      id="storefront-domain"
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+      aria-label={t('storefront.domain.title')}
+    >
+      <div className="grid gap-5 p-5">
+        {serverError !== undefined && <FormAlert message={serverError} />}
+        {/* No autocomplete and no spell check: a domain is not a word, and the browser's
+            suggestions would be other sites' addresses */}
+        <TextField
+          label={t('storefront.domain.hostname')}
+          icon={Globe02Icon}
+          placeholder={t('storefront.domain.hostnamePlaceholder')}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          inputMode="url"
+          hint={t('storefront.domain.hostnameHint')}
+          {...register('hostname')}
+          error={errors.hostname?.message}
+        />
+      </div>
+      <footer className="flex justify-end border-t border-line px-5 py-4">
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? t('storefront.domain.adding') : t('storefront.domain.add')}
+        </Button>
+      </footer>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// A domain: what it is waiting for, or what went wrong, and the record
+
+function DomainView({
+  card,
+  domain,
+  onChanged,
+}: {
+  card: StorefrontDomainCard;
+  domain: StorefrontDomain;
+  onChanged: (card: StorefrontDomainCard) => void;
+}) {
+  const { t, format } = useLocale();
+  const timeZone = useTimeZone();
+  const [removing, setRemoving] = useState(false);
+  const hostname = domain.hostname;
+
+  const check = useMutation({
+    mutationFn: () =>
+      call(routes.storefrontDomain.checkDomain, { body: { version: domain.version } }),
+    onSuccess: (next) => {
+      toast(t('storefront.domain.checkStarted', { hostname }));
+      onChanged(next);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      call(routes.storefrontDomain.removeDomain, { query: { version: domain.version } }),
+    onSuccess: (next) => {
+      setRemoving(false);
+      toast(t('storefront.domain.removed', { hostname }));
+      onChanged(next);
+    },
+  });
+
+  const dateOf = (iso: string) => format.dateTime(new Date(iso), timeZone);
+  // Check again needs Cloudflare (503 storefront_domains_off without it); an active domain is
+  // already checked every day by the worker, so it has nothing to ask for
+  const canCheck = card.available && domain.status !== 'active';
+
+  return (
+    <>
+      <div className="grid gap-5 p-5">
+        {domain.status === 'failed' && domain.failure !== null && (
+          <DocumentNotice tone="warn" icon={Alert02Icon}>
+            {t(`storefront.domain.failures.${domain.failure}`, {
+              days: STOREFRONT_DOMAIN_PENDING_DAYS,
+            })}
+          </DocumentNotice>
+        )}
+        {check.error && <FormAlert message={errorCodeOf(check.error)} />}
+
+        <div className="grid gap-1.5">
+          {/* The name itself, and once active a real link to it: the owner's first check that it
+              works is opening it */}
+          {domain.status === 'active' ? (
+            <a
+              href={`https://${hostname}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-fit items-center gap-1.5 font-mono text-body font-medium wrap-anywhere text-brand underline-offset-3 hover:underline"
+            >
+              {hostname}
+              <HugeiconsIcon icon={LinkSquare02Icon} size={16} strokeWidth={1.5} />
+            </a>
+          ) : (
+            <p className="font-mono text-body font-medium wrap-anywhere text-ink">{hostname}</p>
+          )}
+          {domain.status === 'pending' && (
+            <p className="text-body-sm text-ink-2">
+              {t('storefront.domain.pending', {
+                hostname,
+                minutes: STOREFRONT_DOMAIN_CHECK_MINUTES,
+                days: STOREFRONT_DOMAIN_PENDING_DAYS,
+              })}
+            </p>
+          )}
+          {domain.status === 'active' && (
+            <p className="text-body-sm text-ink-2">
+              {t('storefront.domain.active', { hostname })}
+              {domain.activeAt !== null &&
+                ` ${t('storefront.domain.activeSince', { date: dateOf(domain.activeAt) })}`}
+            </p>
+          )}
+          {domain.detail !== null && domain.status === 'failed' && (
+            <p className="text-label wrap-anywhere text-ink-3">
+              {t('storefront.domain.detail', { detail: domain.detail })}
+            </p>
+          )}
+        </div>
+
+        {/* The record stays on an active domain too: whoever changes the DNS later must see what
+            has to stay. Without Cloudflare (G8) there is no target to show */}
+        {card.cnameTarget !== null && <RecordBox hostname={hostname} target={card.cnameTarget} />}
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+        {/* Remove is pushed left (the dialog rule for a destructive action) and asks first */}
+        <Button
+          variant="secondary"
+          onClick={() => {
+            remove.reset();
+            setRemoving(true);
+          }}
+        >
+          <HugeiconsIcon icon={Delete02Icon} size={17} strokeWidth={1.5} />
+          {t('storefront.domain.remove')}
+        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <p className="text-label text-ink-3" role="status">
+            {domain.checkedAt === null
+              ? t('storefront.domain.notChecked')
+              : t('storefront.domain.checked', { date: dateOf(domain.checkedAt) })}
+          </p>
+          {canCheck && (
+            <Button
+              variant="secondary"
+              disabled={check.isPending}
+              onClick={() => {
+                check.mutate();
+              }}
+            >
+              <HugeiconsIcon icon={ArrowReloadHorizontalIcon} size={17} strokeWidth={1.5} />
+              {check.isPending ? t('storefront.domain.checking') : t('storefront.domain.check')}
+            </Button>
+          )}
+        </div>
+      </footer>
+
+      <Dialog open={removing} onOpenChange={setRemoving}>
+        <DialogContent
+          title={t('storefront.domain.removeTitle', { hostname })}
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary">{t('storefront.domain.keep')}</Button>
+              </DialogClose>
+              <Button
+                disabled={remove.isPending}
+                onClick={() => {
+                  remove.mutate();
+                }}
+              >
+                {t('storefront.domain.remove')}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-4">
+            <p className="text-body-sm text-ink-2">
+              {t('storefront.domain.removeBody', { hostname })}
+            </p>
+            {remove.error && <FormAlert message={errorCodeOf(remove.error)} />}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The card
+
+export function DomainCard() {
+  const { t } = useLocale();
+  const tenantId = useTenantId();
+  const queryClient = useQueryClient();
+  const refresh = useStorefrontRefresh();
+  const query = useQuery({
+    ...storefrontDomainQuery(tenantId),
+    refetchInterval: (current) =>
+      current.state.data?.domain?.status === 'pending' ? PENDING_REFETCH_MS : false,
+  });
+  const card = query.data;
+  const status: CardStatus = card?.domain?.status ?? 'none';
+
+  // The settings answer's shopUrl (View shop, the open card) follows the domain: an active one
+  // is the shop's address, a failed or removed one gives the Omnivo address back. When the worker
+  // moves the domain while the page is open (the minute's question finds it), read the rest again
+  const lastStatus = useRef<CardStatus | null>(null);
+  useEffect(() => {
+    if (card === undefined) return;
+    if (lastStatus.current !== null && lastStatus.current !== status) void refresh();
+    lastStatus.current = status;
+  }, [card, status, refresh]);
+
+  // Every change answers the whole card, so it goes straight into the cache. An add or a remove
+  // changes the status, and the effect above then reads the other answers again
+  const changed = (next: StorefrontDomainCard) => {
+    queryClient.setQueryData(storefrontDomainQuery(tenantId).queryKey, next);
+  };
+
+  const pill = STATUS_PILLS[status];
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-4">
+        <CardHeader
+          title={t('storefront.domain.title')}
+          subtitle={t('storefront.domain.description')}
+        />
+        {/* The card header's own padding on the right, its top line (the Online payment card's) */}
+        {card !== undefined && (card.available || card.domain !== null) && (
+          <span className="shrink-0 pt-[18px] pr-5">
+            <Pill tone={pill.tone} icon={pill.icon}>
+              {t(`storefront.domain.statuses.${status}`)}
+            </Pill>
+          </span>
+        )}
+      </div>
+      {query.isError && (
+        <p className="px-5 pt-3 pb-5 text-body-sm text-crit">{t('storefront.domain.loadFailed')}</p>
+      )}
+      {card !== undefined &&
+        (card.domain !== null ? (
+          // key: a new version (a check, the worker's answer) starts the view's mutations again
+          <DomainView
+            key={`${card.domain.hostname}-${String(card.domain.version)}`}
+            card={card}
+            domain={card.domain}
+            onChanged={changed}
+          />
+        ) : card.available ? (
+          <AddForm onAdded={changed} />
+        ) : (
+          // G8: no Cloudflare on this stack. A domain added before the token was taken away still
+          // shows above, so it can be removed
+          <div className="p-5">
+            <DocumentNotice tone="neutral" icon={InformationCircleIcon}>
+              {t('storefront.domain.off')}
+            </DocumentNotice>
+          </div>
+        ))}
+    </Card>
+  );
+}
+```
+
+What each part does, and why:
+
+- **Its own query, not the settings answer.** The domain has its own version and changes on its own (the worker moves
+  it while the page is open). The key sits under `['storefront', tenantId]`, so `useStorefrontRefresh()` reads it again
+  with every other storefront answer.
+- **The minute's question (`refetchInterval`).** Only while the domain is pending, because only then does the
+  worker's answer change what the owner sees soon. The worker checks every 5 minutes; asking every minute means the
+  owner sees "Active" at most a minute after the worker found it. React Query does not ask while the tab is hidden,
+  so a tab left open all day costs nothing. An active or failed domain is not asked about: the worker checks an
+  active one once a day, and a failed one waits for the owner.
+- **The status effect.** The settings answer's `shopUrl` follows the domain since 29f.3: the domain once active, the
+  Omnivo address again once it fails or goes. "View shop" in the page header and the open card read that answer. So
+  when the card's status changes (by a click or by the minute's question), the effect reads the other storefront
+  answers again. Without it, "View shop" would open the old address until a reload (the break-on-purpose below).
+  `lastStatus` starts as `null`, so the first load does not read everything a second time.
+- **Pill tones.** Pending is `brand`, not `warn`: work on its way, nothing wrong yet (the app's pill rule). Failed is
+  `warn`, not `crit`: the member must act, but the shop still sells at its Omnivo address.
+- **The form.** `addStorefrontDomainInputSchema` with `contractErrorMap`, like every form: the browser refuses
+  `https://…` or a path before any request, with the API's own words. `applyApiError(error, ['hostname'], setError)`
+  puts `storefront_domain_ours` and `_taken` under the box (the API names `hostname` in its field errors) and
+  `_exists` (another tab added one) and `storefront_domains_off` above it. `autoComplete="off"`,
+  `autoCapitalize="none"` and `spellCheck={false}`: a domain is not a word, and the browser's suggestions would be
+  other sites' addresses. `inputMode="url"` gives a phone the keyboard with a dot and no space bar.
+- **The record box (G3).** One CNAME: Type, Name (the whole name the owner typed) and Points to (`cnameTarget`, our
+  fallback origin). A description list (`dl`), so a screen reader reads "Name, www.sunanshop.com". Values in
+  `Geist Mono` with `wrap-anywhere`: a long name breaks inside the box, never past the page edge on a phone. Name and
+  Points to have Copy buttons; their accessible names carry the value ("Copy www.sunanshop.com"), because two buttons
+  both called "Copy" would be the same to a screen reader. `recordHelp` warns that some DNS panels want only `www`:
+  the panel then adds the domain itself, and a whole name typed there would become `www.sunanshop.com.sunanshop.com`.
+- **The record stays on an active domain.** Whoever edits the DNS later must see what has to stay. Without a
+  `cnameTarget` (G8) there is nothing true to show, so no box.
+- **The clipboard.** `navigator.clipboard.writeText` can refuse (an old browser, a page not on HTTPS). Then the toast
+  says to copy by hand, and the value is plain text in the row, so it can be selected (the share dialog's rule).
+- **Check again.** Only on a pending or failed domain, and only when the stack has Cloudflare (`available`): the API
+  answers 503 without it. An active domain has nothing to ask. The mutation sends the domain's `version`: a check from
+  a tab that missed a remove and a new add must not act on the new domain (409 `version_conflict`, shown above the
+  record).
+- **Remove asks first.** The dialog says the shop opens at its Omnivo address again at once and that links to the
+  domain stop working. "Keep the domain" is the safe button; the destructive one says exactly what it does. Its error
+  (a `version_conflict` from another tab) shows inside the dialog, where the person is looking.
+- **`key` on `DomainView`.** The name and the version: a new version (a check, the worker's answer, a remove and a new
+  add of the same name) starts the view again, so an old mutation's error does not stay on screen for the new state.
+- **No `crit` anywhere.** Even "refused" is something the owner fixes; the app keeps `crit` for what stops work.
+
+##### Shop settings
+
+`apps/app/src/routes/storefront-settings.tsx`:
+
+```diff
+@@ -55,7 +55,7 @@ import {
+ } from '@omnivo/ui';
+ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+ import { Link } from '@tanstack/react-router';
+-import { useEffect, useMemo, useState } from 'react';
++import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+ import { Controller, type Path, useFieldArray, useForm } from 'react-hook-form';
+ 
+ import { DocumentNotice } from '../components/document-notice';
+@@ -79,6 +79,13 @@ import { useDesignHas } from '../lib/storefront-design';
+ import { useOnline } from '../lib/use-online';
+ import { useTenantId, useTimeZone } from '../lib/workspace';
+ 
++// Step 29f.6 (G1): the "Your own domain" card, a lazy chunk of its own like Shop appearance's
++// Design card. It brings storefront-domain.ts's zod calls and its own words; a shop not set up
++// never loads it
++const DomainCard = lazy(async () => ({
++  default: (await import('../components/storefront-domain-card')).DomainCard,
++}));
++
+ // Step 26g: the shop's settings (decision 1). Before the first save there is no shop: the form
+ // starts from the workspace's own details and its button says "Set up the shop" (POST). After it,
+ // the same form saves with the version (PUT). Beside it, the launch checklist until the shop is
+@@ -922,6 +929,13 @@ export function StorefrontSettingsPage() {
+                   onSaved={gatewaySaved}
+                 />
+               )}
++              {/* G4: once the shop is set up, launched or not, so the certificate can be ready on
++                  opening day */}
++              {shop !== null && (
++                <Suspense fallback={null}>
++                  <DomainCard />
++                </Suspense>
++              )}
+             </div>
+             <div className="grid gap-5 lg:sticky lg:top-5">
+               {shop?.launchedAt != null ? (
+```
+
+The card is a lazy chunk of its own, like Shop appearance's Design card (29e). It brings `storefront-domain.ts`'s
+Zod calls and its own code; Shop settings' first load stays as it was, and a shop that is not set up never loads it.
+`fallback={null}`: the card appears a moment after the page, under everything else, so nothing jumps.
+
+##### The mock API
+
+`pnpm dev:mock` and the Playwright tests run on MSW, so the card's four routes get mock handlers with the API's rules.
+`apps/app/src/mocks/storefront-domain-data.ts` (new):
+
+```ts
+import type {
+  AddStorefrontDomainInput,
+  CheckStorefrontDomainInput,
+  RemoveStorefrontDomainQuery,
+  StorefrontDomain,
+  StorefrontDomainCard,
+} from '@omnivo/contracts';
+
+import { MockProblem } from './mock';
+import { notSetUp, now } from './storefront-data';
+import { checkVersion, record, type WorkspaceData } from './workspace-data';
+
+// Step 29f.6: the "Your own domain" card's routes, with the API's rules
+// (apps/api/src/storefront/domains/domains.service.ts). The mock has no worker and no Cloudflare:
+// "Check again" plays one pass of the worker at once, with the API's fake's endings
+// (apps/api/src/domains/fake-hostnames.ts), so `pnpm dev:mock` and the e2e tests can reach every
+// state by the name they type:
+// - refused.sunanshop.test: Cloudflare will not take it
+// - pending.sunanshop.test: its record never comes, so it keeps waiting
+// - stopped.sunanshop.test: it worked, then stopped (G6); the fake can't say this by a name, the
+//   mock can, so the card's warn notice is seen without the API
+// - anything else: active
+
+// The API's fake fallback origin (config.ts: SHOP_FALLBACK_ORIGIN's default with DOMAINS_MODE=fake)
+const CNAME_TARGET = 'shops.localhost';
+
+// The mock's shops are on localhost (storefront-data.ts → shopUrl): a name there, or the
+// fallback origin itself, is one of ours (own-domain.ts → isOurName)
+const OUR_DOMAINS = ['localhost', CNAME_TARGET];
+
+// Another workspace's domain, so storefront_domain_taken can be seen. nirvorshop is 26f's shop
+const OTHER_DOMAINS: ReadonlySet<string> = new Set(['www.nirvorshop.com']);
+
+function isOurs(hostname: string): boolean {
+  return OUR_DOMAINS.some((ours) => hostname === ours || hostname.endsWith(`.${ours}`));
+}
+
+function domainMissing(): MockProblem {
+  return new MockProblem(404, 'storefront_domain_missing');
+}
+
+export function domainCardOf(data: WorkspaceData): StorefrontDomainCard {
+  return { available: true, cnameTarget: CNAME_TARGET, domain: data.storefront.domain };
+}
+
+export function addDomain(
+  data: WorkspaceData,
+  tenantId: string,
+  input: AddStorefrontDomainInput,
+): StorefrontDomainCard {
+  if (isOurs(input.hostname)) {
+    throw new MockProblem(422, 'storefront_domain_ours', {
+      hostname: ['storefront_domain_ours'],
+    });
+  }
+  if (data.storefront.shop === null) throw notSetUp();
+  if (data.storefront.domain !== null) throw new MockProblem(409, 'storefront_domain_exists');
+  if (OTHER_DOMAINS.has(input.hostname)) {
+    throw new MockProblem(409, 'storefront_domain_taken', {
+      hostname: ['storefront_domain_taken'],
+    });
+  }
+  const at = now();
+  data.storefront.domain = {
+    hostname: input.hostname,
+    status: 'pending',
+    failure: null,
+    detail: null,
+    checkedAt: null,
+    activeAt: null,
+    createdAt: at,
+    version: 1,
+  };
+  record(data, 'storefront.domain_added', 'storefront', tenantId, {
+    hostname: { from: null, to: input.hostname },
+  });
+  return domainCardOf(data);
+}
+
+// What the worker's check would find, by the name's first label
+function workerPass(domain: StorefrontDomain): StorefrontDomain {
+  const at = now();
+  const next = { ...domain, checkedAt: at, version: domain.version + 1 };
+  switch (domain.hostname.split('.')[0]) {
+    case 'refused':
+      return {
+        ...next,
+        status: 'failed',
+        failure: 'refused',
+        detail: 'The custom hostname is blocked (fake).',
+      };
+    case 'pending':
+      return { ...next, detail: 'custom hostname does not CNAME to this zone (fake).' };
+    case 'stopped':
+      return {
+        ...next,
+        status: 'failed',
+        failure: 'stopped',
+        detail: 'custom hostname does not CNAME to this zone (fake).',
+        activeAt: domain.activeAt ?? at,
+      };
+    default:
+      return { ...next, status: 'active', failure: null, detail: null, activeAt: at };
+  }
+}
+
+export function checkDomain(
+  data: WorkspaceData,
+  input: CheckStorefrontDomainInput,
+): StorefrontDomainCard {
+  const before = data.storefront.domain;
+  if (before === null) throw domainMissing();
+  checkVersion(before.version, input.version);
+  // The API: a failed domain waits again (a new version); then the worker's pass
+  const waiting: StorefrontDomain =
+    before.status === 'failed'
+      ? { ...before, status: 'pending', failure: null, detail: null, version: before.version + 1 }
+      : before;
+  data.storefront.domain = workerPass(waiting);
+  return domainCardOf(data);
+}
+
+export function removeDomain(
+  data: WorkspaceData,
+  tenantId: string,
+  query: RemoveStorefrontDomainQuery,
+): StorefrontDomainCard {
+  const before = data.storefront.domain;
+  if (before === null) throw domainMissing();
+  checkVersion(before.version, query.version);
+  data.storefront.domain = null;
+  record(data, 'storefront.domain_removed', 'storefront', tenantId, {
+    hostname: { from: before.hostname, to: null },
+    status: { from: before.status, to: null },
+  });
+  return domainCardOf(data);
+}
+```
+
+The mock has no worker and no Cloudflare, so "Check again" plays one pass of the worker at once, with the API's fake's
+endings (`apps/api/src/domains/fake-hostnames.ts`, 29f.3): a name starting `refused.` is refused, `pending.` keeps
+waiting, and anything else goes active. The mock adds `stopped.`, which the API's fake can't say by a name (there it
+is a test's `set()`), so G6's notice can be seen in `pnpm dev:mock`. `shop.localhost` is one of ours (the mock's shops
+are on `localhost`), and `www.nirvorshop.com` belongs to "another workspace", so both refusals can be tried.
+
+The mock's shop keeps its domain (`storefront-seed.ts`), the handlers call the functions (`handlers.ts`), and the
+shop's links follow an active domain like the API's since 29f.3 (`storefront-data.ts`'s `shopLinkOf`, used for the
+settings, the appearance answer and the text pages):
+
+```diff
+@@ -24,6 +24,7 @@ import {
+   type StorefrontBanner,
+   type StorefrontCategory,
+   type StorefrontCollectionSummary,
++  type StorefrontDomain,
+   type StorefrontHero,
+   type StorefrontImage,
+   type StorefrontListing,
+@@ -344,6 +345,8 @@ export interface MockStorefront {
+   couriers: MockCourierAccount[];
+   // Step 28c: the couriers' payouts (storefront-payout-data.ts)
+   payouts: MockPayouts;
++  // Step 29f.6: the shop's own domain, null until one is added (storefront-domain-data.ts)
++  domain: StorefrontDomain | null;
+ }
+ 
+ export function emptyStorefront(): MockStorefront {
+@@ -368,6 +371,7 @@ export function emptyStorefront(): MockStorefront {
+     gateway: null,
+     couriers: [],
+     payouts: { items: [], counter: 0 },
++    domain: null,
+   };
+ }
+ 
+```
+
+```diff
+@@ -219,6 +219,7 @@ import {
+   updateTheme,
+   updateTile,
+ } from './storefront-appearance-data';
++import { addDomain, checkDomain, domainCardOf, removeDomain } from './storefront-domain-data';
+ import {
+   couponOf,
+   couponPage,
+@@ -6303,6 +6304,46 @@ export const handlers = [
+     }),
+   ),
+ 
++  // Step 29f.6: the "Your own domain" card (storefront-domain-data.ts)
++  mock(
++    routes.storefrontDomain.getDomain,
++    guarded(async () => {
++      const data = shopData();
++      await delay();
++      return reply(routes.storefrontDomain.getDomain, domainCardOf(data));
++    }),
++  ),
++
++  mock(
++    routes.storefrontDomain.addDomain,
++    guarded(async ({ request }) => {
++      const data = shopData();
++      const body = await readBody(routes.storefrontDomain.addDomain.body, request);
++      return reply(routes.storefrontDomain.addDomain, addDomain(data, workspace.tenantId, body));
++    }),
++  ),
++
++  mock(
++    routes.storefrontDomain.checkDomain,
++    guarded(async ({ request }) => {
++      const data = shopData();
++      const body = await readBody(routes.storefrontDomain.checkDomain.body, request);
++      return reply(routes.storefrontDomain.checkDomain, checkDomain(data, body));
++    }),
++  ),
++
++  mock(
++    routes.storefrontDomain.removeDomain,
++    guarded(({ request }) => {
++      const data = shopData();
++      const query = readQuery(routes.storefrontDomain.removeDomain.query, request);
++      return reply(
++        routes.storefrontDomain.removeDomain,
++        removeDomain(data, workspace.tenantId, query),
++      );
++    }),
++  ),
++
+   mock(
+     routes.storefrontAppearance.getCollection,
+     guarded(async ({ params }) => {
+```
+
+```diff
+@@ -62,6 +62,15 @@ export function shopUrl(subdomain: string, path = ''): string {
+   return `http://${subdomain}.${BASE_DOMAIN}:${String(SHOP_PORT)}${path}`;
+ }
+ 
++// Step 29f.6: the shop's links follow its active own domain, like the API's shopUrl(config,
++// shopAddressOf()) since 29f.3; a pending, failed or removed one leaves the subdomain
++export function shopLinkOf(data: WorkspaceData, subdomain: string, path = ''): string {
++  const domain = data.storefront.domain;
++  return domain?.status === 'active'
++    ? `https://${domain.hostname}${path}`
++    : shopUrl(subdomain, path);
++}
++
+ // Other workspaces' shops: the API's unique index refuses their subdomains on the first save
+ // (storefront_subdomain_taken). "nirvor" is 26f's demo shop
+ const OTHER_SHOPS: ReadonlySet<string> = new Set(['nirvor']);
+@@ -117,7 +126,11 @@ function readinessOf(data: WorkspaceData, shop: MockShop): StorefrontReadiness {
+ }
+ 
+ function toSettings(data: WorkspaceData, shop: MockShop): StorefrontSettings {
+-  return { ...shop, shopUrl: shopUrl(shop.subdomain), readiness: readinessOf(data, shop) };
++  return {
++    ...shop,
++    shopUrl: shopLinkOf(data, shop.subdomain),
++    readiness: readinessOf(data, shop),
++  };
+ }
+ 
+ export function setupOf(data: WorkspaceData, workspace: Workspace): StorefrontSetup {
+```
+
+```diff
+@@ -52,6 +52,7 @@ import {
+   notFound,
+   notSetUp,
+   now,
++  shopLinkOf,
+   shopUrl,
+   showable,
+   toSummary,
+@@ -263,7 +264,7 @@ export function appearanceOf(data: WorkspaceData): StorefrontAppearance {
+   const shop = requireShop(data);
+   const hero = data.storefront.hero;
+   return {
+-    shopUrl: shopUrl(shop.subdomain),
++    shopUrl: shopLinkOf(data, shop.subdomain),
+     theme: toTheme(data, shop),
+     hero: hero === null ? null : toHero(data, hero),
+     blocks: blocksOf(data),
+@@ -872,7 +873,7 @@ function toPage(data: WorkspaceData, shop: MockShop, slug: ShopTextPageSlug): St
+   return {
+     slug,
+     sections: page?.sections ?? [],
+-    shopUrl: shopUrl(shop.subdomain, `/pages/${slug}`),
++    shopUrl: shopLinkOf(data, shop.subdomain, `/pages/${slug}`),
+     version: page?.version ?? null,
+     updatedAt: page?.updatedAt ?? null,
+   };
+```
+
+The design preview's link (`previewDesign`) keeps the subdomain on purpose: the mock shop's preview tokens work there,
+and the mock never has a shop behind a domain.
+
+##### The tests
+
+`apps/app/e2e/storefront-domain.e2e.ts` (new), on the desktop and the phone projects:
+
+```ts
+import type { Page } from '@playwright/test';
+
+import {
+  expect,
+  expectNoSideScroll,
+  openFromNav,
+  test,
+  toastShown,
+  waitForCopy,
+} from './helpers.js';
+
+// Step 29f.6 (decisions G1, G3, G6): the "Your own domain" card on Shop settings. Rahman Fashion's
+// shop is open on http://rahman-fashion.localhost:4321 (mocks/storefront-data.ts → shopUrl) and
+// has no domain. The mock plays the worker when "Check again" is clicked, by the name's first
+// label (mocks/storefront-domain-data.ts): refused., pending. and stopped. say how it goes,
+// anything else goes active.
+
+const SUBDOMAIN_URL = 'http://rahman-fashion.localhost:4321';
+
+async function openSettings(page: Page): Promise<void> {
+  await page.goto('/');
+  await waitForCopy(page);
+  await openFromNav(page, 'Shop settings');
+  await expect(page.getByRole('heading', { name: 'The shop is open' })).toBeVisible();
+}
+
+function domainCard(page: Page) {
+  return page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Your own domain', exact: true }) });
+}
+
+// The page header's "View shop" (a real link to a new tab)
+function viewShop(page: Page) {
+  return page.getByRole('main').getByRole('link', { name: 'View shop' }).first();
+}
+
+async function addDomain(page: Page, hostname: string): Promise<void> {
+  const card = domainCard(page);
+  await card.getByRole('textbox', { name: 'Domain' }).fill(hostname);
+  await card.getByRole('button', { name: 'Add domain' }).click();
+}
+
+test('adding a domain shows its CNAME, Check again makes it the shop’s address, and remove asks first', async ({
+  page,
+}) => {
+  await openSettings(page);
+  const card = domainCard(page);
+  await expect(card.getByText('Not added')).toBeVisible();
+  await expect(viewShop(page)).toHaveAttribute('href', SUBDOMAIN_URL);
+
+  // Typed as a person types it: capitals and spaces are forgiven (the contract's schema)
+  await addDomain(page, '  WWW.SunanShop.test ');
+  await toastShown(page, 'www.sunanshop.test added. Add its DNS record next.');
+  await expect(card.getByText('Waiting for the DNS record')).toBeVisible();
+  // G3: one record, a CNAME from the name to our fallback origin
+  const record = card.getByRole('definition');
+  await expect(record.filter({ hasText: /^CNAME$/ })).toBeVisible();
+  await expect(record.filter({ hasText: /^www\.sunanshop\.test$/ })).toBeVisible();
+  await expect(record.filter({ hasText: /^shops\.localhost$/ })).toBeVisible();
+  await expect(card.getByText('Not checked yet.')).toBeVisible();
+  // Waiting changes nothing for shoppers yet
+  await expect(viewShop(page)).toHaveAttribute('href', SUBDOMAIN_URL);
+
+  await card.getByRole('button', { name: 'Check again' }).click();
+  await toastShown(page, 'Omnivo is checking www.sunanshop.test');
+  await expect(card.getByText('Active', { exact: true })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'www.sunanshop.test' })).toHaveAttribute(
+    'href',
+    'https://www.sunanshop.test',
+  );
+  // An active domain is checked by the worker every day: nothing to ask for
+  await expect(card.getByRole('button', { name: 'Check again' })).toHaveCount(0);
+  // The card read the settings again: View shop now opens the domain
+  await expect(viewShop(page)).toHaveAttribute('href', 'https://www.sunanshop.test');
+  await expectNoSideScroll(page);
+
+  await card.getByRole('button', { name: 'Remove domain' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove www.sunanshop.test?' });
+  await expect(dialog.getByText(/opens at its Omnivo address again at once/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep the domain' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByText('Active', { exact: true })).toBeVisible();
+
+  await card.getByRole('button', { name: 'Remove domain' }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove www.sunanshop.test?' })
+    .getByRole('button', { name: 'Remove domain' })
+    .click();
+  await toastShown(page, 'www.sunanshop.test removed');
+  await expect(card.getByText('Not added')).toBeVisible();
+  await expect(card.getByRole('textbox', { name: 'Domain' })).toHaveValue('');
+  await expect(viewShop(page)).toHaveAttribute('href', SUBDOMAIN_URL);
+});
+
+test('a name the API refuses says why under the box', async ({ page }) => {
+  await openSettings(page);
+  const card = domainCard(page);
+
+  // The browser's own check (the contract's regex), before any request
+  await addDomain(page, 'https://www.sunanshop.test/');
+  await expect(card.getByText(/Type the domain name alone/)).toBeVisible();
+
+  // The API's: one of Omnivo's own names, then another workspace's domain
+  await addDomain(page, 'shop.localhost');
+  await expect(
+    card.getByText('This is an Omnivo address. Type a domain your business owns.'),
+  ).toBeVisible();
+  await addDomain(page, 'www.nirvorshop.com');
+  await expect(card.getByText('Another shop on Omnivo uses this domain already.')).toBeVisible();
+  await expect(card.getByText('Not added')).toBeVisible();
+});
+
+test('a refused or stopped domain shows the problem in warn, and the shop keeps its address', async ({
+  page,
+}) => {
+  await openSettings(page);
+  const card = domainCard(page);
+
+  await addDomain(page, 'refused.sunanshop.test');
+  await card.getByRole('button', { name: 'Check again' }).click();
+  await expect(card.getByText('Not working')).toBeVisible();
+  await expect(card.getByText(/Cloudflare would not take this domain/)).toBeVisible();
+  await expect(
+    card.getByText('Cloudflare said: “The custom hostname is blocked (fake).”'),
+  ).toBeVisible();
+  await expect(viewShop(page)).toHaveAttribute('href', SUBDOMAIN_URL);
+
+  // A failed domain can be checked again, or removed to type another name
+  await expect(card.getByRole('button', { name: 'Check again' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Remove domain' }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove refused.sunanshop.test?' })
+    .getByRole('button', { name: 'Remove domain' })
+    .click();
+  await expect(card.getByText('Not added')).toBeVisible();
+
+  // G6: a domain that worked and stopped
+  await addDomain(page, 'stopped.sunanshop.test');
+  await card.getByRole('button', { name: 'Check again' }).click();
+  await expect(card.getByText('Not working')).toBeVisible();
+  await expect(card.getByText(/The domain stopped working/)).toBeVisible();
+  await expect(viewShop(page)).toHaveAttribute('href', SUBDOMAIN_URL);
+  await expectNoSideScroll(page);
+});
+```
+
+- The first test walks the whole life: "Not added", an add typed with capitals and spaces (the contract forgives
+  them), the record with its three values, "View shop" still on the subdomain while pending, "Check again" to Active,
+  the domain as a link, no "Check again" on an active domain, "View shop" on the domain, then Remove: "Keep the
+  domain" keeps it, "Remove domain" removes it, the box is empty and "View shop" is back on the subdomain.
+- The second checks the three refusals: the browser's own (a URL with `https://`), then the API's `ours` and `taken`
+  under the box.
+- The third checks G6's side: a refused and a stopped domain show the `warn` notice and Cloudflare's words, and "View
+  shop" never leaves the subdomain.
+
+`expectNoSideScroll` runs with a long name and the record box on screen: on the phone the values wrap inside the box.
+
+##### Check this part
+
+```bash
+pnpm --filter @omnivo/i18n build
+pnpm --filter @omnivo/app typecheck
+pnpm --filter @omnivo/app test
+pnpm exec eslint apps/app/src/components/storefront-domain-card.tsx apps/app/src/routes/storefront-settings.tsx \
+  apps/app/src/mocks apps/app/e2e/storefront-domain.e2e.ts packages/i18n/src/locales
+pnpm exec prettier --check apps/app packages/i18n
+cd apps/app && pnpm exec playwright test --config e2e/playwright.config.ts storefront-domain \
+  storefront.e2e.ts storefront-checkout-extras && cd ../..
+pnpm --filter @omnivo/app build && pnpm --filter @omnivo/app test:bundle-size
+```
+
+`storefront.e2e.ts` and `storefront-checkout-extras.e2e.ts` are the other tests on Shop settings; they run here
+because the card is now on their page. The card's chunk is 115.1 KB with what it shares (its own code is small; the
+number counts the shared React and UI chunks, like 29e's Design card at 114.8 KB), and Shop settings' stays at
+153.6 KB of its 170 KB budget.
+
+Break it on purpose: in the card, make the status effect never call `refresh()`. The first test fails at "View shop
+now opens the domain" (it still opens the subdomain). Put it back.
+
+#### 29f.7: Caddy, the tunnel and the runbook
+
+> Built and checked on 2026-12-10 on top of 29f.6. Checked: the new `Caddyfile` in a throwaway Caddy
+> (`caddy:2.10.2-alpine`, the `web` image's base) with one stub server standing in for the shop, the API, the
+> website, the storage and Mailpit; `docker compose config` of `compose.yml` with three made-up `.env` files (no
+> domains, the zone alone, all three names); the API's type check and its config tests (35); ESLint and Prettier on
+> every changed file Prettier reads; one break on purpose (below). Not run here: Cloudflare for SaaS itself, the
+> tunnel and a real domain. The first real run is on production with the owner's test domain (G8), as the runbook
+> says.
+
+Since 29f.6 everything works in development with the fake Cloudflare. This part makes it work on the server: a site
+in Caddy for names it has never heard of (G7), the three `.env` names in `compose.yml`, and a runbook for the setup
+and the first real run.
+
+**The fallback origin is `shop.omnivosoft.com`.** Cloudflare for SaaS sends every custom hostname to one name of our
+zone, and that is also the name the owner's `CNAME` points at. Production already has a name that fits:
+`shop.omnivosoft.com` (`SHOP_HOST`), a proxied record to the production tunnel that no workspace can take (`shop` is
+in `STOREFRONT_RESERVED_SUBDOMAINS`) and that only answers the deploy's `/health`. A new name (`shops.`) would need a
+new DNS record and a new reserved label, or a workspace could call its shop `shops` and own the address every
+domain points at. The value is only an `.env` line, so it can change later; the domains already made at Cloudflare
+keep working, because Cloudflare reads the fallback origin per zone, not per hostname.
+
+**The tunnel needs no change.** `compose.yml` runs cloudflared with `--url http://web:80`, so the tunnel has no list
+of names: everything Cloudflare sends down it reaches Caddy. That is how `nirvorshop.omnivosoft.com` already works
+through the `*` record. 15.0 named this as a point to check before the first real run; the answer is in the file.
+
+##### Caddy's catch-all
+
+`infra/staging/Caddyfile`:
+
+```diff
+@@ -180,15 +180,8 @@ http://{$FILES_HOST} {
+ }
+ 
+ # The online shop: an Astro server that makes each page per request, so Caddy passes every request
+-# on. Two kinds of host: SHOP_HOST (shop.omnivosoft.com, demo-shop.omnivosoft.com: the demo's mock
+-# shop, and the health check) and every tenant's shop, <subdomain>.<SHOP_BASE_DOMAIN>
+-# (nirvorshop.omnivosoft.com). Caddy matches exact hosts before a wildcard, so app., api., files.
+-# and the rest keep their own blocks. The Host header goes on unchanged: the shop and the API take
+-# the shop's name from it. The common block's noindex keeps the shops out of search engines for
+-# now; a live tenant's shop will want its own block without it.
+-http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
+-	import common
+-
++# on. What every shop host gets, from the two sites below.
++(shop) {
+ 	# Built CSS and JS have a hash in their name, like the app's /assets/. The Astro server sends
+ 	# them with "max-age=0", so every page view would ask for them again; header_down replaces that
+ 	# with a year. Pages and the mock photos (no hash in the name) keep the server's header.
+@@ -208,6 +201,34 @@ http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
+ 	}
+ }
+ 
++# The shops on Omnivo's own names. Two kinds of host: SHOP_HOST (shop.omnivosoft.com,
++# demo-shop.omnivosoft.com: the demo's mock shop, and the health check) and every tenant's shop,
++# <subdomain>.<SHOP_BASE_DOMAIN> (nirvorshop.omnivosoft.com). Caddy matches exact hosts before a
++# wildcard, so app., api., files. and the rest keep their own blocks. The Host header goes on
++# unchanged: the shop and the API take the shop's name from it. The common block's noindex keeps
++# these addresses out of search engines: a shop with its own domain answers 301 here (step 29f),
++# and one without stays unlisted until it has one.
++http://{$SHOP_HOST}, http://*.{$SHOP_BASE_DOMAIN} {
++	import common
++	import shop
++}
++
++# Step 29f: the shops on their own domains (www.sunanshop.com). Cloudflare for SaaS sends such a
++# name to the fallback origin (SHOP_FALLBACK_ORIGIN, whose DNS record is this stack's tunnel) and
++# keeps the shop's own name in the Host header, so here it matches no site above. A site with no
++# host name is Caddy's catch-all: it gets every host the others do not take, whatever the order
++# in this file. The shop then asks the API which launched shop has that name as its active domain;
++# a name with none shows "No shop has this address" (404, noindex).
++# Decision G7: basics, not common. This is the address a shop wants search engines to list, and
++# the subdomain's 301 keeps them from listing a second copy.
++# Only Cloudflare reaches this server, and it sends only names it knows down the tunnel: an
++# active custom hostname of our zone, or one of our own records. So the catch-all opens nothing
++# new to the internet. The demo has no custom hostname (G8), so there it is never reached.
++http:// {
++	import basics
++	import shop
++}
++
+ # Mailpit: every email staging sends. Mailpit asks for the password itself (MP_UI_AUTH).
+ http://{$MAIL_HOST} {
+ 	import common
+```
+
+- **The shop's two `handle` blocks move into a snippet, `(shop)`.** Both shop sites need exactly the same proxying:
+  the built files' year-long `Cache-Control`, and `X-Forwarded-For` replaced with the address Cloudflare vouches for
+  (the `/track` form's limit counts by it, 26e). Two copies would drift apart the first time one is changed.
+- **The named shop site keeps `import common`,** so the subdomains and `shop.omnivosoft.com` still say `noindex`. A
+  shop with its own domain answers `301` there anyway (29f.5); one without stays unlisted, as before. Its comment's
+  old line "a live tenant's shop will want its own block without it" is replaced: the own domain is that block.
+- **`http://` with no host is Caddy's catch-all.** Caddy orders sites by how exact their host is, so the catch-all is
+  tried after every named host and after `*.{$SHOP_BASE_DOMAIN}`, wherever it stands in the file. A custom hostname
+  (`www.sunanshop.com`) matches nothing else, so it lands here. The `Host` header goes on unchanged, and the shop asks
+  the API for that name (`ShopDb.ownDomainOf()`, 29f.3). A name with no active domain of a launched shop gets the
+  shop's own "No shop has this address" (404, and `noindex` from the page itself).
+- **`import basics`, not `common` (G7).** `basics` is compression, the security headers and the log; `common` adds
+  `X-Robots-Tag: noindex`. The own domain is the address a shop wants in search results.
+- **Why a catch-all is safe here.** Nothing reaches Caddy but cloudflared, and Cloudflare sends a name down the tunnel
+  only when that name's DNS record points at the tunnel or it is an active custom hostname of our zone. A stranger
+  can't make up a `Host` and have it arrive. Before this part, such a name (there were none) got Caddy's empty `200`;
+  now it gets the shop. The demo has the same file and no custom hostnames (G8), so its catch-all is never reached.
+- **Nothing for the payment's return.** The gateway posts back to the host the checkout ran on (29f.3), which is
+  either a named shop site or the catch-all, and both send it to the same shop.
+
+##### The three names in `compose.yml`
+
+`infra/staging/compose.yml`:
+
+```diff
+@@ -61,6 +61,21 @@ x-billing-env: &billing-env
+   # sandbox (the demo) or live (production, once Omnivo has its live store)
+   BILLING_STORE_MODE: ${BILLING_STORE_MODE:-}
+ 
++# Step 29f: a shop on its own domain (docs/vps-deploy.en.md, "Shops on their own domains"). The
++# worker makes and checks each domain at Cloudflare for SaaS; the API needs the same three names to
++# say on the card whether own domains work here and which name the CNAME points at (config.ts →
++# domainsConfig, read the same way in both, so the two never disagree). All three or none: none is a
++# stack with no own domains (the demo, decision G8), one or two stop both processes at start with
++# the missing name. A name with no value is passed on only when .env sets it, like the website's
++# purge below. CLOUDFLARE_ZONE_ID is the same zone as the purge's.
++# DOMAINS_MODE is not passed: in production it is live whatever .env says (fake is refused there)
++x-domains-env: &domains-env
++  CLOUDFLARE_ZONE_ID:
++  CLOUDFLARE_SAAS_TOKEN:
++  # The name every shop's CNAME points at: shop.<domain> (SHOP_HOST), whose own DNS record is this
++  # stack's tunnel. It is also the fallback origin in Cloudflare's Custom Hostnames page
++  SHOP_FALLBACK_ORIGIN:
++
+ services:
+   db:
+     image: postgres:17-alpine
+@@ -183,7 +198,7 @@ services:
+       storage-init:
+         condition: service_completed_successfully
+     environment:
+-      <<: [*storage-env, *origins, *storefront-env, *billing-env]
++      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
+       NODE_ENV: production
+       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
+       REDIS_URL: redis://cache:6379
+@@ -218,7 +233,7 @@ services:
+       storage-init:
+         condition: service_completed_successfully
+     environment:
+-      <<: [*storage-env, *origins, *storefront-env, *billing-env]
++      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
+       NODE_ENV: production
+       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
+       WORKER_DATABASE_URL: postgres://omnivo_worker:${WORKER_DB_PASSWORD}@db:5432/omnivo
+@@ -231,12 +246,12 @@ services:
+       SMS_SMTP_URL: smtp://mail:1025
+       MAIL_FROM: ${MAIL_FROM_NAME:-Omnivo} <no-reply@${MAIL_FROM_DOMAIN:?set MAIL_FROM_DOMAIN in .env}>
+       # Step 23c: after a release the worker clears the website's pricing page from Cloudflare's
+-      # cache. The page's address is built here, like the others. The zone and the token come from
+-      # .env only when it has them: a name with no value is passed on only when .env sets it, and
+-      # left out of the container otherwise (an empty value would be refused as a wrong zone id).
+-      # Without them the worker clears nothing, and the CDN's own 5 minutes do it
++      # cache. The page's address is built here, like the others. The zone (from domains-env since
++      # step 29f) and the token come from .env only when it has them: a name with no value is
++      # passed on only when .env sets it, and left out of the container otherwise (an empty value
++      # would be refused as a wrong zone id). Without them the worker clears nothing, and the CDN's
++      # own 5 minutes do it
+       SITE_ORIGIN: https://${SITE_HOST:?set SITE_HOST in .env}
+-      CLOUDFLARE_ZONE_ID:
+       CLOUDFLARE_PURGE_TOKEN:
+     # A deploy waits for the running jobs (a PDF, an export) to finish
+     stop_grace_period: 60s
+```
+
+- **One anchor, `x-domains-env`, merged into the API and the worker.** 29f.3 made both read the same
+  `domainsConfig()`: the worker to call Cloudflare, the API to say on the card whether own domains work and what the
+  `CNAME` points at. If the two got different names, the card would offer a domain the worker never makes. One anchor
+  makes that impossible.
+- **The API gets the token too.** It never calls Cloudflare, but `domainsConfig()` treats "zone and fallback origin
+  without a token" as a typo and refuses to start, which is the check we want on the worker. Keeping one rule for
+  both processes was worth more than keeping the token out of the API, which already holds `CREDENTIALS_KEY`.
+- **A name with no value (`CLOUDFLARE_SAAS_TOKEN:`)** is passed only when `.env` sets it, and left out of the
+  container otherwise. An empty string would fail `domainsConfig()`'s checks (a zone id must be 32 hex digits). The
+  demo's `.env` has none of the three, so its containers get none and its card says own domains are not available.
+  `docker compose config` showed exactly that: no names, the zone alone (the website purge's, which gives no
+  domains), or all three.
+- **`CLOUDFLARE_ZONE_ID` leaves the worker's own list.** It comes from the anchor now. A key written in the service
+  would quietly win over the merged one, so two places could disagree; one place can't. The purge's comment says
+  where it went.
+- **`DOMAINS_MODE` is not passed.** In production it is `live` whatever `.env` says (`fake` is refused there), so
+  passing it could only produce a refused start.
+
+##### `.env.example`
+
+The stack's template, `infra/staging/.env.example`, gets the two new lines after the purge's, commented out like
+theirs (production only, all three or none, which token):
+
+```diff
+@@ -75,6 +75,16 @@ CLOUDFLARE_TUNNEL_TOKEN=
+ # CLOUDFLARE_ZONE_ID=<32 hex digits>
+ # CLOUDFLARE_PURGE_TOKEN=<the token>
+ 
++# --- Step 29f: the shops on their own domains (www.sunanshop.com), through Cloudflare for SaaS.
++# Production only: the demo leaves all three out, and its card says own domains are not available
++# here (decision G8). All three or none; one or two stop the API and the worker at start. The zone
++# is the same line as the purge's above. The token is an API token with only "Zone → SSL and
++# Certificates → Edit" on that zone, never the purge token. SHOP_FALLBACK_ORIGIN is SHOP_HOST
++# (shop.<domain>), the name every shop's CNAME points at and the zone's fallback origin in
++# Cloudflare. Setup: docs/vps-deploy.en.md, "Shops on their own domains". ---
++# CLOUDFLARE_SAAS_TOKEN=<the token>
++# SHOP_FALLBACK_ORIGIN=shop.example.com
++
+ # --- Images ---
+ REGISTRY=ghcr.io/your-github-user-or-org
+ # The git commit that is running. deploy.sh writes this line; leave it empty.
+```
+
+The repo's own `.env.example`, for development, says how the fake behaves (`refused.` and `pending.` names, from
+`FakeHostnames`), so a person trying the card knows which names to type:
+
+```diff
+@@ -83,3 +83,12 @@ MAIL_FROM=Omnivo <no-reply@omnivo.app>
+ # SITE_ORIGIN=https://omnivosoft.com
+ # CLOUDFLARE_ZONE_ID=<32 hex digits, from the zone's overview>
+ # CLOUDFLARE_PURGE_TOKEN=<a Cache Purge token>
++# Step 29f: a shop on its own domain (Shop settings → "Your own domain"). Outside production the
++# worker uses a fake Cloudflare (DOMAINS_MODE=fake, the default here): a domain goes active on the
++# next check by itself, refused.<anything> is refused, pending.<anything> keeps waiting. Nothing is
++# made at Cloudflare and no DNS is needed. The card shows SHOP_FALLBACK_ORIGIN as the CNAME's target
++# (shops.localhost when left out). live needs CLOUDFLARE_ZONE_ID above, CLOUDFLARE_SAAS_TOKEN and
++# SHOP_FALLBACK_ORIGIN together (docs/vps-deploy.en.md, "Shops on their own domains"); never try it
++# from a laptop: it adds real names to the zone
++# DOMAINS_MODE=fake
++# SHOP_FALLBACK_ORIGIN=shops.localhost
+```
+
+`apps/api/src/config.ts` and `apps/api/src/storefront/domains/own-domain.ts` (both shown in 29f.3) only had their
+example name in a comment changed to `shop.omnivosoft.com`.
+
+##### The runbook
+
+`docs/vps-deploy.en.md` gets a section "Shops on their own domains": the path of a request, the one-time setup
+(the plan, turning Cloudflare for SaaS on with `shop.omnivosoft.com` as the fallback origin, the token with only "SSL
+and Certificates: Edit", the three `.env` lines, a check that the new `Caddyfile` runs), the first real run with the
+owner's test domain (G8) and what to do when something goes wrong. The line under "Not on this server yet" goes, and
+the addresses table gets a row:
+
+````diff
+@@ -29,6 +29,7 @@ here. They are in the VPS access sheet and in the `myvps` entry of `~/.ssh/confi
+ | `https://mail.omnivosoft.com` | `https://demo-mail.omnivosoft.com` | Mailpit: every email that stack sends lands here. User `tester`, each stack has its own password |
+ | `https://<subdomain>.omnivosoft.com` | (none) | Production: each workspace's real shop (the `shop` service with `SHOP_SOURCE=api`), such as `nirvorshop.omnivosoft.com`, through the wildcard DNS record `*`. See [Workspace shops](#workspace-shops) |
+ | `https://shop.omnivosoft.com` | `https://demo-shop.omnivosoft.com` | Production: no shop of its own (`shop` is reserved); the deploy checks `/health` here. Demo: the mock shop (`SHOP_SOURCE=mock`), so nothing in it is real, and a deploy forgets its orders |
++| A workspace's own domain (`https://www.sunanshop.com`) | (none) | Production, since step 29f: a launched shop on its workspace's own domain, through Cloudflare for SaaS. Its `CNAME` points at `shop.omnivosoft.com`. See [Shops on their own domains](#shops-on-their-own-domains) |
+ | `https://omnivosoft.com` | `https://demo-site.omnivosoft.com` | The marketing website (`apps/website`). Since step 23c a small server of its own (the `website` container), which draws the pricing section from the newest release of the plans. Cloudflare keeps the home page for 5 minutes. On production `www.omnivosoft.com` redirects to it. Search engines are told not to list it until `.env` says `SITE_INDEXABLE=true` (production only, once the prices are real) |
+ | `https://admin.omnivosoft.com` | `https://demo-admin.omnivosoft.com` | The Admin console (`apps/admin`): the Omnivo team's plans, releases and people. Files inside the `web` image. Cloudflare Access lets only the team reach it, then the console's own sign-in (password and a code from an authenticator app) follows. See [The website and the Admin console](#the-website-and-the-admin-console) |
+ 
+@@ -602,6 +603,151 @@ A shopper sees a workspace's shop only after the workspace opens it (Storefront
+ its address shows "No shop has this address". That is also the quickest check that DNS, the tunnel,
+ Caddy, the shop and the API are all connected.
+ 
++## Shops on their own domains
++
++Since step 29f a workspace can open its shop on its own domain, such as `www.sunanshop.com`
++(guide: [step-29-storefront-designs.en.md](step-29-storefront-designs.en.md), section 15). The
++workspace does it itself: **Shop settings → Your own domain**. Production only: the demo has no
++token, so its card says own domains are not available there (decision G8).
++
++### How a request reaches the shop
++
++```text
++shopper ──HTTPS──> www.sunanshop.com ──CNAME──> shop.omnivosoft.com (the fallback origin)
++        ──> Cloudflare (custom hostname, its own certificate) ──tunnel "omnivo"──> Caddy's catch-all ──> shop
++```
++
++- **The workspace adds one DNS record** at its own DNS provider: a `CNAME` from `www` to
++  `shop.omnivosoft.com`. The card shows it, with a Copy button. No `TXT` record: Cloudflare checks
++  the certificate over HTTP through that same `CNAME` (decision G3).
++- **Cloudflare for SaaS** knows the name as a *custom hostname* of our zone. The worker makes it
++  when the workspace adds the domain, and asks Cloudflare every 5 minutes until the name and its
++  certificate are active. Then the card says Active and the bell rings. A name that waits 7 days
++  is "timed out"; the card's "Check again" starts the week again.
++- **The fallback origin** is where Cloudflare sends every custom hostname: `shop.omnivosoft.com`,
++  the record that already goes to the production tunnel. Cloudflare keeps the shop's own name in
++  the `Host` header.
++- **The tunnel** sends every name it gets to Caddy (`compose.yml` runs cloudflared with
++  `--url http://web:80`, so the tunnel has no list of names). Nothing changes in the tunnel: the
++  `*` record's shops reach Caddy the same way.
++- **Caddy** has a catch-all site (`http://` with no host name) after its named sites. A custom
++  hostname matches no other site, so it lands there and goes to the shop. The catch-all does not
++  send `noindex` (decision G7): this is the address search engines should list.
++- **The shop** asks the API which launched shop has that name as its active domain. The
++  subdomain (`sunanmart.omnivosoft.com`) then answers `301` to the same page on the domain, except
++  `/api/*`, the checkout, an order's page and the saved items (decision G5): those read something
++  the browser keeps for the old host.
++
++The bare domain (`sunanshop.com`, no `www`) can't have a `CNAME` at most DNS providers, so the
++shop lives on `www`. The workspace sets a redirect from the bare domain to `www` at its own DNS
++provider or registrar; the card says so.
++
++### Setting it up (once, production)
++
++**1. Check the plan.** Cloudflare → `omnivosoft.com` → **SSL/TLS → Custom Hostnames**. Cloudflare
++for SaaS is on the Free plan, and the first 100 custom hostnames cost nothing; each one after that
++is billed per month. Check the price on that page before the first real shop, and that the
++account has a payment method (Cloudflare asks for one to turn it on, even within the free 100).
++
++**2. Turn it on and set the fallback origin.** On the same page: **Enable Cloudflare for SaaS**,
++then **Fallback Origin** → `shop.omnivosoft.com` → **Add Fallback Origin**. The page shows it as
++**Active** within a minute. `shop.omnivosoft.com` must stay a proxied (orange cloud) `CNAME` to the
++production tunnel, as it is today ([Workspace shops](#workspace-shops)). Never point the fallback
++origin at a demo name: every own domain would show the demo's mock shop.
++
++**3. The token.** **My Profile → API Tokens → Create Token → Create Custom Token**. Name
++`omnivo custom hostnames`. **Permissions:** Zone · SSL and Certificates · Edit. **Zone
++Resources:** Include · Specific zone · `omnivosoft.com`. No IP filter (the home IP changes). One
++token for production only; it is not the purge token, so a leaked purge token can't add a name to
++the zone, and the other way round. Cloudflare shows the token once.
++
++**4. `.env`.** In `/srv/omnivo/.env`, with `nano .env` (so the token stays out of the shell's
++history):
++
++```text
++CLOUDFLARE_ZONE_ID=<the zone id, already there if the website purge is set up>
++CLOUDFLARE_SAAS_TOKEN=<the token>
++SHOP_FALLBACK_ORIGIN=shop.omnivosoft.com
++```
++
++All three or none. With one or two, the API and the worker refuse to start, and their logs name
++what is missing (`docker compose logs api | tail`). Never add them to the demo's `.env`. The next
++deploy uses them, or at once: `docker compose up -d api worker`.
++
++**5. Caddy.** The catch-all comes with the `Caddyfile` of the deploy that has step 29f (the deploy
++copies it into the stack's folder). Check that this stack's Caddy has it, from the server:
++
++```bash
++deploy$ cd /srv/omnivo
++deploy$ docker compose exec -T web wget -qSO- --header 'Host: no-shop.example' http://localhost/health 2>&1
++```
++
++It ends with `ok`, the shop's `/health`, reached by a name no site in the `Caddyfile` names, and
++the headers above it have no `X-Robots-Tag` line. Without `ok` (the old `Caddyfile` answers such a
++name with an empty `200`), the new `Caddyfile` is not running: check that the deploy copied it, then
++`docker compose up -d --force-recreate web`.
++
++### The first real run (decision G8)
++
++Before Sunan Mart's domain, try one of your own: a name on a domain you control, such as
++`shoptest.<your domain>`, on a test workspace whose shop is launched on production.
++
++1. At your domain's DNS: `CNAME` `shoptest` → `shop.omnivosoft.com`. If that domain is on
++   Cloudflare too (another account), make it **DNS only** (grey cloud) for this test.
++2. In the app, on the test workspace: **Shop settings → Your own domain**, type
++   `shoptest.<your domain>`, **Add domain**. The card says "Waiting for the DNS record".
++3. Within 5 to 15 minutes (the worker's check, then Cloudflare's certificate) the card says
++   **Active** and the bell rings. The worker's log tells the steps:
++
++   ```bash
++   deploy$ docker compose logs --since 30m worker | grep -iE 'domain|custom hostname'
++   ```
++
++   Cloudflare's page (**SSL/TLS → Custom Hostnames**) lists the name, with its status and its
++   certificate's status.
++4. From any computer:
++
++   ```bash
++   $ curl -sI https://shoptest.<your domain>/ | grep -iE '^(HTTP|x-robots-tag)'
++   $ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://<subdomain>.omnivosoft.com/c/all
++   $ curl -s -o /dev/null -w '%{http_code}\n' https://<subdomain>.omnivosoft.com/checkout
++   ```
++
++   The first prints `HTTP/2 200` and no `x-robots-tag`. The second prints `301
++   https://shoptest.<your domain>/c/all`. The third prints `200`: the checkout stays where it is.
++   Then in a browser: the shop on the domain, a product, the cart, the checkout up to the phone
++   code; "View shop" in the app opens the domain.
++5. **Remove domain** on the card. Within a minute the subdomain answers `200` again (a browser that
++   followed the `301` keeps it for up to an hour), and the name leaves Cloudflare's list. Delete
++   the `CNAME`.
++
++Only after this works, tell Sunan Mart to add its record.
++
++### When something goes wrong
++
++- **The card waits for days.** The record is wrong or missing. `dig +short CNAME www.sunanshop.com`
++  must print `shop.omnivosoft.com.`. A record that is "proxied" at another Cloudflare account works
++  too, but a typo, an `A` record or a record on the bare domain does not. Once it is right, "Check
++  again".
++- **"Refused" on the card.** Cloudflare would not take the name (Cloudflare's own words are on
++  the card). Usually the name belongs to a domain Cloudflare blocks, or a test name was used twice.
++  Remove it and add it again once the reason is gone.
++- **The certificate stays pending, the name is active.** The domain has a `CAA` record that does
++  not allow Cloudflare's certificate authorities. The workspace adds `letsencrypt.org`,
++  `pki.goog` and `ssl.com` to it, or removes the `CAA` record.
++- **Cloudflare's "Error 1014: CNAME Cross-User Banned"** (or "Error 1001") on the domain.
++  Cloudflare has no custom hostname for it: the domain was removed in the app, or the worker has not made it yet (its log says why; with
++  no token in `.env`, it makes nothing).
++- **"No shop has this address"** on an active domain. The shop is not launched (a domain can be
++  added before the launch, decision G4, but it shows the shop only after "Open the shop"), or the
++  card is not Active yet in our database (the next 5-minute check).
++- **The domain stopped working** (the workspace changed its DNS). Once a day the worker checks
++  active domains; one Cloudflare stops serving goes back to "failed": the bell rings, the card shows
++  the problem in `warn`, and the subdomain works again by itself (decision G6).
++- **The zone's rules.** The website's Cache Rule and URL rewrite name the website's hosts only, so
++  they never touch a shop's domain. A future rate limit or WAF rule on the zone applies to every
++  custom hostname too, unless it names its hosts.
++
+ ## Plan payments (Omnivo's own store)
+ 
+ Since step 24b a workspace pays for its plan on Omnivo's own SSLCommerz store. This is not a
+@@ -756,8 +902,6 @@ After freeing space, run the failed deploy again: `gh run rerun <run id> --faile
+ - Real shops on the demo. The demo keeps the mock shop on purpose. Its workspaces' "View shop"
+   links go to `<subdomain>.demo-shop.omnivosoft.com`, which has no DNS record (and a two-level
+   name would get no free certificate anyway).
+-- A workspace's shop on its own domain (`www.sunanshop.com`). It needs Cloudflare for SaaS; see
+-  [domains.en.md](domains.en.md), "Free for later".
+ - A rate limit for the public shop API. `https://api.omnivosoft.com/public/v1/*` answers anyone, with no
+   sign-in. Before a real shop opens, add a Cloudflare rate limiting rule for that path (**Security → WAF → Rate
+   limiting rules**). The shop's server calls the API inside Docker's network, so the rule never slows the shop.
+````
+
+The check of the catch-all asks Caddy itself, from inside the `web` container, for `/health` on a name no site
+names. It looks for the shop's `ok` in the body, not for the status: before this part Caddy answered such a name
+with an empty `200`, so a `200` alone would pass on the old file too.
+
+`docs/domains.en.md` moves the own domain from "Free for later" to the live addresses, says what
+`shop.omnivosoft.com` is now, and names the new Cloudflare parts:
+
+```diff
+@@ -31,7 +31,8 @@ DNS page.
+ | `https://files.omnivosoft.com` | File storage (MinIO): logos, imports, PDFs, through signed links | The browser, by itself |
+ | `https://mail.omnivosoft.com` | Mailpit: every email production sends lands here; nothing is really sent yet | You (user `tester`) |
+ | `https://<subdomain>.omnivosoft.com` | Each workspace's own online shop (`apps/shop` with `SHOP_SOURCE=api`), for example `https://nirvorshop.omnivosoft.com`. One wildcard DNS record (`*`) sends every name that has no record of its own to the production tunnel. A name with no launched shop shows "No shop has this address" | The workspaces' shoppers |
+-| `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). Only `/health` is used, by the deploy's check | The deploy |
++| `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). The deploy's check uses its `/health`. Since step 29f it is also the fallback origin of Cloudflare for SaaS: the name every shop's own domain points its `CNAME` at | The deploy, and the workspaces' own domains |
++| A workspace's own domain (`https://www.sunanshop.com`) | Since step 29f, a launched shop on the workspace's own domain, added on the app's "Your own domain" card. A Cloudflare for SaaS custom hostname of our zone, made and checked by the worker; its `CNAME` points at `shop.omnivosoft.com`. Once it is active, the shop's subdomain answers `301` to it. Setup: "Shops on their own domains" in [vps-deploy.en.md](vps-deploy.en.md) | The workspaces' shoppers |
+ | `https://omnivosoft.com` | The marketing website (`apps/website`), its own server (the `website` container) since step 23c. Its pricing section comes from the newest release of the plans; Cloudflare keeps the home page for 5 minutes, and Publish clears it. Not listed by search engines until production's `.env` says `SITE_INDEXABLE=true` | Visitors |
+ | `https://www.omnivosoft.com` | Redirects to `https://omnivosoft.com` | Visitors who type `www` |
+ | `https://admin.omnivosoft.com` | The Admin console (`apps/admin`): the plans, releases and team. Behind Cloudflare Access (the team's emails only), then the console's own sign-in. Its `/staff-auth/*` and `/admin/*` go to the API; the API's own host answers 404 to them. It reaches the production tunnel through the `*` record (or its own `admin` record) | The Omnivo team |
+@@ -83,14 +84,13 @@ The API addresses are also built into the apps and the server settings:
+ 
+ | Address | Planned use |
+ | --- | --- |
+-| A tenant's own domain (`www.sunanshop.com`) | A workspace's shop on its own domain. Not built yet: it needs Cloudflare for SaaS (custom hostnames), a table of the domains and their status, and the API finding a shop by its whole host. Until then every shop is `<subdomain>.omnivosoft.com` |
+ | New server for production | Production on a server of its own, apart from the demo, when many real customers keep their books here |
+ 
+ ## Accounts behind the addresses
+ 
+ | Service | Where | What it holds |
+ | --- | --- | --- |
+-| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**). Since step 23c also: the two Access applications for the consoles (**Zero Trust → Access → Applications**), the website's Cache Rule and URL rewrite rule, and one API token per stack that may only clear the cache (**My Profile → API Tokens**) |
++| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**). Since step 23c also: the two Access applications for the consoles (**Zero Trust → Access → Applications**), the website's Cache Rule and URL rewrite rule, and one API token per stack that may only clear the cache (**My Profile → API Tokens**). Since step 29f: Cloudflare for SaaS (**SSL/TLS → Custom Hostnames**: the fallback origin and every workspace's own domain) and production's own token that may only edit custom hostnames |
+ | GitHub | `github.com/AlEkramHossainAbir/Omnivo` | The code, CI and the deploys (**Actions**), the deploy secrets (repository secrets `VPS_*`), the `demo` and `production` environments |
+ | GitHub Container Registry | `ghcr.io/alekramhossainabir/omnivo-api`, `omnivo-migrate`, `omnivo-web`, `omnivo-shop`, `omnivo-website` | The built images the server runs |
+ | The VPS | The VPS access sheet (not in the repo) | The server itself. Only SSH is open |
+```
+
+##### Check this part
+
+```bash
+# The Caddyfile parses, with the host names a stack's web container gets
+docker run --rm -v "$PWD/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -e APP_HOST=app.example.com -e API_HOST=api.example.com -e FILES_HOST=files.example.com \
+  -e MAIL_HOST=mail.example.com -e SHOP_HOST=shop.example.com -e SHOP_BASE_DOMAIN=example.com \
+  -e SITE_HOST=example.com -e ADMIN_HOST=admin.example.com \
+  caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile
+NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @omnivo/api typecheck
+cd apps/api && npx vitest run src/config.spec.ts && cd ../..
+pnpm exec eslint apps/api/src/config.ts apps/api/src/storefront/domains/own-domain.ts
+pnpm exec prettier --check infra/staging/compose.yml docs/vps-deploy.en.md docs/domains.en.md apps/api/src
+```
+
+The routing was checked with the same image in front of a stub that answers with the host it got: a request for
+`www.sunanshop.com` reached the shop with no `X-Robots-Tag`; `nirvorshop.omnivosoft.com` and `shop.omnivosoft.com`
+reached it with `noindex, nofollow`; `app.`, `api.` (its `/admin` still 404), `files.`, `mail.` and the website
+kept their own sites; and `/_astro/*` on the own domain got the year-long `Cache-Control`.
+
+Prettier has no parser for the `Caddyfile` and the `.env` files; `caddy validate` is the `Caddyfile`'s check, and
+`caddy fmt` changes nothing in the new lines (its one complaint, a blank line under the file's first comment, was
+there before).
+
+Break it on purpose: in the catch-all, write `import common` in place of `import basics`. A request for a name no
+site names then gets `X-Robots-Tag: noindex, nofollow`, which G7 forbids. Put it back.
+
+<!-- PART 29f.8 -->
+
+#### 29f.8: the finish run
+
+29f.1–29f.7 each came with their own tests: the contracts' and the API's unit tests (29f.1, 29f.3), the API's
+integration and tenant-leak specs (29f.4), the shop's redirect tests (29f.5), the ERP card's e2e (29f.6) and the
+throwaway Caddy and `docker compose config` runs (29f.7). This part writes no new code. It runs the checks once more,
+on top of all seven parts, and writes CLAUDE.md.
+
+##### Which checks run where
+
+As in 29e.8, the suites GitHub CI runs on every push are left to CI (CLAUDE.md rule 8). Run here:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm format
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm test:bundle-size
+pnpm test:openapi
+pnpm boundaries
+cd apps/api && npx vitest run storefront-domains storefront-design && cd ../..
+pnpm --filter @omnivo/shop test:e2e preview
+pnpm --filter @omnivo/app test:e2e storefront-domain storefront.e2e
+pnpm --filter @omnivo/shop test:guard
+```
+
+Why these: `storefront-domains` are 29f's own integration and tenant-leak files; `storefront-design` is 29e's,
+because 29f.3 changed the preview's host check and `ShopScope`. The shop's `preview` e2e walks the middleware, which
+29f.5 changed. The app's `storefront.e2e` is the Shop settings page the card sits on. The Classic guard shows that
+nirvorshop's pages did not move: 29f touches the shop's middleware, and a Classic shop has no domain.
+
+- **All of them passed,** on 2026-12-10: install, format, build, type check, the unit tests (contracts 919, API
+  383, shop 426, app 314, admin 42 and the rest), bundle size (the precache at 1,789 KB of its 2,048 KB; Shop settings
+  at 153.6 KB and Appearance at 165.8 KB of their 170 KB), OpenAPI, boundaries, the four integration and tenant-leak
+  files (73 tests), the shop's preview e2e (8), the card's and Shop settings' e2e (22), and the Classic guard (18 of
+  18: nirvorshop's pages look exactly as before).
+
+- **Left to CI:** lint, the whole integration and tenant-leak suites, the app's whole e2e suite, the PWA e2e, and the
+  shop's, admin's and website's other e2e files. 29f changes code they reach (every `shopUrl()` caller: the order
+  SMS, the payment's return, the ERP's storefront answers), so read CI's result before merging into `main`.
+- **Broken on purpose,** in each part and caught each time: `storefront_domain_release()` made to free nothing (G10
+  fails) and the preview's domain check removed (29f.4), `/checkout` taken out of the redirect's exceptions (29f.5),
+  the card's refresh of the storefront answers removed (29f.6), and the catch-all importing `common` (29f.7).
+
+##### After you apply 29f
+
+1. `pnpm db:migrate` on your dev database: migrations `0109` and `0110`.
+2. In development (`DOMAINS_MODE` is `fake`): open Shop settings and add `www.example.com`. The worker's next check
+   (at most 5 minutes, or "Check again") makes it active. `refused.example.com` shows a refusal.
+3. On the demo, after the push to `dev`: the card says own domains are not available (the demo has no token, G8), and
+   every shop still opens at its Omnivo address.
+4. Before Sunan Mart: follow the runbook's "Shops on their own domains" on production, first with a test domain of
+   your own (G8): the Cloudflare plan, the token, `SHOP_FALLBACK_ORIGIN=shop.omnivosoft.com` (G12) and the three names
+   in both `.env` files (the demo's stay empty).
+
+##### What is not covered
+
+- **Cloudflare for SaaS itself.** Every test runs on the fake. The adapter's requests and answers follow Cloudflare's
+  documented API (`cloudflare-saas.spec.ts` checks what we send and how we read the answer), but no real hostname
+  has been made yet.
+- **The bare domain** (`sunanshop.com`). The card tells the owner to forward it to `www.` at the domain company; Omnivo
+  does nothing for it.
+
+> **Plan and build.** The plan at the top of section 15 is kept as written. The parts 29f.1–29f.8 are what was built.
+> Where they differ, the parts are right:
+>
+> - One DNS record, a CNAME; no TXT (G3). The table keeps no TXT and no `error`: a failed domain has a `failure`
+>   (`refused`, `timed_out`, `stopped`) and Cloudflare's own words in `detail`, plus `waiting_since` for the 7 days.
+> - Migrations `0109` (the table) and `0110` (its rules, `storefront_tenant_for_domain()` and, for G10,
+>   `storefront_domain_release()`). `omnivo_public` reads only an active domain of a launched or previewed shop.
+> - The environment is three names, not two: `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_SAAS_TOKEN` and `SHOP_FALLBACK_ORIGIN`,
+>   all set or none, on the API and the worker, plus `DOMAINS_MODE` (G8). The fallback origin is
+>   `shop.omnivosoft.com` (G12), and the tunnel needs no change.
+> - The subdomain's `301` skips the order's own pages too (G11), and is cached by the browser for an hour only.
+
+---
+
 ## 16. Picking up on another machine (handover, 2026-12-04)
 
 This section is for whoever continues step 29 on another computer (the next work is planned on a Mac). It says where
@@ -48304,7 +55281,7 @@ the work stands, what to check first, how to set the machine up, and what went w
 | 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.1 (the stale-answer cache, every shop) committed by the owner. 29c.2–29c.8 built on the Mac on 2026-12-07 and 2026-12-08 (section 9) and in the repo's working tree on 2026-12-08 for the owner to commit. No migration. The ERP app's, PWA, admin and website e2e tests did not finish on the Mac (low disk): CI runs them |
 | 29d checkout extras | Built on the Mac on 2026-12-08 (section 10, parts 29d.0–29d.8), checked on 2026-12-08 and 2026-12-09 on top of `d1f0b02`, and in the repo's working tree on 2026-12-09 for the owner to commit. Migrations `0104`–`0106`. Every check passes. The shop's `e2e/bento/basket.e2e.ts:217`, which `d1f0b02`'s drawer motion broke on `dev` too, now allows a sub-pixel width (29d.8) |
 | 29e choosing a design | Built on the Mac on 2026-12-09 (section 11, parts 29e.0–29e.8) on top of `6a4af37`, checked on top of `19248e1`, and in the repo's working tree for the owner to commit. Migrations `0107`–`0108` |
-| 29f | Not started. 29f (own domain) must be done before Sunan Mart opens. Until then Sunan Mart can be given Bento in the console and previewed on its Omnivo address |
+| 29f a shop on its own domain | Built on the Mac on 2026-12-09 and 2026-12-10 (section 15, parts 29f.1–29f.8) on top of `b747d75`, and in the repo's working tree for the owner to commit. Migrations `0109`–`0110`. Cloudflare for SaaS itself has not run yet: the first real run is on production with the owner's test domain, before Sunan Mart's (the runbook's "Shops on their own domains") |
 
 Files 29a added or changed, so you know what is new when you read the code:
 

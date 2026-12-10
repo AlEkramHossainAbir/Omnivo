@@ -32,6 +32,8 @@ export const mockShop = {
   languageSwitch: false,
   // Step 29e: the mock shop is never a preview until 29e.5 gives the mock a preview cookie
   preview: false,
+  // Step 29f: the mock shop has no own domain
+  ownDomain: null,
 } satisfies PublicShop;
 
 const categoryRows = [

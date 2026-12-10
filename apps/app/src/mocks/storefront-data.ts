@@ -62,6 +62,15 @@ export function shopUrl(subdomain: string, path = ''): string {
   return `http://${subdomain}.${BASE_DOMAIN}:${String(SHOP_PORT)}${path}`;
 }
 
+// Step 29f.6: the shop's links follow its active own domain, like the API's shopUrl(config,
+// shopAddressOf()) since 29f.3; a pending, failed or removed one leaves the subdomain
+export function shopLinkOf(data: WorkspaceData, subdomain: string, path = ''): string {
+  const domain = data.storefront.domain;
+  return domain?.status === 'active'
+    ? `https://${domain.hostname}${path}`
+    : shopUrl(subdomain, path);
+}
+
 // Other workspaces' shops: the API's unique index refuses their subdomains on the first save
 // (storefront_subdomain_taken). "nirvor" is 26f's demo shop
 const OTHER_SHOPS: ReadonlySet<string> = new Set(['nirvor']);
@@ -117,7 +126,11 @@ function readinessOf(data: WorkspaceData, shop: MockShop): StorefrontReadiness {
 }
 
 function toSettings(data: WorkspaceData, shop: MockShop): StorefrontSettings {
-  return { ...shop, shopUrl: shopUrl(shop.subdomain), readiness: readinessOf(data, shop) };
+  return {
+    ...shop,
+    shopUrl: shopLinkOf(data, shop.subdomain),
+    readiness: readinessOf(data, shop),
+  };
 }
 
 export function setupOf(data: WorkspaceData, workspace: Workspace): StorefrontSetup {

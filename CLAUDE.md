@@ -210,9 +210,17 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   its "View shop" links never reach production). Both `.env` files also have `STOREFRONT_SHOP_KEY` (the
   shop gets it as `SHOP_API_KEY`) and `CREDENTIALS_KEY`. The shop's health check and `deploy.sh` use
   `/health`, which answers on any host without the API. The demo's host names are reserved shop names
-  (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. A shop on a
-  workspace's own domain (`www.sunanshop.com`) is not built yet: it needs Cloudflare for SaaS. Runbook:
+  (`STOREFRONT_RESERVED_SUBDOMAINS`), because their own DNS records beat the wildcard. Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md#workspace-shops).
+- **A shop on its own domain (since 2026-12-10, step 29f):** Cloudflare for SaaS. The owner adds one name
+  (`www.sunanshop.com`) on Shop settings' "Your own domain" card and one CNAME to our fallback origin
+  (`SHOP_FALLBACK_ORIGIN`, `shop.omnivosoft.com` on production; the certificate is checked over HTTP, no TXT). The
+  API's and the worker's `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_SAAS_TOKEN` and `SHOP_FALLBACK_ORIGIN` are all set or none
+  (none = the card says own domains are not available; the demo has none); `DOMAINS_MODE` is `fake` outside
+  production and `live` in it (fake is refused in production). The purge of the website needs only its own token
+  now. Caddy has a catch-all `http://` site for the shop with no `noindex`; the tunnel needs no change. The first real
+  run is on production with a test domain of the owner's. Runbook:
+  [docs/vps-deploy.en.md](docs/vps-deploy.en.md) "Shops on their own domains".
 
 ## Platform routes and plans (since 2026-11-29, step 23a)
 
@@ -395,7 +403,7 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f not yet):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f built 2026-12-10; left: Sunan Mart's first real domain on production):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -1249,6 +1257,20 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   `InformationCircle` "Not tested yet." or, while the form has changes, "Save your changes first…"); on the right
   "Save gateway" alone before the first save, then "Test connection" (secondary, `Plug01`, disabled while the form
   has changes; it tests what is saved), and "Discard changes" and "Save changes" only with changes.
+- **Your own domain card (Shop settings, since 29f):** `storefront-domain-card.tsx`, its own lazy chunk under the
+  Online payment card, shown once the shop is set up (launched or not), `storefront.manage`, its own query (asked
+  every minute while pending). "Your own domain" with a pill at the header's right: neutral "Not added"
+  (`MinusSignCircle`), `brand` "Waiting for the DNS record" (`Clock01`), `good` "Active" (`CheckmarkCircle02`) or
+  `warn` "Not working" (`Alert02`, never `crit`: the shop still sells at its Omnivo address). No domain: the Domain box
+  (`Globe02`, `inputMode="url"`, no autocomplete or spell check) with the hint to use the `www.` name, and "Add domain".
+  With one: the name (a link once active, "Active since …"), what happens next, a `warn` document notice with the
+  reason on a failed one (refused, timed out, stopped) and "Cloudflare said: “…”", then "The DNS record to add" as a
+  description list in a 1px `line` box (Type CNAME, Name, Points to; values in `Geist Mono` with `wrap-anywhere`, Copy
+  on Name and Points to, each named "Copy www.sunanshop.com"); the record stays on an active domain. The footer:
+  "Remove domain" (secondary, pushed left, asks first: "Keep the domain" / "Remove domain"), "Last checked …", and
+  "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
+  available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
+  domain.
 - **Shop couriers (`/storefront/couriers`, `storefront.manage`):** the couriers the shop's parcels go with. Works
   before the shop is set up, with no "Changes show in the shop" line. The page header ("The couriers your parcels go
   with, and the one the Packed dialog books with first") with "View shop" once the shop is set up and "Add courier
@@ -2567,7 +2589,7 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
-## Storefront designs (agreed 2026-12-04, step 29; 29a–29e built, 29f not yet)
+## Storefront designs (agreed 2026-12-04, step 29; 29a–29f built)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
 default everywhere, so a shop that does nothing keeps today's look. Guide:
@@ -2697,6 +2719,35 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
     `storefront/storefront-design.tenant-leak.int.spec.ts`; shop `e2e/preview.e2e.ts` (mock tokens
     `mock-preview-classic00`, `mock-preview-bento0000`); app `e2e/storefront-design-choice.e2e.ts`; admin
     `e2e/shop-designs.e2e.ts`.
+- **A shop on its own domain as built (29f, 2026-12-10):** migrations `0109`–`0110`, guide § 15 (decisions G1–G12).
+  Every design, Classic too.
+  - **Data:** `storefront_domains` (RLS, one row per workspace, `hostname` unique across workspaces and checked
+    against `STOREFRONT_DOMAIN_PATTERN`, `pending | active | failed` with a `failure` `refused | timed_out | stopped`,
+    `cf_hostname_id`, `waiting_since`; removing is a `DELETE`, no soft delete; a trigger keeps the tenant and the
+    name). `omnivo_public` sees only an active domain of a launched (or previewed) shop; `omnivo_worker` lists pending
+    and active rows; the host lookup is the `SECURITY DEFINER` `storefront_tenant_for_domain()` (the old
+    `storefront_tenant_for_subdomain()` stays). A never-active failed row is taken over by another workspace adding
+    the same name (`storefront_domain_release()`, G10); a pending one holds it at most 7 days.
+  - **API:** routes in `packages/contracts/src/storefront-domain.ts`: `GET`, `POST` (201) and `DELETE
+    /storefront/domain` and `POST /storefront/domain/check` (body `version`), all `storefront.manage`, no plan gate
+    (G2). Refusals `storefront_domain_format`, `_ours` (an Omnivo name), `_taken`, `_exists`, `_missing`, and 503
+    `storefront_domains_off`. Cloudflare is never called in a request: outbox `storefront.domain_requested` and
+    `storefront.domain_removed` go to the worker (`apps/api/src/domains/`: `CloudflareSaas`, `FakeHostnames` whose
+    labels `refused.`, `pending.` and `stopped.` act out each case). `DomainCheck` asks every 5 minutes about
+    pending domains (7 days, then `timed_out`) and once a day about active ones (a lost one is `stopped`, G6). The bell
+    `storefront.domain_active` / `_failed`; audit `storefront.domain_added` / `_removed`. A domain can be added before
+    the launch (G4).
+  - **Addresses:** `shopUrl(config, address)` uses the active domain everywhere (the ERP's View shop and
+    links, the SMS tracking links); the payment's return goes to the host the checkout ran on, so its cookie is there. `publicShop.ownDomain`
+    is the active name or `null`. A preview works on the shop's own active domain.
+  - **The shop:** `src/server/own-domain.ts`, called by the middleware after the preview: on the subdomain, `GET` and
+    `HEAD` answer `301` to the same address on the active domain (`private, max-age=3600`, so a failed domain's
+    subdomain works again within an hour), except `/api/*`, `/checkout*`, `/order/*` and `/saved*` (G5, G11: an
+    order in progress keeps its cookie's host; `/health` answers before the middleware).
+  - **Tests:** API `storefront/domains/storefront-domains.int.spec.ts` and `.tenant-leak.int.spec.ts`, unit
+    `own-domain.spec.ts`, `cloudflare-saas.spec.ts`, `fake-hostnames.spec.ts`; shop `src/server/own-domain.spec.ts`;
+    app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS itself has not
+    run yet: the first real run is on production with the owner's test domain, before Sunan Mart's.
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

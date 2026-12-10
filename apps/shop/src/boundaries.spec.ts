@@ -78,6 +78,7 @@ describe('shop imports', () => {
     // browsing pages (server/browser-cache.ts)
     // Step 29e: the middleware turns a design preview link into its cookie and stops a preview's
     // orders (server/design-preview.ts)
+    // Step 29f: the middleware sends a subdomain on to the shop's own domain (server/own-domain.ts)
     const pageMay = (path: string, name: string) =>
       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
@@ -85,6 +86,7 @@ describe('shop imports', () => {
       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||
       (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
       (path === './middleware.ts' && name.endsWith('/server/design-preview')) ||
+      (path === './middleware.ts' && name.endsWith('/server/own-domain')) ||
       (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
     const offenders = Object.entries(files)
       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))

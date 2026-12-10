@@ -303,6 +303,15 @@ describe('website purge config', () => {
     ).toThrow(/Missing: CLOUDFLARE_ZONE_ID\./);
   });
 
+  // Step 29f: the zone may be there for the shops' own domains, with no purge token
+  it('clears nothing with the zone alone', () => {
+    expect(
+      loadWorkerConfig(
+        workerEnv({ SITE_ORIGIN: 'https://omnivosoft.com', CLOUDFLARE_ZONE_ID: ZONE }),
+      ).websitePurge,
+    ).toBeNull();
+  });
+
   it('refuses a zone id that is not one', () => {
     expect(() =>
       loadWorkerConfig(
@@ -313,5 +322,77 @@ describe('website purge config', () => {
         }),
       ),
     ).toThrow(/CLOUDFLARE_ZONE_ID/);
+  });
+});
+
+// Step 29f (G8): the shops' own domains. Fake outside production, live and off-by-default in it
+describe('domains config', () => {
+  const production = { NODE_ENV: 'production', STOREFRONT_MEDIA_URL: 'https://files.example.com' };
+  const ZONE = '023e105f4ecef8ad9ca31a8372d0c353';
+  const TOKEN = 'cf-saas-token-at-least-twenty-chars';
+  const live = {
+    CLOUDFLARE_ZONE_ID: ZONE,
+    CLOUDFLARE_SAAS_TOKEN: TOKEN,
+    SHOP_FALLBACK_ORIGIN: 'shops.omnivosoft.com',
+  };
+
+  it('uses the fake outside production, with a fallback origin to show', () => {
+    expect(loadConfig(env({})).domains).toEqual({
+      mode: 'fake',
+      fallbackOrigin: 'shops.localhost',
+    });
+    expect(
+      loadWorkerConfig(workerEnv({ SHOP_FALLBACK_ORIGIN: 'shops.omnivo.test' })).domains,
+    ).toEqual({ mode: 'fake', fallbackOrigin: 'shops.omnivo.test' });
+  });
+
+  // The demo (G8): production, and no token. The zone alone is the website purge's
+  it('is off in production without the Cloudflare for SaaS settings', () => {
+    expect(loadConfig(env(production)).domains).toBeNull();
+    expect(loadConfig(env({ ...production, CLOUDFLARE_ZONE_ID: ZONE })).domains).toBeNull();
+  });
+
+  it('is live with all three, the same for the API and the worker', () => {
+    const want = {
+      mode: 'live',
+      zoneId: ZONE,
+      token: TOKEN,
+      fallbackOrigin: 'shops.omnivosoft.com',
+    };
+    expect(loadConfig(env({ ...production, ...live })).domains).toEqual(want);
+    expect(
+      loadWorkerConfig(workerEnv({ ...production, ...live, SMS_SMTP_URL: 'smtp://mail:1025' }))
+        .domains,
+    ).toEqual(want);
+  });
+
+  it('refuses one or two of the three, and names what is missing', () => {
+    expect(() => loadConfig(env({ ...production, CLOUDFLARE_SAAS_TOKEN: TOKEN }))).toThrow(
+      /Missing: CLOUDFLARE_ZONE_ID, SHOP_FALLBACK_ORIGIN\./,
+    );
+    expect(() =>
+      loadConfig(
+        env({
+          ...production,
+          CLOUDFLARE_ZONE_ID: ZONE,
+          SHOP_FALLBACK_ORIGIN: 'shops.omnivosoft.com',
+        }),
+      ),
+    ).toThrow(/Missing: CLOUDFLARE_SAAS_TOKEN\./);
+  });
+
+  it('refuses the fake in production', () => {
+    expect(() => loadConfig(env({ ...production, DOMAINS_MODE: 'fake' }))).toThrow(
+      /DOMAINS_MODE=fake/,
+    );
+  });
+
+  it('refuses a fallback origin that is not a host name', () => {
+    expect(() => loadConfig(env({ SHOP_FALLBACK_ORIGIN: 'https://shops.omnivosoft.com' }))).toThrow(
+      /SHOP_FALLBACK_ORIGIN/,
+    );
+    expect(() => loadConfig(env({ SHOP_FALLBACK_ORIGIN: 'localhost' }))).toThrow(
+      /SHOP_FALLBACK_ORIGIN/,
+    );
   });
 });

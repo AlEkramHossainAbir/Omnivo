@@ -5634,6 +5634,68 @@ export const en = {
       updated: 'Payment gateway saved',
       loadFailed: "Couldn't load the payment gateway. Refresh the page to try again.",
     },
+    // Step 29f.6 (G1, G3, G6): Shop settings' "Your own domain" card, storefront.manage. One domain
+    // per shop. hostname = www.sunanshop.com; minutes and days come from the contract's constants
+    domain: {
+      title: 'Your own domain',
+      description: 'Open the shop at your business’s own address, like www.sunanshop.com.',
+      // The card's pill: no domain, waiting for the record, working, or a problem (G6)
+      statuses: {
+        none: 'Not added',
+        pending: 'Waiting for the DNS record',
+        active: 'Active',
+        failed: 'Not working',
+      },
+      // G8: a stack without Cloudflare for SaaS (the demo, development without the fake)
+      off: 'Own domains are not available here yet. The shop opens at its Omnivo address.',
+      hostname: 'Domain',
+      hostnamePlaceholder: 'www.sunanshop.com',
+      // The plan's "bare domain" point: the card recommends www.
+      hostnameHint:
+        'Type the name alone, without https://. Use the www. name: most domain companies can’t point the bare name (sunanshop.com) here, so set the bare name to forward to www. at your domain company.',
+      add: 'Add domain',
+      adding: 'Adding…',
+      added: '{{hostname}} added. Add its DNS record next.',
+      // The one record (G3: a CNAME, no TXT)
+      record: 'The DNS record to add',
+      recordHelp:
+        'Add this record where you bought the domain, in its DNS settings. Some panels want only the first part of the name, like www.',
+      recordType: 'Type',
+      recordName: 'Name',
+      recordTarget: 'Points to',
+      copy: 'Copy',
+      copyLabel: 'Copy {{value}}',
+      copied: 'Copied',
+      pending:
+        'Omnivo checks the record every {{minutes}} minutes. The shop opens at {{hostname}} once the record works and its certificate is ready, usually within an hour. A domain waits for its record up to {{days}} days.',
+      active:
+        'The shop opens at {{hostname}}. Its Omnivo address sends shoppers here, so old links keep working.',
+      activeSince: 'Active since {{date}}.',
+      // checkedAt, in the workspace's time zone
+      checked: 'Last checked {{date}}.',
+      notChecked: 'Not checked yet.',
+      // Why a domain is failed (STOREFRONT_DOMAIN_FAILURES). Each says what to do
+      failures: {
+        refused:
+          'Cloudflare would not take this domain. It may be set up in another Cloudflare account, or typed wrong. Remove it and add the right name, or free it there and check again.',
+        timed_out:
+          'The DNS record was not found in {{days}} days, so Omnivo stopped waiting. Add the record below, then check again.',
+        stopped:
+          'The domain stopped working: its DNS record changed, or its certificate failed. The shop opens at its Omnivo address until it works again. Put the record back, then check again.',
+      },
+      // Cloudflare's own words, in English
+      detail: 'Cloudflare said: “{{detail}}”',
+      check: 'Check again',
+      checking: 'Checking…',
+      checkStarted: 'Omnivo is checking {{hostname}}',
+      remove: 'Remove domain',
+      removeTitle: 'Remove {{hostname}}?',
+      removeBody:
+        'The shop opens at its Omnivo address again at once. Links to {{hostname}} stop working, so change them where you shared them.',
+      keep: 'Keep the domain',
+      removed: '{{hostname}} removed',
+      loadFailed: "Couldn't load the shop's domain. Refresh the page to try again.",
+    },
     // Step 28a: Storefront → Shop couriers (/storefront/couriers, decision 15), storefront.manage.
     // An account books with the courier's API (Steadfast) or names a courier the shop books by
     // hand (decision 14)
@@ -8215,6 +8277,9 @@ export const en = {
         // Step 29e
         design_changed: 'Switched the shop to another design',
         design_previewed: 'Made a link to preview the shop in a design',
+        // Step 29f
+        domain_added: 'Added the shop’s own domain',
+        domain_removed: 'Removed the shop’s own domain',
       },
       storefront_banner: {
         created: 'Added a shop banner',
@@ -8950,6 +9015,9 @@ export const en = {
         // Step 28b: {{courier}} is the account's name, as above
         cod_receipt_failed:
           '{{number}} was delivered by {{courier}}, but its COD receipt could not be made. Open the order to make it.',
+        // Step 29f: {{hostname}} is the domain as typed ("www.sunanshop.com")
+        domain_active: 'Your shop now opens at {{hostname}}.',
+        domain_failed: '{{hostname}} is not working for your shop. Open Shop settings to see why.',
       },
     },
   },
@@ -9773,6 +9841,14 @@ export const en = {
     shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
     shop_preview_no_orders:
       'Orders are off in a preview. Open the shop’s own address to place an order.',
+    // Step 29f: the shop's own domain
+    storefront_domain_format:
+      'Type the domain name alone, like www.sunanshop.com, with no https:// and no / at the end.',
+    storefront_domain_ours: 'This is an Omnivo address. Type a domain your business owns.',
+    storefront_domain_taken: 'Another shop on Omnivo uses this domain already.',
+    storefront_domain_exists: 'The shop has a domain already. Remove it first to add another.',
+    storefront_domain_missing: 'The shop has no domain now. Reload the page to see the card again.',
+    storefront_domains_off: 'Own domains are not available here yet.',
     storefront_collection_empty: 'Add at least one product to the collection.',
     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',

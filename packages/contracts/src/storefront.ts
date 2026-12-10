@@ -83,6 +83,10 @@ export const publicShopSchema = z.object({
   // design, and the shop draws the preview bar, keeps the page out of every cache and takes no
   // order (decision F3). Default false: an API from before 29e never previews
   preview: z.boolean().default(false),
+  // Step 29f: the shop's own domain, only while it is active ("www.sunanshop.com"); null when it
+  // has none. The shop's server sends a visit to the omnivosoft.com address on to it with a 301
+  // (decision G5). Default null: an API from before 29f has no domains
+  ownDomain: z.string().min(1).nullable().default(null),
 });
 
 export const shopCategorySchema = z.object({

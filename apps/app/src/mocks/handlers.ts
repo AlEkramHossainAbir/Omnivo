@@ -219,6 +219,7 @@ import {
   updateTheme,
   updateTile,
 } from './storefront-appearance-data';
+import { addDomain, checkDomain, domainCardOf, removeDomain } from './storefront-domain-data';
 import {
   couponOf,
   couponPage,
@@ -6299,6 +6300,46 @@ export const handlers = [
       return reply(
         routes.storefrontDesign.previewDesign,
         previewDesign(data, workspace.tenantId, body),
+      );
+    }),
+  ),
+
+  // Step 29f.6: the "Your own domain" card (storefront-domain-data.ts)
+  mock(
+    routes.storefrontDomain.getDomain,
+    guarded(async () => {
+      const data = shopData();
+      await delay();
+      return reply(routes.storefrontDomain.getDomain, domainCardOf(data));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.addDomain,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDomain.addDomain.body, request);
+      return reply(routes.storefrontDomain.addDomain, addDomain(data, workspace.tenantId, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.checkDomain,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontDomain.checkDomain.body, request);
+      return reply(routes.storefrontDomain.checkDomain, checkDomain(data, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontDomain.removeDomain,
+    guarded(({ request }) => {
+      const data = shopData();
+      const query = readQuery(routes.storefrontDomain.removeDomain.query, request);
+      return reply(
+        routes.storefrontDomain.removeDomain,
+        removeDomain(data, workspace.tenantId, query),
       );
     }),
   ),

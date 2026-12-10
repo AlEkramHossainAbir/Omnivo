@@ -34,6 +34,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
 import { onlineReady } from '../online-ready.js';
+import { shopAddressOf } from '../domains/own-domain.js';
 import { shopUrl } from '../shop-url.js';
 
 type SettingsRow = typeof storefrontSettings.$inferSelect;
@@ -536,7 +537,7 @@ export class StorefrontSettingsService {
   private async toSettings(tx: Transaction, row: SettingsRow): Promise<StorefrontSettings> {
     return {
       subdomain: row.subdomain,
-      shopUrl: shopUrl(this.config.storefront, row.subdomain),
+      shopUrl: shopUrl(this.config.storefront, await shopAddressOf(tx, row.subdomain)),
       name: row.name,
       language: row.language,
       hotline: row.hotline,

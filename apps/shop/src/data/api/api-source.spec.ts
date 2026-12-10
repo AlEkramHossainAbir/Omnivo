@@ -240,6 +240,18 @@ describe('the API source', () => {
     );
   });
 
+  // Step 29f: the active own domain comes through, so the middleware can send the subdomain on to
+  // it (server/own-domain.ts)
+  it('passes on the shop’s own domain', async () => {
+    const data = createMockSource();
+    const api = fakeApi({
+      ...data,
+      shop: async () => ({ ...(await data.shop()), ownDomain: 'www.sunanshop.com' }),
+    });
+    const { source } = setup({ api });
+    expect((await source.shop()).ownDomain).toBe('www.sunanshop.com');
+  });
+
   it('sends a listing query with only what is set', async () => {
     const { source, api } = setup();
     const first = await source.listings({

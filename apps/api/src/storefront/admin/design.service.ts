@@ -21,6 +21,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
 import { DesignPreviews } from '../design-previews.js';
+import { shopAddressOf } from '../domains/own-domain.js';
 import { shopUrl } from '../shop-url.js';
 import { notSetUp, StorefrontSettingsService } from './settings.service.js';
 
@@ -140,7 +141,8 @@ export class StorefrontDesignService {
         entityId: row.tenantId,
         changes: { design: { from: null, to: input.design } },
       });
-      return { tenantId: row.tenantId, subdomain: row.subdomain };
+      // Step 29f: on the shop's own domain once it works (ShopDb previews there too)
+      return { tenantId: row.tenantId, address: await shopAddressOf(tx, row.subdomain) };
     });
     // After the commit: a link that Redis keeps for a request that then rolled back would open a
     // shop with no record of who opened it. The other way round (the commit, then Redis down) is
@@ -148,7 +150,7 @@ export class StorefrontDesignService {
     const { token, expiresAt } = await this.previews.create(shop.tenantId, input.design);
     const query = new URLSearchParams({ [SHOP_DESIGN_PREVIEW_PARAM]: token });
     return {
-      url: shopUrl(this.config.storefront, shop.subdomain, `/?${query.toString()}`),
+      url: shopUrl(this.config.storefront, shop.address, `/?${query.toString()}`),
       expiresAt: expiresAt.toISOString(),
     };
   }

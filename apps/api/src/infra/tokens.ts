@@ -25,3 +25,8 @@ export const COURIERS = Symbol('COURIERS');
 // Step 23c: the worker's Cloudflare purge for the website, or null where none is set up
 // (website/cloudflare-purge.ts)
 export const WEBSITE_PURGER = Symbol('WEBSITE_PURGER');
+
+// Step 29f: the shops' own domains. The config part (both processes), and the worker's adapter
+// made from it (domains/custom-hostnames.ts), or null where own domains are off
+export const DOMAINS_CONFIG = Symbol('DOMAINS_CONFIG');
+export const CUSTOM_HOSTNAMES = Symbol('CUSTOM_HOSTNAMES');

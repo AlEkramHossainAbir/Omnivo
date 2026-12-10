@@ -61,6 +61,21 @@ x-billing-env: &billing-env
   # sandbox (the demo) or live (production, once Omnivo has its live store)
   BILLING_STORE_MODE: ${BILLING_STORE_MODE:-}
 
+# Step 29f: a shop on its own domain (docs/vps-deploy.en.md, "Shops on their own domains"). The
+# worker makes and checks each domain at Cloudflare for SaaS; the API needs the same three names to
+# say on the card whether own domains work here and which name the CNAME points at (config.ts →
+# domainsConfig, read the same way in both, so the two never disagree). All three or none: none is a
+# stack with no own domains (the demo, decision G8), one or two stop both processes at start with
+# the missing name. A name with no value is passed on only when .env sets it, like the website's
+# purge below. CLOUDFLARE_ZONE_ID is the same zone as the purge's.
+# DOMAINS_MODE is not passed: in production it is live whatever .env says (fake is refused there)
+x-domains-env: &domains-env
+  CLOUDFLARE_ZONE_ID:
+  CLOUDFLARE_SAAS_TOKEN:
+  # The name every shop's CNAME points at: shop.<domain> (SHOP_HOST), whose own DNS record is this
+  # stack's tunnel. It is also the fallback origin in Cloudflare's Custom Hostnames page
+  SHOP_FALLBACK_ORIGIN:
+
 services:
   db:
     image: postgres:17-alpine
@@ -183,7 +198,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env, *billing-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       REDIS_URL: redis://cache:6379
@@ -218,7 +233,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env, *billing-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       WORKER_DATABASE_URL: postgres://omnivo_worker:${WORKER_DB_PASSWORD}@db:5432/omnivo
@@ -231,12 +246,12 @@ services:
       SMS_SMTP_URL: smtp://mail:1025
       MAIL_FROM: ${MAIL_FROM_NAME:-Omnivo} <no-reply@${MAIL_FROM_DOMAIN:?set MAIL_FROM_DOMAIN in .env}>
       # Step 23c: after a release the worker clears the website's pricing page from Cloudflare's
-      # cache. The page's address is built here, like the others. The zone and the token come from
-      # .env only when it has them: a name with no value is passed on only when .env sets it, and
-      # left out of the container otherwise (an empty value would be refused as a wrong zone id).
-      # Without them the worker clears nothing, and the CDN's own 5 minutes do it
+      # cache. The page's address is built here, like the others. The zone (from domains-env since
+      # step 29f) and the token come from .env only when it has them: a name with no value is
+      # passed on only when .env sets it, and left out of the container otherwise (an empty value
+      # would be refused as a wrong zone id). Without them the worker clears nothing, and the CDN's
+      # own 5 minutes do it
       SITE_ORIGIN: https://${SITE_HOST:?set SITE_HOST in .env}
-      CLOUDFLARE_ZONE_ID:
       CLOUDFLARE_PURGE_TOKEN:
     # A deploy waits for the running jobs (a PDF, an export) to finish
     stop_grace_period: 60s

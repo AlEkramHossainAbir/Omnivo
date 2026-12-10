@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type ShopDesignId, shopDesignIdOf } from '@omnivo/contracts';
-import { type Db, storefrontSettings } from '@omnivo/db';
-import { eq, type SQL, sql } from 'drizzle-orm';
+import { type Db, storefrontDomains, storefrontSettings } from '@omnivo/db';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { AppError } from '../common/http/app-error.js';
@@ -9,7 +9,7 @@ import { setTenantContext, type Transaction } from '../common/tenant/with-tenant
 import type { Config } from '../config.js';
 import { CONFIG, DB } from '../infra/tokens.js';
 import { type DesignPreview, DesignPreviews, previewInvalid } from './design-previews.js';
-import { subdomainOf } from './shop-host.js';
+import { ownDomainOf, subdomainOf } from './shop-host.js';
 import type { ShopVisit } from './shop-visit.decorator.js';
 
 // The one answer for every address that is not a launched shop: no such subdomain, a shop not
@@ -19,11 +19,19 @@ export function storefrontNotFound(): AppError {
   return new AppError(404, 'storefront_not_found', 'There is no shop at this address.');
 }
 
-// What every public read knows about its shop once it is found
+// What every public read knows about its shop once it is found. Step 29f: it is a ShopAddress
+// (shop-url.ts), so shopUrl(config, shop, …) takes it as it is
 export interface ShopScope {
   tenantId: string;
-  // Step 27a: the shop's own label ("nirvor"), for the tracking link the confirm SMS carries
+  // Step 27a: the shop's own label ("nirvor"), for the tracking link the confirm SMS carries.
+  // Step 29f: read from the shop's settings, so it is there on a request to the own domain too
   subdomain: string;
+  // Step 29f: the shop's active own domain ("www.sunanshop.com"), or null. The tracking link in an
+  // SMS goes there, and the public answer tells the shop's server (its 301, G5)
+  ownDomain: string | null;
+  // Step 29f: whether this request came on the own domain. The payment page sends the shopper
+  // back to the host the checkout ran on, because the checkout's cookie belongs to that host
+  onOwnDomain: boolean;
   // Where the shop counts its stock (decision 3)
   warehouseId: string;
   // One clock for the whole answer: a sale that ends during the request is either on in every
@@ -103,9 +111,11 @@ export class ShopDb {
     preview: DesignPreview | null = null,
   ): Promise<T> {
     // Before any database work: a host that cannot be a shop of ours costs nothing. With a token
-    // too: a token is for one shop's address, and no address is no shop
+    // too: a token is for one shop's address, and no address is no shop. Step 29f: a host under
+    // the base domain is a subdomain and only that; any other host may be a shop's own domain
     const label = subdomainOf(host, this.config.storefront.baseDomain);
-    if (label === null)
+    const domain = label === null ? ownDomainOf(host, this.config.storefront.baseDomain) : null;
+    if (label === null && domain === null)
       return Promise.reject(preview === null ? storefrontNotFound() : previewInvalid());
 
     return this.db.transaction(
@@ -114,7 +124,8 @@ export class ShopDb {
         // the next request, as with set_config(…, true) in setTenantContext. The role is one of
         // the two written above, never a value from the request
         await tx.execute(sql`SET LOCAL ROLE ${role}`);
-        const tenantId = preview === null ? await this.launchedShop(tx, label) : preview.tenantId;
+        const tenantId =
+          preview === null ? await this.launchedShop(tx, label, domain) : preview.tenantId;
 
         if (preview !== null) {
           // Migration 0108's policy on storefront_settings: "launched, or the workspace this
@@ -126,13 +137,24 @@ export class ShopDb {
         }
         // From here on, the same tenant_isolation as the ERP's own requests
         await setTenantContext(tx, tenantId);
+        // Step 29f: with the shop's active own domain. 0110's storefront_public_active shows these
+        // roles an active domain of a shop they may see (launched, or the one previewed), and only
+        // its name, workspace and status
         const [settings] = await tx
           .select({
             warehouseId: storefrontSettings.defaultWarehouseId,
             subdomain: storefrontSettings.subdomain,
             design: storefrontSettings.design,
+            ownDomain: storefrontDomains.hostname,
           })
           .from(storefrontSettings)
+          .leftJoin(
+            storefrontDomains,
+            and(
+              eq(storefrontDomains.tenantId, storefrontSettings.tenantId),
+              eq(storefrontDomains.status, 'active'),
+            ),
+          )
           .where(eq(storefrontSettings.tenantId, tenantId));
 
         if (preview !== null) {
@@ -140,11 +162,17 @@ export class ShopDb {
           // shop: a token made for one shop never opens another one's address (the shop's server
           // keeps the cookie per host anyway, so this is a pasted or a forged header). No row: the
           // shop was never set up, or its workspace is gone. Its address changed since the link
-          // was made: the old address shows nothing, as for a shopper
-          if (settings?.subdomain !== label) throw previewInvalid();
+          // was made: the old address shows nothing, as for a shopper. Step 29f: on an own domain,
+          // the shop's active domain must be this host (a preview opens on a shop's own domain only
+          // once it works, and only that shop's)
+          const here =
+            label === null ? settings?.ownDomain === domain : settings?.subdomain === label;
+          if (settings === undefined || !here) throw previewInvalid();
           return fn(tx, {
             tenantId,
-            subdomain: label,
+            subdomain: settings.subdomain,
+            ownDomain: settings.ownDomain,
+            onOwnDomain: domain !== null,
             warehouseId: settings.warehouseId ?? NO_WAREHOUSE,
             now: new Date(),
             design: preview.design,
@@ -158,7 +186,9 @@ export class ShopDb {
 
         return fn(tx, {
           tenantId,
-          subdomain: label,
+          subdomain: settings.subdomain,
+          ownDomain: settings.ownDomain,
+          onOwnDomain: domain !== null,
           warehouseId: settings.warehouseId,
           now: new Date(),
           // Step 29a's rule: an id this code does not know (written by a newer version, then rolled
@@ -171,13 +201,22 @@ export class ShopDb {
     );
   }
 
-  // The one look across workspaces, through the database's own function: it answers one id for a
-  // launched shop, or NULL. A preview never comes here: the token already names its workspace
-  private async launchedShop(tx: Transaction, label: string): Promise<string> {
+  // The one look across workspaces, through the database's own functions: each answers one id for
+  // a launched shop, or NULL. A preview never comes here: the token already names its workspace.
+  // Step 29f: a domain through 0110's storefront_tenant_for_domain() (an active domain only)
+  private async launchedShop(
+    tx: Transaction,
+    label: string | null,
+    domain: string | null,
+  ): Promise<string> {
     const [found] = z
       .array(tenantRowSchema)
       .parse(
-        await tx.execute(sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`),
+        await tx.execute(
+          label !== null
+            ? sql`SELECT storefront_tenant_for_subdomain(${label})::text AS tenant_id`
+            : sql`SELECT storefront_tenant_for_domain(${domain})::text AS tenant_id`,
+        ),
       );
     const tenantId = found?.tenant_id ?? null;
     if (tenantId === null) throw storefrontNotFound();

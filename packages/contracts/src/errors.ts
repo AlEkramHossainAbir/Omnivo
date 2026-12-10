@@ -734,6 +734,16 @@ export const ERROR_CODES = [
   // Decision F3: an order route called with a preview token. A real order from a preview would
   // send a real SMS and hold real stock
   'shop_preview_no_orders',
+  // Step 29f: a shop's own domain. Not a host name (storefront-domain.ts); one of ours (under the
+  // shops' base domain, or the platform's own zone); another workspace's; the shop has one already
+  // (remove it first); the shop has none (check or remove after another tab removed it); and the
+  // API without Cloudflare for SaaS (503, the card says it is not available)
+  'storefront_domain_format',
+  'storefront_domain_ours',
+  'storefront_domain_taken',
+  'storefront_domain_exists',
+  'storefront_domain_missing',
+  'storefront_domains_off',
   // A collection with no listing, one listing twice in it, or one that is not this workspace's
   'storefront_collection_empty',
   'storefront_listing_twice',

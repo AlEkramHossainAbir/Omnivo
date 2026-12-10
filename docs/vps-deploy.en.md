@@ -29,6 +29,7 @@ here. They are in the VPS access sheet and in the `myvps` entry of `~/.ssh/confi
 | `https://mail.omnivosoft.com` | `https://demo-mail.omnivosoft.com` | Mailpit: every email that stack sends lands here. User `tester`, each stack has its own password |
 | `https://<subdomain>.omnivosoft.com` | (none) | Production: each workspace's real shop (the `shop` service with `SHOP_SOURCE=api`), such as `nirvorshop.omnivosoft.com`, through the wildcard DNS record `*`. See [Workspace shops](#workspace-shops) |
 | `https://shop.omnivosoft.com` | `https://demo-shop.omnivosoft.com` | Production: no shop of its own (`shop` is reserved); the deploy checks `/health` here. Demo: the mock shop (`SHOP_SOURCE=mock`), so nothing in it is real, and a deploy forgets its orders |
+| A workspace's own domain (`https://www.sunanshop.com`) | (none) | Production, since step 29f: a launched shop on its workspace's own domain, through Cloudflare for SaaS. Its `CNAME` points at `shop.omnivosoft.com`. See [Shops on their own domains](#shops-on-their-own-domains) |
 | `https://omnivosoft.com` | `https://demo-site.omnivosoft.com` | The marketing website (`apps/website`). Since step 23c a small server of its own (the `website` container), which draws the pricing section from the newest release of the plans. Cloudflare keeps the home page for 5 minutes. On production `www.omnivosoft.com` redirects to it. Search engines are told not to list it until `.env` says `SITE_INDEXABLE=true` (production only, once the prices are real) |
 | `https://admin.omnivosoft.com` | `https://demo-admin.omnivosoft.com` | The Admin console (`apps/admin`): the Omnivo team's plans, releases and people. Files inside the `web` image. Cloudflare Access lets only the team reach it, then the console's own sign-in (password and a code from an authenticator app) follows. See [The website and the Admin console](#the-website-and-the-admin-console) |
 
@@ -602,6 +603,151 @@ A shopper sees a workspace's shop only after the workspace opens it (Storefront 
 its address shows "No shop has this address". That is also the quickest check that DNS, the tunnel,
 Caddy, the shop and the API are all connected.
 
+## Shops on their own domains
+
+Since step 29f a workspace can open its shop on its own domain, such as `www.sunanshop.com`
+(guide: [step-29-storefront-designs.en.md](step-29-storefront-designs.en.md), section 15). The
+workspace does it itself: **Shop settings → Your own domain**. Production only: the demo has no
+token, so its card says own domains are not available there (decision G8).
+
+### How a request reaches the shop
+
+```text
+shopper ──HTTPS──> www.sunanshop.com ──CNAME──> shop.omnivosoft.com (the fallback origin)
+        ──> Cloudflare (custom hostname, its own certificate) ──tunnel "omnivo"──> Caddy's catch-all ──> shop
+```
+
+- **The workspace adds one DNS record** at its own DNS provider: a `CNAME` from `www` to
+  `shop.omnivosoft.com`. The card shows it, with a Copy button. No `TXT` record: Cloudflare checks
+  the certificate over HTTP through that same `CNAME` (decision G3).
+- **Cloudflare for SaaS** knows the name as a *custom hostname* of our zone. The worker makes it
+  when the workspace adds the domain, and asks Cloudflare every 5 minutes until the name and its
+  certificate are active. Then the card says Active and the bell rings. A name that waits 7 days
+  is "timed out"; the card's "Check again" starts the week again.
+- **The fallback origin** is where Cloudflare sends every custom hostname: `shop.omnivosoft.com`,
+  the record that already goes to the production tunnel. Cloudflare keeps the shop's own name in
+  the `Host` header.
+- **The tunnel** sends every name it gets to Caddy (`compose.yml` runs cloudflared with
+  `--url http://web:80`, so the tunnel has no list of names). Nothing changes in the tunnel: the
+  `*` record's shops reach Caddy the same way.
+- **Caddy** has a catch-all site (`http://` with no host name) after its named sites. A custom
+  hostname matches no other site, so it lands there and goes to the shop. The catch-all does not
+  send `noindex` (decision G7): this is the address search engines should list.
+- **The shop** asks the API which launched shop has that name as its active domain. The
+  subdomain (`sunanmart.omnivosoft.com`) then answers `301` to the same page on the domain, except
+  `/api/*`, the checkout, an order's page and the saved items (decision G5): those read something
+  the browser keeps for the old host.
+
+The bare domain (`sunanshop.com`, no `www`) can't have a `CNAME` at most DNS providers, so the
+shop lives on `www`. The workspace sets a redirect from the bare domain to `www` at its own DNS
+provider or registrar; the card says so.
+
+### Setting it up (once, production)
+
+**1. Check the plan.** Cloudflare → `omnivosoft.com` → **SSL/TLS → Custom Hostnames**. Cloudflare
+for SaaS is on the Free plan, and the first 100 custom hostnames cost nothing; each one after that
+is billed per month. Check the price on that page before the first real shop, and that the
+account has a payment method (Cloudflare asks for one to turn it on, even within the free 100).
+
+**2. Turn it on and set the fallback origin.** On the same page: **Enable Cloudflare for SaaS**,
+then **Fallback Origin** → `shop.omnivosoft.com` → **Add Fallback Origin**. The page shows it as
+**Active** within a minute. `shop.omnivosoft.com` must stay a proxied (orange cloud) `CNAME` to the
+production tunnel, as it is today ([Workspace shops](#workspace-shops)). Never point the fallback
+origin at a demo name: every own domain would show the demo's mock shop.
+
+**3. The token.** **My Profile → API Tokens → Create Token → Create Custom Token**. Name
+`omnivo custom hostnames`. **Permissions:** Zone · SSL and Certificates · Edit. **Zone
+Resources:** Include · Specific zone · `omnivosoft.com`. No IP filter (the home IP changes). One
+token for production only; it is not the purge token, so a leaked purge token can't add a name to
+the zone, and the other way round. Cloudflare shows the token once.
+
+**4. `.env`.** In `/srv/omnivo/.env`, with `nano .env` (so the token stays out of the shell's
+history):
+
+```text
+CLOUDFLARE_ZONE_ID=<the zone id, already there if the website purge is set up>
+CLOUDFLARE_SAAS_TOKEN=<the token>
+SHOP_FALLBACK_ORIGIN=shop.omnivosoft.com
+```
+
+All three or none. With one or two, the API and the worker refuse to start, and their logs name
+what is missing (`docker compose logs api | tail`). Never add them to the demo's `.env`. The next
+deploy uses them, or at once: `docker compose up -d api worker`.
+
+**5. Caddy.** The catch-all comes with the `Caddyfile` of the deploy that has step 29f (the deploy
+copies it into the stack's folder). Check that this stack's Caddy has it, from the server:
+
+```bash
+deploy$ cd /srv/omnivo
+deploy$ docker compose exec -T web wget -qSO- --header 'Host: no-shop.example' http://localhost/health 2>&1
+```
+
+It ends with `ok`, the shop's `/health`, reached by a name no site in the `Caddyfile` names, and
+the headers above it have no `X-Robots-Tag` line. Without `ok` (the old `Caddyfile` answers such a
+name with an empty `200`), the new `Caddyfile` is not running: check that the deploy copied it, then
+`docker compose up -d --force-recreate web`.
+
+### The first real run (decision G8)
+
+Before Sunan Mart's domain, try one of your own: a name on a domain you control, such as
+`shoptest.<your domain>`, on a test workspace whose shop is launched on production.
+
+1. At your domain's DNS: `CNAME` `shoptest` → `shop.omnivosoft.com`. If that domain is on
+   Cloudflare too (another account), make it **DNS only** (grey cloud) for this test.
+2. In the app, on the test workspace: **Shop settings → Your own domain**, type
+   `shoptest.<your domain>`, **Add domain**. The card says "Waiting for the DNS record".
+3. Within 5 to 15 minutes (the worker's check, then Cloudflare's certificate) the card says
+   **Active** and the bell rings. The worker's log tells the steps:
+
+   ```bash
+   deploy$ docker compose logs --since 30m worker | grep -iE 'domain|custom hostname'
+   ```
+
+   Cloudflare's page (**SSL/TLS → Custom Hostnames**) lists the name, with its status and its
+   certificate's status.
+4. From any computer:
+
+   ```bash
+   $ curl -sI https://shoptest.<your domain>/ | grep -iE '^(HTTP|x-robots-tag)'
+   $ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://<subdomain>.omnivosoft.com/c/all
+   $ curl -s -o /dev/null -w '%{http_code}\n' https://<subdomain>.omnivosoft.com/checkout
+   ```
+
+   The first prints `HTTP/2 200` and no `x-robots-tag`. The second prints `301
+   https://shoptest.<your domain>/c/all`. The third prints `200`: the checkout stays where it is.
+   Then in a browser: the shop on the domain, a product, the cart, the checkout up to the phone
+   code; "View shop" in the app opens the domain.
+5. **Remove domain** on the card. Within a minute the subdomain answers `200` again (a browser that
+   followed the `301` keeps it for up to an hour), and the name leaves Cloudflare's list. Delete
+   the `CNAME`.
+
+Only after this works, tell Sunan Mart to add its record.
+
+### When something goes wrong
+
+- **The card waits for days.** The record is wrong or missing. `dig +short CNAME www.sunanshop.com`
+  must print `shop.omnivosoft.com.`. A record that is "proxied" at another Cloudflare account works
+  too, but a typo, an `A` record or a record on the bare domain does not. Once it is right, "Check
+  again".
+- **"Refused" on the card.** Cloudflare would not take the name (Cloudflare's own words are on
+  the card). Usually the name belongs to a domain Cloudflare blocks, or a test name was used twice.
+  Remove it and add it again once the reason is gone.
+- **The certificate stays pending, the name is active.** The domain has a `CAA` record that does
+  not allow Cloudflare's certificate authorities. The workspace adds `letsencrypt.org`,
+  `pki.goog` and `ssl.com` to it, or removes the `CAA` record.
+- **Cloudflare's "Error 1014: CNAME Cross-User Banned"** (or "Error 1001") on the domain.
+  Cloudflare has no custom hostname for it: the domain was removed in the app, or the worker has not made it yet (its log says why; with
+  no token in `.env`, it makes nothing).
+- **"No shop has this address"** on an active domain. The shop is not launched (a domain can be
+  added before the launch, decision G4, but it shows the shop only after "Open the shop"), or the
+  card is not Active yet in our database (the next 5-minute check).
+- **The domain stopped working** (the workspace changed its DNS). Once a day the worker checks
+  active domains; one Cloudflare stops serving goes back to "failed": the bell rings, the card shows
+  the problem in `warn`, and the subdomain works again by itself (decision G6).
+- **The zone's rules.** The website's Cache Rule and URL rewrite name the website's hosts only, so
+  they never touch a shop's domain. A future rate limit or WAF rule on the zone applies to every
+  custom hostname too, unless it names its hosts.
+
 ## Plan payments (Omnivo's own store)
 
 Since step 24b a workspace pays for its plan on Omnivo's own SSLCommerz store. This is not a
@@ -756,8 +902,6 @@ After freeing space, run the failed deploy again: `gh run rerun <run id> --faile
 - Real shops on the demo. The demo keeps the mock shop on purpose. Its workspaces' "View shop"
   links go to `<subdomain>.demo-shop.omnivosoft.com`, which has no DNS record (and a two-level
   name would get no free certificate anyway).
-- A workspace's shop on its own domain (`www.sunanshop.com`). It needs Cloudflare for SaaS; see
-  [domains.en.md](domains.en.md), "Free for later".
 - A rate limit for the public shop API. `https://api.omnivosoft.com/public/v1/*` answers anyone, with no
   sign-in. Before a real shop opens, add a Cloudflare rate limiting rule for that path (**Security → WAF → Rate
   limiting rules**). The shop's server calls the API inside Docker's network, so the rule never slows the shop.

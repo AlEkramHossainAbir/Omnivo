@@ -28,6 +28,8 @@ import { StorefrontImageHandler } from '../storefront/image.handler.js';
 import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
 import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js';
 import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.js';
+import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
+import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
 
 // Which handler runs for which event — the one place to look. The mapped type ties each key to a
 // handler of exactly that event, so wiring the invitation handler to 'member.joined' (or leaving
@@ -63,6 +65,8 @@ export class EventHandlers {
     orderConfirmed: OrderConfirmedHandler,
     paymentPaid: PaymentPaidHandler,
     shipmentBooking: ShipmentBookingHandler,
+    domainRequest: DomainRequestHandler,
+    domainRemove: DomainRemoveHandler,
     receiptFile: BillingReceiptFileHandler,
     receiptEmail: BillingReceiptEmailHandler,
     reminderEmail: BillingReminderEmailHandler,
@@ -91,6 +95,8 @@ export class EventHandlers {
       'storefront.order_confirmed': orderConfirmed,
       'storefront.payment_paid': paymentPaid,
       'storefront.shipment_requested': shipmentBooking,
+      'storefront.domain_requested': domainRequest,
+      'storefront.domain_removed': domainRemove,
       'billing.payment_paid': receiptFile,
       'billing.receipt_email': receiptEmail,
       'billing.reminder_email': reminderEmail,

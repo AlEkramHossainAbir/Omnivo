@@ -55,7 +55,7 @@ import {
 } from '@omnivo/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm } from 'react-hook-form';
 
 import { DocumentNotice } from '../components/document-notice';
@@ -78,6 +78,13 @@ import { plainAmount, storefrontPaymentSetupQuery, storefrontSetupQuery } from '
 import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
+
+// Step 29f.6 (G1): the "Your own domain" card, a lazy chunk of its own like Shop appearance's
+// Design card. It brings storefront-domain.ts's zod calls and its own words; a shop not set up
+// never loads it
+const DomainCard = lazy(async () => ({
+  default: (await import('../components/storefront-domain-card')).DomainCard,
+}));
 
 // Step 26g: the shop's settings (decision 1). Before the first save there is no shop: the form
 // starts from the workspace's own details and its button says "Set up the shop" (POST). After it,
@@ -921,6 +928,13 @@ export function StorefrontSettingsPage() {
                   setup={payment.data}
                   onSaved={gatewaySaved}
                 />
+              )}
+              {/* G4: once the shop is set up, launched or not, so the certificate can be ready on
+                  opening day */}
+              {shop !== null && (
+                <Suspense fallback={null}>
+                  <DomainCard />
+                </Suspense>
               )}
             </div>
             <div className="grid gap-5 lg:sticky lg:top-5">

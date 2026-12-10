@@ -289,6 +289,10 @@ export const AUDIT_ACTIONS = [
   // preview link made (the design and until when): who let an unlaunched shop be seen, and when
   'storefront.design_changed',
   'storefront.design_previewed',
+  // Step 29f: the shop's own domain added (the name) and removed (the name and its status then).
+  // The worker's moves (active, failed) are not audited: nobody did them, and the bell says them
+  'storefront.domain_added',
+  'storefront.domain_removed',
   'storefront_banner.created',
   'storefront_banner.updated',
   'storefront_banner.deleted',

@@ -14,7 +14,7 @@ import { CONFIG, PAYMENT_GATEWAY } from '../../infra/tokens.js';
 import type { PaymentGateway } from '../../payments/gateway.js';
 import type { OpenGatewayAccount } from '../gateway-accounts.js';
 import { ShopDb } from '../shop-db.js';
-import { shopUrl } from '../shop-url.js';
+import { type ShopAddress, shopUrl } from '../shop-url.js';
 
 const TRAN_ID_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
@@ -75,7 +75,8 @@ export class PaymentPages {
 
   async open(
     host: string | undefined,
-    subdomain: string,
+    // Step 29f: the host the checkout ran on (checkoutAddress())
+    address: ShopAddress,
     account: OpenGatewayAccount,
     payment: { id: string; tranId: string; amount: string; channel: ShopOnlineChannel | null },
     order: PageOrder,
@@ -85,8 +86,8 @@ export class PaymentPages {
     const page = await this.gateway.openPage(account, {
       tranId: payment.tranId,
       amount: payment.amount,
-      returnUrl: shopUrl(this.config.storefront, subdomain, SHOP_PAYMENT_RETURN_PATH),
-      noticeUrl: shopUrl(this.config.storefront, subdomain, SHOP_PAYMENT_NOTICE_PATH),
+      returnUrl: shopUrl(this.config.storefront, address, SHOP_PAYMENT_RETURN_PATH),
+      noticeUrl: shopUrl(this.config.storefront, address, SHOP_PAYMENT_NOTICE_PATH),
       customer: {
         name: order.customerName,
         phone: order.phone,

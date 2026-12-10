@@ -72,6 +72,7 @@ export * from './stock-transfers.js';
 export * from './storefront.js';
 export * from './storefront-designs.js';
 export * from './storefront-design-choice.js';
+export * from './storefront-domain.js';
 export * from './storefront-content.js';
 export * from './storefront-coupons.js';
 export * from './storefront-admin.js';

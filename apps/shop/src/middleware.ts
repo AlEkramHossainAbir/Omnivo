@@ -14,6 +14,7 @@ import {
   previewToken,
 } from './server/design-preview';
 import { crossSiteForbidden, isForbiddenCrossSite } from './server/origin-check';
+import { ownDomainRedirect } from './server/own-domain';
 import { problemResponse } from './server/problem';
 
 // Step 26f.5: runs before every page and API route. It gives the request its data source (the one
@@ -84,6 +85,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // Never the browser cache of 29c.8: a preview's pages must never come back after it ended
     return previewAnswer(response);
   }
+
+  // Step 29f (G5): on the subdomain of a shop whose own domain is active, a page is sent on to the
+  // same address there. After the preview, which never moves: its cookie belongs to this host
+  const redirect = ownDomainRedirect(context.request, context.url, shop.ownDomain);
+  if (redirect !== null) return redirect;
 
   // Step 29c.8: a browsing page of a shop with fast navigation may stay in the browser for a few
   // seconds, so the router uses the page its prefetch fetched (server/browser-cache.ts)

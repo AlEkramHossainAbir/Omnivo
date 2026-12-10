@@ -24,6 +24,7 @@ import {
   type StorefrontBanner,
   type StorefrontCategory,
   type StorefrontCollectionSummary,
+  type StorefrontDomain,
   type StorefrontHero,
   type StorefrontImage,
   type StorefrontListing,
@@ -344,6 +345,8 @@ export interface MockStorefront {
   couriers: MockCourierAccount[];
   // Step 28c: the couriers' payouts (storefront-payout-data.ts)
   payouts: MockPayouts;
+  // Step 29f.6: the shop's own domain, null until one is added (storefront-domain-data.ts)
+  domain: StorefrontDomain | null;
 }
 
 export function emptyStorefront(): MockStorefront {
@@ -368,6 +371,7 @@ export function emptyStorefront(): MockStorefront {
     gateway: null,
     couriers: [],
     payouts: { items: [], counter: 0 },
+    domain: null,
   };
 }
 

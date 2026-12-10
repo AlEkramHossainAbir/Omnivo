@@ -5214,6 +5214,59 @@ export const bn: Messages = {
       loadFailed: 'পেমেন্ট গেটওয়ে আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
     },
     // Step 28a
+    domain: {
+      title: 'নিজের ডোমেইন',
+      description: 'শপটা খুলুন আপনার ব্যবসার নিজের ঠিকানায়, যেমন www.sunanshop.com।',
+      statuses: {
+        none: 'যোগ করা হয়নি',
+        pending: 'DNS রেকর্ডের অপেক্ষায়',
+        active: 'চালু',
+        failed: 'কাজ করছে না',
+      },
+      off: 'নিজের ডোমেইন এখানে এখনো চালু নেই। শপটা খোলে তার Omnivo ঠিকানায়।',
+      hostname: 'ডোমেইন',
+      hostnamePlaceholder: 'www.sunanshop.com',
+      hostnameHint:
+        'শুধু নামটা লিখুন, https:// ছাড়া। www. নামটা ব্যবহার করুন: বেশির ভাগ ডোমেইন কোম্পানি খালি নামটা (sunanshop.com) এখানে আনতে পারে না, তাই ডোমেইন কোম্পানিতে খালি নামটা www.-এ পাঠিয়ে দেওয়ার ব্যবস্থা করুন।',
+      add: 'ডোমেইন যোগ করুন',
+      adding: 'যোগ হচ্ছে…',
+      added: '{{hostname}} যোগ হয়েছে। এবার এর DNS রেকর্ডটা যোগ করুন।',
+      record: 'যে DNS রেকর্ড যোগ করতে হবে',
+      recordHelp:
+        'যেখান থেকে ডোমেইনটা কিনেছেন, সেখানে এর DNS সেটিংসে এই রেকর্ডটা যোগ করুন। কিছু প্যানেলে নামের শুধু প্রথম অংশটা চায়, যেমন www।',
+      recordType: 'ধরন',
+      recordName: 'নাম',
+      recordTarget: 'যেদিকে যায়',
+      copy: 'কপি',
+      copyLabel: '{{value}} কপি করুন',
+      copied: 'কপি হয়েছে',
+      pending:
+        'Omnivo প্রতি {{minutes}} মিনিটে রেকর্ডটা দেখে। রেকর্ড কাজ করলে আর সার্টিফিকেট তৈরি হলে শপটা {{hostname}}-এ খুলবে, সাধারণত এক ঘণ্টার মধ্যে। একটা ডোমেইন তার রেকর্ডের জন্য {{days}} দিন পর্যন্ত অপেক্ষা করে।',
+      active:
+        'শপটা খোলে {{hostname}}-এ। এর Omnivo ঠিকানা ক্রেতাদের এখানে পাঠিয়ে দেয়, তাই পুরনো লিংকও কাজ করে।',
+      activeSince: '{{date}} থেকে চালু।',
+      checked: 'শেষ দেখা হয়েছে {{date}}।',
+      notChecked: 'এখনো দেখা হয়নি।',
+      failures: {
+        refused:
+          'Cloudflare ডোমেইনটা নেয়নি। হয়তো এটা আরেকটা Cloudflare অ্যাকাউন্টে সেট আপ করা, অথবা নামটা ভুল লেখা। এটা সরিয়ে ঠিক নামটা যোগ করুন, অথবা সেখান থেকে ছাড়িয়ে আবার দেখুন।',
+        timed_out:
+          '{{days}} দিনে DNS রেকর্ডটা পাওয়া যায়নি, তাই Omnivo অপেক্ষা থামিয়েছে। নিচের রেকর্ডটা যোগ করে আবার দেখুন।',
+        stopped:
+          'ডোমেইনটা কাজ করা থামিয়েছে: এর DNS রেকর্ড বদলেছে, অথবা সার্টিফিকেটে সমস্যা হয়েছে। আবার কাজ না করা পর্যন্ত শপটা তার Omnivo ঠিকানায় খোলে। রেকর্ডটা আগের মতো করে আবার দেখুন।',
+      },
+      detail: 'Cloudflare বলেছে: “{{detail}}”',
+      check: 'আবার দেখুন',
+      checking: 'দেখা হচ্ছে…',
+      checkStarted: 'Omnivo {{hostname}} দেখছে',
+      remove: 'ডোমেইন সরান',
+      removeTitle: '{{hostname}} সরাবেন?',
+      removeBody:
+        'শপটা সঙ্গে সঙ্গে আবার তার Omnivo ঠিকানায় খুলবে। {{hostname}}-এর লিংকগুলো আর কাজ করবে না, তাই যেখানে শেয়ার করেছেন সেখানে বদলে নিন।',
+      keep: 'ডোমেইন রাখুন',
+      removed: '{{hostname}} সরানো হয়েছে',
+      loadFailed: 'শপের ডোমেইন আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+    },
     couriers: {
       title: 'শপের কুরিয়ার',
       description:
@@ -7533,6 +7586,9 @@ export const bn: Messages = {
         // Step 29e
         design_changed: 'শপের ডিজাইন বদলেছেন',
         design_previewed: 'শপটা একটা ডিজাইনে দেখার লিংক বানিয়েছেন',
+        // Step 29f
+        domain_added: 'শপের নিজের ডোমেইন যোগ করেছেন',
+        domain_removed: 'শপের নিজের ডোমেইন সরিয়েছেন',
       },
       storefront_banner: {
         created: 'শপের ব্যানার যোগ করেছেন',
@@ -8206,6 +8262,10 @@ export const bn: Messages = {
         // Step 28b
         cod_receipt_failed:
           '{{courier}} {{number}} পৌঁছে দিয়েছে, কিন্তু এর COD রিসিট বানানো যায়নি। বানাতে অর্ডারটা খুলুন।',
+        // Step 29f
+        domain_active: 'আপনার শপ এখন {{hostname}}-এ খোলে।',
+        domain_failed:
+          '{{hostname}} আপনার শপের জন্য কাজ করছে না। কেন, তা দেখতে Shop settings খুলুন।',
       },
     },
   },
@@ -8995,6 +9055,14 @@ export const bn: Messages = {
       'এই ডিজাইনটা আপনার শপের জন্য খোলা নেই। ব্যবহার করতে চাইলে Omnivo টিমকে বলুন।',
     shop_preview_invalid: 'এই প্রিভিউ লিংকের মেয়াদ শেষ। Shop appearance থেকে নতুন একটা খুলুন।',
     shop_preview_no_orders: 'প্রিভিউতে অর্ডার নেওয়া বন্ধ। অর্ডার দিতে শপের নিজের ঠিকানা খুলুন।',
+    // Step 29f
+    storefront_domain_format:
+      'শুধু ডোমেইনের নামটা লিখুন, যেমন www.sunanshop.com — https:// বা শেষে / ছাড়া।',
+    storefront_domain_ours: 'এটা Omnivo-র ঠিকানা। আপনার ব্যবসার নিজের একটা ডোমেইন লিখুন।',
+    storefront_domain_taken: 'Omnivo-র আরেকটা শপ এই ডোমেইন আগে থেকেই ব্যবহার করছে।',
+    storefront_domain_exists: 'শপের একটা ডোমেইন আগেই আছে। আরেকটা যোগ করতে আগে সেটা সরান।',
+    storefront_domain_missing: 'শপের এখন কোনো ডোমেইন নেই। কার্ডটা আবার দেখতে পেজটা রিলোড করুন।',
+    storefront_domains_off: 'নিজের ডোমেইন এখানে এখনো চালু নেই।',
     storefront_collection_empty: 'কালেকশনে অন্তত একটা প্রোডাক্ট দিন।',
     storefront_listing_twice: 'এই প্রোডাক্ট কালেকশনে দুইবার আছে। একটা সরান।',
     storefront_listing_invalid: 'শপের ক্যাটালগ থেকে একটা প্রোডাক্ট বাছুন।',

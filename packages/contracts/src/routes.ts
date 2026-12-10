@@ -33,6 +33,7 @@ import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
+import { storefrontDomainRoutes } from './storefront-domain.js';
 import { storefrontOrderDeliveryRoutes, storefrontOrderRoutes } from './storefront-orders.js';
 import { shippingRoutes } from './shipping.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
@@ -188,6 +189,8 @@ type Routes = Readonly<{
   // Step 29e: the Design card, and the shop server's check of a preview link
   storefrontDesign: typeof storefrontDesignRoutes;
   publicDesignPreview: typeof publicDesignPreviewRoutes;
+  // Step 29f: the "Your own domain" card
+  storefrontDomain: typeof storefrontDomainRoutes;
   shipping: typeof shippingRoutes;
   // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
   adminPlans: typeof adminPlanRoutes;
@@ -296,6 +299,7 @@ export const routes: Routes = {
   storefrontPayouts: storefrontPayoutRoutes,
   storefrontDesign: storefrontDesignRoutes,
   publicDesignPreview: publicDesignPreviewRoutes,
+  storefrontDomain: storefrontDomainRoutes,
   shipping: shippingRoutes,
   adminPlans: adminPlanRoutes,
   adminPlanReleases: adminPlanReleaseRoutes,

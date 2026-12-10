@@ -16,7 +16,8 @@ import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-contex
 import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
-import { shopUrl } from '../shop-url.js';
+import { shopAddressOf } from '../domains/own-domain.js';
+import { type ShopAddress, shopUrl } from '../shop-url.js';
 import { notSetUp, StorefrontSettingsService } from './settings.service.js';
 
 type PageRow = typeof storefrontPages.$inferSelect;
@@ -41,7 +42,7 @@ export class StorefrontPagesService {
   // Always the four, in the footer's order, written or not
   list(): Promise<{ items: StorefrontPageSummary[] }> {
     return this.withTenant(async (tx) => {
-      const subdomain = await this.subdomain(tx);
+      const address = await this.address(tx);
       const rows = await tx
         .select()
         .from(storefrontPages)
@@ -49,7 +50,7 @@ export class StorefrontPagesService {
       const bySlug = new Map(rows.map((row) => [row.slug, row]));
       return {
         items: SHOP_TEXT_PAGES.map((slug) => {
-          const { sections, ...page } = this.toPage(subdomain, slug, bySlug.get(slug));
+          const { sections, ...page } = this.toPage(address, slug, bySlug.get(slug));
           return { ...page, sectionCount: sections.length };
         }),
       };
@@ -58,14 +59,14 @@ export class StorefrontPagesService {
 
   get(slug: ShopTextPageSlug): Promise<StorefrontPage> {
     return this.withTenant(async (tx) => {
-      const subdomain = await this.subdomain(tx);
-      return this.toPage(subdomain, slug, await this.find(tx, slug));
+      const address = await this.address(tx);
+      return this.toPage(address, slug, await this.find(tx, slug));
     });
   }
 
   save(slug: ShopTextPageSlug, input: SaveStorefrontPageInput): Promise<StorefrontPage> {
     return this.withTenant(async (tx) => {
-      const subdomain = await this.subdomain(tx);
+      const address = await this.address(tx);
       const before = await this.find(tx, slug);
       // As the hero (decision 13): version null is "not written yet". A row and no version, or a
       // version and no row: another tab wrote or deleted the page since this form opened
@@ -106,7 +107,7 @@ export class StorefrontPagesService {
         // headings, and diff() would leave the page out of its own entry
         changes: { [slug]: { from: headings(before?.sections), to: headings(after.sections) } },
       });
-      return this.toPage(subdomain, slug, after);
+      return this.toPage(address, slug, after);
     });
   }
 
@@ -127,12 +128,12 @@ export class StorefrontPagesService {
     });
   }
 
-  // The shop's subdomain, for the pages' addresses. A shop not set up has no address yet, and its
-  // screens show "Set up the shop first" (the catalog's rule)
-  private async subdomain(tx: Transaction): Promise<string> {
+  // The shop's address, for the pages' addresses. A shop not set up has no address yet, and its
+  // screens show "Set up the shop first" (the catalog's rule). Step 29f: its own domain once active
+  private async address(tx: Transaction): Promise<ShopAddress> {
     const shop = await this.settings.find(tx, false);
     if (shop === null) throw notSetUp();
-    return shop.subdomain;
+    return shopAddressOf(tx, shop.subdomain);
   }
 
   private async find(tx: Transaction, slug: ShopTextPageSlug): Promise<PageRow | undefined> {
@@ -145,14 +146,14 @@ export class StorefrontPagesService {
   }
 
   private toPage(
-    subdomain: string,
+    address: ShopAddress,
     slug: ShopTextPageSlug,
     row: PageRow | undefined,
   ): StorefrontPage {
     return {
       slug,
       sections: row?.sections ?? [],
-      shopUrl: shopUrl(this.config.storefront, subdomain, `/pages/${slug}`),
+      shopUrl: shopUrl(this.config.storefront, address, `/pages/${slug}`),
       version: row?.version ?? null,
       updatedAt: row?.updatedAt.toISOString() ?? null,
     };

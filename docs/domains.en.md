@@ -31,7 +31,8 @@ DNS page.
 | `https://files.omnivosoft.com` | File storage (MinIO): logos, imports, PDFs, through signed links | The browser, by itself |
 | `https://mail.omnivosoft.com` | Mailpit: every email production sends lands here; nothing is really sent yet | You (user `tester`) |
 | `https://<subdomain>.omnivosoft.com` | Each workspace's own online shop (`apps/shop` with `SHOP_SOURCE=api`), for example `https://nirvorshop.omnivosoft.com`. One wildcard DNS record (`*`) sends every name that has no record of its own to the production tunnel. A name with no launched shop shows "No shop has this address" | The workspaces' shoppers |
-| `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). Only `/health` is used, by the deploy's check | The deploy |
+| `https://shop.omnivosoft.com` | The same shop server with no shop of its own (`shop` is reserved). The deploy's check uses its `/health`. Since step 29f it is also the fallback origin of Cloudflare for SaaS: the name every shop's own domain points its `CNAME` at | The deploy, and the workspaces' own domains |
+| A workspace's own domain (`https://www.sunanshop.com`) | Since step 29f, a launched shop on the workspace's own domain, added on the app's "Your own domain" card. A Cloudflare for SaaS custom hostname of our zone, made and checked by the worker; its `CNAME` points at `shop.omnivosoft.com`. Once it is active, the shop's subdomain answers `301` to it. Setup: "Shops on their own domains" in [vps-deploy.en.md](vps-deploy.en.md) | The workspaces' shoppers |
 | `https://omnivosoft.com` | The marketing website (`apps/website`), its own server (the `website` container) since step 23c. Its pricing section comes from the newest release of the plans; Cloudflare keeps the home page for 5 minutes, and Publish clears it. Not listed by search engines until production's `.env` says `SITE_INDEXABLE=true` | Visitors |
 | `https://www.omnivosoft.com` | Redirects to `https://omnivosoft.com` | Visitors who type `www` |
 | `https://admin.omnivosoft.com` | The Admin console (`apps/admin`): the plans, releases and team. Behind Cloudflare Access (the team's emails only), then the console's own sign-in. Its `/staff-auth/*` and `/admin/*` go to the API; the API's own host answers 404 to them. It reaches the production tunnel through the `*` record (or its own `admin` record) | The Omnivo team |
@@ -83,14 +84,13 @@ The API addresses are also built into the apps and the server settings:
 
 | Address | Planned use |
 | --- | --- |
-| A tenant's own domain (`www.sunanshop.com`) | A workspace's shop on its own domain. Not built yet: it needs Cloudflare for SaaS (custom hostnames), a table of the domains and their status, and the API finding a shop by its whole host. Until then every shop is `<subdomain>.omnivosoft.com` |
 | New server for production | Production on a server of its own, apart from the demo, when many real customers keep their books here |
 
 ## Accounts behind the addresses
 
 | Service | Where | What it holds |
 | --- | --- | --- |
-| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**). Since step 23c also: the two Access applications for the consoles (**Zero Trust → Access → Applications**), the website's Cache Rule and URL rewrite rule, and one API token per stack that may only clear the cache (**My Profile → API Tokens**) |
+| Cloudflare | `dash.cloudflare.com` | The domain, its DNS records, HTTPS, and the tunnels (**Zero Trust → Networks → Tunnels → omnivo** and **omnivo-demo**). Since step 23c also: the two Access applications for the consoles (**Zero Trust → Access → Applications**), the website's Cache Rule and URL rewrite rule, and one API token per stack that may only clear the cache (**My Profile → API Tokens**). Since step 29f: Cloudflare for SaaS (**SSL/TLS → Custom Hostnames**: the fallback origin and every workspace's own domain) and production's own token that may only edit custom hostnames |
 | GitHub | `github.com/AlEkramHossainAbir/Omnivo` | The code, CI and the deploys (**Actions**), the deploy secrets (repository secrets `VPS_*`), the `demo` and `production` environments |
 | GitHub Container Registry | `ghcr.io/alekramhossainabir/omnivo-api`, `omnivo-migrate`, `omnivo-web`, `omnivo-shop`, `omnivo-website` | The built images the server runs |
 | The VPS | The VPS access sheet (not in the repo) | The server itself. Only SSH is open |

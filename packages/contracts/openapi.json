@@ -258,6 +258,9 @@
       "name": "publicDesignPreview"
     },
     {
+      "name": "storefrontDomain"
+    },
+    {
       "name": "shipping"
     },
     {
@@ -100759,6 +100762,18 @@
                     "preview": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "ownDomain": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -100773,7 +100788,8 @@
                     "pages",
                     "design",
                     "languageSwitch",
-                    "preview"
+                    "preview",
+                    "ownDomain"
                   ]
                 }
               }
@@ -117232,6 +117248,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -118088,6 +118110,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -118980,6 +119008,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -119775,6 +119809,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -121115,6 +121155,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -121971,6 +122017,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -122863,6 +122915,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -123658,6 +123716,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -125268,6 +125332,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -126124,6 +126194,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -127016,6 +127092,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -127811,6 +127893,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -129151,6 +129239,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -130007,6 +130101,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -130899,6 +130999,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -131694,6 +131800,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -133044,6 +133156,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -133900,6 +134018,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -134792,6 +134916,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -135587,6 +135717,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -136939,6 +137075,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -137795,6 +137937,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -138687,6 +138835,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -139482,6 +139636,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -140832,6 +140992,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -141688,6 +141854,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -142580,6 +142752,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -143375,6 +143553,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -144727,6 +144911,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -145583,6 +145773,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -146475,6 +146671,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -147270,6 +147472,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -148616,6 +148824,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -149472,6 +149686,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -150364,6 +150584,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -151159,6 +151385,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -152705,6 +152937,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -153561,6 +153799,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -154453,6 +154697,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -155248,6 +155498,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -156600,6 +156856,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -157456,6 +157718,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -158348,6 +158616,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -159143,6 +159417,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -160493,6 +160773,12 @@
                             "storefront_design_not_granted",
                             "shop_preview_invalid",
                             "shop_preview_no_orders",
+                            "storefront_domain_format",
+                            "storefront_domain_ours",
+                            "storefront_domain_taken",
+                            "storefront_domain_exists",
+                            "storefront_domain_missing",
+                            "storefront_domains_off",
                             "storefront_collection_empty",
                             "storefront_listing_twice",
                             "storefront_listing_invalid",
@@ -161349,6 +161635,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -162241,6 +162533,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -163036,6 +163334,12 @@
                                   "storefront_design_not_granted",
                                   "shop_preview_invalid",
                                   "shop_preview_no_orders",
+                                  "storefront_domain_format",
+                                  "storefront_domain_ours",
+                                  "storefront_domain_taken",
+                                  "storefront_domain_exists",
+                                  "storefront_domain_missing",
+                                  "storefront_domains_off",
                                   "storefront_collection_empty",
                                   "storefront_listing_twice",
                                   "storefront_listing_invalid",
@@ -167832,6 +168136,598 @@
                   "required": [
                     "design",
                     "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/domain": {
+      "get": {
+        "operationId": "storefrontDomain.getDomain",
+        "tags": [
+          "storefrontDomain"
+        ],
+        "summary": "The shop's own domain, and the DNS record it needs",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "cnameTarget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "hostname": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "active",
+                                "failed"
+                              ]
+                            },
+                            "failure": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "timed_out",
+                                    "stopped"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "activeAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "hostname",
+                            "status",
+                            "failure",
+                            "detail",
+                            "checkedAt",
+                            "activeAt",
+                            "createdAt",
+                            "version"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "cnameTarget",
+                    "domain"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "storefrontDomain.addDomain",
+        "tags": [
+          "storefrontDomain"
+        ],
+        "summary": "Add the shop’s own domain; Cloudflare is asked by the worker, never in the request",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hostname": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                  }
+                },
+                "required": [
+                  "hostname"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "cnameTarget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "hostname": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "active",
+                                "failed"
+                              ]
+                            },
+                            "failure": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "timed_out",
+                                    "stopped"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "activeAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "hostname",
+                            "status",
+                            "failure",
+                            "detail",
+                            "checkedAt",
+                            "activeAt",
+                            "createdAt",
+                            "version"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "cnameTarget",
+                    "domain"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "storefrontDomain.removeDomain",
+        "tags": [
+          "storefrontDomain"
+        ],
+        "summary": "Remove the shop’s own domain",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "cnameTarget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "hostname": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "active",
+                                "failed"
+                              ]
+                            },
+                            "failure": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "timed_out",
+                                    "stopped"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "activeAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "hostname",
+                            "status",
+                            "failure",
+                            "detail",
+                            "checkedAt",
+                            "activeAt",
+                            "createdAt",
+                            "version"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "cnameTarget",
+                    "domain"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/domain/check": {
+      "post": {
+        "operationId": "storefrontDomain.checkDomain",
+        "tags": [
+          "storefrontDomain"
+        ],
+        "summary": "Ask Cloudflare about the domain now, and wait for a failed one again",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "cnameTarget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "hostname": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "active",
+                                "failed"
+                              ]
+                            },
+                            "failure": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "timed_out",
+                                    "stopped"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "activeAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "hostname",
+                            "status",
+                            "failure",
+                            "detail",
+                            "checkedAt",
+                            "activeAt",
+                            "createdAt",
+                            "version"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "cnameTarget",
+                    "domain"
                   ]
                 }
               }

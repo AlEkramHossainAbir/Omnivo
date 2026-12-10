@@ -18,6 +18,8 @@ import { StorefrontSettingsService } from './admin/settings.service.js';
 import { StorefrontAdminController } from './admin/storefront-admin.controller.js';
 import { StorefrontAppearanceController } from './admin/storefront-appearance.controller.js';
 import { StorefrontDesignController } from './admin/storefront-design.controller.js';
+import { StorefrontDomainsController } from './domains/domains.controller.js';
+import { StorefrontDomainsService } from './domains/domains.service.js';
 import { StorefrontCouponsController } from './admin/storefront-coupons.controller.js';
 import { StorefrontPaymentGatewayService } from './admin/payment-gateway.service.js';
 import { StorefrontPaymentsController } from './admin/storefront-payments.controller.js';
@@ -66,7 +68,8 @@ import { ShopDb } from './shop-db.js';
 // booking job and the poll run in the worker. Step 28c adds the courier's payout (payouts/), a
 // document of its own with its number and its entry, so it imports the journal and the numbering.
 // Step 29e adds the Design card (admin/design.service.ts, its own controller) and the preview links
-// (design-previews.ts, in Redis), which ShopDb checks before a public read
+// (design-previews.ts, in Redis), which ShopDb checks before a public read. Step 29f adds the "Your
+// own domain" card (domains/, its own controller); its Cloudflare work runs in the worker only
 @Module({
   imports: [AttachmentsModule, SalesModule, ProductsModule, JournalModule, NumberingModule],
   controllers: [
@@ -75,6 +78,7 @@ import { ShopDb } from './shop-db.js';
     StorefrontAdminController,
     StorefrontAppearanceController,
     StorefrontDesignController,
+    StorefrontDomainsController,
     StorefrontOrdersController,
     StorefrontCouponsController,
     StorefrontPaymentsController,
@@ -97,6 +101,8 @@ import { ShopDb } from './shop-db.js';
     StorefrontDesignSettingsService,
     // Step 29e: the Design card, and the preview links that ShopDb checks
     StorefrontDesignService,
+    // Step 29f: the own domain card (the row and its outbox events; never a call to Cloudflare)
+    StorefrontDomainsService,
     DesignPreviews,
     StorefrontPagesService,
     ShopSalesOrderMaker,

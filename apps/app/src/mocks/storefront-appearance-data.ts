@@ -52,6 +52,7 @@ import {
   notFound,
   notSetUp,
   now,
+  shopLinkOf,
   shopUrl,
   showable,
   toSummary,
@@ -263,7 +264,7 @@ export function appearanceOf(data: WorkspaceData): StorefrontAppearance {
   const shop = requireShop(data);
   const hero = data.storefront.hero;
   return {
-    shopUrl: shopUrl(shop.subdomain),
+    shopUrl: shopLinkOf(data, shop.subdomain),
     theme: toTheme(data, shop),
     hero: hero === null ? null : toHero(data, hero),
     blocks: blocksOf(data),
@@ -872,7 +873,7 @@ function toPage(data: WorkspaceData, shop: MockShop, slug: ShopTextPageSlug): St
   return {
     slug,
     sections: page?.sections ?? [],
-    shopUrl: shopUrl(shop.subdomain, `/pages/${slug}`),
+    shopUrl: shopLinkOf(data, shop.subdomain, `/pages/${slug}`),
     version: page?.version ?? null,
     updatedAt: page?.updatedAt ?? null,
   };
