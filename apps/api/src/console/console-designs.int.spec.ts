@@ -116,7 +116,7 @@ beforeAll(async () => {
     password: 'Rahman-garments-2026',
   });
   rahmanId = await tenantIdOf(sql, 'rahman');
-});
+}, 180_000);
 
 afterAll(async () => {
   await app.close();

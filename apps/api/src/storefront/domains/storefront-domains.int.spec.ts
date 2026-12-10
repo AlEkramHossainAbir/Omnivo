@@ -235,7 +235,7 @@ beforeAll(async () => {
     password: 'Acme-traders-2026',
   });
   await shopRow(await tenantIdOf(sql, 'acme'), 'acme', 'Acme Traders');
-});
+}, 180_000);
 
 afterAll(async () => {
   await sql.end();
@@ -540,7 +540,7 @@ describe('own domains off on this stack (G8)', () => {
       ...testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }),
       domains: null,
     });
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await off.close();

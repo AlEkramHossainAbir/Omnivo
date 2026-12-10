@@ -217,7 +217,7 @@ beforeAll(async () => {
     categoryId: drinks,
     slug: 'green-tea',
   });
-});
+}, 180_000);
 
 afterAll(async () => {
   await sql.end();

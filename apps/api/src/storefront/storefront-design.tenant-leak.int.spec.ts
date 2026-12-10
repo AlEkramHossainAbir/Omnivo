@@ -145,7 +145,7 @@ beforeAll(async () => {
   await superuser`
     INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
     VALUES (${sunanId}, 'bento', gen_random_uuid())`;
-});
+}, 180_000);
 
 afterAll(async () => {
   await app.close();

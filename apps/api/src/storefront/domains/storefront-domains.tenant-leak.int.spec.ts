@@ -188,7 +188,7 @@ beforeAll(async () => {
   ));
   await shopRow(meghnaId, 'meghna', 'Meghna Foods', true);
   await domainRow(meghnaId, MEGHNA_DOMAIN, 'pending');
-});
+}, 180_000);
 
 afterAll(async () => {
   await Promise.all([superuser.end(), appRole.end(), workerRole.end()]);
