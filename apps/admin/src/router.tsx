@@ -61,7 +61,7 @@ const plansRoute = createRoute({
 
 // One page for both: PlanPage reads the id, and without one it is a new product. A role that may
 // only read the plans goes to the list: the page would be a form it cannot send (found in 23b.6's
-// smoke run, where a Support member typed /plans/new and got an "Add product" the API refuses)
+// smoke run, where a Support member typed /plans/new and got an "Add plan" the API refuses)
 const newPlanRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/plans/new',

@@ -82,7 +82,7 @@ export const adminEn = {
     title: 'Plans',
     description:
       'What Omnivo sells: plans, modules and add-ons. A change stays in the draft until someone publishes it.',
-    add: 'Add product',
+    add: 'Add plan',
     views: { label: 'Show', current: 'Current', archived: 'Archived' },
     tableLabel: 'Plans, modules and add-ons',
     columns: {
@@ -145,7 +145,7 @@ export const adminEn = {
   // Step 23b.6: a product's page (/plans/new, /plans/$planId)
   plan: {
     back: 'Plans',
-    newTitle: 'New product',
+    newTitle: 'New plan',
     newDescription: 'It goes into the draft. The website shows it after the next publish.',
     moreActions: 'More actions',
     readOnly: 'Your role can see the plans but not change them.',
@@ -213,7 +213,7 @@ export const adminEn = {
     historyByNobody: '{{date}}',
     inDraft: 'In the draft',
     live: 'On the website',
-    create: 'Add product',
+    create: 'Add plan',
     creating: 'Adding…',
     created: '{{name}} is in the draft',
     saved: '{{name}} saved in the draft',

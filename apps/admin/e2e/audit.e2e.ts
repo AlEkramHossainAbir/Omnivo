@@ -89,7 +89,7 @@ test.describe('finance', () => {
   test('reads the audit log and the plans, and changes nothing', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Admin console' });
     await expect(nav.getByRole('link', { name: 'Team' })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Add product' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add plan' })).toBeHidden();
     await openFromNav(page, 'Audit log');
     // The team list is a super admin's: the log names the products, not the people done to
     await expect(readOnlyItem(page, 'Signed in').first()).toBeVisible();

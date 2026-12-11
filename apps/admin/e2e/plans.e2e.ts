@@ -53,8 +53,8 @@ test('the list shows the draft in its order, its prices, and what differs from t
 });
 
 test('a new module goes into the draft, last in the order', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add product' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'New product' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add plan' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New plan' })).toBeVisible();
 
   await page.getByRole('radio', { name: /^Module/ }).check({ force: true });
   await page.getByLabel('Code', { exact: true }).fill('manufacturing');
@@ -63,7 +63,7 @@ test('a new module goes into the draft, last in the order', async ({ page }) => 
     .getByLabel('Who it is for, in English')
     .fill('Bills of materials and production orders');
   await monthPrice(page).fill('1200');
-  await page.getByRole('button', { name: 'Add product' }).click();
+  await page.getByRole('button', { name: 'Add plan' }).click();
 
   await toastShown(page, 'Manufacturing is in the draft');
   await expect(page.getByRole('heading', { level: 1, name: 'Manufacturing' })).toBeVisible();
@@ -78,15 +78,15 @@ test('a new module goes into the draft, last in the order', async ({ page }) => 
 test('a code another product has, archived ones too, is refused under its box', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Add product' }).click();
+  await page.getByRole('button', { name: 'Add plan' }).click();
   await page.getByLabel('Code', { exact: true }).fill('basic');
   await page.getByLabel('Name in English').fill('Basic again');
   await page.getByLabel('Who it is for, in English').fill('For a small trader');
   await monthPrice(page).fill('400');
-  await page.getByRole('button', { name: 'Add product' }).click();
+  await page.getByRole('button', { name: 'Add plan' }).click();
 
   await expect(page.getByText('Another product has this code. Pick another.')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'New product' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New plan' })).toBeVisible();
 });
 
 test('a new price is a new row, and the price the website sells stays in the history', async ({
@@ -144,7 +144,7 @@ test.describe('a role that may only read the plans', () => {
   test.use({ signedInAs: 'support' });
 
   test('sees the same pages with nothing to change', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Add product' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add plan' })).toBeHidden();
     await expect(iconButton(page, 'Move Starter up')).toBeHidden();
     await expect(page.getByRole('link', { name: 'See the changes' })).toBeVisible();
 
