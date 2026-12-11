@@ -94,7 +94,7 @@ export const PAYMENTS_KEY = ['payments'] as const;
 export const COUPONS_KEY = ['coupons'] as const;
 
 // 50 a page, the API's default; the table asks the next page at its end (onEndReached)
-const PAGE = 50;
+export const PAGE = 50;
 
 export function workspacesQuery(search: WorkspacesSearch) {
   return infiniteQueryOptions({

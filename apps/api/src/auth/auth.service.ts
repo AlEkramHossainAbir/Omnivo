@@ -48,6 +48,7 @@ import {
 import type { WithUser } from '../common/tenant/with-user.js';
 import { AUTH, DB, WITH_TENANT, WITH_USER } from '../infra/tokens.js';
 import { PermissionService } from '../rbac/permission.service.js';
+import { restartVerificationLink } from './account-links.js';
 import { AccountMailQueue } from './account-mail-queue.js';
 import { PasswordResetLimits } from './password-reset-limits.js';
 import { pickWorkspace, type WorkspaceOption } from './pick-workspace.js';
@@ -81,6 +82,12 @@ function emailNotVerified(): AppError {
     'email_not_verified',
     'Confirm the email address first. A new link was sent to it.',
   );
+}
+
+// Step 31a (P3): a super admin turned the account off in the console. Only after the right
+// password: a stranger learns nothing about an address from the sign-in page
+function accountDisabled(): AppError {
+  return new AppError(403, 'account_disabled', 'This account is turned off.');
 }
 
 // One answer for an unknown, used and expired link: a stranger learns nothing from it
@@ -177,6 +184,9 @@ export class AuthService {
               isNull(emailVerifications.verifiedAt),
               gt(emailVerifications.expiresAt, now),
               eq(users.emailVerified, false),
+              // Step 31a: a turned-off person's old link opens nothing (and is not used up, so it
+              // still works if the account is turned on before it ends). The sign-in says why
+              isNull(users.disabledAt),
             ),
           )
           .for('update', { of: emailVerifications });
@@ -229,7 +239,7 @@ export class AuthService {
       throw notAMember();
     }
 
-    await this.rememberWorkspace(verified.userId, tenantId);
+    await this.rememberWorkspace(verified.userId, tenantId, now);
     return this.reissue({
       sessionId: session.id,
       sessionExpiresAt: session.expiresAt,
@@ -262,10 +272,7 @@ export class AuthService {
     if (!(await this.verificationLimits.take(row.userId))) return;
 
     await runWithTenant(row.tenantId, () =>
-      this.withTenant(async (tx) => {
-        await this.killLink(tx, row.userId);
-        await emit(tx, 'account.verification_requested', { userId: row.userId });
-      }),
+      this.withTenant((tx) => restartVerificationLink(tx, row.userId)),
     );
   }
 
@@ -278,8 +285,13 @@ export class AuthService {
 
     // users has no RLS (a global table). email went through emailSchema, so it is the address
     // exactly as users.email has it
-    const [user] = await this.db.select({ id: users.id }).from(users).where(eq(users.email, email));
-    if (!user) return;
+    const [user] = await this.db
+      .select({ id: users.id, disabledAt: users.disabledAt })
+      .from(users)
+      .where(eq(users.email, email));
+    // Step 31a: a turned-off account gets no link either, with the same 204, so the page never
+    // tells a stranger the account exists or is turned off
+    if (user?.disabledAt !== null) return;
 
     // One row per person. A new request kills the old link at once (token_hash NULL), and sent_at
     // NULL tells the worker this row waits for an email. used_at NULL: a used link's row is
@@ -368,6 +380,13 @@ export class AuthService {
       password: input.password,
       keepSignedIn: input.keepSignedIn,
     });
+    // Step 31a (P3): before the workspace is picked, so a turned-off person never gets
+    // not_a_member or a new confirmation link instead. Better Auth already made a session for the
+    // right password; nothing may use it, and it must not count as an open sign-in
+    if (await this.isDisabled(identity.userId)) {
+      await this.auth.revokeSession(identity.sessionId);
+      throw accountDisabled();
+    }
 
     const workspace = pickWorkspace(
       await this.listWorkspaces(identity.userId),
@@ -397,7 +416,7 @@ export class AuthService {
       entityId: identity.userId,
       actorUserId: identity.userId,
     });
-    await this.rememberWorkspace(identity.userId, workspace.tenantId);
+    await this.rememberWorkspace(identity.userId, workspace.tenantId, new Date());
 
     return this.auth.issueTokens({
       sessionId: identity.sessionId,
@@ -444,13 +463,18 @@ export class AuthService {
   // সদস্যপদ তৈরি হয়ে যাওয়ার পরে: সেই workspace-এর টোকেন। লগইনের শেষ ধাপের মতোই, শুধু membership
   // আগে থেকে জানা নেই বলে এখানে আবার পড়া (রোলের নাম টোকেনের claim-এ যায়)
   async startSessionIn(identity: Identity, tenantId: string): Promise<IssuedTokens> {
+    // Step 31a: an invitation still in a turned-off person's inbox must not sign them in
+    if (await this.isDisabled(identity.userId)) {
+      await this.auth.revokeSession(identity.sessionId);
+      throw accountDisabled();
+    }
     const membership = await this.findMembership(tenantId, identity.userId);
     if (!membership) {
       await this.auth.revokeSession(identity.sessionId);
       throw accessRevoked();
     }
     // Step 3b: someone who accepts an invitation wants to work there; the next sign-in goes there
-    await this.rememberWorkspace(identity.userId, tenantId);
+    await this.rememberWorkspace(identity.userId, tenantId, new Date());
     return this.auth.issueTokens({
       sessionId: identity.sessionId,
       sessionExpiresAt: identity.sessionExpiresAt,
@@ -460,6 +484,14 @@ export class AuthService {
 
   async refresh(refreshToken: string | undefined): Promise<IssuedTokens> {
     const grant = await this.rotate(refreshToken);
+    // Step 31a: turning off deletes every session, so a refresh normally fails in rotate already.
+    // This is the net for a session made in the same moment (a sign-in racing the turn-off).
+    // session_ended, not account_disabled: the tab signs out the way it always does, and the
+    // sign-in page then says why
+    if (await this.isDisabled(grant.userId)) {
+      await this.auth.revokeSession(grant.sessionId);
+      throw sessionEnded();
+    }
     // টোকেনের রোল ১৫ মিনিট পর্যন্ত পুরনো থাকতে পারে; প্রতিটা refresh-এ DB থেকে নতুন করে
     const membership = await this.findMembership(grant.activeTenantId, grant.userId);
     if (!membership) {
@@ -583,14 +615,20 @@ export class AuthService {
     const query = executor
       .select({ userId: passwordResets.userId })
       .from(passwordResets)
+      // Step 31a: a link sent before the account was turned off opens nothing. Its row stays
+      // unused, so it works again if the account is turned on before the hour ends
+      .innerJoin(users, eq(users.id, passwordResets.userId))
       .where(
         and(
           eq(passwordResets.tokenHash, hash),
           isNull(passwordResets.usedAt),
           gt(passwordResets.expiresAt, new Date()),
+          isNull(users.disabledAt),
         ),
       );
-    const [row] = options.lock ? await query.for('update') : await query;
+    // Only the reset row is locked: the users row is the person's own, and a sign-in in the same
+    // moment must not wait for it
+    const [row] = options.lock ? await query.for('update', { of: passwordResets }) : await query;
     return row;
   }
 
@@ -691,24 +729,12 @@ export class AuthService {
             target: emailVerifications.userId,
             set: { sessionId: identity.sessionId },
           });
-        if (send) {
-          await this.killLink(tx, identity.userId);
-          await emit(tx, 'account.verification_requested', { userId: identity.userId });
-        }
+        if (send) await restartVerificationLink(tx, identity.userId);
       }),
     );
     if (existing?.sessionId && existing.sessionId !== identity.sessionId) {
       await this.auth.revokeSession(existing.sessionId);
     }
-  }
-
-  // Before a new link: the old one stops at once (no hash to match), and sent_at NULL tells the
-  // worker that this row waits for an email (verification-email.handler.ts)
-  private async killLink(tx: Transaction, userId: string): Promise<void> {
-    await tx
-      .update(emailVerifications)
-      .set({ tokenHash: null, sentAt: null })
-      .where(eq(emailVerifications.userId, userId));
   }
 
   // users has no RLS (a global table), so the plain connection reads it
@@ -722,11 +748,34 @@ export class AuthService {
 
   // Step 3b: where the next sign-in goes when the browser gives no hint. updated_at is kept as
   // it was: it means "the profile changed", and a sign-in changes nothing the person typed.
-  private async rememberWorkspace(userId: string, tenantId: string): Promise<void> {
+  // Step 31a (P11): a sign-in also says when, in the same update. A switch and the sign-up pass
+  // nothing, so last_signed_in_at stays: a switch keeps a sign-in that counted already, and the
+  // sign-up gives no token yet. version is not raised: the console sends users.version back with
+  // its actions (P15), and a sign-in in the middle must not make a super admin's click a conflict
+  private async rememberWorkspace(
+    userId: string,
+    tenantId: string,
+    signedInAt?: Date,
+  ): Promise<void> {
     await this.db
       .update(users)
-      .set({ lastTenantId: tenantId, updatedAt: sql`${users.updatedAt}` })
+      .set({
+        lastTenantId: tenantId,
+        ...(signedInAt !== undefined && { lastSignedInAt: signedInAt }),
+        updatedAt: sql`${users.updatedAt}`,
+      })
       .where(eq(users.id, userId));
+  }
+
+  // Step 31a (P3): users has no RLS (a global table), so the plain connection reads it. No row =
+  // the account was deleted between two reads: it may not sign in either (a rule that keeps people
+  // out fails closed)
+  private async isDisabled(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ disabledAt: users.disabledAt })
+      .from(users)
+      .where(eq(users.id, userId));
+    return row?.disabledAt !== null;
   }
 
   private async findMembership(tenantId: string, userId: string): Promise<MembershipGrant | null> {

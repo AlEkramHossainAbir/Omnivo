@@ -370,9 +370,24 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   page (`platform.staff.manage`, super admins only) changes roles, removes people and resets their second step;
   nobody changes their own account there, and the last super admin can't go (the API and a trigger). The audit page
   needs `platform.audit.read` (Super Admin and Finance). `staffPermission: null` on a route means any staff member.
+- **People (since 2026-12-11, step 31a):** the console's People page finds any person with an account and helps them
+  in: send the confirmation link again, mark the email confirmed by hand, turn the account off or on. Super admins only
+  (`platform.accounts.read`, `platform.accounts.manage`); routes `/admin/people…` in
+  `packages/contracts/src/console-people.ts`, code `apps/api/src/console/console-people.*`. The console reads a person
+  through migration `0113`'s column grants on `users` and the view `platform_person_workspaces`, never a workspace's own
+  tables. The writes run as `omnivo_app` (the same `restartVerificationLink()` / `confirmEmailByHand()` in
+  `apps/api/src/auth/account-links.ts` as the app's own flow, so a confirm by hand emits `workspace.created` once and
+  writes nothing in the workspace's audit log) and switch to `omnivo_platform` for `platform_staff` and
+  `platformAudit()`; the three actions with a reason (confirm, off, on) need one. `users.disabled_at` (migration `0112`)
+  deletes every session and refresh token at once and is checked at sign-in (403 `account_disabled`, after the
+  password, so a wrong password stays `invalid_credentials`), refresh, invitation accept, the email link and the
+  password reset (a turned-off person gets no reset email); the access token's last minutes run out (at most 15). No
+  email is sent when an account goes off or on. The team's own accounts are never turned off here (409
+  `console_person_is_staff`, and a trigger). `users.last_signed_in_at` is written only by a sign-in. Deleting a person
+  is step 31b. Guide: [docs/step-31a-people.en.md](docs/step-31a-people.en.md).
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
-  kept on the device, a sidebar with no module rail: Workspaces, Payments, Coupons, Plans, Publish, Releases, Team,
+  kept on the device, a sidebar with no module rail: Workspaces, People, Payments, Coupons, Plans, Publish, Releases, Team,
   Audit log, Your account, each only with its permission. Shop designs are given on a workspace's page (step 29e,
   `platform.designs.manage`, super admins only). `/` opens the first link the person may see (Workspaces
   for a super admin, Support and Finance; Coupons for a catalog manager). The preview link's button shows only with `VITE_WEBSITE_URL` (in a deploy it comes from the `SITE_URL` build argument).
@@ -431,7 +446,7 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f built 2026-12-10; left: Sunan Mart's first real domain on production):** step 29,
+- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f built 2026-12-10, merged into `main` and Bento given to Sunan Mart in the console and picked in its Shop appearance on 2026-12-11; left: Cloudflare for SaaS set up on production, the test run with our own domain, then `www.sunanmart.com` with `sunanmart.com` redirected to it, all in [docs/vps-deploy.en.md](docs/vps-deploy.en.md) "Shops on their own domains"):** step 29,
   sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
   Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
   editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
@@ -486,8 +501,8 @@ it from this list once it is done.
   legal keep period, and whether an account that never confirmed its email goes sooner (for example 7 days after
   sign-up, with no warning, since the address may not be real). It runs on production's real data, so it needs a
   dry-run mode (a list of what would go, in the console), an audit record per deletion (`platformAudit()`) and a
-  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff manage
-  people's accounts").
+  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff delete a
+  person").
   **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
   `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
   side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace once, 7 days before the
@@ -559,17 +574,9 @@ it from this list once it is done.
   `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
   shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
   `og:image` in the HTML.
-- **Staff manage people's accounts (added 2026-12-08):** today the console can't help a person who is stuck. On
-  2026-12-08 Sunan Mart's owner signed up, did not open the email link in time and could not get in; the only fix
-  was SQL on the server. Build, in the console (super admin first, maybe Support later, with new staff keys such as
-  `platform.accounts.read` and `platform.accounts.manage`):
-  - **Find a person** by email: their workspaces, roles, whether the email is confirmed, last sign-in, devices.
-  - **Send the confirmation link again** (the same `account.verification_requested` event and limits as the app's
-    "Send the link again"), and **mark the email confirmed** by hand (with a required reason), for when the mail
-    never arrives.
-  - **Deactivate a person** (they can't sign in; every session, refresh token and device ends at once; nothing is
-    deleted) and **reactivate** them. Needs a new column on `users` (for example `disabled_at`), checked at
-    sign-in and at every refresh.
+- **Staff delete a person (step 31b; added 2026-12-08, the rest built in step 31a on 2026-12-11):** the People page
+  (see "People" under "Platform routes and plans") finds, confirms, turns off and turns on; deleting is left, together
+  with "Delete unused workspaces after 3 months":
   - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
     only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
     deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
@@ -578,10 +585,9 @@ it from this list once it is done.
     the workspace's page and the person's page; the dialog first shows what goes (the person, the workspace, row
     counts), asks for the email typed again and a reason, and the API checks every rule again inside the delete's
     transaction. One delete function for this and the 3-month job, never two.
-  - Every action goes to `platformAudit()` with its reason. Never on a person who is on the Omnivo team
-    (`platform_staff`). The last owner of a workspace with data can be deactivated, but not deleted.
-  - Points to decide: who may do it (super admin only, or Support too), whether the person gets an email when
-    deactivated, and how the app shows "This account is turned off" at sign-in.
+  - It goes to `platformAudit()` with its reason, super admins only (`platform.accounts.manage`). Never on a person
+    who is on the Omnivo team (`platform_staff`). The last owner of a workspace with data can be turned off, but not
+    deleted.
 - **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
   different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
   to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
@@ -597,6 +603,19 @@ it from this list once it is done.
   pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
   form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
   nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
+- **Add many products to the shop at once (step 32; added 2026-12-11, agreed, code not written yet):** today each
+  product goes into the shop through its own "Add to shop" dialog, and its shop category is picked by hand every
+  time. Build: checkboxes on the products list (not a switch per row: a listing with no photo can't be shown, and a
+  switch can't ask for the category), a "Shop" column (In the shop / Draft / none, `storefront.manage` and online
+  only), and a "3 selected · Add to shop" bar that opens one dialog. The dialog finds each product's shop category
+  (a remembered link `storefront_categories.product_category_id`, migration `0114`, else the same name), asks only
+  for the ones with no match (with "Remember"), and makes every new variant a **draft**, at most 100 products and
+  500 variants a call. Catalog's Drafts then says what each draft still needs ("Needs a photo", "Needs a price",
+  "Ready to show"), has "Add photo" on its row, and "Show 2 in the shop" publishes only the ready ones and says what it
+  skipped. The rule "no photo or no price, not in the shop" does not change. Guide:
+  [docs/step-32-bulk-add-to-shop.en.md](docs/step-32-bulk-add-to-shop.en.md); screens on the canvas
+  https://claude.ai/artifact/QSpFD12XG9ygLzoE43rp5r. Point to decide: one audit row per bulk add or one per draft
+  (guide § 7.3).
 
 ## App UI design system (approved 2026-09-24)
 
@@ -1020,6 +1039,31 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   `PlusSign`, no question) or "Take back" (secondary `sm`, `ArrowTurnBackward`, asks first). A design in use has no
   "Take back", and a caption line says the owner switches first. Toasts "Bento given to Sylhet Pharmacy. An owner
   picks it in Shop appearance." and "Bento taken back from …".
+- **Console People (`/people`, `platform.accounts.read`, since 31a):** the page header ("Everyone with an Omnivo
+  account, newest first…"), a search box ("Email or name", 300ms after the last key) and a Show select
+  (`FilterHorizontal`: Everyone, Email not confirmed, Turned off), both in the address with `replace`; a data table
+  (cards on a phone) paged by the server, newest first, not sortable: Person (initials tile, the name, an "Omnivo team"
+  pill), Email, Workspaces (a count, "None"), Last signed in ("Not known yet"), Joined, Status (the email pill and, when
+  off, the account pill). A row click opens the person. Empty: "No one has an account yet", or "No one matches" with
+  "Show everyone". A workspace page's owner names link here.
+- **Console person page (`/people/$userId`):** a "People" back link, the name with its pills, the email and "Joined …"
+  under it; on the right "Turn off account" (`UserBlock01`) or "Turn on account" (`UserCheck01`), secondary (no action
+  here is the page's one primary), only with `platform.accounts.manage` and never for the team. A turned-off person has
+  a neutral document notice (`UserBlock01`, "Turned off on … by …. They can’t sign in."); someone on the team has one
+  that points to the Team page. Cards: "Email" (one sentence of where the link stands, "Send the link again"
+  (secondary `sm`, `MailSend01`, the app's limits: a second is 429) and "Mark as confirmed" (secondary `sm`,
+  `MailValidation01`) while not confirmed), "Sign-in" (last signed in, open sign-ins), "Workspaces" (a `Building06`
+  tile, the name as a link to the workspace, the role, a neutral "Owner" / "Only owner" pill with `Crown`, devices and
+  their last sync), then "What the team did" (the shared `HistoryCard`, newest first, "Show more"). The person's
+  insides (orders, records) are never shown.
+- **Person action dialog:** one form for Mark as confirmed, Turn off and Turn on: "Confirm Farhana’s email?" / "Turn off
+  …’s account?" / "Turn on …’s account?", a description of what happens (turning off: every sign-in ends within 15
+  minutes, nothing is deleted, no email), Why (a text area, required, "Only the team reads this…"), and for Turn off a
+  `warn` notice (`Alert02`) per workspace where they are the only owner ("… will have no owner who can sign in."). The
+  submit says the action; the toast names the person.
+- **Console person pills:** email Confirmed (`good`, `CheckmarkCircle02`) or Not confirmed (`warn`, `Alert02`: nobody
+  gets in until someone acts); account Active (`good`, `CheckmarkCircle02`) or Turned off (`crit`, `UserBlock01`);
+  Omnivo team (`brand`, `UserShield01`).
 - **More days dialog:** "More trial days for Sylhet Pharmacy" or "More grace days for …", what moves in the
   description, Days (`CalendarAdd01`, 1–30, a "days" suffix), Why (a text area, required; the hint says only the team reads
   it), and a 13px `ink-3` line

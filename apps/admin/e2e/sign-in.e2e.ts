@@ -179,7 +179,7 @@ test('the first sign-in sets up the app and shows the recovery codes once', asyn
 
   // Support: the plans, read only
   await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add product' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add plan' })).toBeHidden();
   await openFromNav(page, 'Your account');
   await expect(page.getByText('10 of 10 recovery codes left')).toBeVisible();
 });

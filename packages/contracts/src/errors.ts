@@ -43,6 +43,8 @@ export const ERROR_CODES = [
   'invalid_credentials',
   'not_a_member',
   'email_not_verified',
+  // Step 31a (P3): a super admin turned the account off. Said only after the right password
+  'account_disabled',
   'verification_link_invalid',
   // Step 30: a reset link that is unknown, used or past its hour
   'password_reset_link_invalid',
@@ -1007,6 +1009,13 @@ export const ERROR_CODES = [
   // shop never loses its look without its owner knowing
   'console_design_public',
   'console_design_in_use',
+  // Step 31a: People. A team member's account (P7), a turned-off account, an email confirmed
+  // already, no link to send (an invited member), and the person's own link limits (P10, 429)
+  'console_person_is_staff',
+  'console_person_disabled',
+  'console_email_confirmed',
+  'console_no_email_link',
+  'console_link_limit',
   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
   // a number of uses that is not 1 to 1,000,000

@@ -9110,6 +9110,10 @@ export const en = {
     // The sign-in also sends a new link, so the words say where to look
     email_not_verified:
       'Confirm your email first. We sent a new link to your email: open it to sign in.',
+    // Step 31a (P3): said only after the right password. No address: the website's contact page
+    // is where the team is reached, and an address written here would go stale
+    account_disabled:
+      "This account is turned off, so it can't sign in. If you think this is a mistake, contact the Omnivo team.",
     verification_link_invalid:
       'This link no longer works. Sign in with your email and password to get a new one.',
     // Step 30: the reset page offers "Ask for a new link" under it
@@ -10105,6 +10109,14 @@ export const en = {
     console_design_public: 'Every shop can use this design already, so it needs no grant.',
     console_design_in_use:
       'The shop uses this design now. Ask the owner to switch to another design first.',
+    // Step 31a: People
+    console_person_is_staff:
+      'This person is on the Omnivo team. Change their account on the Team page.',
+    console_person_disabled: 'This account is turned off. Turn it on first.',
+    console_email_confirmed: 'This email is confirmed already.',
+    console_no_email_link:
+      'This person joined by an invitation, so there is no confirmation link to send.',
+    console_link_limit: 'A link was sent a moment ago. Wait a minute, then send it again.',
     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
     plan_coupon_months: 'Type a number of months from 1 to 36.',

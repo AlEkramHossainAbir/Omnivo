@@ -14,6 +14,7 @@ import {
   consolePaymentRoutes,
   consoleWorkspaceRoutes,
 } from './console.js';
+import { consolePeopleRoutes } from './console-people.js';
 import { billRoutes } from './bills.js';
 import { branchRoutes } from './branches.js';
 import { defineRoute } from './http.js';
@@ -210,6 +211,8 @@ type Routes = Readonly<{
   consoleCoupons: typeof consoleCouponRoutes;
   // Step 29e (F1): a workspace's granted shop designs
   consoleDesigns: typeof consoleDesignRoutes;
+  // Step 31a: the console's People page
+  consolePeople: typeof consolePeopleRoutes;
 }>;
 
 // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
@@ -314,4 +317,5 @@ export const routes: Routes = {
   consolePayments: consolePaymentRoutes,
   consoleCoupons: consoleCouponRoutes,
   consoleDesigns: consoleDesignRoutes,
+  consolePeople: consolePeopleRoutes,
 };

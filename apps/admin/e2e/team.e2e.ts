@@ -78,8 +78,8 @@ test.describe('a catalog manager', () => {
     await expect(nav.getByRole('link', { name: 'Plans' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Team' })).toBeHidden();
     await expect(nav.getByRole('link', { name: 'Audit log' })).toBeHidden();
-    // But Add product: plans.manage is the catalog manager's own work
-    await expect(page.getByRole('button', { name: 'Add product' })).toBeVisible();
+    // But Add plan: plans.manage is the catalog manager's own work
+    await expect(page.getByRole('button', { name: 'Add plan' })).toBeVisible();
 
     // A page the role may not open goes to its first page: Coupons for a catalog manager (D29)
     await page.goto('/team');

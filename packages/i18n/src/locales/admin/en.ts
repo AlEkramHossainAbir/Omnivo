@@ -66,6 +66,8 @@ export const adminEn = {
   nav: {
     // Step 24d.5 (D11)
     workspaces: 'Workspaces',
+    // Step 31a
+    people: 'People',
     payments: 'Payments',
     coupons: 'Coupons',
     plans: 'Plans',
@@ -80,7 +82,7 @@ export const adminEn = {
     title: 'Plans',
     description:
       'What Omnivo sells: plans, modules and add-ons. A change stays in the draft until someone publishes it.',
-    add: 'Add product',
+    add: 'Add plan',
     views: { label: 'Show', current: 'Current', archived: 'Archived' },
     tableLabel: 'Plans, modules and add-ons',
     columns: {
@@ -143,7 +145,7 @@ export const adminEn = {
   // Step 23b.6: a product's page (/plans/new, /plans/$planId)
   plan: {
     back: 'Plans',
-    newTitle: 'New product',
+    newTitle: 'New plan',
     newDescription: 'It goes into the draft. The website shows it after the next publish.',
     moreActions: 'More actions',
     readOnly: 'Your role can see the plans but not change them.',
@@ -211,7 +213,7 @@ export const adminEn = {
     historyByNobody: '{{date}}',
     inDraft: 'In the draft',
     live: 'On the website',
-    create: 'Add product',
+    create: 'Add plan',
     creating: 'Adding…',
     created: '{{name}} is in the draft',
     saved: '{{name}} saved in the draft',
@@ -401,6 +403,8 @@ export const adminEn = {
       workspace: 'Workspaces',
       subscription_payment: 'Payments',
       plan_coupon: 'Coupons',
+      // Step 31a
+      user: 'People',
     },
     historyOf: 'The history of {{name}}',
     historyOfThis: 'The history of one product',
@@ -437,11 +441,18 @@ export const adminEn = {
       // Step 29e
       designGranted: 'Gave a shop design',
       designRevoked: 'Took a shop design back',
+      // Step 31a
+      linkSent: 'Sent the confirmation link again',
+      emailConfirmed: 'Marked an email as confirmed',
+      accountDisabled: 'Turned an account off',
+      accountEnabled: 'Turned an account on',
     },
     release: 'Release {{number}}',
     // Step 24d.5: the link under a workspace's or a payment's entry. The log keeps no names
     openWorkspace: 'Open the workspace',
     openPayment: 'Open the payment',
+    // Step 31a
+    openPerson: 'Open the person',
     // The fields the API writes in `changes`; a field without a name here shows its own name
     fields: {
       code: 'Code',
@@ -487,6 +498,9 @@ export const adminEn = {
       startsOn: 'First day',
       lastDay: 'Last day',
       maxUses: 'Uses allowed',
+      // Step 31a
+      emailConfirmed: 'Email confirmed',
+      disabledAt: 'Turned off',
     },
     yes: 'Yes',
     no: 'No',
@@ -538,6 +552,117 @@ export const adminEn = {
     emptyFiltered: 'Check the spelling, or show every workspace.',
     showAll: 'Show every workspace',
     loadFailed: 'The workspaces did not load.',
+  },
+  // Step 31a: People (/people), super admins only
+  people: {
+    title: 'People',
+    description:
+      'Everyone with an Omnivo account, newest first. Find a person who is stuck, and help them in.',
+    search: 'Search',
+    searchPlaceholder: 'Email or name',
+    filter: 'Show',
+    filters: {
+      all: 'Everyone',
+      unconfirmed: 'Email not confirmed',
+      disabled: 'Turned off',
+    },
+    tableLabel: 'People',
+    columns: {
+      person: 'Person',
+      email: 'Email',
+      workspaces: 'Workspaces',
+      lastSignedIn: 'Last signed in',
+      joined: 'Joined',
+      status: 'Status',
+    },
+    team: 'Omnivo team',
+    confirmed: 'Confirmed',
+    notConfirmed: 'Not confirmed',
+    active: 'Active',
+    disabled: 'Turned off',
+    noWorkspace: 'None',
+    notKnown: 'Not known yet',
+    emptyTitle: 'No one has an account yet',
+    emptyBody: 'A person shows here as soon as they sign up or accept an invitation.',
+    emptyFilteredTitle: 'No one matches',
+    emptyFiltered: 'Check the spelling, or show everyone.',
+    showAll: 'Show everyone',
+    loadFailed: 'The people did not load.',
+  },
+  // Step 31a: one person (/people/$userId)
+  person: {
+    back: 'People',
+    joined: 'Joined {{date}}',
+    turnOff: 'Turn off account',
+    turnOn: 'Turn on account',
+    disabledNotice: 'Turned off on {{date}} by {{name}}. They can’t sign in.',
+    disabledNoticeNoName: 'Turned off on {{date}}. They can’t sign in.',
+    teamNotice: 'This person is on the Omnivo team. Change their account on the Team page.',
+    teamLink: 'Team',
+    email: 'Email',
+    emailHint: 'Whether they opened the link we sent to this address.',
+    confirmedByLink: 'Confirmed by the link on {{date}}.',
+    confirmedByInvitation: 'Confirmed by an invitation.',
+    confirmed: 'Confirmed.',
+    linkOnItsWay: 'Not confirmed. The link is on its way.',
+    linkSentUntil: 'Not confirmed. A link was sent on {{sent}}. It works until {{until}}.',
+    linkEnded: 'Not confirmed. The link ended on {{date}}.',
+    noLink: 'Not confirmed, and there is no link to send.',
+    sendLink: 'Send the link again',
+    sending: 'Sending…',
+    markConfirmed: 'Mark as confirmed',
+    linkSent: 'Link sent to {{email}}.',
+    signIn: 'Sign-in',
+    signInHint: 'Every sign-in, in every workspace.',
+    lastSignedIn: 'Last signed in',
+    notKnown: 'Not known yet',
+    openSignIns: 'Open sign-ins',
+    openSignInsCount_one: '{{count}} open sign-in',
+    openSignInsCount_other: '{{count}} open sign-ins',
+    none: 'None',
+    workspaces: 'Workspaces',
+    workspacesHint: 'The workspaces they are a member of.',
+    noWorkspaces: 'Not in any workspace.',
+    owner: 'Owner',
+    onlyOwner: 'Only owner',
+    workspaceJoined: 'Joined {{date}}',
+    devices_one: '{{count}} device · last synced {{date}}',
+    devices_other: '{{count}} devices · last synced {{date}}',
+    devicesNeverSynced_one: '{{count}} device · never synced',
+    devicesNeverSynced_other: '{{count}} devices · never synced',
+    noDevice: 'No device',
+    history: 'What the team did',
+    historyHint: 'Newest first: links sent, emails confirmed, the account turned off or on.',
+    notFound: 'This person does not exist. The address may have been typed wrong.',
+    loadFailed: 'The person did not load.',
+    // The action dialog: one form for the three actions with a reason (P8)
+    reason: 'Why',
+    reasonHint: 'Only the team reads this. It goes into the audit log.',
+    onlyOwnerNotice: '{{workspace}} will have no owner who can sign in.',
+    confirm: {
+      title: 'Confirm {{name}}’s email?',
+      description:
+        'Do this only when you know the address is theirs, for example they wrote to us from it. The link stops working, and they get the welcome email.',
+      reasonPlaceholder: 'They wrote to support@omnivosoft.com from this address',
+      submit: 'Mark as confirmed',
+      done: '{{name}}’s email is confirmed',
+    },
+    disable: {
+      title: 'Turn off {{name}}’s account?',
+      description:
+        'They can’t sign in to any workspace, and every open sign-in ends within 15 minutes. Nothing is deleted, and you can turn it on again. They get no email.',
+      reasonPlaceholder: 'A fake sign-up: the company does not exist',
+      submit: 'Turn off account',
+      done: '{{name}}’s account is turned off',
+    },
+    enable: {
+      title: 'Turn on {{name}}’s account?',
+      description:
+        'They can sign in again with their password. Their workspaces and devices are as they were.',
+      reasonPlaceholder: 'The owner called and confirmed who they are',
+      submit: 'Turn on account',
+      done: '{{name}}’s account is turned on',
+    },
   },
   // Step 24d.5: one workspace (/workspaces/$tenantId)
   workspace: {
@@ -902,6 +1027,9 @@ export const adminEn = {
     couponsManage: 'Add, change and archive the coupons',
     // Step 29e
     designsManage: 'Give a workspace’s shop a design made for it, or take it back',
+    // Step 31a
+    accountsRead: 'See everyone’s account: email, sign-ins and workspaces',
+    accountsManage: 'Send the link again, confirm an email, turn an account off or on',
   },
   account: {
     title: 'Your account',

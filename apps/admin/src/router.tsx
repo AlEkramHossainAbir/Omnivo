@@ -11,6 +11,7 @@ import {
 import { auditSearch } from './lib/audit';
 import { paymentsSearch, workspacesSearch } from './lib/console';
 import { landingFor, type LinkTo } from './lib/nav';
+import { peopleSearch } from './lib/people';
 import { restoreSession } from './lib/session';
 import { sessionStore } from './lib/session-store';
 
@@ -60,7 +61,7 @@ const plansRoute = createRoute({
 
 // One page for both: PlanPage reads the id, and without one it is a new product. A role that may
 // only read the plans goes to the list: the page would be a form it cannot send (found in 23b.6's
-// smoke run, where a Support member typed /plans/new and got an "Add product" the API refuses)
+// smoke run, where a Support member typed /plans/new and got an "Add plan" the API refuses)
 const newPlanRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/plans/new',
@@ -134,6 +135,23 @@ const workspaceRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/workspace'), 'WorkspacePage'),
 });
 
+// Step 31a: People, super admins only (P1). needs() sends anyone else to their first page; the
+// API is still the real guard
+const peopleRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/people',
+  validateSearch: peopleSearch,
+  beforeLoad: needs('platform.accounts.read'),
+  component: lazyRouteComponent(() => import('./routes/people'), 'PeoplePage'),
+});
+
+const personRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/people/$userId',
+  beforeLoad: needs('platform.accounts.read'),
+  component: lazyRouteComponent(() => import('./routes/person'), 'PersonPage'),
+});
+
 const paymentsRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/payments',
@@ -168,6 +186,8 @@ const routeTree = rootRoute.addChildren([
     indexRoute,
     workspacesRoute,
     workspaceRoute,
+    peopleRoute,
+    personRoute,
     paymentsRoute,
     paymentRoute,
     couponsRoute,

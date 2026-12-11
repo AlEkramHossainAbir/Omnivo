@@ -117,3 +117,25 @@ test('a link that no longer works offers a new one, and a failed check offers Re
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 });
+
+// Step 31a: an account a super admin turned off in the console. The page has no code of its own
+// for it: the refusal's words come from errors.account_disabled, like every other sign-in error
+test.describe('A turned-off account', () => {
+  test('the sign-in says the account is turned off and stays on the page', async ({ page }) => {
+    await page.goto('/');
+    await waitForCopy(page);
+    await page
+      .getByRole('button', { name: /Farhana Rahman/ })
+      .or(page.getByRole('button', { name: 'Account' }))
+      .filter({ visible: true })
+      .click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+
+    await page.getByLabel('Email').fill('farhana@rahmangarments.com');
+    await page.getByLabel('Password', { exact: true }).fill('turned-off-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(/This account is turned off, so it can.t sign in\./)).toBeVisible();
+    await expect(page).toHaveURL(/\/login/);
+  });
+});

@@ -4,6 +4,7 @@ import {
   consoleCouponRoutes,
   consoleDesignRoutes,
   consolePaymentRoutes,
+  consolePeopleRoutes,
   consoleWorkspaceRoutes,
   platformAuditRoutes,
   type RouteDef,
@@ -35,6 +36,14 @@ import {
 } from './console-data';
 import { MOCK_SIGNED_IN_KEY, readMockKey } from './fixtures';
 import { mock, MockProblem, problem, readBody, readQuery, reply } from './mock';
+import {
+  confirmEmail,
+  getPerson,
+  listPeople,
+  personHistory,
+  sendLink,
+  setDisabled,
+} from './people-data';
 import {
   archiveProduct,
   createProduct,
@@ -278,6 +287,43 @@ export const handlers: HttpHandler[] = [
     const body = await readBody(consoleDesignRoutes.revokeDesign.body, request);
     return reply(consoleDesignRoutes.revokeDesign, revokeDesign(tenantId, body, actor));
   }),
+  // -------------------------------------------------------------------------------------------
+  // Step 31a: People, super admins only (platform.accounts.read and .manage, from the contract)
+
+  staffRoute(consolePeopleRoutes.list, ({ request }) => {
+    const query = readQuery(consolePeopleRoutes.list.query, request);
+    return reply(consolePeopleRoutes.list, listPeople(query));
+  }),
+  staffRoute(consolePeopleRoutes.get, ({ params }) => {
+    const { userId } = consolePeopleRoutes.get.params.parse(params);
+    return reply(consolePeopleRoutes.get, getPerson(userId));
+  }),
+  staffRoute(consolePeopleRoutes.history, ({ request, params }) => {
+    const { userId } = consolePeopleRoutes.history.params.parse(params);
+    const { limit, cursor } = readQuery(consolePeopleRoutes.history.query, request);
+    return reply(consolePeopleRoutes.history, personHistory(userId, limit, cursor));
+  }),
+  staffRoute(consolePeopleRoutes.sendLink, async ({ request, params, actor }) => {
+    const { userId } = consolePeopleRoutes.sendLink.params.parse(params);
+    const body = await readBody(consolePeopleRoutes.sendLink.body, request);
+    return reply(consolePeopleRoutes.sendLink, sendLink(userId, body, actor));
+  }),
+  staffRoute(consolePeopleRoutes.confirmEmail, async ({ request, params, actor }) => {
+    const { userId } = consolePeopleRoutes.confirmEmail.params.parse(params);
+    const body = await readBody(consolePeopleRoutes.confirmEmail.body, request);
+    return reply(consolePeopleRoutes.confirmEmail, confirmEmail(userId, body, actor));
+  }),
+  staffRoute(consolePeopleRoutes.disable, async ({ request, params, actor }) => {
+    const { userId } = consolePeopleRoutes.disable.params.parse(params);
+    const body = await readBody(consolePeopleRoutes.disable.body, request);
+    return reply(consolePeopleRoutes.disable, setDisabled(userId, true, body, actor));
+  }),
+  staffRoute(consolePeopleRoutes.enable, async ({ request, params, actor }) => {
+    const { userId } = consolePeopleRoutes.enable.params.parse(params);
+    const body = await readBody(consolePeopleRoutes.enable.body, request);
+    return reply(consolePeopleRoutes.enable, setDisabled(userId, false, body, actor));
+  }),
+
   staffRoute(consoleWorkspaceRoutes.bankTransferQuote, async ({ request, params }) => {
     const { tenantId } = consoleWorkspaceRoutes.bankTransferQuote.params.parse(params);
     const body = await readBody(consoleWorkspaceRoutes.bankTransferQuote.body, request);

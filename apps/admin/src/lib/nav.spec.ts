@@ -11,6 +11,8 @@ describe('visibleLinks', () => {
     // Step 24d.5 (D11): the workspaces, the payments and the coupons first
     expect(linksOf('super_admin')).toEqual([
       '/workspaces',
+      // Step 31a (P1): People is the super admin's alone; the other lists stay as they were
+      '/people',
       '/payments',
       '/coupons',
       '/plans',
