@@ -603,6 +603,19 @@ it from this list once it is done.
   pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
   form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
   nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
+- **Add many products to the shop at once (step 32; added 2026-12-11, agreed, code not written yet):** today each
+  product goes into the shop through its own "Add to shop" dialog, and its shop category is picked by hand every
+  time. Build: checkboxes on the products list (not a switch per row: a listing with no photo can't be shown, and a
+  switch can't ask for the category), a "Shop" column (In the shop / Draft / none, `storefront.manage` and online
+  only), and a "3 selected · Add to shop" bar that opens one dialog. The dialog finds each product's shop category
+  (a remembered link `storefront_categories.product_category_id`, migration `0114`, else the same name), asks only
+  for the ones with no match (with "Remember"), and makes every new variant a **draft**, at most 100 products and
+  500 variants a call. Catalog's Drafts then says what each draft still needs ("Needs a photo", "Needs a price",
+  "Ready to show"), has "Add photo" on its row, and "Show 2 in the shop" publishes only the ready ones and says what it
+  skipped. The rule "no photo or no price, not in the shop" does not change. Guide:
+  [docs/step-32-bulk-add-to-shop.en.md](docs/step-32-bulk-add-to-shop.en.md); screens on the canvas
+  https://claude.ai/artifact/QSpFD12XG9ygLzoE43rp5r. Point to decide: one audit row per bulk add or one per draft
+  (guide § 7.3).
 
 ## App UI design system (approved 2026-09-24)
 

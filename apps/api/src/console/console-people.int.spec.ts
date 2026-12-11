@@ -138,8 +138,12 @@ async function userIdOf(email: string): Promise<string> {
 // Farhana invites someone into Rahman Garments, and the test gives the invitation a token it
 // knows (no worker runs here), as the billing spec does. Sign-up makes only the Owner role (the
 // templates come from the provisioning worker, which does not run here), so the test makes a
-// role of its own: inviting with "the last role" would make Mitu a second owner
-async function invite(email: string, token: string): Promise<void> {
+// role of its own: inviting with "the last role" would make Mitu a second owner. The role is made
+// once and kept, because a second POST with the same name is 409 role_name_taken
+let inviteRoleId: string | undefined;
+
+async function inviteRole(): Promise<string> {
+  if (inviteRoleId) return inviteRoleId;
   const made = await app.inject({
     method: 'POST',
     url: '/roles',
@@ -147,12 +151,17 @@ async function invite(email: string, token: string): Promise<void> {
     payload: { name: 'Cutting supervisor', description: '' },
   });
   expect(made.statusCode, made.body).toBe(201);
-  const role = roleSchema.parse(made.json());
+  inviteRoleId = roleSchema.parse(made.json()).id;
+  return inviteRoleId;
+}
+
+async function invite(email: string, token: string): Promise<void> {
+  const roleId = await inviteRole();
   const res = await app.inject({
     method: 'POST',
     url: '/invitations',
     headers: bearer(farhana.accessToken),
-    payload: { email, roleIds: [role.id] },
+    payload: { email, roleIds: [roleId] },
   });
   expect(res.statusCode, res.body).toBe(201);
   await sql`UPDATE invitations SET token_hash = ${hashInvitationToken(token)} WHERE email = ${email}`;
