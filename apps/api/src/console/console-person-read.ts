@@ -19,16 +19,22 @@ import type { Transaction } from '../common/tenant/with-tenant.js';
 // P12 and nothing else, and the view gives the workspaces. Nothing here may read another column:
 // the grants refuse it, and that is the point
 
+// The outer query's users.id, always with its table's name. In a select from one table with no
+// join (the People list), Drizzle writes a column inside a selected SQL fragment as a bare "id".
+// Inside the subqueries below a bare "id" binds to the nearest table that has one (tenants t),
+// so the count was always 0. sql.identifier is not a column, so Drizzle leaves it as written
+const outerUserId = sql`${sql.identifier('users')}.${sql.identifier('id')}`;
+
 // On the Omnivo team (P7). One fragment for the list and the page, so they never disagree
 export const isStaffSql = sql<boolean>`EXISTS (
-  SELECT 1 FROM ${platformStaff} s WHERE s.user_id = ${users.id}
+  SELECT 1 FROM ${platformStaff} s WHERE s.user_id = ${outerUserId}
 )`;
 
 // The person's workspaces that are not deleted, through 0113's view
 export const workspaceCountSql = sql<number>`(
   SELECT count(*)::int FROM ${platformPersonWorkspaces} pw
   JOIN ${tenants} t ON t.id = pw.tenant_id AND t.deleted_at IS NULL
-  WHERE pw.user_id = ${users.id}
+  WHERE pw.user_id = ${outerUserId}
 )`;
 
 // A workspace's owners, counted, for P13's "only owner". Through 0100's view, so the console

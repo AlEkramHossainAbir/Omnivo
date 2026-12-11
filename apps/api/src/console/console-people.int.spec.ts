@@ -5,7 +5,7 @@ import {
   consolePersonSchema,
   platformAuditPageSchema,
   problemSchema,
-  roleListSchema,
+  roleSchema,
   type SignUpInput,
 } from '@omnivo/contracts';
 import postgres from 'postgres';
@@ -136,22 +136,23 @@ async function userIdOf(email: string): Promise<string> {
 }
 
 // Farhana invites someone into Rahman Garments, and the test gives the invitation a token it
-// knows (no worker runs here), as the billing spec does
+// knows (no worker runs here), as the billing spec does. Sign-up makes only the Owner role (the
+// templates come from the provisioning worker, which does not run here), so the test makes a
+// role of its own: inviting with "the last role" would make Mitu a second owner
 async function invite(email: string, token: string): Promise<void> {
-  const roles = roleListSchema.parse(
-    (
-      await app.inject({
-        method: 'GET',
-        url: '/roles',
-        headers: bearer(farhana.accessToken),
-      })
-    ).json(),
-  ).items;
+  const made = await app.inject({
+    method: 'POST',
+    url: '/roles',
+    headers: bearer(farhana.accessToken),
+    payload: { name: 'Cutting supervisor' },
+  });
+  expect(made.statusCode, made.body).toBe(201);
+  const role = roleSchema.parse(made.json());
   const res = await app.inject({
     method: 'POST',
     url: '/invitations',
     headers: bearer(farhana.accessToken),
-    payload: { email, roleIds: roles.slice(-1).map((role) => role.id) },
+    payload: { email, roleIds: [role.id] },
   });
   expect(res.statusCode, res.body).toBe(201);
   await sql`UPDATE invitations SET token_hash = ${hashInvitationToken(token)} WHERE email = ${email}`;
@@ -331,8 +332,10 @@ describe('send the link again', () => {
         'console_no_email_link',
       );
     }
+    // Sending the link does not raise the person's version, so Karim is still at 1, and 0 would
+    // fail the body's own check (400). Any other version is a conflict
     const { version } = await personOf(karimId);
-    expect((await refused(act(karimId, 'send-link', { version: version - 1 }), 409)).code).toBe(
+    expect((await refused(act(karimId, 'send-link', { version: version + 1 }), 409)).code).toBe(
       'version_conflict',
     );
   });
