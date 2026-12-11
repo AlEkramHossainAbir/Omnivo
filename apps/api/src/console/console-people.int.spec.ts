@@ -144,7 +144,7 @@ async function invite(email: string, token: string): Promise<void> {
     method: 'POST',
     url: '/roles',
     headers: bearer(farhana.accessToken),
-    payload: { name: 'Cutting supervisor' },
+    payload: { name: 'Cutting supervisor', description: '' },
   });
   expect(made.statusCode, made.body).toBe(201);
   const role = roleSchema.parse(made.json());
