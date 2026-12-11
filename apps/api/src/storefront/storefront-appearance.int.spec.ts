@@ -656,6 +656,54 @@ describe('the hero', () => {
     ).toBe(404);
   });
 
+  // Step 33: one full picture in place of the panel
+  it('makes the hero one full picture, keeping its words and colors, and the shop draws it so', async () => {
+    const hero = (await appearance()).hero;
+    if (hero === null) throw new Error('No hero');
+    const res = await send('PUT', '/storefront/appearance/hero', {
+      ...heroForm(hero.version),
+      layout: 'picture',
+      headline: 'Winter skin care, 30% off',
+      // Hidden boxes on a picture: the panel's checks are skipped (decision P6)
+      buttonTextColor: STOREFRONT_HERO_DEFAULT_COLORS.buttonColor,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(storefrontHeroSchema.parse(res.json())).toMatchObject({
+      layout: 'picture',
+      buttonLabel: 'Shop now',
+      panelColor: STOREFRONT_HERO_DEFAULT_COLORS.panelColor,
+    });
+    const home = shopHomeSchema.parse((await shop('/public/v1/home')).json());
+    expect(home.hero).toMatchObject({ layout: 'picture', headline: 'Winter skin care, 30% off' });
+    // The switch is in the audit log's diff
+    const [audit] = await sql`
+      SELECT payload->'changes'->'layout' AS layout FROM audit_logs
+       WHERE tenant_id = ${tenantId} AND entity_id = ${hero.id}
+       ORDER BY created_at DESC, id DESC LIMIT 1`;
+    expect(audit?.layout).toEqual({ from: 'panel', to: 'picture' });
+
+    // And back: the panel's checks apply again
+    const back = await refused(
+      send('PUT', '/storefront/appearance/hero', {
+        ...heroForm(hero.version + 1),
+        buttonTextColor: STOREFRONT_HERO_DEFAULT_COLORS.buttonColor,
+      }),
+      400,
+    );
+    expect(back.fieldErrors).toEqual({ buttonTextColor: ['storefront_button_contrast'] });
+    const panel = await send('PUT', '/storefront/appearance/hero', heroForm(hero.version + 1));
+    expect(panel.statusCode, panel.body).toBe(200);
+    expect(storefrontHeroSchema.parse(panel.json()).layout).toBe('panel');
+  });
+
+  it('keeps a hero’s layout to the two it knows', async () => {
+    const hero = (await appearance()).hero;
+    if (hero === null) throw new Error('No hero');
+    await expect(
+      sql`UPDATE storefront_banners SET layout = 'spiral' WHERE id = ${hero.id}`,
+    ).rejects.toThrow(/storefront_banners_layout_check/);
+  });
+
   it('deletes the hero, and the home page starts with its grid', async () => {
     const hero = (await appearance()).hero;
     if (hero === null) throw new Error('No hero');
@@ -681,6 +729,15 @@ describe('the home page’s blocks', () => {
     expect(banner.desktopImage).toMatchObject({ id: wide, alt: 'Himalaya mega sale' });
     sale = banner.id;
     expect(idsOf((await appearance()).blocks)).toEqual([sale]);
+  });
+
+  // Step 33: a picture banner is a picture already; only a hero may be 'picture'
+  it('keeps a picture banner on the panel layout', async () => {
+    const [row] = await sql`SELECT layout FROM storefront_banners WHERE id = ${sale}`;
+    expect(row?.layout).toBe('panel');
+    await expect(
+      sql`UPDATE storefront_banners SET layout = 'picture' WHERE id = ${sale}`,
+    ).rejects.toThrow(/storefront_banners_layout_check/);
   });
 
   it('refuses a collection that is empty, has a listing twice or one it does not know', async () => {

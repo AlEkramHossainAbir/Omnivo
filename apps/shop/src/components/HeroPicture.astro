@@ -1,0 +1,47 @@
+---
+import type { HeroBanner } from '@omnivo/contracts';
+
+// Step 33 (docs/step-33-full-picture-hero.en.md § 9): a hero that is one full picture (layout
+// 'picture'), the owner's own banner with its words in it. Classic draws it in place of the panel
+// hero (HeroBanner.astro, left untouched so nirvorshop's pages stay pixel for pixel the same), and
+// Bento above its grid. One link for the whole banner:
+// - the box keeps the picture's own shape (361:220 on a phone, 1280:280 from 768px, the same switch
+//   as the panel hero and the picture banners), so object-cover cuts nothing of the words when the
+//   owner uploads the advised size;
+// - the link is named by the headline ("What the banner says" in the ERP), and the picture is
+//   alt="": one <picture> has one alt for both sources, and a screen reader would read it twice;
+// - the hover zoom is 102%: the words reach the picture's edges, and more would push them out.
+//   The base layer's reduced-motion rule turns every move off.
+// The background color shows only while the picture loads.
+interface Props {
+  hero: HeroBanner;
+  // Each design's own shape and motion (whole class names, so Tailwind finds them in this file)
+  design: 'classic' | 'bento';
+}
+
+const { hero, design } = Astro.props;
+---
+
+<a
+  href={hero.href}
+  aria-label={hero.headline}
+  data-hero-picture
+  style={`background-color: ${hero.colors.background}`}
+  class:list={[
+    'group/hero block aspect-[361/220] overflow-hidden md:aspect-[1280/280]',
+    design === 'classic' && 'mt-4 rounded-2xl shadow-card',
+    design === 'bento' &&
+      'rounded-[30px] transition-[translate] duration-300 ease-shop hover:-translate-y-[5px]',
+  ]}
+>
+  {/* One <picture>: the browser downloads only the source that matches, never both */}
+  <picture>
+    <source media="(min-width: 768px)" srcset={hero.desktopImage.url} />
+    <img
+      src={hero.phoneImage.url}
+      alt=""
+      fetchpriority="high"
+      class="size-full object-cover transition-[scale] duration-500 ease-shop group-hover/hero:scale-[1.02]"
+    />
+  </picture>
+</a>

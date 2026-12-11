@@ -25,6 +25,11 @@ export interface BentoSpotlight {
 }
 
 export interface BentoGridPlan {
+  // Step 33: a hero drawn as one full picture (layout 'picture'). It goes above the grid, across
+  // the whole width, at its own shape (a grid cell's 230px rows would stretch or box it); the grid
+  // below then has no hero
+  banner: HeroBanner | null;
+  // A hero drawn as the 2 × 2 tile (layout 'panel')
   hero: HeroBanner | null;
   // The side is null when there is neither a spotlight nor a tile: the hero then takes the row
   side: {
@@ -51,19 +56,27 @@ export function spotlightOf(home: ShopHome): BentoSpotlight | null {
 // `tileLimit` is the design's (SHOP_DESIGNS.bento.limits.tiles, 2): a shop may keep 4 tiles for a
 // later design, and Bento draws its first two, in the tenant's order
 export function planBentoGrid(home: ShopHome, tileLimit: number): BentoGridPlan | null {
+  // Step 33: for the grid, a picture hero is "no hero": it goes above the grid as the banner, and
+  // the rules below (wide side, no hole) then work as they do for a shop without a hero
+  const banner = home.hero?.layout === 'picture' ? home.hero : null;
+  const hero = banner === null ? home.hero : null;
   const spotlight = spotlightOf(home);
   const tiles = home.tiles.slice(0, tileLimit);
-  if (home.hero === null && spotlight === null && tiles.length === 0) return null;
-  if (spotlight === null && tiles.length === 0) return { hero: home.hero, side: null };
+  if (hero === null && spotlight === null && tiles.length === 0) {
+    // Never null while there is a banner: HomeBody draws the grid's section only with a plan
+    return banner === null ? null : { banner, hero: null, side: null };
+  }
+  if (spotlight === null && tiles.length === 0) return { banner, hero, side: null };
 
   // The tiles' column: one row each when there are two, both rows when there is one. Without a
   // spotlight they also take its column
   const tileCols: Span['cols'] = spotlight === null ? 2 : 1;
   const tileRows: Span['rows'] = tiles.length === 1 ? 2 : 1;
   return {
-    hero: home.hero,
+    banner,
+    hero,
     side: {
-      wide: home.hero === null,
+      wide: hero === null,
       spotlight:
         spotlight === null
           ? null

@@ -8,7 +8,12 @@ import {
   storefrontListingSummarySchema,
 } from './storefront-admin.js';
 import { storefrontImageSchema, storefrontSectionsSchema } from './storefront-content.js';
-import { SHOP_TEXT_PAGES, SHOP_TILES_MAX } from './storefront.js';
+import {
+  SHOP_HERO_LAYOUTS,
+  SHOP_TEXT_PAGES,
+  SHOP_TILES_MAX,
+  type ShopHeroLayout,
+} from './storefront.js';
 import { bentoSettingsSchema, classicSettingsSchema, SHOP_DESIGNS } from './storefront-designs.js';
 import { versionSchema } from './fields.js';
 
@@ -235,6 +240,10 @@ const optionalWords = (max: number) =>
 export const STOREFRONT_HIGHLIGHT_DEFAULT_COLOR = '#f2b35a';
 
 const heroFieldsSchema = z.object({
+  // Step 33. Missing = 'panel': a request from an ERP tab opened before the step keeps today's
+  // layout. A tab like that can't undo a picture hero by mistake: it holds an older version, and
+  // the save answers version_conflict
+  layout: z.enum(SHOP_HERO_LAYOUTS).default('panel'),
   href: storefrontLinkSchema,
   headline: requiredText(STOREFRONT_HEADLINE_MAX),
   line: optionalWords(STOREFRONT_HERO_LINE_MAX),
@@ -262,9 +271,17 @@ const heroFieldsSchema = z.object({
 // the panel at 36px, large text: 3:1. The background color is behind the product photo only, with
 // no words on it, so it has no check
 function checkHeroContrast(
-  value: { panelColor: string; buttonColor: string; buttonTextColor: string },
+  value: {
+    layout: ShopHeroLayout;
+    panelColor: string;
+    buttonColor: string;
+    buttonTextColor: string;
+  },
   ctx: z.RefinementCtx,
 ): void {
+  // Step 33: a full picture draws no panel and no button. Their boxes are hidden, and an error on
+  // a hidden box would block Save with nothing to fix on the screen
+  if (value.layout === 'picture') return;
   if (contrastRatio(value.buttonColor, value.buttonTextColor) < CONTRAST_TEXT) {
     ctx.addIssue({
       code: 'custom',
@@ -287,6 +304,7 @@ function checkHeroContrast(
 // white words beside it. No highlight, no check: the color is dropped by the transform below
 function checkHeroHighlight(
   value: {
+    layout: ShopHeroLayout;
     headline: string;
     headlineHighlight: string | null;
     highlightColor: string | null;
@@ -294,7 +312,9 @@ function checkHeroHighlight(
   },
   ctx: z.RefinementCtx,
 ): void {
-  if (value.headlineHighlight === null) return;
+  // Step 33: the highlight colors words on the panel; a full picture has neither. It stays saved,
+  // so it is back when the owner switches to the panel again
+  if (value.layout === 'picture' || value.headlineHighlight === null) return;
   if (!value.headline.includes(value.headlineHighlight)) {
     ctx.addIssue({
       code: 'custom',
@@ -330,6 +350,9 @@ export type StorefrontHeroFormValues = z.input<typeof saveStorefrontHeroInputSch
 
 export const storefrontHeroSchema = z.object({
   id: z.uuid(),
+  // Step 33. No .catch: the ERP and the API ship together, and an unknown value from our own API is
+  // a bug the tests should catch
+  layout: z.enum(SHOP_HERO_LAYOUTS),
   href: z.string(),
   headline: z.string(),
   line: z.string().nullable(),

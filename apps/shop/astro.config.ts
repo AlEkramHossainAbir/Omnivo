@@ -68,6 +68,9 @@ export default defineConfig({
       // Step 29a: the mock shop's design ('classic' when not set), so the e2e tests can start one
       // server per design. Only the mock reads it: a real shop's design comes from the API
       SHOP_MOCK_DESIGN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Step 33: 'picture' gives the mock's hero the full-picture layout, for its e2e tests. Only
+      // the mock reads it
+      SHOP_MOCK_HERO: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
 });

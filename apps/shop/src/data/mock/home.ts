@@ -9,6 +9,7 @@ export const mockHome = {
   hero: {
     id: 'bnr-cashback',
     kind: 'hero',
+    layout: 'panel',
     href: '/c/cosmetics',
     headline: 'Get 10% Cash-back on Shopping ৳150',
     line: 'Shop your favorite brands and save big this season.',

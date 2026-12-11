@@ -2,6 +2,7 @@
 import type { HomeBodyProps } from '../../designs/types';
 import CategoryFilters from '../CategoryFilters.astro';
 import HeroBanner from '../HeroBanner.astro';
+import HeroPicture from '../HeroPicture.astro';
 import ImageBanner from '../ImageBanner.astro';
 import LoadMoreLink from '../LoadMoreLink.astro';
 import ProductCard from '../ProductCard.astro';
@@ -18,7 +19,13 @@ const { t } = locale;
 
 <h1 class="sr-only">{shop.name}</h1>
 
-{home.hero && <HeroBanner hero={home.hero} />}
+{/* Step 33: the hero is the panel (Figma) or the owner's own full picture */}
+{home.hero &&
+  (home.hero.layout === 'picture' ? (
+    <HeroPicture hero={home.hero} design="classic" />
+  ) : (
+    <HeroBanner hero={home.hero} />
+  ))}
 
 {/* Desktop "All Category" (Figma 37:3128); phone "All Categories" and "Featured Products" (138:797, 138:810) */}
 {/* Step 26f: with no hero, the grid sits where a category page's title does (36px under the header) */}

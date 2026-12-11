@@ -150,6 +150,8 @@ export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormV
   if (hero === null) {
     return {
       version: null,
+      // Step 33: set even though the schema has a default, so useWatch never reads it undefined
+      layout: 'panel',
       href: '',
       headline: '',
       line: '',
@@ -167,6 +169,7 @@ export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormV
   }
   return {
     version: hero.version,
+    layout: hero.layout,
     href: hero.href,
     headline: hero.headline,
     // The API keeps "no line" as null; the box shows it empty, and '' goes back as null
@@ -188,9 +191,19 @@ export function heroFormValues(hero: StorefrontHero | null): StorefrontHeroFormV
   };
 }
 
-// What the hero's schema reads: the form's values with an empty tile picture as null
+// What the hero's schema reads: the form's values with an empty tile picture as null. Step 33: a
+// full picture has one name, the headline box ("What the banner says"); the pictures' alt boxes
+// are hidden then, so both alt texts take it (decision P4). Done here, in the resolver, so what it
+// outputs (and onSubmit sends) already has them. The headline is at most 60 letters and an alt
+// text 200, so the copy never fails on length
 export function heroFormInput(values: StorefrontHeroFormValues): StorefrontHeroFormValues {
-  return { ...values, tileImage: pictureOrNull(values.tileImage) };
+  const input = { ...values, tileImage: pictureOrNull(values.tileImage) };
+  if (values.layout !== 'picture') return input;
+  return {
+    ...input,
+    desktopImage: { ...values.desktopImage, alt: values.headline },
+    phoneImage: { ...values.phoneImage, alt: values.headline },
+  };
 }
 
 const resolveHero = zodResolver(saveStorefrontHeroInputSchema, { error: contractErrorMap });

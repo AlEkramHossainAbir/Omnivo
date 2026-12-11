@@ -101101,6 +101101,14 @@
                               "type": "string",
                               "const": "hero"
                             },
+                            "layout": {
+                              "default": "panel",
+                              "type": "string",
+                              "enum": [
+                                "panel",
+                                "picture"
+                              ]
+                            },
                             "href": {
                               "type": "string",
                               "pattern": "^(\\/(?!\\/)|https:\\/\\/)"
@@ -101239,6 +101247,7 @@
                           "required": [
                             "id",
                             "kind",
+                            "layout",
                             "href",
                             "headline",
                             "line",
@@ -111879,6 +111888,13 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
+                            "layout": {
+                              "type": "string",
+                              "enum": [
+                                "panel",
+                                "picture"
+                              ]
+                            },
                             "href": {
                               "type": "string"
                             },
@@ -112016,6 +112032,7 @@
                           },
                           "required": [
                             "id",
+                            "layout",
                             "href",
                             "headline",
                             "line",
@@ -112747,6 +112764,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "layout": {
+                    "default": "panel",
+                    "type": "string",
+                    "enum": [
+                      "panel",
+                      "picture"
+                    ]
+                  },
                   "href": {
                     "type": "string",
                     "minLength": 1,
@@ -112919,6 +112944,13 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
+                    "layout": {
+                      "type": "string",
+                      "enum": [
+                        "panel",
+                        "picture"
+                      ]
+                    },
                     "href": {
                       "type": "string"
                     },
@@ -113056,6 +113088,7 @@
                   },
                   "required": [
                     "id",
+                    "layout",
                     "href",
                     "headline",
                     "line",

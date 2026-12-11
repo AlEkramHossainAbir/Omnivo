@@ -667,6 +667,7 @@ function seedAppearance(data: WorkspaceData, place: { polos: string; kids: strin
   const phone = { width: 1080, height: 660 };
   store.hero = {
     id: crypto.randomUUID(),
+    layout: 'panel',
     href: `/c/${place.polos}`,
     headline: 'Eid collection: 20% off polo shirts',
     line: 'Combed cotton pique, knitted in Gazipur.',

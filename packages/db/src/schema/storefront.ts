@@ -476,6 +476,13 @@ export const storefrontBanners = pgTable(
       .references(() => tenants.id),
     // Drizzle's enum is only a TypeScript type here, not a DB enum: adding 'tile' changes no SQL
     kind: text('kind', { enum: ['hero', 'image', 'tile'] }).notNull(),
+    // Step 33: how the shop draws a hero. 'panel' is Figma's slanted panel with the words beside a
+    // product picture; 'picture' is one full picture with its words in it. Only a hero may be
+    // 'picture' (the layout check below). A picture hero still keeps its words and colors (the kind
+    // check is unchanged), so an old shop that does not know 'picture' still parses it
+    layout: text('layout', { enum: ['panel', 'picture'] })
+      .notNull()
+      .default('panel'),
     href: text('href').notNull(),
     // Desktop and phone draw a banner differently (CLAUDE.md → Hero banner), so each has its own
     // picture. StorefrontImage objects. Step 29b: NULL on a tile (it has one tile_image, or none);
@@ -511,6 +518,13 @@ export const storefrontBanners = pgTable(
       .on(table.tenantId)
       .where(sql`${table.kind} = 'hero'`),
     check('storefront_banners_href_check', matches(table.href, LINK_PATTERN)),
+    // Step 33: the two layouts, and 'picture' on a hero only. A picture banner is a picture already
+    // and a tile has none to fill, so the value would never change how they are drawn
+    check(
+      'storefront_banners_layout_check',
+      sql`${table.layout} IN ('panel', 'picture')
+        AND (${table.kind} = 'hero' OR ${table.layout} = 'panel')`,
+    ),
     // Step 29b: a tile has neither picture; a hero and an image banner have both, as objects. IS
     // NOT NULL is needed: jsonb_typeof(NULL) is NULL, and a CHECK lets NULL through, so without it
     // a hero with no picture would pass. Migration 0101 writes it as drizzle generates it

@@ -521,6 +521,9 @@ export class PublicStorefrontService {
     return {
       id: banner.id,
       kind: 'hero',
+      // Step 33. A picture hero keeps its words and colors too (the kind check), so the guard above
+      // lets it through, and an older shop that does not know 'picture' still parses it
+      layout: banner.layout,
       href: banner.href,
       headline,
       line: banner.line,

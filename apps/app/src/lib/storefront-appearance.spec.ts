@@ -67,6 +67,7 @@ describe('heroFormValues', () => {
   it("puts a saved hero's null line and tag back as empty boxes", () => {
     const hero: StorefrontHero = {
       id: '0199a3f0-0000-7000-8000-000000000301',
+      layout: 'panel',
       href: '/c/cosmetics',
       headline: 'Get 10% cash-back',
       line: null,
@@ -99,6 +100,7 @@ describe('heroFormValues', () => {
   it("keeps a saved hero's highlight and tile picture through a save", () => {
     const hero: StorefrontHero = {
       id: '0199a3f0-0000-7000-8000-000000000302',
+      layout: 'panel',
       href: '/c/honey',
       headline: 'Honey straight from the hive',
       line: null,
@@ -119,6 +121,31 @@ describe('heroFormValues', () => {
       highlightColor: '#f2b35a',
       tileImage: { id: IMAGE.id, alt: IMAGE.alt },
     });
+  });
+});
+
+// Step 33 (decision P4): a full picture is named once, by the headline box
+describe('heroFormInput with a full picture', () => {
+  const filled = {
+    ...heroFormValues(null),
+    headline: '10% cash-back this week',
+    buttonLabel: 'Shop now',
+    href: '/c/all',
+    desktopImage: { id: IMAGE.id, alt: '' },
+    phoneImage: { id: IMAGE.id, alt: 'typed before the switch' },
+  };
+
+  it('gives both pictures the headline as their alt text', () => {
+    const input = heroFormInput({ ...filled, layout: 'picture' });
+    expect(input.desktopImage.alt).toBe('10% cash-back this week');
+    expect(input.phoneImage.alt).toBe('10% cash-back this week');
+    expect(saveStorefrontHeroInputSchema.safeParse(input).success).toBe(true);
+  });
+
+  it('leaves the panel’s own alt texts alone', () => {
+    const input = heroFormInput({ ...filled, layout: 'panel' });
+    expect(input.desktopImage.alt).toBe('');
+    expect(input.phoneImage.alt).toBe('typed before the switch');
   });
 });
 
