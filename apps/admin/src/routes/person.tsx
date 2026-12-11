@@ -168,6 +168,9 @@ function EmailCard({
 }) {
   const { t, format } = useLocale();
   const queryClient = useQueryClient();
+  // The clock is read once when the card mounts, not on every render (react-hooks/purity). A link
+  // that ends while the page stays open says so after the next reload or refetch
+  const [now] = useState(Date.now);
   const at = (iso: string) => format.dateTime(new Date(iso), localTimeZone());
   const link = person.emailLink;
 
@@ -199,7 +202,7 @@ function EmailCard({
     sentence = t('admin.person.noLink');
   } else if (link.sentAt === null) {
     sentence = t('admin.person.linkOnItsWay');
-  } else if (new Date(link.expiresAt).getTime() <= Date.now()) {
+  } else if (new Date(link.expiresAt).getTime() <= now) {
     sentence = t('admin.person.linkEnded', { date: at(link.expiresAt) });
   } else {
     sentence = t('admin.person.linkSentUntil', {

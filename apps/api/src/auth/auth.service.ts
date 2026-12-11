@@ -291,7 +291,7 @@ export class AuthService {
       .where(eq(users.email, email));
     // Step 31a: a turned-off account gets no link either, with the same 204, so the page never
     // tells a stranger the account exists or is turned off
-    if (!user || user.disabledAt !== null) return;
+    if (user?.disabledAt !== null) return;
 
     // One row per person. A new request kills the old link at once (token_hash NULL), and sent_at
     // NULL tells the worker this row waits for an email. used_at NULL: a used link's row is
@@ -775,7 +775,7 @@ export class AuthService {
       .select({ disabledAt: users.disabledAt })
       .from(users)
       .where(eq(users.id, userId));
-    return row === undefined || row.disabledAt !== null;
+    return row?.disabledAt !== null;
   }
 
   private async findMembership(tenantId: string, userId: string): Promise<MembershipGrant | null> {

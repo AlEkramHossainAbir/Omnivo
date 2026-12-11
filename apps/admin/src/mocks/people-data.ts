@@ -268,7 +268,7 @@ export function sendLink(
   const person = checked(userId, version);
   if (person.emailConfirmed) throw new MockProblem(409, 'console_email_confirmed');
   if (person.disabledAt !== null) throw new MockProblem(409, 'console_person_disabled');
-  if (person.emailLink === null || person.emailLink.confirmedAt !== null) {
+  if (person.emailLink?.confirmedAt !== null) {
     throw new MockProblem(409, 'console_no_email_link');
   }
   refuseStaff(person);

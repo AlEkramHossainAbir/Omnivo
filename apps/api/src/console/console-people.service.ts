@@ -330,6 +330,6 @@ export class ConsolePeopleService {
         .from(emailVerifications)
         .where(eq(emailVerifications.userId, userId)),
     );
-    return row !== undefined && row.verifiedAt === null ? { tenantId: row.tenantId } : null;
+    return row?.verifiedAt === null ? { tenantId: row.tenantId } : null;
   }
 }
