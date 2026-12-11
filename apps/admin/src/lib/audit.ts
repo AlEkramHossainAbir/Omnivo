@@ -104,6 +104,11 @@ export const ACTION_NAMES = {
   'plan_coupon.restored': 'couponRestored',
   'workspace.design_granted': 'designGranted',
   'workspace.design_revoked': 'designRevoked',
+  // Step 31a: the People page
+  'user.link_sent': 'linkSent',
+  'user.email_confirmed': 'emailConfirmed',
+  'user.disabled': 'accountDisabled',
+  'user.enabled': 'accountEnabled',
 } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
 
 // The entry's action is a plain string (contracts: a newer API's action must not break an older
@@ -132,7 +137,13 @@ const MONEY = /^\d+(?:\.\d+)?$/;
 
 // Step 24d.5: an instant (a trial's new end) and a day (the day a transfer arrived, a coupon's
 // first and last day) are written as the console writes them everywhere else
-const INSTANT_FIELDS: ReadonlySet<string> = new Set(['expiresAt', 'accessEndsAt', 'graceEndsAt']);
+// Step 31a: when an account was turned off, too
+const INSTANT_FIELDS: ReadonlySet<string> = new Set([
+  'expiresAt',
+  'accessEndsAt',
+  'graceEndsAt',
+  'disabledAt',
+]);
 const DAY_FIELDS: ReadonlySet<string> = new Set(['receivedOn', 'startsOn', 'lastDay']);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

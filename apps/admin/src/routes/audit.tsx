@@ -71,6 +71,8 @@ export function AuditPage() {
   // Step 24d.5: a workspace's or a payment's entry links to its page, for a role that may open it
   const canSeeWorkspaces = useCan('platform.workspaces.read');
   const canSeePayments = useCan('platform.payments.read');
+  // Step 31a: a person's entry links to their page, for a super admin
+  const canSeePeople = useCan('platform.accounts.read');
   const { data, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useInfiniteQuery(auditQuery(search));
   const entries = useMemo(() => data?.pages.flatMap((page) => page.items), [data]);
@@ -137,6 +139,13 @@ export function AuditPage() {
             className={linkClass}
           >
             {typeof receipt === 'string' ? receipt : t('admin.audit.openPayment')}
+          </Link>
+        );
+      }
+      if (entry.entityType === 'user' && canSeePeople) {
+        return (
+          <Link to="/people/$userId" params={{ userId: entry.entityId }} className={linkClass}>
+            {t('admin.audit.openPerson')}
           </Link>
         );
       }
@@ -209,7 +218,7 @@ export function AuditPage() {
         },
       }),
     ]);
-  }, [t, formats, names, canSeeWorkspaces, canSeePayments]);
+  }, [t, formats, names, canSeeWorkspaces, canSeePayments, canSeePeople]);
 
   const filterOptions = useMemo(
     () => [

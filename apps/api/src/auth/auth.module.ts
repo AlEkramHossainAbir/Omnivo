@@ -13,6 +13,7 @@ import { VerificationLimits } from './verification-limits.js';
   controllers: [AuthController, MeController],
   // Step 30: the reset's limits and the account emails' queue
   providers: [AuthService, VerificationLimits, PasswordResetLimits, AccountMailQueue],
-  exports: [AuthService],
+  // Step 31a: the console's "Send the link again" takes the same limits (P10)
+  exports: [AuthService, VerificationLimits],
 })
 export class AuthModule {}

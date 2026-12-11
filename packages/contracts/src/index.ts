@@ -9,6 +9,7 @@ export * from './billing.js';
 export * from './billing-status.js';
 export * from './billing-payments.js';
 export * from './console.js';
+export * from './console-people.js';
 export * from './bills.js';
 export * from './branches.js';
 export * from './credit-notes.js';

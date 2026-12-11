@@ -278,4 +278,22 @@ describe('the console’s own tables (0100)', () => {
       ),
     ).toBeNull();
   });
+
+  // Step 31a: 0113's grants show the People page's columns and nothing else, and the view of a
+  // person's workspaces is the platform's alone. A later migration that widens them fails here
+  it('give the People page only its own columns', async () => {
+    const platform = 'omnivo_platform';
+    expect(
+      await failureOf((tx) => tx`SELECT email_verified, disabled_at FROM users`, platform),
+    ).toBeNull();
+    expect(await failureOf((tx) => tx`SELECT image FROM users`, platform)).toBe(DENIED);
+    expect(await failureOf((tx) => tx`SELECT token FROM sessions`, platform)).toBe(DENIED);
+    expect(await failureOf((tx) => tx`SELECT token_hash FROM email_verifications`, platform)).toBe(
+      DENIED,
+    );
+    expect(
+      await failureOf((tx) => tx`SELECT * FROM platform_person_workspaces`, platform),
+    ).toBeNull();
+    expect(await failureOf((tx) => tx`SELECT * FROM platform_person_workspaces`)).toBe(DENIED);
+  });
 });

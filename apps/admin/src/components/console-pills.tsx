@@ -9,6 +9,8 @@ import {
   GiftIcon,
   HourglassIcon,
   Unlink04Icon,
+  UserBlock01Icon,
+  UserShield01Icon,
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react';
 import type {
@@ -78,6 +80,44 @@ export function CouponStatusPill({ status }: { status: PlanCouponStatus }) {
   return (
     <Pill tone={pill.tone} icon={pill.icon}>
       {t(`admin.couponStatuses.${status}`)}
+    </Pill>
+  );
+}
+
+// Step 31a: a person's email and account. Not confirmed is warn: that person can't get in until
+// someone acts. Turned off is crit, the same weight as a workspace's Read only: it blocks every use
+export function EmailPill({ confirmed }: { confirmed: boolean }) {
+  const { t } = useLocale();
+  return confirmed ? (
+    <Pill tone="good" icon={CheckmarkCircle02Icon}>
+      {t('admin.people.confirmed')}
+    </Pill>
+  ) : (
+    <Pill tone="warn" icon={Alert02Icon}>
+      {t('admin.people.notConfirmed')}
+    </Pill>
+  );
+}
+
+export function AccountStatusPill({ disabled }: { disabled: boolean }) {
+  const { t } = useLocale();
+  return disabled ? (
+    <Pill tone="crit" icon={UserBlock01Icon}>
+      {t('admin.people.disabled')}
+    </Pill>
+  ) : (
+    <Pill tone="good" icon={CheckmarkCircle02Icon}>
+      {t('admin.people.active')}
+    </Pill>
+  );
+}
+
+// Someone on the Omnivo team: the People page never changes their account (P7)
+export function TeamPill() {
+  const { t } = useLocale();
+  return (
+    <Pill tone="brand" icon={UserShield01Icon}>
+      {t('admin.people.team')}
     </Pill>
   );
 }

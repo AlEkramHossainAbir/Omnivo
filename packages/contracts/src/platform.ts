@@ -43,6 +43,11 @@ export const STAFF_PERMISSIONS = [
   // Step 29e (F1): give a workspace's shop a granted design (Bento), or take it back. Reading the
   // grants needs only platform.workspaces.read: they are on the workspace's page
   'platform.designs.manage',
+  // Step 31a (P1): People. Find any person by email or name and see their workspaces (read); send
+  // the confirmation link again, mark the email confirmed, turn an account off and on (manage).
+  // Super admins only: these act on every workspace the person is in at once
+  'platform.accounts.read',
+  'platform.accounts.manage',
 ] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 
@@ -62,6 +67,8 @@ export const STAFF_ROLE_PERMISSIONS = {
     'platform.coupons.read',
     'platform.coupons.manage',
     'platform.designs.manage',
+    'platform.accounts.read',
+    'platform.accounts.manage',
   ],
   // Step 24d (D2): the coupons are the catalog's prices, so whoever sets prices makes them
   catalog_manager: [
@@ -145,6 +152,12 @@ export const PLATFORM_AUDIT_ACTIONS = [
   // design in the changes)
   'workspace.design_granted',
   'workspace.design_revoked',
+  // Step 31a: People. The reason is in the changes (P8). 'user.link_sent' has none: it is the
+  // person's own "Send the link again", pressed for them
+  'user.link_sent',
+  'user.email_confirmed',
+  'user.disabled',
+  'user.enabled',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
 
@@ -158,5 +171,7 @@ export const PLATFORM_AUDIT_ENTITY_TYPES = [
   'workspace',
   'subscription_payment',
   'plan_coupon',
+  // Step 31a: the entity id is the person's user id
+  'user',
 ] as const;
 export type PlatformAuditEntityType = (typeof PLATFORM_AUDIT_ENTITY_TYPES)[number];

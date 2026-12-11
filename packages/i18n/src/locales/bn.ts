@@ -8348,6 +8348,8 @@ export const bn: Messages = {
       'এই অ্যাকাউন্ট এখনো কোনো workspace-এ নেই। workspace-এর owner-কে invite করতে বলুন, অথবা নতুন workspace তৈরি করুন।',
     email_not_verified:
       'আগে আপনার ইমেইল নিশ্চিত করুন। আপনার ইমেইলে নতুন একটা লিংক পাঠিয়েছি: সাইন ইন করতে সেটা খুলুন।',
+    account_disabled:
+      'এই অ্যাকাউন্টটা বন্ধ করা আছে, তাই সাইন ইন করা যাবে না। ভুল মনে হলে Omnivo টিমের সাথে যোগাযোগ করুন।',
     verification_link_invalid:
       'এই লিংক আর কাজ করে না। নতুন লিংক পেতে ইমেইল আর পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
     password_reset_link_invalid:
@@ -9307,6 +9309,12 @@ export const bn: Messages = {
     console_design_public: 'এই ডিজাইনটা সব শপ আগে থেকেই ব্যবহার করতে পারে, তাই grant লাগে না।',
     console_design_in_use:
       'শপটা এখন এই ডিজাইনটাই ব্যবহার করছে। আগে owner-কে অন্য ডিজাইনে যেতে বলুন।',
+    console_person_is_staff: 'এই মানুষটা Omnivo টিমে আছেন। Team পেজ থেকে তাঁর অ্যাকাউন্ট বদলান।',
+    console_person_disabled: 'এই অ্যাকাউন্টটা বন্ধ। আগে চালু করুন।',
+    console_email_confirmed: 'এই ইমেইল আগেই confirm করা হয়েছে।',
+    console_no_email_link:
+      'ইনি invitation দিয়ে যোগ দিয়েছেন, তাই পাঠানোর মতো কোনো confirmation link নেই।',
+    console_link_limit: 'একটু আগেই একটা link গেছে। এক মিনিট পর আবার পাঠান।',
     plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
     plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
     plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',

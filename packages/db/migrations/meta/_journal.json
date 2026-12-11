@@ -785,6 +785,20 @@
       "when": 1796879434670,
       "tag": "0111_password-resets",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796991596439,
+      "tag": "0112_users-disabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796991606880,
+      "tag": "0113_console-people-rules",
+      "breakpoints": true
     }
   ]
 }

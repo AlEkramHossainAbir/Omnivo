@@ -301,6 +301,9 @@
     },
     {
       "name": "consoleDesigns"
+    },
+    {
+      "name": "consolePeople"
     }
   ],
   "paths": {
@@ -116814,6 +116817,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -117512,6 +117516,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -117678,6 +117687,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -118376,6 +118386,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -118578,6 +118593,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -119276,6 +119292,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -119381,6 +119402,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -120079,6 +120101,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -120729,6 +120756,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -121427,6 +121455,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -121593,6 +121626,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -122291,6 +122325,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -122493,6 +122532,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -123191,6 +123231,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -123296,6 +123341,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -123994,6 +124040,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -124914,6 +124965,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -125612,6 +125664,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -125778,6 +125835,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -126476,6 +126534,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -126678,6 +126741,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -127376,6 +127440,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -127481,6 +127550,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -128179,6 +128249,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -128829,6 +128904,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -129527,6 +129603,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -129693,6 +129774,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -130391,6 +130473,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -130593,6 +130680,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -131291,6 +131379,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -131396,6 +131489,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -132094,6 +132188,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -132754,6 +132853,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -133452,6 +133552,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -133618,6 +133723,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -134316,6 +134422,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -134518,6 +134629,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -135216,6 +135328,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -135321,6 +135438,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -136019,6 +136137,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -136681,6 +136804,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -137379,6 +137503,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -137545,6 +137674,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -138243,6 +138373,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -138445,6 +138580,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -139143,6 +139279,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -139248,6 +139389,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -139946,6 +140088,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -140606,6 +140753,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -141304,6 +141452,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -141470,6 +141623,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -142168,6 +142322,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -142370,6 +142529,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -143068,6 +143228,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -143173,6 +143338,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -143871,6 +144037,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -144533,6 +144704,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -145231,6 +145403,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -145397,6 +145574,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -146095,6 +146273,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -146297,6 +146480,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -146995,6 +147179,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -147100,6 +147289,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -147798,6 +147988,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -148454,6 +148649,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -149152,6 +149348,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -149318,6 +149519,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -150016,6 +150218,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -150218,6 +150425,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -150916,6 +151124,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -151021,6 +151234,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -151719,6 +151933,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -152575,6 +152794,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -153273,6 +153493,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -153439,6 +153664,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -154137,6 +154363,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -154339,6 +154570,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -155037,6 +155269,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -155142,6 +155379,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -155840,6 +156078,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -156502,6 +156745,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -157200,6 +157444,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -157366,6 +157615,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -158064,6 +158314,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -158266,6 +158521,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -158964,6 +159220,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -159069,6 +159330,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -159767,6 +160029,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -160427,6 +160694,7 @@
                             "invalid_credentials",
                             "not_a_member",
                             "email_not_verified",
+                            "account_disabled",
                             "verification_link_invalid",
                             "password_reset_link_invalid",
                             "sign_in_required",
@@ -161125,6 +161393,11 @@
                             "console_dates_order",
                             "console_design_public",
                             "console_design_in_use",
+                            "console_person_is_staff",
+                            "console_person_disabled",
+                            "console_email_confirmed",
+                            "console_no_email_link",
+                            "console_link_limit",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -161291,6 +161564,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -161989,6 +162263,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -162191,6 +162470,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -162889,6 +163169,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -162994,6 +163279,7 @@
                                   "invalid_credentials",
                                   "not_a_member",
                                   "email_not_verified",
+                                  "account_disabled",
                                   "verification_link_invalid",
                                   "password_reset_link_invalid",
                                   "sign_in_required",
@@ -163692,6 +163978,11 @@
                                   "console_dates_order",
                                   "console_design_public",
                                   "console_design_in_use",
+                                  "console_person_is_staff",
+                                  "console_person_disabled",
+                                  "console_email_confirmed",
+                                  "console_no_email_link",
+                                  "console_link_limit",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -175996,7 +176287,9 @@
                           "platform.payments.record",
                           "platform.coupons.read",
                           "platform.coupons.manage",
-                          "platform.designs.manage"
+                          "platform.designs.manage",
+                          "platform.accounts.read",
+                          "platform.accounts.manage"
                         ]
                       }
                     },
@@ -176513,7 +176806,8 @@
                 "staff",
                 "workspace",
                 "subscription_payment",
-                "plan_coupon"
+                "plan_coupon",
+                "user"
               ]
             }
           },
@@ -186145,6 +186439,1725 @@
                     "usage",
                     "designs",
                     "serverTime"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people": {
+      "get": {
+        "operationId": "consolePeople.list",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Every person with an Omnivo account, newest first",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.read`.",
+        "x-staff-permission": "platform.accounts.read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unconfirmed",
+                "disabled"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "type": "boolean"
+                          },
+                          "disabledAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "isStaff": {
+                            "type": "boolean"
+                          },
+                          "workspaceCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSignedInAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "fullName",
+                          "email",
+                          "emailConfirmed",
+                          "disabledAt",
+                          "isStaff",
+                          "workspaceCount",
+                          "lastSignedInAt",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}": {
+      "get": {
+        "operationId": "consolePeople.get",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "One person: their email, their sign-ins and their workspaces",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.read`.",
+        "x-staff-permission": "platform.accounts.read",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailConfirmed": {
+                      "type": "boolean"
+                    },
+                    "disabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isStaff": {
+                      "type": "boolean"
+                    },
+                    "workspaceCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabledBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openSignIns": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "emailLink": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "workspaceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sentAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspaceId",
+                            "sentAt",
+                            "expiresAt",
+                            "confirmedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "subdomain": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": "boolean"
+                          },
+                          "onlyOwner": {
+                            "type": "boolean"
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "activeDevices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSyncAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "subdomain",
+                          "owner",
+                          "onlyOwner",
+                          "joinedAt",
+                          "activeDevices",
+                          "lastSyncAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "emailConfirmed",
+                    "disabledAt",
+                    "isStaff",
+                    "workspaceCount",
+                    "lastSignedInAt",
+                    "createdAt",
+                    "version",
+                    "disabledBy",
+                    "openSignIns",
+                    "emailLink",
+                    "workspaces"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/history": {
+      "get": {
+        "operationId": "consolePeople.history",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "What the Omnivo team did to one person, newest first",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.read`.",
+        "x-staff-permission": "platform.accounts.read",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "workspaceId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "actor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "fullName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "fullName"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changes": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "to": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ]
+                            }
+                          },
+                          "ipAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "entityType",
+                          "entityId",
+                          "workspaceId",
+                          "actor",
+                          "changes",
+                          "ipAddress",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/send-link": {
+      "post": {
+        "operationId": "consolePeople.sendLink",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Send the email confirmation link again",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailConfirmed": {
+                      "type": "boolean"
+                    },
+                    "disabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isStaff": {
+                      "type": "boolean"
+                    },
+                    "workspaceCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabledBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openSignIns": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "emailLink": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "workspaceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sentAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspaceId",
+                            "sentAt",
+                            "expiresAt",
+                            "confirmedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "subdomain": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": "boolean"
+                          },
+                          "onlyOwner": {
+                            "type": "boolean"
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "activeDevices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSyncAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "subdomain",
+                          "owner",
+                          "onlyOwner",
+                          "joinedAt",
+                          "activeDevices",
+                          "lastSyncAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "emailConfirmed",
+                    "disabledAt",
+                    "isStaff",
+                    "workspaceCount",
+                    "lastSignedInAt",
+                    "createdAt",
+                    "version",
+                    "disabledBy",
+                    "openSignIns",
+                    "emailLink",
+                    "workspaces"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/confirm-email": {
+      "post": {
+        "operationId": "consolePeople.confirmEmail",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Mark the person's email as confirmed, with a reason",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "reason",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailConfirmed": {
+                      "type": "boolean"
+                    },
+                    "disabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isStaff": {
+                      "type": "boolean"
+                    },
+                    "workspaceCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabledBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openSignIns": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "emailLink": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "workspaceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sentAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspaceId",
+                            "sentAt",
+                            "expiresAt",
+                            "confirmedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "subdomain": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": "boolean"
+                          },
+                          "onlyOwner": {
+                            "type": "boolean"
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "activeDevices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSyncAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "subdomain",
+                          "owner",
+                          "onlyOwner",
+                          "joinedAt",
+                          "activeDevices",
+                          "lastSyncAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "emailConfirmed",
+                    "disabledAt",
+                    "isStaff",
+                    "workspaceCount",
+                    "lastSignedInAt",
+                    "createdAt",
+                    "version",
+                    "disabledBy",
+                    "openSignIns",
+                    "emailLink",
+                    "workspaces"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/disable": {
+      "post": {
+        "operationId": "consolePeople.disable",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Turn an account off: no sign-in, and every sign-in ends",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "reason",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailConfirmed": {
+                      "type": "boolean"
+                    },
+                    "disabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isStaff": {
+                      "type": "boolean"
+                    },
+                    "workspaceCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabledBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openSignIns": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "emailLink": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "workspaceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sentAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspaceId",
+                            "sentAt",
+                            "expiresAt",
+                            "confirmedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "subdomain": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": "boolean"
+                          },
+                          "onlyOwner": {
+                            "type": "boolean"
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "activeDevices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSyncAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "subdomain",
+                          "owner",
+                          "onlyOwner",
+                          "joinedAt",
+                          "activeDevices",
+                          "lastSyncAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "emailConfirmed",
+                    "disabledAt",
+                    "isStaff",
+                    "workspaceCount",
+                    "lastSignedInAt",
+                    "createdAt",
+                    "version",
+                    "disabledBy",
+                    "openSignIns",
+                    "emailLink",
+                    "workspaces"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/enable": {
+      "post": {
+        "operationId": "consolePeople.enable",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Turn an account on again",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "reason",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailConfirmed": {
+                      "type": "boolean"
+                    },
+                    "disabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isStaff": {
+                      "type": "boolean"
+                    },
+                    "workspaceCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "lastSignedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabledBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "openSignIns": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "emailLink": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "workspaceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sentAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspaceId",
+                            "sentAt",
+                            "expiresAt",
+                            "confirmedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "subdomain": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": "boolean"
+                          },
+                          "onlyOwner": {
+                            "type": "boolean"
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "activeDevices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "lastSyncAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "subdomain",
+                          "owner",
+                          "onlyOwner",
+                          "joinedAt",
+                          "activeDevices",
+                          "lastSyncAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "emailConfirmed",
+                    "disabledAt",
+                    "isStaff",
+                    "workspaceCount",
+                    "lastSignedInAt",
+                    "createdAt",
+                    "version",
+                    "disabledBy",
+                    "openSignIns",
+                    "emailLink",
+                    "workspaces"
                   ]
                 }
               }

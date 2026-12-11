@@ -15,7 +15,6 @@ import {
   PLAN_FLAG_KEYS,
   PLAN_LIMIT_KEYS,
   type PlanLimitKey,
-  type PlatformAuditEntry,
 } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import {
@@ -30,21 +29,15 @@ import {
 } from '@omnivo/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { BankTransferDialog } from '../components/bank-transfer-dialog';
 import { WorkspaceStatePill } from '../components/console-pills';
 import { ExtendDaysDialog, type ExtendKind } from '../components/extend-days-dialog';
+import { HistoryCard } from '../components/history-card';
 import { PaymentsTable } from '../components/payments-table';
 import { ShopDesignsCard } from '../components/shop-designs-card';
 import { ApiRequestError } from '../lib/api';
-import {
-  ACTION_NAMES,
-  auditValueText,
-  isAuditField,
-  isPlatformAuditAction,
-  useAuditFormats,
-} from '../lib/audit';
 import { endWordsOf, workspaceHistoryQuery, workspaceQuery } from '../lib/console';
 import { problemText } from '../lib/form-errors';
 import { FEATURE_NAMES } from '../lib/plans';
@@ -148,7 +141,7 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
         <OwnersCard workspace={workspace} />
         {/* Step 29e (F1): beside the owners, who are the ones that pick the design */}
         <ShopDesignsCard workspace={workspace} />
-        <HistoryCard tenantId={workspace.id} />
+        <WorkspaceHistory tenantId={workspace.id} />
       </div>
 
       {canSeePayments && (
@@ -391,6 +384,9 @@ function UsageCard({ workspace }: { workspace: ConsoleWorkspace }) {
 
 function OwnersCard({ workspace }: { workspace: ConsoleWorkspace }) {
   const { t } = useLocale();
+  // Step 31a: a super admin opens the owner's account in one click ("the owner of Karim
+  // Electronics can't get in"). Without the key the name stays plain text
+  const canSeePeople = useCan('platform.accounts.read');
   return (
     <Card>
       <CardHeader title={t('admin.workspace.owners')} subtitle={t('admin.workspace.ownersHint')} />
@@ -404,7 +400,19 @@ function OwnersCard({ workspace }: { workspace: ConsoleWorkspace }) {
                 {initials(owner.fullName)}
               </span>
               <span className="grid min-w-0">
-                <span className="truncate text-body-sm font-medium text-ink">{owner.fullName}</span>
+                {canSeePeople ? (
+                  <Link
+                    to="/people/$userId"
+                    params={{ userId: owner.userId }}
+                    className={`truncate text-body-sm ${linkClass}`}
+                  >
+                    {owner.fullName}
+                  </Link>
+                ) : (
+                  <span className="truncate text-body-sm font-medium text-ink">
+                    {owner.fullName}
+                  </span>
+                )}
                 {/* A real mailto: support writes to the owner from here */}
                 <a href={`mailto:${owner.email}`} className={`truncate text-caption ${linkClass}`}>
                   {owner.email}
@@ -419,94 +427,12 @@ function OwnersCard({ workspace }: { workspace: ConsoleWorkspace }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// What the team did to it: the platform's audit log for this workspace, for everyone who may
-// read the workspace (Support has no platform.audit.read, and still needs to see who gave days)
+// What the team did to it (components/history-card.tsx, shared with a person's page)
 
-// The fields an entry's line shows as a quote, not as a change: the why
-const QUOTED_FIELDS: ReadonlySet<string> = new Set(['reason', 'note']);
-
-function HistoryCard({ tenantId }: { tenantId: string }) {
+function WorkspaceHistory({ tenantId }: { tenantId: string }) {
   const { t } = useLocale();
-  const formats = useAuditFormats();
-  const { data, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(
-    workspaceHistoryQuery(tenantId),
-  );
-  const entries = useMemo(() => data?.pages.flatMap((page) => page.items), [data]);
-
-  const line = (entry: PlatformAuditEntry) => {
-    const changes = Object.entries(entry.changes);
-    const quoted = changes.filter(([field]) => QUOTED_FIELDS.has(field));
-    const shown = changes.filter(([field]) => !QUOTED_FIELDS.has(field));
-    return (
-      <li key={entry.id} className="grid gap-1 py-3 first:pt-0 last:pb-0">
-        <p className="text-body-sm font-medium text-ink">
-          {isPlatformAuditAction(entry.action)
-            ? t(`admin.audit.actions.${ACTION_NAMES[entry.action]}`)
-            : entry.action}
-        </p>
-        <p className="text-caption text-ink-3 tabular-nums">
-          {t('admin.workspace.historyBy', {
-            name: entry.actor?.fullName ?? t('admin.audit.command'),
-            date: formats.dateTime(entry.createdAt),
-          })}
-        </p>
-        {quoted.map(([field, change]) => (
-          <q key={field} className="text-body-sm text-ink-2">
-            {auditValueText(field, change.to, formats)}
-          </q>
-        ))}
-        {shown.length > 0 && (
-          <ul className="grid gap-0.5 text-caption text-ink-2">
-            {shown.map(([field, change]) => (
-              <li key={field} className="break-words">
-                <span className="text-ink-3">
-                  {isAuditField(field) ? t(`admin.audit.fields.${field}`) : field}:
-                </span>{' '}
-                {change.from === null
-                  ? auditValueText(field, change.to, formats)
-                  : `${auditValueText(field, change.from, formats)} → ${auditValueText(field, change.to, formats)}`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </li>
-    );
-  };
-
-  return (
-    <Card>
-      <CardHeader
-        title={t('admin.workspace.history')}
-        subtitle={t('admin.workspace.historyHint')}
-      />
-      <div className="grid gap-3 px-5 pt-3 pb-5">
-        {isError ? (
-          <p className="text-body-sm text-crit">{t('admin.workspace.historyFailed')}</p>
-        ) : !entries ? (
-          <p role="status" className="text-body-sm text-ink-3">
-            {t('admin.workspace.loading')}
-          </p>
-        ) : entries.length === 0 ? (
-          <p className="text-body-sm text-ink-3">{t('admin.workspace.historyEmpty')}</p>
-        ) : (
-          <ul className="grid divide-y divide-line">{entries.map(line)}</ul>
-        )}
-        {hasNextPage && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="justify-self-start"
-            disabled={isFetchingNextPage}
-            onClick={() => {
-              void fetchNextPage();
-            }}
-          >
-            {isFetchingNextPage ? t('common.loadingMore') : t('admin.workspace.historyMore')}
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
+  const source = useInfiniteQuery(workspaceHistoryQuery(tenantId));
+  return <HistoryCard source={source} hint={t('admin.workspace.historyHint')} />;
 }
 
 // ---------------------------------------------------------------------------------------------

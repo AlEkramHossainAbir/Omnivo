@@ -9,6 +9,7 @@ import {
 } from '@omnivo/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   customType,
   index,
@@ -159,6 +160,19 @@ export const platformWorkspaceOwners = pgView('platform_workspace_owners', {
   // When that person joined the workspace: the oldest is the one who signed up, unless that
   // person left
   joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
+}).existing();
+
+// Step 31a: a person's workspaces, for the console's People page (migration 0113). One row per
+// membership not removed, with whether it holds the owner role and the person's devices there
+// (not revoked). Read only, and only by omnivo_platform; the console never sees a role's name, a
+// permission, a device's name or its branch. .existing(): the migration makes it
+export const platformPersonWorkspaces = pgView('platform_person_workspaces', {
+  tenantId: uuid('tenant_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
+  isOwner: boolean('is_owner').notNull(),
+  activeDevices: integer('active_devices').notNull(),
+  lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
 }).existing();
 
 // Step 23b: the time between the two steps of a sign-in (decision 2). The password step makes a

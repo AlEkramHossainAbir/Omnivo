@@ -958,6 +958,7 @@ function paymentSnapshot(payment: MockSupplierPayment) {
 
 // UI-র প্রতিটা পথ দেখার জন্য: লগইনে পাসওয়ার্ড "wrong-password" → invalid_credentials,
 // "unverified-password" → email_not_verified, সাইনআপে ঠিকানা "rahman-garments" → slug_taken.
+// Step 31a: "turned-off-password" → account_disabled (a super admin turned the account off).
 // The email check: the mock sends no email, so any token opens /verify-email#<token> (the e2e test
 // and a developer use /verify-email#mock), and "not-a-real-token" shows the "no longer works" page
 // Step 30: the reset links used in this page load (the mock's state lives in memory)
@@ -991,6 +992,7 @@ export const handlers = [
     await delay();
     if (body.password === 'wrong-password') return problem(401, 'invalid_credentials');
     if (body.password === 'unverified-password') return problem(403, 'email_not_verified');
+    if (body.password === 'turned-off-password') return problem(403, 'account_disabled');
     signedIn = true;
     sessionId = crypto.randomUUID();
     return reply(routes.auth.login, session());

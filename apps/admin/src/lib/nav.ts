@@ -7,6 +7,7 @@ import {
   Rocket01Icon,
   UserAccountIcon,
   UserMultiple02Icon,
+  UserSearch01Icon,
   WorkHistoryIcon,
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react';
@@ -21,6 +22,7 @@ import type { AdminMessages } from '@omnivo/i18n/admin';
 // error here and in the shell's typed <Link>. Exported for the router's redirects (23b.7)
 export type LinkTo =
   | '/workspaces'
+  | '/people'
   | '/payments'
   | '/coupons'
   | '/plans'
@@ -48,6 +50,14 @@ export const NAV_LINKS: readonly NavLinkDef[] = [
     label: 'workspaces',
     icon: Building06Icon,
     permission: 'platform.workspaces.read',
+  },
+  // Step 31a: People, super admins only (P1). After Workspaces: helping a stuck person is daily
+  // work for the team, like a workspace's days
+  {
+    to: '/people',
+    label: 'people',
+    icon: UserSearch01Icon,
+    permission: 'platform.accounts.read',
   },
   {
     to: '/payments',
