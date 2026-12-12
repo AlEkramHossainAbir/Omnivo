@@ -277,8 +277,11 @@ test.describe('the idle lock', () => {
   test.use({ answerPinDialog: false });
 
   test('needs a PIN before the shift, then locks the POS when nobody uses it', async ({ page }) => {
-    // Fake timers that still run on their own, so the test can jump past the 2 minutes
-    await page.clock.install();
+    // Fake timers that still run on their own, so the test can jump past the 2 minutes. They
+    // start at noon of today in Dhaka (the workspace's time zone): from the real time, the jump
+    // could cross midnight, and a shift left open on an earlier day sells nothing (Pay disabled)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+    await page.clock.install({ time: new Date(`${today}T12:00:00+06:00`) });
     await start(page);
     await page
       .getByRole('dialog', { name: 'Set a PIN for this device' })
