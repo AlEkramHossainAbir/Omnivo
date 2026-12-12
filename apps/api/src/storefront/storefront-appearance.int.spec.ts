@@ -691,7 +691,11 @@ describe('the hero', () => {
       400,
     );
     expect(back.fieldErrors).toEqual({ buttonTextColor: ['storefront_button_contrast'] });
-    const panel = await send('PUT', '/storefront/appearance/hero', heroForm(hero.version + 1));
+    // Back with the headline the earlier tests left, so the audit log test still finds it
+    const panel = await send('PUT', '/storefront/appearance/hero', {
+      ...heroForm(hero.version + 1),
+      headline: 'Winter skin care',
+    });
     expect(panel.statusCode, panel.body).toBe(200);
     expect(storefrontHeroSchema.parse(panel.json()).layout).toBe('panel');
   });
