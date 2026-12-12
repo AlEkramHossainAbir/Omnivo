@@ -799,6 +799,13 @@
       "when": 1796991606880,
       "tag": "0113_console-people-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797002664059,
+      "tag": "0114_storefront-hero-layout",
+      "breakpoints": true
     }
   ]
 }

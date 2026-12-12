@@ -7,6 +7,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale } from '@omnivo/i18n';
+import { cn } from '@omnivo/ui';
 import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
 import { useShopMoney } from './storefront-parts';
@@ -266,6 +267,34 @@ export function HeroDesktopPreview({
 
 // The phone hero at the shop's own size (361 × 220 on a 393px phone): the photo under the scrim,
 // the tag at the top in the theme's colors, the headline and its line at the bottom
+// Step 33: a full-picture hero at the shop's own shape: 1280 × 280 on a computer, 361 × 220 on a
+// phone (HeroPicture.astro). The picture only, as the shop draws it: its words are in it. No scale
+// trick like the panel's: a picture has no text to wrap, so a box of the right shape is enough
+export function HeroPicturePreview({
+  view,
+  imageUrl,
+  background,
+}: {
+  view: 'desktop' | 'phone';
+  imageUrl: string | null;
+  background: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'relative mx-auto w-full overflow-hidden rounded-2xl border border-line',
+        view === 'desktop' ? 'aspect-[1280/280]' : 'aspect-[361/220] max-w-[361px]',
+      )}
+      style={{ background }}
+    >
+      {imageUrl !== null && (
+        <img src={imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
+      )}
+    </div>
+  );
+}
+
 export function HeroPhonePreview({
   hero,
   imageUrl,

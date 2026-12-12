@@ -197,6 +197,37 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
   };
 }
 
+// Step 33: the same source with its hero as one full picture (SHOP_MOCK_HERO=picture,
+// data/source.ts), for the e2e tests of that layout. Unset or anything else keeps the mock's panel
+// hero, so the Classic and Bento suites see what they saw. The pictures are the Mega Sale banner's:
+// a picture with its words in it, at the shapes a full-picture hero takes (1280:280, 361:140)
+export function withMockHero(source: ShopSource, layout: string | undefined): ShopSource {
+  if (layout !== 'picture') return source;
+  return {
+    ...source,
+    home: async (params) => {
+      const home = await source.home(params);
+      if (home.hero === null) return home;
+      return {
+        ...home,
+        hero: {
+          ...home.hero,
+          layout: 'picture',
+          headline: 'Himalaya mega sale: up to 30% off',
+          desktopImage: {
+            url: '/mock/banners/mega-sale-desktop.png',
+            alt: 'Himalaya mega sale: up to 30% off',
+          },
+          phoneImage: {
+            url: '/mock/banners/mega-sale-phone.jpg',
+            alt: 'Himalaya mega sale: up to 30% off',
+          },
+        },
+      };
+    },
+  };
+}
+
 // Step 29e: the mock seen through a design preview cookie (data/source.ts), as the API answers one:
 // the token's design, with `preview` true, so every page draws the preview bar and the checkout
 // takes no order. A new source per design, made once: a preview has its own order book, which

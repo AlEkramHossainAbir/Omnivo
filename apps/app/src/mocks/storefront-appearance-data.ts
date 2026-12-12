@@ -125,6 +125,8 @@ function bannerSnapshot(kind: 'hero' | 'image', banner: MockBanner | MockHero) {
   const hero = 'headline' in banner ? banner : null;
   return {
     kind,
+    // Step 33, like the API's bannerSnapshot(): a picture banner is always the panel
+    layout: hero?.layout ?? 'panel',
     href: banner.href,
     desktopImage: banner.desktopImage.id,
     desktopAlt: banner.desktopImage.alt,
@@ -345,6 +347,7 @@ export function saveHero(data: WorkspaceData, input: SaveStorefrontHeroInput): S
   checkImages(data, input, before);
   const after: MockHero = {
     id: before?.id ?? crypto.randomUUID(),
+    layout: input.layout,
     href: input.href,
     headline: input.headline,
     line: input.line,

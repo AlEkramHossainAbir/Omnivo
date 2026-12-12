@@ -180,11 +180,19 @@ export const shopListingSchema = z.object({
   options: z.array(shopListingOptionSchema).max(SHOP_LISTING_OPTIONS_MAX).default([]),
 });
 
+// Step 33: how a hero is drawn. 'panel': the words on a colored panel beside a product picture
+// (Figma). 'picture': one full picture with the words in it, across the whole banner
+export const SHOP_HERO_LAYOUTS = ['panel', 'picture'] as const;
+export type ShopHeroLayout = (typeof SHOP_HERO_LAYOUTS)[number];
+
 // The big banner at the top of the home page. Desktop and phone draw it differently (CLAUDE.md →
 // Hero banner), so it carries both pictures and every word either layout shows
 export const heroBannerSchema = z.object({
   id: z.string().min(1),
   kind: z.literal('hero'),
+  // Step 33. A value this shop does not know (a later layout) or none (an API from before step 33)
+  // is the panel: never a failed parse, which would take down every shop on the server
+  layout: z.enum(SHOP_HERO_LAYOUTS).catch('panel'),
   href: linkSchema,
   headline: z.string().min(1),
   line: z.string().nullable(),

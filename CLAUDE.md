@@ -608,7 +608,7 @@ it from this list once it is done.
   time. Build: checkboxes on the products list (not a switch per row: a listing with no photo can't be shown, and a
   switch can't ask for the category), a "Shop" column (In the shop / Draft / none, `storefront.manage` and online
   only), and a "3 selected · Add to shop" bar that opens one dialog. The dialog finds each product's shop category
-  (a remembered link `storefront_categories.product_category_id`, migration `0114`, else the same name), asks only
+  (a remembered link `storefront_categories.product_category_id`, migration `0115`, else the same name), asks only
   for the ones with no match (with "Remember"), and makes every new variant a **draft**, at most 100 products and
   500 variants a call. Catalog's Drafts then says what each draft still needs ("Needs a photo", "Needs a price",
   "Ready to show"), has "Add photo" on its row, and "Show 2 in the shop" publishes only the ready ones and says what it
@@ -1550,7 +1550,12 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   headline, Links to; each hint says where it shows), Pictures (computer and phone side by side from `md`), and
   Colors (Background, Panel, Button, Button's words, two by two from `sm`, then the contrast list: "Button's words
   on the button" 4.5:1 and "White headline on the panel" 3:1). The save bar shows with changes, and always on a
-  new hero ("Discard changes" then goes back).
+  new hero ("Discard changes" then goes back). Since step 33 the first card is "Banner type", two radio cards
+  (`SelectableCardGroup`): "Words beside a picture" (`LayoutLeft`, all of the above) and "One full picture"
+  (`Image02`): then the drawing is the picture alone at the shop's shape, the headline box is "What the banner says"
+  (not drawn; it names the link and becomes both pictures' alt text), the pictures have no alt text boxes and their
+  own hints, and Button, Tag, Line, Colors and Tile layout are not drawn, but their values stay in the form and go
+  back with the save (an empty button label gets "Shop now" when the picture is picked).
 - **Picture banner dialog:** the dialog at 560px (two pictures do not fit 520px), "Add a picture banner" or "Edit
   picture banner", with "A picture with its words in it, like a sale, across the home page." The picture for
   computers (shown 1,280 × 280) and for phones (about 360 × 140), each with its alt text ("The banner's words are
@@ -2169,8 +2174,8 @@ spacing, radius, colors, icons and copy, at 1440px and (for what the mobile fram
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
 online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images,
-the confirmation's SMS wording, and the 2026-12-04 polish (shadows, hover motion, the product card's layout, the
-sticky header, tighter spacing; see "Storefront elevation and motion").
+the confirmation's SMS wording, the 2026-12-04 polish (shadows, hover motion, the product card's layout, the
+sticky header, tighter spacing; see "Storefront elevation and motion"), and the full-picture hero (step 33).
 
 **Storefront elevation and motion (2026-12-04, approved by the owner; replaces Figma's "no shadows"):**
 - Three shadow tokens in `apps/shop/src/styles/shop.css`, tinted dark teal (`rgb(0 40 40 / …)`), never black:
@@ -2387,7 +2392,12 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   `brand`, uppercase, "EXCLUSIVE OFFER"), at the bottom the headline (28px/700 white) and 8px below it one line
   (14px/400 white at 80%). No button on the phone: the whole banner is the link. A banner's data therefore has
   a desktop image, a phone photo, a headline, an optional line, an optional eyebrow, a button label and its
-  colors.
+  colors. **Full picture (step 33, `layout = 'picture'`, `HeroPicture.astro`):** the owner's own banner with its
+  words in it, in place of the panel: one link named by the headline (`aria-label`, the `<img>` `alt=""`), the
+  computer picture from `md` at 1280:280 and the phone picture below at 361:220 (the box keeps the picture's shape),
+  `object-cover`, radius 16, `shadow-card`, 16px under the header, a 102% zoom on hover; no panel, scrim, words or
+  button. The hero keeps its words and colors (the API needs them), so the panel comes back unchanged. Guide:
+  [docs/step-33-full-picture-hero.en.md](docs/step-33-full-picture-hero.en.md).
 - **Image banner ("Mega Sale"):** one image, `object-cover`, radius 16: 280px high at desktop, 140px below `md`
   (the banner's phone image). Its words are part of the image: Figma's phone frame writes "MEGA SALE" in
   Pacifico on a 60% black layer, which is not done (no other font families, and the tenant's own banner has its
@@ -2867,7 +2877,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
 - **Layout:** header (logo, search pill, delivery area, language, saved items; no account button until the customer
   account exists), the category rail (chips with icon and tint, second name after the name), the bento grid (4 × 230px
   rows, gap 18px: the hero as a 2 × 2 tile in its panel color with `headline_highlight`, the spotlight 1 × 2, two
-  tiles; 2 columns under 1100px, 1 under 640px), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
+  tiles; 2 columns under 1100px, 1 under 640px; a full-picture hero (step 33) is instead a full-width row above the
+  grid at its own shape, radius 30px with the tile's 5px lift, and the grid's side then takes the whole width), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
   chips All, Offer, Organic, Seasonal, In stock, Sort; Load More), the promise strip (4 cards from the design settings,
   else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, payment line), and a
   fixed cart bar at the bottom (count, subtotal, free-delivery progress, Checkout) once the cart has a line.

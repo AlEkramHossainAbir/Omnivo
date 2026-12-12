@@ -231,6 +231,29 @@ describe('the hero', () => {
     const pale = saveStorefrontHeroInputSchema.safeParse({ ...HERO, panelColor: '#eee0d8' });
     expect(errorsOf(pale)).toEqual({ panelColor: ['storefront_panel_contrast'] });
   });
+
+  // Step 33
+  it('is the panel when the form sends no layout (an ERP tab from before the step)', () => {
+    expect(saveStorefrontHeroInputSchema.parse(HERO).layout).toBe('panel');
+  });
+
+  it('skips the panel’s and the highlight’s checks for a full picture, whose boxes are hidden', () => {
+    const unreadable = {
+      ...HERO,
+      buttonColor: '#e7d1b2',
+      buttonTextColor: '#e7d1b2',
+      panelColor: '#eee0d8',
+      headlineHighlight: 'not in the headline',
+    };
+    expect(saveStorefrontHeroInputSchema.safeParse(unreadable).success).toBe(false);
+    const picture = saveStorefrontHeroInputSchema.parse({ ...unreadable, layout: 'picture' });
+    expect(picture.layout).toBe('picture');
+  });
+
+  it('refuses a layout it does not know', () => {
+    const result = saveStorefrontHeroInputSchema.safeParse({ ...HERO, layout: 'spiral' });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe('a collection', () => {

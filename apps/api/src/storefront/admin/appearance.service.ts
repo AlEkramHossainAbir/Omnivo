@@ -85,6 +85,8 @@ type PictureField = readonly [field: string, image: StorefrontImage | null];
 function bannerSnapshot(row: BannerRow) {
   return {
     kind: row.kind,
+    // Step 33: so a switch between the two layouts shows in the audit log's diff
+    layout: row.layout,
     href: row.href,
     desktopImage: row.desktopImage?.id ?? null,
     desktopAlt: row.desktopImage?.alt ?? null,
@@ -216,6 +218,9 @@ export class StorefrontAppearanceService {
           before,
         );
         const columns = {
+          // Step 33. The contract's type goes into Drizzle's enum here, so a layout the contract has
+          // and the table does not stops this line from type checking
+          layout: input.layout,
           href: input.href,
           headline: input.headline,
           line: input.line,
@@ -693,6 +698,7 @@ export class StorefrontAppearanceService {
     }
     return {
       ...this.toBanner(row),
+      layout: row.layout,
       headline,
       line: row.line,
       eyebrow: row.eyebrow,

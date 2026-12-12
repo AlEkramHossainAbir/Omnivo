@@ -215,6 +215,8 @@ describe('the new fields read from an API without them', () => {
       colors: { background: '#eee0d8', panel: '#8b471f', button: '#ffffff', buttonText: '#8b471f' },
     });
     expect(hero).toMatchObject({ headlineHighlight: null, highlightColor: null, tileImage: null });
+    // Step 33: an API from before the step sends no layout: the panel, as before
+    expect(hero.layout).toBe('panel');
   });
 
   it('gives a collection no subtitle, and the home page no tiles and no spotlight', () => {
@@ -231,6 +233,24 @@ describe('the new fields read from an API without them', () => {
 });
 
 describe('values a shop app does not know yet', () => {
+  // Step 33: a later layout on an older shop is drawn as the panel, never a failed answer
+  it('reads an unknown hero layout as the panel, and keeps a known one', () => {
+    const hero = {
+      id: 'ban-hero',
+      kind: 'hero',
+      href: '/c/all',
+      headline: '10% cash-back this week',
+      line: null,
+      eyebrow: null,
+      buttonLabel: 'Shop now',
+      desktopImage: { url: '/mock/hero.webp', alt: '10% cash-back this week' },
+      phoneImage: { url: '/mock/hero-phone.webp', alt: '10% cash-back this week' },
+      colors: { background: '#eee0d8', panel: '#8b471f', button: '#ffffff', buttonText: '#8b471f' },
+    };
+    expect(heroBannerSchema.parse({ ...hero, layout: 'spiral' }).layout).toBe('panel');
+    expect(heroBannerSchema.parse({ ...hero, layout: 'picture' }).layout).toBe('picture');
+  });
+
   it('reads an unknown icon or tint as none, not a failed answer', () => {
     const category = shopCategorySchema.parse({
       id: 'cat-honey',

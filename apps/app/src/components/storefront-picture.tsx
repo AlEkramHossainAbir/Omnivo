@@ -127,9 +127,10 @@ export interface PictureFieldProps {
   state: PhotoState | undefined;
   onPicked: (id: string) => void;
   onState: (id: string, next: PhotoState) => void;
-  // The alt text box: register() of `<picture>.alt`
-  alt: UseFormRegisterReturn;
-  altPlaceholder: string;
+  // The alt text box: register() of `<picture>.alt`. Step 33: left out when the form gets the words
+  // elsewhere (a full-picture hero names both pictures with its headline): no box is drawn then
+  alt?: UseFormRegisterReturn | undefined;
+  altPlaceholder?: string | undefined;
   altHint?: string | undefined;
   altError?: string | undefined;
   // The schema's error on `<picture>.id`: with no picture it means "upload one"
@@ -226,13 +227,15 @@ export function PictureField({
             )}
           </>
         )}
-        <TextField
-          label={t('storefront.picture.alt')}
-          placeholder={altPlaceholder}
-          hint={altHint}
-          {...alt}
-          error={altError}
-        />
+        {alt !== undefined && (
+          <TextField
+            label={t('storefront.picture.alt')}
+            placeholder={altPlaceholder}
+            hint={altHint}
+            {...alt}
+            error={altError}
+          />
+        )}
       </div>
       {upload.failure !== null ? (
         <PictureError>{errorText(upload.failure)}</PictureError>

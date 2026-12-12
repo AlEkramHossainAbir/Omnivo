@@ -107,6 +107,43 @@ test('changes the hero, refuses words that would be hard to read, and deletes it
   await expect(page.getByRole('link', { name: 'Add hero banner' })).toBeVisible();
 });
 
+// Step 33 (docs/step-33-full-picture-hero.en.md): one full picture in place of the panel
+test('makes the hero one full picture, and the panel comes back with its words', async ({
+  page,
+}) => {
+  await start(page);
+  await openFromNav(page, 'Shop appearance');
+  await page.getByRole('link', { name: 'Edit hero banner' }).click();
+  // The card is the label: a click anywhere on it picks it, as a person does
+  await page.getByText('One full picture', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: /^One full picture/ })).toBeChecked();
+  await expectNoSideScroll(page);
+
+  // A picture draws none of the panel's boxes, and its pictures need no words of their own
+  // The button's label box, by its placeholder: the color box under Colors is named Button too
+  const buttonLabel = page.getByPlaceholder('Get 10% cashback');
+  await expect(page.getByLabel('Button', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Tag', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Panel', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('What the picture shows')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tile layout' })).toHaveCount(0);
+  await page.getByLabel('What the banner says').fill('Eid sale: 20% off every polo shirt');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Hero banner saved');
+
+  await page.getByRole('link', { name: 'Shop appearance' }).first().click();
+  await expect(page.getByText('Eid sale: 20% off every polo shirt')).toBeVisible();
+
+  // Back to the panel: the button and the colors typed before are all still there
+  await page.getByRole('link', { name: 'Edit hero banner' }).click();
+  await expect(page.getByRole('radio', { name: /^One full picture/ })).toBeChecked();
+  await page.getByText('Words beside a picture', { exact: true }).click();
+  await expect(buttonLabel).toHaveValue('Shop polo shirts');
+  await expect(page.getByLabel('Panel', { exact: true })).toHaveValue('#54260a');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Hero banner saved');
+});
+
 test('adds a picture banner at the end, moves it up and deletes a collection', async ({ page }) => {
   // Two pictures the pretend job prepares
   test.slow();

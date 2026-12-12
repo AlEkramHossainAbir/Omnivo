@@ -94,6 +94,7 @@ describe('planBentoGrid', () => {
 
   it('lets the hero take the row when there is nothing beside it', () => {
     expect(planBentoGrid(home({ blocks: noCollections }), LIMIT)).toEqual({
+      banner: null,
       hero: mockHome.hero,
       side: null,
     });
@@ -101,5 +102,29 @@ describe('planBentoGrid', () => {
 
   it('is null when there is nothing to draw', () => {
     expect(planBentoGrid(home({ hero: null, blocks: noCollections }), LIMIT)).toBeNull();
+  });
+
+  // Step 33: a picture hero goes above the grid, and the grid works as for a shop with no hero
+  describe('with a full-picture hero', () => {
+    const pictureHero = { ...mockHome.hero, layout: 'picture' as const };
+
+    it('puts it above the grid and widens the side under it', () => {
+      const plan = planBentoGrid(home({ hero: pictureHero, tiles: [tile('a')] }), LIMIT);
+      expect(plan?.banner).toBe(pictureHero);
+      expect(plan?.hero).toBeNull();
+      expect(plan?.side?.wide).toBe(true);
+    });
+
+    it('still draws it alone, with no grid under it', () => {
+      expect(planBentoGrid(home({ hero: pictureHero, blocks: noCollections }), LIMIT)).toEqual({
+        banner: pictureHero,
+        hero: null,
+        side: null,
+      });
+    });
+
+    it('keeps a panel hero in the grid', () => {
+      expect(planBentoGrid(home({}), LIMIT)?.banner).toBeNull();
+    });
   });
 });

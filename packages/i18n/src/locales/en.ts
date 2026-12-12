@@ -6492,6 +6492,23 @@ export const en = {
         confirmDelete: 'Delete the hero banner?',
         deleteBody: 'The home page then starts with its products. You can add a new one later.',
         deleted: 'Hero banner deleted',
+        // Step 33: the hero's two layouts
+        layoutTitle: 'Banner type',
+        layoutPanel: 'Words beside a picture',
+        layoutPanelHint:
+          'Your headline and button on a colored panel, with a product picture on the right.',
+        layoutPicture: 'One full picture',
+        layoutPictureHint: 'A banner you made with its words in it, across the whole width.',
+        pictureHeadline: 'What the banner says',
+        pictureHeadlinePlaceholder: '10% cash-back on every order this week',
+        pictureHeadlineHint:
+          'The words in your pictures, read out to people who can’t see them. Not drawn on the banner.',
+        pictureDesktopHint:
+          'Fills the whole banner, 1,280 × 280 pixels on a computer. Upload 2,560 × 560. Keep the words away from the edges.',
+        picturePhoneHint:
+          'Fills the banner on phones, 361 × 220 pixels. Upload 1,083 × 660, with bigger words than on the computer picture.',
+        // P5: the button label a picture hero keeps for the panel layout
+        buttonDefault: 'Shop now',
         // Step 29b: what a tile layout draws (the spotlight feature), on its own card
         tileTitle: 'Tile layout',
         tileDescription: 'This design draws the hero as a large square tile beside the others',
@@ -8633,6 +8650,8 @@ export const en = {
       panelColor: 'Panel',
       buttonColor: 'Button color',
       buttonTextColor: 'Button’s words',
+      // Step 33: the hero's layout, panel or picture
+      layout: 'Banner type',
       title: 'Title',
       icon: 'Icon',
       listings: 'Products',

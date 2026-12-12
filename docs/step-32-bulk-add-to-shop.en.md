@@ -45,7 +45,7 @@ sale online either (packaging, raw material). So the two records stay. What goes
 
 | Area | File |
 |---|---|
-| Migration | `packages/db/migrations/0114_storefront-category-link.sql` (new) |
+| Migration | `packages/db/migrations/0115_storefront-category-link.sql` (new) |
 | DB schema | `packages/db/src/schema/storefront.ts` (`storefrontCategories`) |
 | Contracts | `packages/contracts/src/storefront-bulk.ts` (new), `packages/contracts/src/index.ts`, `packages/contracts/src/gating.ts`, `packages/contracts/src/storefront-admin.ts` (category input) |
 | API | `apps/api/src/storefront/admin/listings.service.ts`, `apps/api/src/storefront/admin/listings-bulk.service.ts` (new), `apps/api/src/storefront/admin/categories.service.ts`, `apps/api/src/storefront/admin/storefront-admin.controller.ts` |
@@ -55,7 +55,7 @@ sale online either (packaging, raw material). So the two records stay. What goes
 
 Nothing is removed. The single "Add to shop" dialog in the Catalog stays, for adding one product.
 
-## 5. Migration `0114_storefront-category-link.sql`
+## 5. Migration `0115_storefront-category-link.sql`
 
 ```sql
 -- A shop category may remember one ERP product category, so a bulk "Add to shop" can put
@@ -85,7 +85,7 @@ Why it is written this way:
 - **No new grant.** `omnivo_app` already has its grants on the table, and they cover a new column. `omnivo_public`
   has `SELECT` on the table too, but the shop's queries name their columns and never this one.
 
-After the SQL, run `pnpm db:generate` so `meta/0114_snapshot.json` matches, then `pnpm db:migrate` on the dev
+After the SQL, run `pnpm db:generate` so `meta/0115_snapshot.json` matches, then `pnpm db:migrate` on the dev
 database.
 
 In `packages/db/src/schema/storefront.ts`, inside `storefrontCategories`:

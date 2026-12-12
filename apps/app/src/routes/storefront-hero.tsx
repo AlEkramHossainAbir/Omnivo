@@ -1,6 +1,8 @@
 import {
   ArrowLeft01Icon,
   Delete02Icon,
+  Image02Icon,
+  LayoutLeftIcon,
   MoreHorizontalIcon,
   PaintBoardIcon,
 } from '@hugeicons/core-free-icons';
@@ -33,6 +35,7 @@ import {
   IconButton,
   PageHeader,
   SegmentedControl,
+  SelectableCardGroup,
   TextField,
   toast,
 } from '@omnivo/ui';
@@ -50,7 +53,11 @@ import {
   useStorefrontRefresh,
 } from '../components/storefront-parts';
 import { PictureField } from '../components/storefront-picture';
-import { HeroDesktopPreview, HeroPhonePreview } from '../components/storefront-shop-preview';
+import {
+  HeroDesktopPreview,
+  HeroPhonePreview,
+  HeroPicturePreview,
+} from '../components/storefront-shop-preview';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { type PhotoState, storefrontSetupQuery } from '../lib/storefront';
@@ -70,6 +77,7 @@ import { useTenantId } from '../lib/workspace';
 const FORM_ID = 'storefront-hero';
 
 const FIELDS: Path<ReturnType<typeof heroFormValues>>[] = [
+  'layout',
   'href',
   'headline',
   'line',
@@ -141,6 +149,10 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
     defaultValues: heroFormValues(hero),
   });
   const look = useWatch({ control });
+  // Step 33: the owner's own full picture. The boxes it does not use are only not drawn: the form
+  // keeps their values (react-hook-form's default shouldUnregister: false) and sends them back,
+  // because the table keeps a hero's words and colors whatever its layout (decisions P2, P5)
+  const picture = look.layout === 'picture';
   const desktopId = look.desktopImage?.id ?? '';
   const phoneId = look.phoneImage?.id ?? '';
   const tileId = look.tileImage?.id ?? '';
@@ -256,6 +268,39 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
         )}
 
         <Card>
+          <CardHeader title={t('storefront.appearance.hero.layoutTitle')} />
+          <div className="p-5">
+            <SelectableCardGroup
+              legend={t('storefront.appearance.hero.layoutTitle')}
+              // ?? only for the type: heroFormValues always sets it
+              value={look.layout ?? 'panel'}
+              options={[
+                {
+                  value: 'panel',
+                  icon: LayoutLeftIcon,
+                  title: t('storefront.appearance.hero.layoutPanel'),
+                  description: t('storefront.appearance.hero.layoutPanelHint'),
+                },
+                {
+                  value: 'picture',
+                  icon: Image02Icon,
+                  title: t('storefront.appearance.hero.layoutPicture'),
+                  description: t('storefront.appearance.hero.layoutPictureHint'),
+                },
+              ]}
+              onChange={(next) => {
+                setValue('layout', next, { shouldDirty: true });
+                // P5: the table keeps a button label on every hero, and a hero made as a picture
+                // has none yet. Not dirty: the owner did not type it
+                if (next === 'picture' && (look.buttonLabel ?? '').trim() === '') {
+                  setValue('buttonLabel', t('storefront.appearance.hero.buttonDefault'));
+                }
+              }}
+            />
+          </div>
+        </Card>
+
+        <Card>
           <div className="flex flex-wrap items-start justify-between gap-3 pr-5">
             <CardHeader title={t('storefront.appearance.hero.previewTitle')} />
             <div className="mt-3.5 ml-5">
@@ -271,7 +316,13 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
             </div>
           </div>
           <div className="p-5">
-            {view === 'desktop' ? (
+            {picture ? (
+              <HeroPicturePreview
+                view={view}
+                imageUrl={urlOf(view === 'desktop' ? desktopId : phoneId)}
+                background={preview.backgroundColor}
+              />
+            ) : view === 'desktop' ? (
               <HeroDesktopPreview hero={preview} imageUrl={urlOf(desktopId)} />
             ) : (
               <div className="rounded-control bg-subtle px-4 py-5">
@@ -289,38 +340,56 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
         <Card>
           <CardHeader title={t('storefront.appearance.hero.wordsTitle')} />
           <div className="grid gap-5 p-5">
+            {/* Step 33: on a picture the headline is not drawn; it names the banner's link for
+                screen readers and the pictures' alt texts (P3, P4) */}
             <TextField
-              label={t('storefront.appearance.hero.headline')}
-              placeholder={t('storefront.appearance.hero.headlinePlaceholder')}
-              hint={t('storefront.appearance.hero.headlineHint')}
+              label={t(
+                picture
+                  ? 'storefront.appearance.hero.pictureHeadline'
+                  : 'storefront.appearance.hero.headline',
+              )}
+              placeholder={t(
+                picture
+                  ? 'storefront.appearance.hero.pictureHeadlinePlaceholder'
+                  : 'storefront.appearance.hero.headlinePlaceholder',
+              )}
+              hint={t(
+                picture
+                  ? 'storefront.appearance.hero.pictureHeadlineHint'
+                  : 'storefront.appearance.hero.headlineHint',
+              )}
               {...register('headline')}
               error={errors.headline?.message}
             />
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+            {!picture && (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+                <TextField
+                  label={t('storefront.appearance.hero.button')}
+                  placeholder={t('storefront.appearance.hero.buttonPlaceholder')}
+                  hint={t('storefront.appearance.hero.buttonHint')}
+                  {...register('buttonLabel')}
+                  error={errors.buttonLabel?.message}
+                />
+                <TextField
+                  label={t('storefront.appearance.hero.eyebrow')}
+                  optional
+                  placeholder={t('storefront.appearance.hero.eyebrowPlaceholder')}
+                  hint={t('storefront.appearance.hero.eyebrowHint')}
+                  {...register('eyebrow')}
+                  error={errors.eyebrow?.message}
+                />
+              </div>
+            )}
+            {!picture && (
               <TextField
-                label={t('storefront.appearance.hero.button')}
-                placeholder={t('storefront.appearance.hero.buttonPlaceholder')}
-                hint={t('storefront.appearance.hero.buttonHint')}
-                {...register('buttonLabel')}
-                error={errors.buttonLabel?.message}
-              />
-              <TextField
-                label={t('storefront.appearance.hero.eyebrow')}
+                label={t('storefront.appearance.hero.line')}
                 optional
-                placeholder={t('storefront.appearance.hero.eyebrowPlaceholder')}
-                hint={t('storefront.appearance.hero.eyebrowHint')}
-                {...register('eyebrow')}
-                error={errors.eyebrow?.message}
+                placeholder={t('storefront.appearance.hero.linePlaceholder')}
+                hint={t('storefront.appearance.hero.lineHint')}
+                {...register('line')}
+                error={errors.line?.message}
               />
-            </div>
-            <TextField
-              label={t('storefront.appearance.hero.line')}
-              optional
-              placeholder={t('storefront.appearance.hero.linePlaceholder')}
-              hint={t('storefront.appearance.hero.lineHint')}
-              {...register('line')}
-              error={errors.line?.message}
-            />
+            )}
             <Controller
               control={control}
               name="href"
@@ -341,22 +410,33 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
           <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:gap-x-4">
             <PictureField
               label={t('storefront.appearance.hero.desktopImage')}
-              hint={t('storefront.appearance.hero.desktopImageHint')}
-              aspectClass="aspect-[1200/700]"
+              hint={t(
+                picture
+                  ? 'storefront.appearance.hero.pictureDesktopHint'
+                  : 'storefront.appearance.hero.desktopImageHint',
+              )}
+              // A picture fills the banner, so the box shows it at the shop's shape
+              aspectClass={picture ? 'aspect-[1280/280]' : 'aspect-[1200/700]'}
+              cover={picture}
               value={desktopId}
               state={pictures.get(desktopId)}
               onPicked={(id) => {
                 setValue('desktopImage.id', id, { shouldDirty: true });
               }}
               onState={onPictureState}
-              alt={register('desktopImage.alt')}
+              // P4: a picture's alt text is the headline (heroFormInput), so no box
+              alt={picture ? undefined : register('desktopImage.alt')}
               altPlaceholder={t('storefront.appearance.hero.altPlaceholder')}
               altError={errors.desktopImage?.alt?.message}
               idError={errors.desktopImage?.id?.message ?? errors.desktopImage?.message}
             />
             <PictureField
               label={t('storefront.appearance.hero.phoneImage')}
-              hint={t('storefront.appearance.hero.phoneImageHint')}
+              hint={t(
+                picture
+                  ? 'storefront.appearance.hero.picturePhoneHint'
+                  : 'storefront.appearance.hero.phoneImageHint',
+              )}
               aspectClass="aspect-[361/220]"
               cover
               value={phoneId}
@@ -365,7 +445,7 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
                 setValue('phoneImage.id', id, { shouldDirty: true });
               }}
               onState={onPictureState}
-              alt={register('phoneImage.alt')}
+              alt={picture ? undefined : register('phoneImage.alt')}
               altPlaceholder={t('storefront.appearance.hero.altPlaceholder')}
               altError={errors.phoneImage?.alt?.message}
               idError={errors.phoneImage?.id?.message ?? errors.phoneImage?.message}
@@ -373,44 +453,47 @@ function HeroEditor({ hero, theme }: { hero: StorefrontHero | null; theme: Store
           </div>
         </Card>
 
-        <Card>
-          <CardHeader title={t('storefront.appearance.hero.colorsTitle')} />
-          <div className="grid gap-5 p-5">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
-              {COLOR_FIELDS.map(([name, label, hint]) => (
-                <FormField
-                  key={name}
-                  control={control}
-                  name={name}
-                  label={t(`storefront.appearance.hero.${label}`)}
-                  hint={hint === null ? undefined : t(`storefront.appearance.hero.${hint}`)}
-                >
-                  {(field) => (
-                    <ColorInput {...field} label={t(`storefront.appearance.hero.${label}`)} />
-                  )}
-                </FormField>
-              ))}
+        {!picture && (
+          <Card>
+            <CardHeader title={t('storefront.appearance.hero.colorsTitle')} />
+            <div className="grid gap-5 p-5">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+                {COLOR_FIELDS.map(([name, label, hint]) => (
+                  <FormField
+                    key={name}
+                    control={control}
+                    name={name}
+                    label={t(`storefront.appearance.hero.${label}`)}
+                    hint={hint === null ? undefined : t(`storefront.appearance.hero.${hint}`)}
+                  >
+                    {(field) => (
+                      <ColorInput {...field} label={t(`storefront.appearance.hero.${label}`)} />
+                    )}
+                  </FormField>
+                ))}
+              </div>
+              <ContrastList
+                lines={[
+                  {
+                    label: t('storefront.appearance.hero.contrastButton'),
+                    first: preview.buttonColor,
+                    second: preview.buttonTextColor,
+                    min: CONTRAST_TEXT,
+                  },
+                  {
+                    label: t('storefront.appearance.hero.contrastPanel'),
+                    first: preview.panelColor,
+                    second: SHOP_WHITE,
+                    min: CONTRAST_LARGE_TEXT,
+                  },
+                ]}
+              />
             </div>
-            <ContrastList
-              lines={[
-                {
-                  label: t('storefront.appearance.hero.contrastButton'),
-                  first: preview.buttonColor,
-                  second: preview.buttonTextColor,
-                  min: CONTRAST_TEXT,
-                },
-                {
-                  label: t('storefront.appearance.hero.contrastPanel'),
-                  first: preview.panelColor,
-                  second: SHOP_WHITE,
-                  min: CONTRAST_LARGE_TEXT,
-                },
-              ]}
-            />
-          </div>
-        </Card>
+          </Card>
+        )}
 
-        {showTileLayout && (
+        {/* Step 33: Bento draws a picture hero above its grid, not as the tile (P9) */}
+        {showTileLayout && !picture && (
           <Card>
             <CardHeader
               title={t('storefront.appearance.hero.tileTitle')}

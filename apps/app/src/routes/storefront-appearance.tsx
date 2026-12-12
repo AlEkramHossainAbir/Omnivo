@@ -76,6 +76,7 @@ import { PictureError, PictureField, usePictureUpload } from '../components/stor
 import {
   HeroDesktopPreview,
   HeroPhonePreview,
+  HeroPicturePreview,
   ThemePreview,
 } from '../components/storefront-shop-preview';
 import { ApiRequestError, call } from '../lib/api';
@@ -451,15 +452,32 @@ function HeroCard({ hero, theme }: { hero: StorefrontHero | null; theme: Storefr
       <div className="grid gap-3 p-5">
         {/* The shop's own two layouts: the phone's below sm, as a phone would see it */}
         <div className="max-sm:hidden">
-          <HeroDesktopPreview hero={look} imageUrl={hero.desktopImage.url} />
+          {/* Step 33: a full picture is drawn as the picture alone, at the shop's shape */}
+          {hero.layout === 'picture' ? (
+            <HeroPicturePreview
+              view="desktop"
+              imageUrl={hero.desktopImage.url}
+              background={hero.backgroundColor}
+            />
+          ) : (
+            <HeroDesktopPreview hero={look} imageUrl={hero.desktopImage.url} />
+          )}
         </div>
         <div className="sm:hidden">
-          <HeroPhonePreview
-            hero={look}
-            imageUrl={hero.phoneImage.url}
-            brand={theme.brandColor}
-            accent={theme.accentColor}
-          />
+          {hero.layout === 'picture' ? (
+            <HeroPicturePreview
+              view="phone"
+              imageUrl={hero.phoneImage.url}
+              background={hero.backgroundColor}
+            />
+          ) : (
+            <HeroPhonePreview
+              hero={look}
+              imageUrl={hero.phoneImage.url}
+              brand={theme.brandColor}
+              accent={theme.accentColor}
+            />
+          )}
         </div>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-body-sm font-medium text-ink">{hero.headline}</span>
