@@ -295,6 +295,8 @@ is colorful with no setup. A listing's image box uses its top category's tint.
 categories); "Help" (the tenant's written text pages, then "Track your order" to `/track`); "We take" (Cash on
 Delivery, and "Pay online" when the shop has it; 29d adds the bKash, Nagad and card marks). At the bottom, under a
 1px white-at-15% rule: "© 2026 Sunan Mart" and "Made with Omnivo", 13px white at 70% (5.9:1 on the default brand).
+Since 2026-12-12 the whole "Made with Omnivo" line is a link to `https://omnivosoft.com` (`OMNIVO_SITE_URL` in
+`apps/shop/src/lib/omnivo-site.ts`), in a new tab (`rel="noopener"`), white with an underline on hover.
 
 ### 2.5 Sheet
 

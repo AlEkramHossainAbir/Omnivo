@@ -105,6 +105,11 @@ test('the footer lists the top categories, the written pages and the tracking pa
     'href',
     'tel:+8801786120356',
   );
+  // "Made with Omnivo" leads to Omnivo's website, in a new tab so the shop stays open
+  const madeWith = footer.getByRole('link', { name: 'Made with Omnivo' });
+  await expect(madeWith).toHaveAttribute('href', 'https://omnivosoft.com');
+  await expect(madeWith).toHaveAttribute('target', '_blank');
+  await expect(madeWith).toHaveAttribute('rel', 'noopener');
 });
 
 test('a Classic shop has no router and loads every page', async ({ page }) => {

@@ -7,6 +7,7 @@ import type {
 } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../../lib/locale';
+import { OMNIVO_SITE_URL } from '../../lib/omnivo-site';
 import Logo from './Logo.astro';
 
 // Step 29c: Bento's footer (docs/step-29c-bento-pages.en.md § 2.4). A brand block with round top
@@ -134,7 +135,18 @@ const hotlineHref = `tel:${shop.hotline.replace(/[^\d+]/g, '')}`;
         database's colors) 70% is 4.9:1 and 75% is 5.4:1; on Bento's own brand both are over 7:1 */}
     <div class="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-6 text-[13px] text-white/75">
       <p>{t('shop.bento.copyright', { year, shop: shop.name })}</p>
-      <p>{t('shop.bento.madeWith')}</p>
+      {/* The whole line is the link: the brand's place in the sentence differs by language, so the
+          key stays whole, and a bigger target is easier on a phone. A new tab keeps the shop open */}
+      <p>
+        <a
+          href={OMNIVO_SITE_URL}
+          target="_blank"
+          rel="noopener"
+          class="hover:text-white hover:underline"
+        >
+          {t('shop.bento.madeWith')}
+        </a>
+      </p>
     </div>
   </footer>
 </div>
