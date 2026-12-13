@@ -1,4 +1,4 @@
-import type { ShopOrderConfirmed } from '@omnivo/contracts';
+import type { ShopCodCheck, ShopOrderConfirmed } from '@omnivo/contracts';
 
 // Step 26c: the pure parts of /checkout/verify's script, here so they can be tested without a
 // browser. Like quote.ts, nothing here may import Zod, the contracts' values or i18next: the
@@ -43,6 +43,10 @@ export function problemParts(body: unknown): ProblemParts | null {
   return { code: body.code, params: isRecord(body.params) ? body.params : {} };
 }
 
+// Step 34a: written out, because the contracts' list is a value and this file may not load it. The
+// type fails when a check is added there and not here
+const COD_CHECKS: Record<ShopCodCheck, true> = { sms_code: true, call: true, none: true };
+
 // A right code's answer. Hand-written for the same reason as quote.ts's guard: the order number
 // goes into a link, so it must be a string, and the phone into the dialog's sentence
 export function isOrderConfirmed(body: unknown): body is ShopOrderConfirmed {
@@ -51,7 +55,9 @@ export function isOrderConfirmed(body: unknown): body is ShopOrderConfirmed {
     typeof body.orderNo === 'string' &&
     body.orderNo !== '' &&
     typeof body.phone === 'string' &&
-    body.phone !== ''
+    body.phone !== '' &&
+    typeof body.codCheck === 'string' &&
+    Object.hasOwn(COD_CHECKS, body.codCheck)
   );
 }
 

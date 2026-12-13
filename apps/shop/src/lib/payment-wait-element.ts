@@ -5,7 +5,7 @@
 
 import { removeFromCart } from './cart';
 import { announceOrderConfirmed } from './order-events';
-import { isCodeWait, paymentUrlOf } from './payment';
+import { codConfirmedOf, isCodeWait, paymentUrlOf } from './payment';
 
 const WORD_KEYS = ['tryAgain', 'opening', 'payOnDelivery', 'sendingCode', 'failed'] as const;
 // Step 29c.7: exported, so the page's `words` are checked against what this element reads
@@ -73,7 +73,9 @@ class PaymentWait extends HTMLElement {
       new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []),
     );
     const { orderNo, phone } = this.dataset;
-    if (orderNo !== undefined && phone !== undefined) announceOrderConfirmed({ orderNo, phone });
+    if (orderNo === undefined || phone === undefined) return;
+    // Step 34a: a paid order is confirmed like one with a right code: SMS updates, and no call
+    announceOrderConfirmed({ orderNo, phone, codCheck: 'sms_code' });
   }
 
   private buttons(): HTMLButtonElement[] {
@@ -148,8 +150,19 @@ class PaymentWait extends HTMLElement {
       return;
     }
     // The order waits for its code now, with the same cookie
-    if (answer.response.ok && isCodeWait(answer.body)) window.location.assign('/checkout/verify');
-    else this.redraw();
+    if (answer.response.ok && isCodeWait(answer.body)) {
+      window.location.assign('/checkout/verify');
+      return;
+    }
+    // Step 34a: no code in this shop. The order's own page says what comes next (the call). With
+    // replace(), so Back does not return to a payment page whose order is done
+    const confirmed = answer.response.ok ? codConfirmedOf(answer.body) : null;
+    if (confirmed !== null) {
+      removeFromCart(new Set(confirmed.listingIds));
+      window.location.replace(`/order/${encodeURIComponent(confirmed.orderNo)}`);
+      return;
+    }
+    this.redraw();
   }
 }
 

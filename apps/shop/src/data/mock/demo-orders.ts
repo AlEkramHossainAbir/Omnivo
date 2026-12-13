@@ -94,6 +94,7 @@ function demoOrder(input: DemoInput): MockDemoOrder {
       deliveryCharge: quote.deliveryCharge ?? '0',
       total: quote.total,
       deliverySlot: null,
+      waitsForCall: false,
     },
     shipments: input.shipments,
     trackingToken: input.trackingToken,

@@ -12,6 +12,7 @@ import {
   MOCK_NO_VAT_MONTH_KEY,
   MOCK_PLAN_KEY,
   MOCK_ROLE_KEY,
+  MOCK_COD_CALLS_KEY,
   MOCK_SHOP_DESIGN_KEY,
   MOCK_SHOP_GRANTS_KEY,
   type MockPlan,
@@ -384,6 +385,14 @@ export async function withShopDesign(page: Page, design: ShopDesignId): Promise<
     },
     [MOCK_SHOP_DESIGN_KEY, design] as const,
   );
+}
+
+// Step 34a: the demo shop has its staff call about every Cash on Delivery order, and one waits for
+// the call (fixtures.ts → MOCK_COD_CALLS_KEY)
+export async function withCodCalls(page: Page): Promise<void> {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, 'on');
+  }, MOCK_COD_CALLS_KEY);
 }
 
 // Step 29e: the designs the Omnivo team granted the demo workspace (fixtures.ts →

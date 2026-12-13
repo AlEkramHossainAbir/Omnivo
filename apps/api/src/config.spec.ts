@@ -98,6 +98,18 @@ describe('order keys', () => {
     expect(() => loadConfig(env({ STOREFRONT_SHOP_KEY: 'short' }))).toThrow(/Invalid environment/);
   });
 
+  // Step 34a: whether a shop may newly pick the SMS code for its Cash on Delivery orders
+  it('takes the SMS as live in dev, and in production only when told so', () => {
+    const production = {
+      NODE_ENV: 'production',
+      STOREFRONT_MEDIA_URL: 'https://media.omnivo.shop',
+    };
+    expect(loadConfig(env({})).storefront.smsLive).toBe(true);
+    expect(loadConfig(env(production)).storefront.smsLive).toBe(false);
+    expect(loadConfig(env({ ...production, SHOP_SMS_LIVE: 'true' })).storefront.smsLive).toBe(true);
+    expect(loadConfig(env({ SHOP_SMS_LIVE: 'false' })).storefront.smsLive).toBe(false);
+  });
+
   it('derives the code key from JWT_SECRET: 32 bytes, never the secret itself', () => {
     const { codeKey } = loadConfig(env({})).storefront;
     expect(codeKey).toHaveLength(32);

@@ -27,7 +27,7 @@ import { currentActorId, getTenantId } from '../../common/tenant/tenant-context.
 import type { Transaction } from '../../common/tenant/with-tenant.js';
 import { InvoicesService } from '../../sales/invoices.service.js';
 import { ShopCodReceipts } from '../shipping/cod-receipts.js';
-import type { OrderLineRow, OrderRow } from './order-view.js';
+import { type OrderLineRow, type OrderRow, waitsForCall } from './order-view.js';
 import { ShopPaymentReceipts } from './payment-receipts.js';
 
 // Step 28a: a shop order's Shipped and Delivered, out of StorefrontOrdersService (27b), so the
@@ -124,6 +124,17 @@ export async function lockOrder(tx: Transaction, id: string): Promise<OrderRow> 
     .for('update');
   if (!order) throw notFound('Shop order');
   return order;
+}
+
+// Step 34a (decision S2): nothing is made or packed for an order nobody has called about. Said with
+// its own code, before "no sales order yet", whose button would not help here
+export function refuseBeforeCall(order: OrderRow): void {
+  if (!waitsForCall(order)) return;
+  throw new AppError(
+    409,
+    'storefront_order_call_first',
+    'Call the shopper and confirm the order first.',
+  );
 }
 
 // The order's sales order, which Packed and Delivered build on

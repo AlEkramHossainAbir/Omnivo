@@ -15,6 +15,7 @@ import {
 } from './storefront-content.js';
 import {
   SHOP_BADGES,
+  SHOP_COD_CHECKS,
   SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
   SHOP_SLOT_CAPACITY_MAX,
@@ -260,6 +261,10 @@ const settingsFieldsSchema = z.object({
     .min(1, errorCode('storefront_payment_required'))
     .transform((methods) => [...new Set(methods)]),
   deliveryVariantId: deliveryVariantIdSchema,
+  // Step 34a: left out = keep what is saved ('call' on the first save), so an ERP tab opened before
+  // 34a cannot change it. sms_code can be newly picked only where the SMS reach a phone
+  // (storefront_sms_code_not_ready); only the API knows that, so it checks
+  codCheck: z.enum(SHOP_COD_CHECKS).optional(),
   // Step 29d: each of the four is left out = keep what is saved. The editors show only when the
   // shop's design has the feature, so a Classic shop's form never sends them, and a form from an
   // ERP tab opened before 29d cannot wipe them. A save sends them only when the person could see
@@ -339,6 +344,8 @@ export const storefrontSettingsSchema = z.object({
   // Step 27b: the delivery charge's service. null until the first order makes one ("Delivery
   // charge") or the tenant picks one
   deliveryVariantId: z.uuid().nullable(),
+  // Step 34a: how a Cash on Delivery order is checked
+  codCheck: z.enum(SHOP_COD_CHECKS).default('sms_code'),
   // Step 29d: what the design's extras saved, in SHOP_ONLINE_CHANNELS' order and by start time.
   // Answered whatever the design, so the form can send them back unchanged
   onlineChannels: z.array(z.enum(SHOP_ONLINE_CHANNELS)).default([]),
@@ -373,6 +380,9 @@ export const storefrontSetupSchema = z.object({
   // Step 27b: what the delivery charge select offers: the workspace's active services, by name.
   // Here and not from the products list, because storefront.manage does not read products
   deliveryChoices: z.array(z.object({ variantId: z.uuid(), name: z.string(), sku: z.string() })),
+  // Step 34a: whether the SMS reach a real phone here (the API's SHOP_SMS_LIVE). false: the form
+  // does not offer the SMS code, and warns a shop that still has it
+  smsCodeReady: z.boolean().default(true),
 });
 export type StorefrontSetup = z.infer<typeof storefrontSetupSchema>;
 

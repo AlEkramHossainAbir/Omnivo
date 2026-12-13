@@ -10,6 +10,10 @@ const BENTO_PORT = 4332;
 // Bento through the mock's design preview token)
 const HERO_PORT = 4333;
 const HERO_TEST = 'hero-picture.e2e.ts';
+// Step 34a: the same build with SHOP_MOCK_COD_CHECK, for e2e/cod-check/: a Classic shop whose staff
+// call the shopper, and a Bento shop that checks nothing
+const CALL_PORT = 4334;
+const NO_CHECK_PORT = 4335;
 
 export default defineConfig({
   testDir: '.',
@@ -31,12 +35,12 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: ['bento/**', HERO_TEST],
+      testIgnore: ['bento/**', 'cod-check/**', HERO_TEST],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'phone',
-      testIgnore: ['bento/**', HERO_TEST],
+      testIgnore: ['bento/**', 'cod-check/**', HERO_TEST],
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
     },
     // Step 29b.6: a mock shop in the Bento design, at the desktop width
@@ -79,6 +83,25 @@ export default defineConfig({
         baseURL: `http://127.0.0.1:${String(HERO_PORT)}`,
       },
     },
+    // Step 34a
+    {
+      name: 'cod-call',
+      testMatch: 'cod-check/call.e2e.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: `http://127.0.0.1:${String(CALL_PORT)}`,
+      },
+    },
+    {
+      name: 'cod-no-check',
+      testMatch: 'cod-check/no-check.e2e.ts',
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+        baseURL: `http://127.0.0.1:${String(NO_CHECK_PORT)}`,
+      },
+    },
   ],
   // The built server, as staging runs it (`node dist/server/entry.mjs`), not `astro dev`: the
   // cookies are Secure only in a build (src/server/cookies.ts), and `astro dev` adds its own
@@ -112,6 +135,28 @@ export default defineConfig({
       cwd: '..',
       env: { HOST: '127.0.0.1', PORT: String(HERO_PORT), SHOP_MOCK_HERO: 'picture' },
       url: `http://127.0.0.1:${String(HERO_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    // Step 34a: no build either
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: { HOST: '127.0.0.1', PORT: String(CALL_PORT), SHOP_MOCK_COD_CHECK: 'call' },
+      url: `http://127.0.0.1:${String(CALL_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: String(NO_CHECK_PORT),
+        SHOP_MOCK_DESIGN: 'bento',
+        SHOP_MOCK_COD_CHECK: 'none',
+      },
+      url: `http://127.0.0.1:${String(NO_CHECK_PORT)}`,
       timeout: 60_000,
       reuseExistingServer: !process.env.CI,
     },

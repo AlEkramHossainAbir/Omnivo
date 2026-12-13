@@ -135,6 +135,11 @@ const envSchema = sharedEnvSchema
     // (openssl rand -base64 32). Left out: the order routes answer 401 to everyone, so a shop with
     // no key set can show its pages but take no orders, and nothing else in the API changes
     STOREFRONT_SHOP_KEY: z.string().min(32).optional(),
+    // Step 34a: "true" once the shops' SMS reach real phones (a provider behind the worker's
+    // SmsSender). Until then the SMS go to Mailpit, so no shop may newly pick the SMS code for its
+    // Cash on Delivery orders: no shopper would ever get one. Left out: true outside production,
+    // where Mailpit is where a developer reads the code, and false in production
+    SHOP_SMS_LIVE: z.stringbool().optional(),
     // Step 23b: the Admin console's own address (apps/admin), e.g. https://admin.omnivosoft.com.
     // CORS lets it call the API, and the staff sign-in routes answer only a request from it
     // (decision 5). Left out: the console's sign-in answers admin_console_off, and nothing else
@@ -412,6 +417,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
       // Step 27a: null = no shop server may call the order routes (STOREFRONT_SHOP_KEY above)
       shopKey: e.STOREFRONT_SHOP_KEY ?? null,
       codeKey: phoneCodeKey(e.JWT_SECRET),
+      // Step 34a (decision S5)
+      smsLive: e.SHOP_SMS_LIVE ?? e.NODE_ENV !== 'production',
     },
     auth: {
       betterAuthSecret: e.BETTER_AUTH_SECRET,

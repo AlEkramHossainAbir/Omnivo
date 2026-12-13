@@ -765,6 +765,8 @@ export const ERROR_CODES = [
   // line's quantity
   'storefront_order_step_invalid',
   'storefront_order_no_sales_order',
+  // Step 34a: packing (or making the sales order of) an order nobody has called about yet
+  'storefront_order_call_first',
   'storefront_order_line_missing',
   'storefront_order_line_twice',
   'storefront_order_pick_total',
@@ -802,6 +804,8 @@ export const ERROR_CODES = [
   'storefront_gateway_set_up_already',
   'storefront_gateway_not_set_up',
   'storefront_online_not_ready',
+  // Step 34a: the SMS code picked where the SMS do not reach a phone yet
+  'storefront_sms_code_not_ready',
   // Step 27d.3: the server has no CREDENTIALS_KEY, so it cannot seal a gateway password (or open
   // one). Said on the Payment card instead of failing with a 500
   'storefront_gateway_key_missing',

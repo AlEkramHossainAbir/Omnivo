@@ -74,6 +74,8 @@ const heading = 'font-semibold';
     <h2 id="tracking-order" class={heading}>
       {t('shop.order.timeline')}
     </h2>
+    {/* Step 34a: until the staff have called */}
+    {tracking.waitsForCall && <p class="text-sf-small text-body">{t('shop.order.waitsForCall')}</p>}
     <OrderTimeline
       order={tracking}
       locale={locale}

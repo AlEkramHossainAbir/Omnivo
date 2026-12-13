@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isCodeWait, paymentUrlOf } from './payment';
+import { codConfirmedOf, isCodeWait, paymentUrlOf } from './payment';
 
 describe('paymentUrlOf (step 27d)', () => {
   it('believes an http(s) address', () => {
@@ -21,6 +21,17 @@ describe('paymentUrlOf (step 27d)', () => {
     expect(paymentUrlOf({ paymentUrl: 42 })).toBeUndefined();
     expect(paymentUrlOf({ code: 'internal_error' })).toBeUndefined();
     expect(paymentUrlOf(null)).toBeUndefined();
+  });
+});
+
+describe('codConfirmedOf (step 34a)', () => {
+  it('reads an order confirmed at once, and nothing else', () => {
+    expect(
+      codConfirmedOf({ next: 'confirmed', orderNo: 'W-000001', listingIds: ['lst-a', 4] }),
+    ).toEqual({ orderNo: 'W-000001', listingIds: ['lst-a'] });
+    expect(codConfirmedOf({ next: 'confirmed', orderNo: '' })).toBeNull();
+    expect(codConfirmedOf({ next: 'verify', orderNo: 'W-000001' })).toBeNull();
+    expect(codConfirmedOf(null)).toBeNull();
   });
 });
 

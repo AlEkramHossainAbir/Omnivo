@@ -12,6 +12,7 @@ import {
   type ShopDesignId,
   type ShopCouponRule,
   type ShopOnlineChannel,
+  type ShopCodCheck,
   type ShopPaymentMethod,
   type ShopPaymentStatus,
   type ShopShipmentStatus,
@@ -36,7 +37,7 @@ import {
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
-import { mockShopDesign, mockShopGrants } from './fixtures';
+import { mockCodCalls, mockShopDesign, mockShopGrants } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
 import type { WorkspaceData } from './workspace-data';
@@ -206,6 +207,10 @@ export interface MockShopOrder {
   payments: MockShopPayment[];
   // Step 28a: the order's parcels, oldest first (28a.2's storefront_shipments)
   shipments: MockShipment[];
+  // Step 34a: how it was checked when it was placed (null: paid online), and the call
+  codCheck: ShopCodCheck | null;
+  calledAt: string | null;
+  calledBy: string | null;
   // Step 29d.5: the slot the shopper picked, with `late` worked out as the API's erpSlotOf() does
   deliverySlot: StorefrontOrder['deliverySlot'];
   version: number;
@@ -481,6 +486,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     minimumOrder: null,
     paymentMethods: payments,
     deliveryVariantId: null,
+    codCheck: mockCodCalls() ? 'call' : 'sms_code',
     onlineChannels: bento ? ['bkash', 'nagad', 'card'] : [],
     deliverySlots: bento
       ? [

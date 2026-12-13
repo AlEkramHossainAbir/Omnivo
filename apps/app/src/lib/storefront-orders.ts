@@ -5,6 +5,7 @@ import {
   isQuantity,
   isZeroMoney,
   type PackStorefrontOrderFormValues,
+  PHONE_CHECK_LATE_HOURS,
   routes,
   type ShipmentStatus,
   type StorefrontOrder,
@@ -99,12 +100,14 @@ export function storefrontReturnPlanQuery(tenantId: string, orderId: string) {
 
 // The step a member can take next, by status (decisions 5–8, 28). A confirmed order with no sales
 // order cannot be packed: the challan is written from the sales order, so the page offers to make
-// it first (decisions 1 and 29)
-export type OrderStep = 'makeSalesOrder' | 'pack' | 'ship' | 'deliver';
+// it first (decisions 1 and 29). Step 34a: before both, the call to a shopper whose order waits for
+// one: nothing is made or packed until then (S1, S2)
+export type OrderStep = 'confirmByPhone' | 'makeSalesOrder' | 'pack' | 'ship' | 'deliver';
 
 export function nextStep(order: StorefrontOrder): OrderStep | null {
   switch (order.status) {
     case 'confirmed':
+      if (order.waitsForCall) return 'confirmByPhone';
       return order.salesOrder === null ? 'makeSalesOrder' : 'pack';
     case 'packed':
       return 'ship';
@@ -113,6 +116,30 @@ export function nextStep(order: StorefrontOrder): OrderStep | null {
     default:
       return null;
   }
+}
+
+// Step 34a (S3): an order nobody called about for a day holds its stock for nothing, so its pill and
+// its notice turn warn. Nothing cancels it by itself
+export function callIsLate(confirmedAt: string, now: number = Date.now()): boolean {
+  return now - Date.parse(confirmedAt) >= PHONE_CHECK_LATE_HOURS * 60 * 60 * 1000;
+}
+
+// Step 34a (S4): which counts of the phone's other orders the page names, the ones that say the
+// most first. Empty: the phone's first order here
+export type PhoneHistoryKind = keyof StorefrontOrder['phoneHistory'];
+const PHONE_HISTORY_KINDS = [
+  'delivered',
+  'returned',
+  'cancelled',
+  'open',
+] as const satisfies readonly PhoneHistoryKind[];
+
+export function phoneHistoryOf(
+  order: StorefrontOrder,
+): { kind: PhoneHistoryKind; count: number }[] {
+  return PHONE_HISTORY_KINDS.map((kind) => ({ kind, count: order.phoneHistory[kind] })).filter(
+    (item) => item.count > 0,
+  );
 }
 
 // Decision 8: a new or packed order can be cancelled. A shipped one is with the courier, and its

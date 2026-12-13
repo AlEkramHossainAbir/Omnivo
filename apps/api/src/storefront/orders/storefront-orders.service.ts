@@ -49,6 +49,7 @@ import {
   storefrontShipments,
   storefrontStockHolds,
   units,
+  users,
   warehouses,
 } from '@omnivo/db';
 import {
@@ -77,21 +78,25 @@ import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
 import { DeliveriesService } from '../../sales/deliveries.service.js';
 import { SalesOrdersService } from '../../sales/sales-orders.service.js';
 import { SalesReturnsService } from '../../sales/sales-returns.service.js';
-import { cancelledSms, returnedSms } from '../../sms/shop-sms.js';
+import { cancelledSms, confirmedSms, returnedSms } from '../../sms/shop-sms.js';
 import { SmsQueue } from '../../sms/sms-queue.js';
 import { isoText } from '../listing-sql.js';
+import { shopAddressOf } from '../domains/own-domain.js';
 import { shopImage } from '../media.js';
+import { shopUrl } from '../shop-url.js';
 import {
   lockOrder,
   moveOrder,
   orderLinesOf,
+  refuseBeforeCall,
   salesOrderLinesOf,
   salesOrderOf,
   ShopOrderMoves,
   shopToday,
   stepInvalid,
 } from './order-moves.js';
-import { codAmountOf, erpSlotOf, historyOf, type OrderRow } from './order-view.js';
+import { codAmountOf, erpSlotOf, historyOf, type OrderRow, waitsForCall } from './order-view.js';
+import { newToken, tokenHash } from './order-secrets.js';
 import { ShopCodReceipts } from '../shipping/cod-receipts.js';
 import {
   cancelShipments,
@@ -199,6 +204,7 @@ function summaryOf(
     total: order.total,
     needsAttention: order.documentError !== null || parcelAttention,
     parcelStatus,
+    waitsForCall: waitsForCall(order),
   };
 }
 
@@ -244,7 +250,7 @@ export class StorefrontOrdersService {
 
   constructor(
     @Inject(WITH_TENANT) private readonly withTenant: WithTenant,
-    @Inject(CONFIG) config: Config,
+    @Inject(CONFIG) private readonly config: Config,
     private readonly maker: ShopSalesOrderMaker,
     private readonly salesOrders: SalesOrdersService,
     private readonly deliveries: DeliveriesService,
@@ -331,10 +337,16 @@ export class StorefrontOrdersService {
       await this.withTenant(async (tx) => {
         const order = await this.lock(tx, id, version);
         if (order.status !== 'confirmed' || order.salesOrderId !== null) throw stepInvalid();
+        refuseBeforeCall(order);
         await this.maker.make(tx, order);
       });
     } catch (error) {
-      if (error instanceof AppError && error.code !== 'storefront_order_step_invalid') {
+      // keepError() writes only on an order that has been called about (or needs no call): the
+      // table refuses an error on one that waits (storefront_orders_call_first_check)
+      if (
+        error instanceof AppError &&
+        !['storefront_order_step_invalid', 'storefront_order_call_first'].includes(error.code)
+      ) {
         await this.keepError(id, error.code);
       }
       throw error;
@@ -342,6 +354,70 @@ export class StorefrontOrdersService {
     // Step 27d: the paid tries' receipts waited for the customer the sales order names. Each in
     // its own transaction, after the sales order's commit: a refused receipt keeps its error on
     // its try and leaves the sales order made
+    await this.paymentReceipts.makeAll(id);
+    return this.get(id);
+  }
+
+  // Step 34a: "Confirmed by phone". Two transactions on purpose: the call happened whatever the
+  // sales order's rules say, so it is written first and stays. A refused sales order is kept on
+  // the order (documentError) and the answer is the order itself, like the handler's: the page
+  // then shows the reason with "Make the sales order"
+  async confirmByPhone(id: string, version: number): Promise<StorefrontOrder> {
+    // The tracking link's token was made when the order was placed, and only its hash is kept, so
+    // it cannot be sent now. Nobody ever got that one: a new token takes its place
+    const trackingToken = newToken();
+    const sms = await this.withTenant(async (tx) => {
+      const order = await this.lock(tx, id, version);
+      if (!waitsForCall(order)) throw stepInvalid();
+      await tx
+        .update(storefrontOrders)
+        .set({
+          calledAt: new Date(),
+          calledBy: currentPrincipal().userId,
+          trackingTokenHash: tokenHash(trackingToken),
+          version: sql`${storefrontOrders.version} + 1`,
+          updatedBy: currentPrincipal().userId,
+        })
+        .where(and(eq(storefrontOrders.tenantId, getTenantId()), eq(storefrontOrders.id, id)));
+      await audit(tx, {
+        action: 'storefront_order.called',
+        entityType: 'storefront_order',
+        entityId: id,
+        changes: created({ order: numberOf(order) }),
+      });
+      const [shop] = await tx
+        .select({
+          subdomain: storefrontSettings.subdomain,
+          language: storefrontSettings.language,
+          name: storefrontSettings.name,
+        })
+        .from(storefrontSettings)
+        .where(eq(storefrontSettings.tenantId, getTenantId()));
+      if (shop === undefined) return null;
+      const address = await shopAddressOf(tx, shop.subdomain);
+      return {
+        to: order.phone,
+        text: confirmedSms(
+          shop.language,
+          shop.name,
+          numberOf(order),
+          shopUrl(this.config.storefront, address, `/t/${trackingToken}`),
+        ),
+      };
+    });
+    if (sms !== null) await this.sms.send(sms);
+    try {
+      await this.withTenant(async (tx) => {
+        const order = await lockOrder(tx, id);
+        // Another tab cancelled it, or made the sales order, in the moment between the two
+        if (order.status !== 'confirmed' || order.salesOrderId !== null) return;
+        await this.maker.make(tx, order);
+      });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      await this.keepError(id, error.code);
+    }
+    // A payment that arrived after "Pay on delivery" waited for the customer too (makeSalesOrder)
     await this.paymentReceipts.makeAll(id);
     return this.get(id);
   }
@@ -396,6 +472,7 @@ export class StorefrontOrdersService {
     return this.withTenant(async (tx) => {
       const order = await this.find(tx, id);
       if (order.status !== 'confirmed') throw stepInvalid();
+      refuseBeforeCall(order);
       const salesOrder = await salesOrderOf(tx, order);
       const [warehouse] = await tx
         .select({ id: warehouses.id, name: warehouses.name })
@@ -442,6 +519,7 @@ export class StorefrontOrdersService {
     return this.withTenant(async (tx) => {
       const order = await this.lock(tx, id, input.version);
       if (order.status !== 'confirmed') throw stepInvalid();
+      refuseBeforeCall(order);
       // Step 28a: the courier first, so a wrong pick is refused before any stock moves
       if (input.courierAccountId !== null) await this.bookableAtPack(tx, input.courierAccountId);
       const salesOrder = await salesOrderOf(tx, order);
@@ -1142,6 +1220,46 @@ export class StorefrontOrdersService {
       OR lower(${storefrontOrders.customerName}) LIKE ${pattern}${byPhone})`;
   }
 
+  private async callerOf(tx: Transaction, order: OrderRow): Promise<string | null> {
+    if (order.calledBy === null) return null;
+    const [user] = await tx
+      .select({ name: users.fullName })
+      .from(users)
+      .where(eq(users.id, order.calledBy));
+    return user?.name ?? null;
+  }
+
+  // Step 34a (decision S4): what became of this phone's other orders in this shop. A shopper who
+  // sent three parcels back is worth a longer call. Counted in the database: a phone that placed a
+  // thousand fake orders is one row here
+  private async phoneHistoryOf(
+    tx: Transaction,
+    order: OrderRow,
+  ): Promise<StorefrontOrder['phoneHistory']> {
+    const rows = await tx
+      .select({ status: storefrontOrders.status, count: sql<number>`count(*)::int` })
+      .from(storefrontOrders)
+      .where(
+        and(
+          eq(storefrontOrders.tenantId, getTenantId()),
+          eq(storefrontOrders.phone, order.phone),
+          ne(storefrontOrders.id, order.id),
+          ne(storefrontOrders.status, 'pending'),
+        ),
+      )
+      .groupBy(storefrontOrders.status);
+    const of = (...statuses: StorefrontOrderStatus[]) =>
+      rows
+        .filter((row) => statuses.some((status) => status === row.status))
+        .reduce((sum, row) => sum + row.count, 0);
+    return {
+      open: of('confirmed', 'packed', 'shipped'),
+      delivered: of('delivered'),
+      cancelled: of('cancelled'),
+      returned: of('returned'),
+    };
+  }
+
   private async read(tx: Transaction, id: string): Promise<StorefrontOrder> {
     const tenantId = getTenantId();
     const order = await this.find(tx, id);
@@ -1288,6 +1406,10 @@ export class StorefrontOrdersService {
       ),
       shipments,
       deliverySlot: erpSlotOf(order),
+      codCheck: order.codCheck,
+      calledAt: order.calledAt?.toISOString() ?? null,
+      calledBy: await this.callerOf(tx, order),
+      phoneHistory: await this.phoneHistoryOf(tx, order),
       version: order.version,
       updatedAt: order.updatedAt.toISOString(),
     };

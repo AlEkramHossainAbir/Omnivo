@@ -71,6 +71,14 @@ export default defineConfig({
       // Step 33: 'picture' gives the mock's hero the full-picture layout, for its e2e tests. Only
       // the mock reads it
       SHOP_MOCK_HERO: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Step 34a: how the mock shop checks a Cash on Delivery order (SHOP_COD_CHECKS), for its e2e
+      // tests. Only the mock reads it: a real shop's choice is in its settings, in the API
+      SHOP_MOCK_COD_CHECK: envField.enum({
+        context: 'server',
+        access: 'secret',
+        values: ['sms_code', 'call', 'none'],
+        default: 'sms_code',
+      }),
     },
   },
 });

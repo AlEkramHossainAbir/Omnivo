@@ -15,6 +15,7 @@ import { getTenantId } from '../../common/tenant/tenant-context.js';
 import type { WithTenant } from '../../common/tenant/with-tenant.js';
 import { WITH_TENANT } from '../../infra/tokens.js';
 import { notify } from '../../notifications/notify.js';
+import { waitsForCall } from './order-view.js';
 import { ShopPaymentReceipts } from './payment-receipts.js';
 import { ShopSalesOrderMaker } from './sales-order-maker.js';
 
@@ -59,6 +60,9 @@ export class OrderConfirmedHandler implements EventHandler<'storefront.order_con
           .for('update');
         // A second run of the job (made already), or an order cancelled before the job ran
         if (order?.status !== 'confirmed' || order.salesOrderId !== null) return;
+        // Step 34a (decision S1): nobody has called about it yet. The bell below still rings, and
+        // "Confirmed by phone" makes the sales order
+        if (waitsForCall(order)) return;
         await this.maker.make(tx, order);
       });
     } catch (error) {

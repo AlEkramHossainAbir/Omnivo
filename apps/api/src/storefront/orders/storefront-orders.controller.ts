@@ -54,6 +54,17 @@ export class StorefrontOrdersController {
     return this.orders.makeSalesOrder(params.id, body.version);
   }
 
+  // Step 34a
+  @Endpoint(routes.storefrontOrderDeliveries.confirmByPhone)
+  confirmByPhone({
+    params,
+    body,
+  }: RouteInput<DeliveryRoutes['confirmByPhone']>): Promise<
+    RouteResponse<DeliveryRoutes['confirmByPhone']>
+  > {
+    return this.orders.confirmByPhone(params.id, body.version);
+  }
+
   @Endpoint(routes.storefrontOrders.getPackPlan)
   getPackPlan({
     params,

@@ -69,6 +69,8 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
     <h2 id="tracking-order" class={heading}>
       {t('shop.order.timeline')}
     </h2>
+    {/* Step 34a: until the staff have called */}
+    {tracking.waitsForCall && <p class="text-[15px] text-body">{t('shop.order.waitsForCall')}</p>}
     <Steps steps={orderSteps} labelledBy="tracking-order" />
   </section>
 

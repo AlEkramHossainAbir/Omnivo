@@ -5154,6 +5154,27 @@ export const bn: Messages = {
         'অনলাইনে পেমেন্ট ক্রেতাকে আপনার SSLCommerz স্টোরের পেজে পাঠায়: bKash, Nagad, কার্ড বা ইন্টারনেট ব্যাংকিং। টাকা এলে অর্ডার নিশ্চিত হয়।',
       paymentsOnlineNotReady:
         'অনলাইনে পেমেন্ট দিতে চাইলে আগে দুটো অ্যাকাউন্টসহ অনলাইন পেমেন্ট কার্ডটা সেভ করুন।',
+      // ধাপ ৩৪a: ক্যাশ অন ডেলিভারি অর্ডার কীভাবে যাচাই হবে
+      codCheck: 'ক্যাশ অন ডেলিভারি অর্ডার যাচাই',
+      codCheckHint:
+        'ভুয়া অর্ডার প্যাক হওয়ার আগেই ধরা পড়ে। অনলাইনে পেমেন্ট হওয়া অর্ডারে যাচাই লাগে না।',
+      codChecks: {
+        call: {
+          title: 'আপনার টিম ফোন করবে',
+          text: 'প্রতিটা অর্ডারে “ফোন করে নিশ্চিত করুন” লেখা থাকে, কেউ ক্রেতাকে ফোন না করা পর্যন্ত প্যাক করা যায় না।',
+        },
+        sms_code: {
+          title: 'SMS কোড',
+          text: 'অর্ডার দেওয়ার আগে ক্রেতা তার ফোনে পাঠানো কোড লেখেন।',
+        },
+        none: {
+          title: 'যাচাই ছাড়া',
+          text: 'অর্ডার সরাসরি প্যাকের জন্য আসে। ভুয়া অর্ডারও আসবে।',
+        },
+      },
+      smsCodeLater: 'Omnivo ফোনে SMS পাঠাতে পারলে এখানে SMS কোড দেখা যাবে।',
+      smsCodeNotReady:
+        'SMS কোড এখনো ফোনে পৌঁছায় না, তাই ক্রেতা ক্যাশ অন ডেলিভারি অর্ডার শেষ করতে পারছেন না। অন্য একটা যাচাই বেছে সেভ করুন।',
       create: 'শপ সেট আপ করুন',
       created: 'শপ সেট আপ হয়েছে। চেকলিস্ট শেষ হলে খুলুন।',
       updated: 'শপের সেটিংস সেভ হয়েছে',
@@ -6316,6 +6337,7 @@ export const bn: Messages = {
       needsAttention: 'নজর দিন',
       // Step 28b
       parcelPills: { partly_delivered: 'আংশিক পৌঁছেছে', returning: 'ফেরত আসছে' },
+      callToConfirm: 'ফোন করে নিশ্চিত করুন',
       columns: {
         order: 'অর্ডার',
         confirmed: 'কনফার্ম হয়েছে',
@@ -6328,12 +6350,10 @@ export const bn: Messages = {
       items_one: '{{formatted}}টা পণ্য',
       items_other: '{{formatted}}টা পণ্য',
       emptyTitle: 'শপে এখনো কোনো অর্ডার নেই',
-      emptyBody:
-        'ক্রেতা ফোনে পাঠানো কোড দিয়ে কনফার্ম করলে অর্ডার এখানে আসে। প্যাক না হওয়া পর্যন্ত এর স্টক আটকে রাখা থাকে।',
+      emptyBody: 'ক্রেতা অর্ডার দিলেই এখানে আসে। প্যাক না হওয়া পর্যন্ত এর স্টক আটকে রাখা থাকে।',
       viewEmptyTitle: 'এখানে কিছু নেই',
       viewEmpty: {
-        confirmed:
-          'প্যাকের অপেক্ষায় কোনো অর্ডার নেই। ক্রেতারা কনফার্ম করলে নতুন অর্ডার এখানে আসে।',
+        confirmed: 'প্যাকের অপেক্ষায় কোনো অর্ডার নেই। নতুন অর্ডার এলে এখানে দেখা যায়।',
         packed: 'শপ ছাড়ার অপেক্ষায় কোনো প্যাক করা অর্ডার নেই।',
         shipped: 'পথে কোনো অর্ডার নেই।',
         delivered: 'এখনো কোনো অর্ডার পৌঁছায়নি।',
@@ -6363,6 +6383,7 @@ export const bn: Messages = {
       loadFailed: 'অর্ডারটা আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
       cantManage:
         'আপনি শপের অর্ডার দেখতে পারেন। এগিয়ে নিতে workspace owner-এর কাছে storefront.order.manage permission চান।',
+      confirmByPhone: 'ফোনে নিশ্চিত হয়েছে',
       makeSalesOrder: 'সেলস অর্ডার বানান',
       pack: 'প্যাক হয়েছে বলে চিহ্ন দিন',
       ship: 'পাঠানো হয়েছে বলে চিহ্ন দিন',
@@ -6373,6 +6394,7 @@ export const bn: Messages = {
       // Step 28b
       recordCameBack: 'যা ফেরত এসেছে তা লিখুন',
       receiveReturn: 'ফেরত মাল বুঝে নিন',
+      phoneConfirmed: '{{number}} ফোনে নিশ্চিত হয়েছে',
       salesOrderMade: '{{number}}-এর সেলস অর্ডার {{salesOrder}} বানানো হয়েছে',
       packed: '{{number}} প্যাক হয়েছে। চালান {{delivery}} পোস্ট হয়েছে।',
       shipped: '{{number}} পাঠানো হয়েছে',
@@ -6435,6 +6457,19 @@ export const bn: Messages = {
       bookAgain: 'আবার বুক করুন',
       documentError: 'সেলস অর্ডার বানানো যায়নি। {{reason}}',
       noSalesOrder: 'এই অর্ডারের এখনো সেলস অর্ডার নেই। মাল প্যাকের আগে বানান।',
+      callFirst:
+        'প্যাক করার আগে {{name}}-কে ফোন করুন। মাল নিতে চাইলে “ফোনে নিশ্চিত হয়েছে” চাপুন, না চাইলে অর্ডার বাতিল করুন। ততক্ষণ স্টক ধরে রাখা আছে।',
+      callLate:
+        'অর্ডারটা এক দিনের বেশি ফোনের অপেক্ষায় আছে, আর এর স্টক ধরে রাখা আছে। {{name}}-কে ফোন করে নিশ্চিত বা বাতিল করুন।',
+      callShopper: '{{phone}} নম্বরে ফোন করুন',
+      phoneHistory: {
+        first: 'এই নম্বর থেকে প্রথম অর্ডার',
+        line: 'এই নম্বরের অন্য অর্ডার: {{parts}}',
+        open: '{{formatted}}টা চলছে',
+        delivered: '{{formatted}}টা পৌঁছেছে',
+        cancelled: '{{formatted}}টা বাতিল',
+        returned: '{{formatted}}টা ফেরত',
+      },
       linesTitle: 'পণ্য',
       lineSubline: '{{sku}} · {{packSize}}',
       lineQuantity: '{{quantity}} × {{price}}',
@@ -6472,6 +6507,9 @@ export const bn: Messages = {
         pending: 'শপে অর্ডার দেওয়া হয়েছে',
         confirmed: 'ফোনের কোডে কনফার্ম হয়েছে',
         confirmedOnline: 'পেমেন্ট আসার পর কনফার্ম হয়েছে',
+        confirmedWaits: 'অর্ডার এসেছে, ফোনে নিশ্চিত করতে হবে',
+        confirmedUnchecked: 'যাচাই ছাড়া অর্ডার এসেছে',
+        called: 'ফোনে নিশ্চিত হয়েছে',
         packed: 'প্যাক হয়েছে',
         shipped: 'পাঠানো হয়েছে',
         delivered: 'পৌঁছেছে',
@@ -7774,6 +7812,7 @@ export const bn: Messages = {
         partly_delivered: 'শপের আংশিক পৌঁছানো অর্ডারের ফেরত আসা মাল লিখেছেন',
         returned: 'শপের ফেরত আসা অর্ডার বুঝে নিয়েছেন',
         cod_receipt_made: 'শপের পৌঁছানো অর্ডারের COD রিসিট আবার বানিয়েছেন',
+        called: 'শপের অর্ডার ফোনে নিশ্চিত করেছেন',
       },
       // Step 27c
       storefront_coupon: {
@@ -9161,6 +9200,7 @@ export const bn: Messages = {
     storefront_slug_taken: 'শপের আরেকটা জিনিসের এই লিংকের নাম আছে। একটু বদলে দিন।',
     storefront_zone_name_taken: 'দুইটা এলাকার একই নাম। প্রতিটা এলাকার আলাদা নাম দিন।',
     storefront_payment_required: 'অন্তত একটা পেমেন্টের উপায়ে টিক দিন।',
+    storefront_sms_code_not_ready: 'SMS কোড এখনো ফোনে পৌঁছায় না। অন্য একটা যাচাই বাছুন।',
     storefront_slot_times: 'শেষের সময় শুরুর পরে হতে হবে, একই দিনে।',
     storefront_slot_zone_required: 'এই সময়ের জন্য অন্তত একটা এলাকায় টিক দিন।',
     storefront_slot_zone_unknown: 'আগে নতুন এলাকাটা সেভ করুন, তারপর সময়ে যোগ করুন।',
@@ -9228,6 +9268,8 @@ export const bn: Messages = {
     storefront_page_empty: 'অন্তত একটা অংশ লিখুন। শপ থেকে পেজটা সরাতে চাইলে মুছে দিন।',
     storefront_order_step_invalid:
       'আপনি খোলার পরে অর্ডারটা এগিয়ে গেছে। এখন কোথায় আছে দেখতে পেজটা আবার লোড করুন।',
+    storefront_order_call_first:
+      'আগে ক্রেতাকে ফোন করুন, তারপর অর্ডারে “ফোনে নিশ্চিত হয়েছে” চাপুন।',
     storefront_order_no_sales_order: 'এই অর্ডারের এখনো সেলস অর্ডার নেই। আগে সেলস অর্ডার বানান।',
     storefront_order_line_missing: 'অর্ডারের প্রতিটা লাইন প্যাক করুন, শুধু এই অর্ডারের লাইন।',
     storefront_order_line_twice: 'এই লাইন তালিকায় দুইবার আছে। একটা সরান।',

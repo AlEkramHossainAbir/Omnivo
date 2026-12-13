@@ -301,11 +301,15 @@ export function useCheckout({
       else window.location.assign(answer.paymentUrl);
       return;
     }
-    // Confirmed at once (only the mock did this, before step 27d): the screen stays as it is, the
+    // Confirmed at once (step 34a: a shop that calls the shopper, or checks nothing): the screen stays as it is, the
     // ordered lines leave the cart, and the "Order Confirmed" dialog (26c.5) hears the event
     setPlaced({ quote, lines });
     removeFromCart(new Set(lines.map((line) => line.listingId)));
-    announceOrderConfirmed({ orderNo: answer.orderNo, phone: answer.phone });
+    announceOrderConfirmed({
+      orderNo: answer.orderNo,
+      phone: answer.phone,
+      codCheck: answer.codCheck,
+    });
   });
 
   const errorOf = (code: string | undefined): string | undefined =>

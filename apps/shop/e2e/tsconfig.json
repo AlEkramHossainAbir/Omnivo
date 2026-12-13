@@ -6,5 +6,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["*.ts", "bento/*.ts"]
+  "include": ["*.ts", "bento/*.ts", "cod-check/*.ts"]
 }

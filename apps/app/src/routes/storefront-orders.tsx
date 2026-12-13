@@ -26,6 +26,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import {
+  CallPill,
   NeedsAttentionPill,
   OrderStatusPill,
   ParcelWaitPill,
@@ -232,6 +233,7 @@ export function StorefrontOrdersPage() {
           cell: ({ row }) => (
             <span className="inline-flex flex-wrap justify-end gap-1.5 min-[860px]:justify-start">
               <OrderStatusPill status={row.original.status} />
+              <CallPill order={row.original} />
               {/* Step 28b: a shipped order that waits for the staff (partly delivered, coming
                   back), so the Shipped tab says which ones need the order's page */}
               <ParcelWaitPill

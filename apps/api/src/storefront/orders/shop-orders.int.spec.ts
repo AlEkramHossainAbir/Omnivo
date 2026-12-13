@@ -500,7 +500,7 @@ describe('the phone code', () => {
     expect(right.statusCode, right.body).toBe(200);
     const { orderNo } = shopOrderConfirmedSchema.parse(right.json());
     expect(orderNo).toMatch(/^W-\d{6}$/);
-    expect(right.json()).toEqual({ orderNo, phone });
+    expect(right.json()).toEqual({ orderNo, phone, codCheck: 'sms_code' });
 
     // Every code column is gone; the number, the tracking hash and the time are there
     const order = await onlyOrderOf(phone);

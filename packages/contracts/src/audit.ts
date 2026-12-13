@@ -309,6 +309,8 @@ export const AUDIT_ACTIONS = [
   // order's number in their changes. sales_order_made is the retry; the one made at confirm has
   // no member, so the worker writes it with no actor
   'storefront_order.sales_order_made',
+  // Step 34a: "Confirmed by phone"
+  'storefront_order.called',
   'storefront_order.packed',
   'storefront_order.shipped',
   'storefront_order.delivered',

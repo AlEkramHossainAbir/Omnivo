@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   asksCollected,
+  callIsLate,
   canBook,
   canCancel,
   collectedStart,
@@ -20,6 +21,7 @@ import {
   packFormValues,
   parcelFailed,
   parcelsNewestFirst,
+  phoneHistoryOf,
   pickedOf,
   plainMoney,
   plainQuantity,
@@ -99,6 +101,27 @@ describe('the next step', () => {
 
   it('makes the sales order first when a new order has none (decisions 1 and 29)', () => {
     expect(nextStep(order('confirmed', null))).toBe('makeSalesOrder');
+  });
+
+  it('asks for the call before the sales order, while the order waits for one (step 34a)', () => {
+    const waiting = { ...order('confirmed', null), waitsForCall: true };
+    expect(nextStep(waiting)).toBe('confirmByPhone');
+    expect(canCancel(waiting)).toBe(true);
+  });
+
+  it('calls it late after a day', () => {
+    const now = Date.parse('2026-12-14T10:00:00Z');
+    expect(callIsLate('2026-12-13T10:00:01Z', now)).toBe(false);
+    expect(callIsLate('2026-12-13T10:00:00Z', now)).toBe(true);
+  });
+
+  it('names only the phone’s counts that are not zero, what became of the goods first', () => {
+    const phoneHistory = { open: 1, delivered: 3, cancelled: 0, returned: 2 };
+    expect(phoneHistoryOf({ ...order('confirmed'), phoneHistory })).toEqual([
+      { kind: 'delivered', count: 3 },
+      { kind: 'returned', count: 2 },
+      { kind: 'open', count: 1 },
+    ]);
   });
 
   it('cancels only before the parcel leaves (decision 8)', () => {

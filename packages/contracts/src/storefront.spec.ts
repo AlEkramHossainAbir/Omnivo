@@ -614,8 +614,12 @@ describe('order', () => {
       deliveryCharge: '120',
       total: '578.0000',
     };
-    // Step 29d: an order from before 29d has no slot
-    expect(shopOrderSchema.parse(order)).toEqual({ ...order, deliverySlot: null });
+    // Step 29d: an order from before 29d has no slot. Step 34a: an older API says nothing about a call
+    expect(shopOrderSchema.parse(order)).toEqual({
+      ...order,
+      deliverySlot: null,
+      waitsForCall: false,
+    });
     const slot = { date: '2026-12-08', from: '18:00', to: '20:00' };
     expect(shopOrderSchema.parse({ ...order, deliverySlot: slot }).deliverySlot).toEqual(slot);
   });
@@ -777,7 +781,11 @@ describe('tracking', () => {
   };
 
   it('reads an order on its way with the courier', () => {
-    expect(shopTrackingSchema.parse(TRACKING)).toEqual({ ...TRACKING, deliverySlot: null });
+    expect(shopTrackingSchema.parse(TRACKING)).toEqual({
+      ...TRACKING,
+      deliverySlot: null,
+      waitsForCall: false,
+    });
   });
 
   it('reads an order the shop has not given to a courier yet', () => {
@@ -1031,7 +1039,8 @@ describe('paying online (step 27d.1)', () => {
       payOnDelivery: true,
       total: '1199.0000',
     };
-    expect(shopPaymentWaitSchema.parse(unpaid)).toEqual(unpaid);
+    // Step 34a: with no word from the API, "Pay on delivery" sends a code, as it always did
+    expect(shopPaymentWaitSchema.parse(unpaid)).toEqual({ ...unpaid, codCheck: 'sms_code' });
     expect(shopPaymentWaitSchema.parse({ state: 'checking' })).toEqual({ state: 'checking' });
     const paid = { state: 'paid', orderNo: 'W-000124', phone: '01786120356', listingIds: ['l1'] };
     expect(shopPaymentWaitSchema.parse(paid)).toEqual(paid);

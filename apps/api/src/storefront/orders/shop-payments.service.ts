@@ -6,7 +6,7 @@ import {
   SHOP_CODE_VALID_MINUTES,
   SHOP_ORDER_HOLD_MINUTES,
   SHOP_PAYMENT_TRIES,
-  type ShopCodeWait,
+  type ShopPayOnDelivery,
   type ShopPaymentProblem,
   type ShopPaymentRetry,
   type ShopPaymentSettled,
@@ -28,6 +28,7 @@ import { GatewayAccounts } from '../gateway-accounts.js';
 import { checkoutSettingsOf } from '../public-storefront.service.js';
 import { ShopDb, type ShopScope } from '../shop-db.js';
 import { checkoutAddress, shopUrl } from '../shop-url.js';
+import { confirmPendingOrder } from './confirm-order.js';
 import { codeHash, newCode, tokenHash } from './order-secrets.js';
 import { PaymentPages, tryValues } from './payment-pages.js';
 import { type PaymentRow, type SettleResult, settleLocked } from './payment-settle.js';
@@ -111,7 +112,7 @@ export class ShopPaymentsService {
       readOnly: true,
     });
     if (view === null) throw noPaymentOrder();
-    const { order, payments, listingIds, payOnDelivery, now } = view;
+    const { order, payments, listingIds, payOnDelivery, codCheck, now } = view;
     if (order.status !== 'pending') {
       // Confirmed by a payment: the page shows "Order Confirmed". An order confirmed by its phone
       // code is the verify page's, not this one's
@@ -149,6 +150,7 @@ export class ShopPaymentsService {
       problem: PROBLEM_OF[status],
       triesLeft: Math.max(0, SHOP_PAYMENT_TRIES - payments.length),
       payOnDelivery,
+      codCheck,
       total: order.total,
     };
   }
@@ -224,9 +226,10 @@ export class ShopPaymentsService {
   }
 
   // "Pay on delivery" (decision 3): the order becomes Cash on Delivery and gets its phone code.
+  // Step 34a: or, in a shop that sends none, it is confirmed at once, as Confirm Order does.
   // A try that is still on its way may pay later all the same; settle then confirms the order as
   // online (payment-settle.ts)
-  async payOnDelivery(host: string | undefined, token: string): Promise<ShopCodeWait> {
+  async payOnDelivery(host: string | undefined, token: string): Promise<ShopPayOnDelivery> {
     const code = newCode();
     const result = await this.shopDb.orders(host, async (tx, shop) => {
       const order = await waitingOrder(tx, shop, token, { lock: true });
@@ -235,7 +238,7 @@ export class ShopPaymentsService {
       // A second press (a double click, the Back button): it is Cash on Delivery already, and its
       // code went out. The answer is the verify page's again, with no new SMS
       if (order.paymentMethod === 'cod' && order.codeSentAt !== null) {
-        return { sent: false as const, order, listingIds, words: null };
+        return { sent: false as const, order, listingIds, words: null, confirmed: null };
       }
       const payments = await this.paymentsOf(tx, shop, order.id);
       if (payments.some((payment) => payment.status === 'paid')) throw settledAlready();
@@ -259,8 +262,41 @@ export class ShopPaymentsService {
         .where(
           and(eq(storefrontOrders.tenantId, shop.tenantId), eq(storefrontOrders.id, order.id)),
         );
-      return { sent: true as const, order, listingIds, words: await shopWords(tx, shop) };
+      const { codCheck } = settings;
+      const confirmed =
+        codCheck === 'sms_code'
+          ? null
+          : {
+              ...(await confirmPendingOrder(tx, shop.tenantId, order.id, shop.now, { codCheck })),
+              codCheck,
+              address: { subdomain: shop.subdomain, ownDomain: shop.ownDomain },
+            };
+      return {
+        sent: true as const,
+        order,
+        listingIds,
+        words: await shopWords(tx, shop),
+        confirmed,
+      };
     });
+    if (result.confirmed !== null) {
+      const { orderNo, trackingToken, codCheck, address } = result.confirmed;
+      // The call's SMS waits for the call (ShopOrdersService.place)
+      if (codCheck === 'none') {
+        const link = shopUrl(this.config.storefront, address, `/t/${trackingToken}`);
+        await this.sms.send({
+          to: result.order.phone,
+          text: confirmedSms(result.words.language, result.words.name, orderNo, link),
+        });
+      }
+      return {
+        next: 'confirmed',
+        orderNo,
+        phone: result.order.phone,
+        codCheck,
+        listingIds: result.listingIds,
+      };
+    }
     if (result.sent) {
       await this.sms.send({
         to: result.order.phone,
@@ -340,6 +376,7 @@ export class ShopPaymentsService {
       payments: await this.paymentsOf(tx, shop, order.id),
       listingIds: (await this.linesOf(tx, shop, order.id)).map((line) => line.listingId),
       payOnDelivery: settings.paymentMethods.includes('cod'),
+      codCheck: settings.codCheck,
       now: shop.now,
     };
   }

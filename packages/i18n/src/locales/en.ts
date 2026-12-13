@@ -5562,6 +5562,29 @@ export const en = {
       // Step 27d (decision 4): the Pay online box stays disabled until the gateway is ready
       paymentsOnlineNotReady:
         'To offer Pay online, save the Online payment card with both of its accounts.',
+      // Step 34a: how a Cash on Delivery order is checked, one card per way (SHOP_COD_CHECKS)
+      codCheck: 'Check Cash on Delivery orders',
+      codCheckHint:
+        'Keeps fake orders away from your packers. An order paid online needs no check.',
+      codChecks: {
+        call: {
+          title: 'Your team calls',
+          text: 'Each order says “Call to confirm” and can’t be packed until someone has called the shopper.',
+        },
+        sms_code: {
+          title: 'SMS code',
+          text: 'The shopper types a code sent to their phone before the order is placed.',
+        },
+        none: {
+          title: 'No check',
+          text: 'Orders come in ready to pack. Fake ones come in too.',
+        },
+      },
+      // The SMS do not reach phones yet (smsCodeReady): the first while the code is not offered,
+      // the second, in warn, for a shop that still has it
+      smsCodeLater: 'The SMS code shows here once Omnivo can send SMS to phones.',
+      smsCodeNotReady:
+        'The SMS codes do not reach phones yet, so shoppers can’t finish a Cash on Delivery order. Pick another check and save.',
       create: 'Set up the shop',
       created: 'Shop set up. Open it when the checklist is done.',
       updated: 'Shop settings saved',
@@ -6889,6 +6912,8 @@ export const en = {
       // Step 28b (mine 18): a second, warn pill on a shipped order whose newest parcel did not
       // all reach the shopper (parcelStatus). The staff act once the goods are back
       parcelPills: { partly_delivered: 'Partly delivered', returning: 'Coming back' },
+      // Step 34a: a new Cash on Delivery order nobody has called about yet
+      callToConfirm: 'Call to confirm',
       columns: {
         order: 'Order',
         confirmed: 'Confirmed',
@@ -6903,11 +6928,11 @@ export const en = {
       items_other: '{{formatted}} items',
       emptyTitle: 'No shop orders yet',
       emptyBody:
-        'An order shows here once the shopper confirms it with the code sent to their phone. Its stock is held for it until it is packed.',
+        'An order shows here as soon as it is placed. Its stock is held for it until it is packed.',
       // A tab with nothing in it (no search): the title, then the tab's own line
       viewEmptyTitle: 'Nothing here',
       viewEmpty: {
-        confirmed: 'No order waits to be packed. New orders show here as shoppers confirm them.',
+        confirmed: 'No order waits to be packed. New orders show here as they come in.',
         packed: 'No packed order waits to leave the shop.',
         shipped: 'No order is on its way.',
         delivered: 'No order is delivered yet.',
@@ -6944,6 +6969,8 @@ export const en = {
       cantManage:
         'You can view shop orders. Ask a workspace owner for the storefront.order.manage permission to move them on.',
       // The next step's button, one per status (decisions 5–8, 28). Cancel is secondary
+      // Step 34a: the first step of an order that waits for the call
+      confirmByPhone: 'Confirmed by phone',
       makeSalesOrder: 'Make the sales order',
       pack: 'Mark packed',
       ship: 'Mark shipped',
@@ -6955,6 +6982,7 @@ export const en = {
       recordCameBack: 'Record what came back',
       receiveReturn: 'Receive the return',
       // The toasts. number = the order's (W-000123), the others the documents' own
+      phoneConfirmed: '{{number}} confirmed by phone',
       salesOrderMade: 'Sales order {{salesOrder}} made for {{number}}',
       packed: '{{number}} packed. Challan {{delivery}} posted.',
       shipped: '{{number}} shipped',
@@ -7032,6 +7060,24 @@ export const en = {
       documentError: 'The sales order could not be made. {{reason}}',
       // Decision 29: an order confirmed before 27b has no sales order and no error
       noSalesOrder: 'This order has no sales order yet. Make it before the goods are packed.',
+      // Step 34a: the line while an order waits for the call, with the call link at its end. The
+      // second once it waited a day
+      callFirst:
+        'Call {{name}} before you pack. If they want the goods, choose Confirmed by phone; if not, cancel the order. The stock is held meanwhile.',
+      callLate:
+        'This order has waited more than a day for a call, and its stock is held. Call {{name}}, then confirm or cancel it.',
+      // A tel: link
+      callShopper: 'Call {{phone}}',
+      // Under the phone: what became of this phone's other orders in this shop
+      phoneHistory: {
+        first: 'First order from this phone',
+        // parts = "3 delivered, 2 returned"
+        line: 'Other orders from this phone: {{parts}}',
+        open: '{{formatted}} on the way',
+        delivered: '{{formatted}} delivered',
+        cancelled: '{{formatted}} cancelled',
+        returned: '{{formatted}} returned',
+      },
       // The lines card
       linesTitle: 'Items',
       // packSize may be empty; the page then shows the SKU alone
@@ -7081,6 +7127,10 @@ export const en = {
         confirmed: 'Confirmed with the phone code',
         // Step 27d: an online order is confirmed by its payment, not by a code
         confirmedOnline: 'Confirmed when the payment arrived',
+        // Step 34a: the shop has its staff call, or checks nothing
+        confirmedWaits: 'Came in, to be confirmed by phone',
+        confirmedUnchecked: 'Came in with no check',
+        called: 'Confirmed by phone',
         packed: 'Packed',
         shipped: 'Shipped',
         delivered: 'Delivered',
@@ -8489,6 +8539,8 @@ export const en = {
         partly_delivered: 'Recorded what came back of a partly delivered shop order',
         returned: 'Received a returned shop order back',
         cod_receipt_made: 'Made a delivered shop order’s COD receipt again',
+        // Step 34a
+        called: 'Confirmed a shop order by phone',
       },
       // Step 27c
       storefront_coupon: {
@@ -9969,6 +10021,8 @@ export const en = {
     storefront_slug_taken: 'Something else in the shop has this link name. Change it a little.',
     storefront_zone_name_taken: 'Two zones have this name. Give each zone its own name.',
     storefront_payment_required: 'Tick at least one way to pay.',
+    storefront_sms_code_not_ready:
+      'The SMS codes do not reach phones yet. Pick another way to check orders.',
     storefront_slot_times: 'The slot must end after it starts, on the same day.',
     storefront_slot_zone_required: 'Tick at least one zone for this slot.',
     storefront_slot_zone_unknown: 'Save the new zone first, then add it to a slot.',
@@ -10042,6 +10096,8 @@ export const en = {
       'Write at least one section. To take the page out of the shop, delete it.',
     storefront_order_step_invalid:
       'This order has moved on since you opened it. Reload the page to see where it is now.',
+    storefront_order_call_first:
+      'Call the shopper first, then choose Confirmed by phone on the order.',
     storefront_order_no_sales_order:
       'This order has no sales order yet. Choose Make the sales order first.',
     storefront_order_line_missing: 'Pack every line of the order, and only its own lines.',

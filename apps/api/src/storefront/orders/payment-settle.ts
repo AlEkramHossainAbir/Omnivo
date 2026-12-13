@@ -116,7 +116,7 @@ export async function settleLocked(
     tenantId,
     order.id,
     now,
-    order.paymentMethod === 'online' ? undefined : 'online',
+    order.paymentMethod === 'online' ? {} : { paymentMethod: 'online' },
   );
   return { status: 'paid', confirmed: { ...confirmed, phone: order.phone } };
 }

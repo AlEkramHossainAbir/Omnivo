@@ -1,4 +1,4 @@
-import type { ShopOrderConfirmed } from '@omnivo/contracts';
+import type { ShopCodCheck, ShopOrderConfirmed } from '@omnivo/contracts';
 
 import { ORDER_CONFIRMED_EVENT, type OrderConfirmedEvent } from './order-events';
 import { spacedPhone } from './phone';
@@ -23,6 +23,15 @@ function part<T extends Element>(
   if (!(element instanceof type)) throw new Error(`order confirmed dialog: ${selector} is missing`);
   return element;
 }
+
+// Step 34a: the dialog's title and the two parts of its sentence, the phone between them, by how
+// the order was checked. Each design writes its own words into [data-sentences]
+export interface ConfirmedSentence {
+  title: string;
+  before: string;
+  after: string;
+}
+export type ConfirmedSentences = Record<ShopCodCheck, ConfirmedSentence>;
 
 export function defineOrderConfirmed(tag: string, goHome: (href: string) => void): void {
   class OrderConfirmed extends HTMLElement {
@@ -77,8 +86,12 @@ export function defineOrderConfirmed(tag: string, goHome: (href: string) => void
       // nowrap is in both: "01786 120356" stays on one line
       phone.className = text.dataset.phoneClass ?? '';
       phone.textContent = spacedPhone(order.phone);
+      // Our own attribute, written by the dialog's markup with `satisfies ConfirmedSentences`
+      const sentences = JSON.parse(text.dataset.sentences ?? '{}') as ConfirmedSentences;
+      const sentence = sentences[order.codCheck];
+      part(this, '[data-title]', HTMLElement).textContent = sentence.title;
       // Text nodes, never innerHTML: the words and the phone are text, whatever they hold
-      text.replaceChildren(text.dataset.before ?? '', phone, text.dataset.after ?? '');
+      text.replaceChildren(sentence.before, phone, sentence.after);
       // encodeURIComponent: the number comes from the server, but a link is built from it
       part(this, '[data-details]', HTMLAnchorElement).href =
         `/order/${encodeURIComponent(order.orderNo)}`;

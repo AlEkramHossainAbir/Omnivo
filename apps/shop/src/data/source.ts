@@ -1,6 +1,7 @@
 import {
   SHOP_API_KEY,
   SHOP_API_URL,
+  SHOP_MOCK_COD_CHECK,
   SHOP_MOCK_DESIGN,
   SHOP_MOCK_HERO,
   SHOP_SOURCE,
@@ -34,7 +35,11 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
 // Step 29a: the mock in the design the server was started with (SHOP_MOCK_DESIGN), made once.
 // Step 29d.6: with that design's checkout too (mock-source.ts → designedMockSource)
 // Step 33: with a full-picture hero when the server was started with SHOP_MOCK_HERO=picture
-const mockSource = withMockHero(designedMockSource(SHOP_MOCK_DESIGN), SHOP_MOCK_HERO);
+// Step 34a: and checking its Cash on Delivery orders as SHOP_MOCK_COD_CHECK says
+const mockSource = withMockHero(
+  designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK),
+  SHOP_MOCK_HERO,
+);
 
 // Step 29e: `preview` is the design preview token from the browser's cookie (null: none), which
 // the middleware reads. The real source sends it to the API with every read; the mock answers it

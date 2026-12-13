@@ -331,6 +331,7 @@ describe("the ERP's shop orders", () => {
       ['GET', '', undefined],
       ['GET', '/pack-plan', undefined],
       ['POST', '/sales-order', { version }],
+      ['POST', '/called', { version }],
       [
         'POST',
         '/pack',
@@ -408,7 +409,10 @@ describe("the ERP's shop orders", () => {
     const res = await shopPost(app, '/orders/verify', headers, { token, code });
     expect(res.statusCode, res.body).toBe(200);
     const { orderNo } = shopOrderConfirmedSchema.parse(res.json());
-    const acmeCustomer = (await withSalesOrder(acmeOwner, await idOf(acme, orderNo))).customer;
+    const acmeView = await withSalesOrder(acmeOwner, await idOf(acme, orderNo));
+    const acmeCustomer = acmeView.customer;
+    // Step 34a: what this phone did at Nirvor is Nirvor's to know
+    expect(acmeView.phoneHistory).toEqual({ open: 0, delivered: 0, cancelled: 0, returned: 0 });
     expect(acmeCustomer).not.toBeNull();
     expect(acmeCustomer?.id).not.toBe(nirvorCustomer?.id);
     expect(

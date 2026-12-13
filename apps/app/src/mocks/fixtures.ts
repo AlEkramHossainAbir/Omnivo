@@ -157,6 +157,19 @@ export function mockShopGrants(): string[] {
   return mockShopDesign() === 'bento' ? ['bento'] : [];
 }
 
+// Step 34a: a test of the Cash on Delivery check leaves `on` here (e2e/helpers.ts → withCodCalls):
+// the demo shop has its staff call, the SMS reach no phone (smsCodeReady false), and one more order
+// waits for the call. Without it the shop keeps the SMS code, as every shop did before 34a
+export const MOCK_COD_CALLS_KEY = 'omnivo.mock.codCalls';
+
+export function mockCodCalls(): boolean {
+  try {
+    return localStorage.getItem(MOCK_COD_CALLS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // Step 24c: the workspace's plan. Without a key every workspace is in its trial with 12 days left:
 // everything is on and no banner shows, so the tests of the earlier steps (and `pnpm dev:mock`) see
 // the app as they did before step 24. A test leaves the plan it needs under this key before the app

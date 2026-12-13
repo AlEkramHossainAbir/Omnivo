@@ -1,5 +1,6 @@
 import {
   Alert02Icon,
+  Call02Icon,
   CancelCircleIcon,
   Clock01Icon,
   DeliveryBox01Icon,
@@ -17,6 +18,8 @@ import type { IconSvgElement } from '@hugeicons/react';
 import type { ShipmentStatus, StorefrontOrderStatus } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import { Pill } from '@omnivo/ui';
+
+import { callIsLate } from '../lib/storefront-orders';
 
 // Step 27b: a shop order's pills, for the list and the order's page. A file of their own, not
 // storefront-parts.tsx: the other Storefront pages load that file, and the listing editor sits at
@@ -43,6 +46,18 @@ export function OrderStatusPill({ status }: { status: StorefrontOrderStatus }) {
   return (
     <Pill tone={pill.tone} icon={pill.icon}>
       {t(`storefront.orders.statuses.${status}`)}
+    </Pill>
+  );
+}
+
+// Step 34a: a new order whose shopper nobody has called yet, beside New. brand, the shop's normal
+// day; warn once it waited a day (S3), because its stock is held meanwhile
+export function CallPill({ order }: { order: { waitsForCall: boolean; confirmedAt: string } }) {
+  const { t } = useLocale();
+  if (!order.waitsForCall) return null;
+  return (
+    <Pill tone={callIsLate(order.confirmedAt) ? 'warn' : 'brand'} icon={Call02Icon}>
+      {t('storefront.orders.callToConfirm')}
     </Pill>
   );
 }

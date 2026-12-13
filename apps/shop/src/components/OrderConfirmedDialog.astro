@@ -3,11 +3,13 @@ import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import type { ShopLocale } from '../lib/locale';
+import type { ConfirmedSentences } from '../lib/order-confirmed-element';
 
 // Step 26c: "Order Confirmed" (Figma confirmation_status 41:4066; CLAUDE.md → Order confirmed
-// dialog). It opens over the page that confirmed the order: the verify page (a right code) or
-// (step 27d) /checkout/paid (the payment arrived). Neither page opens it: they send the shop:order-confirmed event, and
-// this listens on the document (decision 24). Only those two pages draw it.
+// dialog). It opens over the page that confirmed the order: the verify page (a right code),
+// (step 27d) /checkout/paid (the payment arrived) or (step 34a) the checkout of a shop that sends no
+// code. None of them opens it: they send the shop:order-confirmed event, and this listens on the
+// document (decision 24).
 // A native <dialog> in a custom element, like the cart drawer: showModal() gives the focus trap,
 // Escape, the inert page and the backdrop, with a few lines of script and no React.
 interface Props {
@@ -16,6 +18,25 @@ interface Props {
 
 const { locale } = Astro.props;
 const { t } = locale;
+
+// Step 34a: the script picks one by how the order was checked
+const sentences = {
+  sms_code: {
+    title: t('shop.confirmed.title'),
+    before: t('shop.confirmed.textBefore'),
+    after: t('shop.confirmed.textAfter'),
+  },
+  call: {
+    title: t('shop.confirmed.call.title'),
+    before: t('shop.confirmed.call.textBefore'),
+    after: t('shop.confirmed.call.textAfter'),
+  },
+  none: {
+    title: t('shop.confirmed.title'),
+    before: t('shop.confirmed.none.textBefore'),
+    after: t('shop.confirmed.none.textAfter'),
+  },
+} satisfies ConfirmedSentences;
 
 const button =
   'flex h-11 items-center justify-center rounded-lg font-medium transition-[background-color,color,scale] duration-150 ease-shop active:scale-[0.98]';
@@ -45,8 +66,8 @@ const button =
 
     {/* The title and the line are trimmed (trim-text), as Figma measures them: the dialog is
         500px tall at 1440px, not 526px */}
-    <h2 id="order-confirmed-title" class="trim-text mt-12 text-sf-title font-semibold">
-      {t('shop.confirmed.title')}
+    <h2 id="order-confirmed-title" data-title class="trim-text mt-12 text-sf-title font-semibold">
+      {sentences.sms_code.title}
     </h2>
     {/* Two words around the phone, so Bangla can put it in the middle of its sentence. The
         script writes the sentence when it knows the phone: written here, the line breaks of the
@@ -55,8 +76,7 @@ const button =
     <p
       id="order-confirmed-text"
       data-text
-      data-before={t('shop.confirmed.textBefore')}
-      data-after={t('shop.confirmed.textAfter')}
+      data-sentences={JSON.stringify(sentences)}
       data-phone-class="font-medium whitespace-nowrap text-body tabular-nums"
       class="trim-text mx-auto mt-6 max-w-[307px] leading-6 text-muted"
     ></p>

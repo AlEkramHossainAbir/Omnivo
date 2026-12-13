@@ -50,6 +50,9 @@ x-storefront-env: &storefront-env
   STOREFRONT_SHOP_KEY: ${STOREFRONT_SHOP_KEY:?set STOREFRONT_SHOP_KEY in .env}
   # Seals the tenants' SSLCommerz passwords and courier keys: 32 bytes in base64
   CREDENTIALS_KEY: ${CREDENTIALS_KEY:?set CREDENTIALS_KEY in .env}
+  # Step 34a: "true" once the shops' SMS reach real phones. Until then no shop may newly pick the
+  # SMS code for its Cash on Delivery orders: the code would only reach this stack's Mailpit
+  SHOP_SMS_LIVE: ${SHOP_SMS_LIVE:-false}
 
 # Step 24b: Omnivo's own SSLCommerz store, where the workspaces pay for their plan. The API opens
 # its pages; the worker asks it about the tries nobody came back from. Optional: a stack whose .env
