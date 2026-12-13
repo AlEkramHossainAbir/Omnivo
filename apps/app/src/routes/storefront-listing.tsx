@@ -54,6 +54,7 @@ import { Controller, type Path, useFieldArray, useForm, useWatch } from 'react-h
 import { DocumentNotice } from '../components/document-notice';
 import { PhotosCard } from '../components/storefront-photos';
 import { SectionsCard } from '../components/storefront-sections';
+import { ShareLinkCard } from '../components/storefront-share-link';
 import {
   ListingStatusPill,
   SaveBar,
@@ -702,6 +703,9 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
         </form>
         <div className="grid gap-5 lg:sticky lg:top-5">
           <PricePreviewCard listing={listing} control={control} timeZone={timeZone} />
+          {setup !== undefined && (
+            <ShareLinkCard listing={listing} shopOpen={setup.shop?.launchedAt != null} />
+          )}
         </div>
       </div>
 

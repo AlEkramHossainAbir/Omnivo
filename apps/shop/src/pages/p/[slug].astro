@@ -4,6 +4,7 @@ import { designHas } from '@omnivo/contracts';
 import ProductBody from '../../designs/ProductBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
+import { productShare } from '../../lib/product-share';
 import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -53,6 +54,7 @@ const canonical =
   title={t('shop.product.title', { name: product.seo.title, shop: shop.name })}
   description={product.seo.description}
   canonical={canonical}
+  share={productShare(product, Astro.url)}
   categories={categories}
 >
   <ProductBody
@@ -67,7 +69,11 @@ const canonical =
 </ShopLayout>
 
 <script>
+  import { startAddFromLink } from '../../lib/add-from-link';
   import { ensureInCart } from '../../lib/cart';
+
+  // A shared link with ?add=1 puts the product in the cart once, when the page opens
+  startAddFromLink();
 
   // "Place Order": the product goes into the cart (once), then checkout (26c) opens with the cart
   document.addEventListener('click', (event) => {

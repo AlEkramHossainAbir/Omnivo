@@ -7,6 +7,7 @@ import CategoryDrawer from '../CategoryDrawer.astro';
 import Footer from '../Footer.astro';
 import Header from '../Header.astro';
 import PreviewBar from '../PreviewBar.astro';
+import ShareTags from '../ShareTags.astro';
 
 // Step 26a: the frame of every shop page: <html> in the shop's language and colors, the header,
 // the page, the footer. A page passes the shop and its locale, worked out once in the page.
@@ -20,6 +21,7 @@ const {
   title,
   description = '',
   canonical,
+  share,
   search = null,
   categories,
   currentList = null,
@@ -41,6 +43,7 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
     {description !== '' && <meta name="description" content={description} />}
     {/* Step 29b.6: only when the page sends one, so a Classic page's <head> is unchanged */}
     {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
   </head>
   <body>
     <a

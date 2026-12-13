@@ -221,6 +221,29 @@ test('prices a listing, checks its sale and publishes only what is saved', async
   ).toBeVisible();
 });
 
+test('copies a listing’s share link, and gives none for a draft', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await start(page);
+  await openListing(page, 'Basic crew-neck T-shirt');
+  const share = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Share link' }) });
+  const link = share.getByRole('textbox', { name: 'Link' });
+  await expect(link).toHaveValue(/^http:\/\/[^/]+\/p\/[a-z0-9-]+\?add=1$/);
+  await share.getByRole('button', { name: 'Copy link' }).click();
+  await toastShown(page, 'Link copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue());
+
+  await share.getByRole('checkbox', { name: 'Put it in the cart when the link opens' }).click();
+  await expect(link).toHaveValue(/\/p\/[a-z0-9-]+$/);
+  await expectNoSideScroll(page);
+
+  await page.getByRole('button', { name: 'Take out of the shop' }).click();
+  await toastShown(page, 'Basic crew-neck T-shirt is a draft again');
+  await expect(share).toContainText('Show this listing in the shop first.');
+  await expect(link).toHaveCount(0);
+});
+
 test('refuses a photo the shop cannot use, and a listing with no photo', async ({ page }) => {
   await start(page);
   await openListing(page, 'Pique polo shirt · White · M');

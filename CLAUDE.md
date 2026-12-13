@@ -546,23 +546,6 @@ it from this list once it is done.
   there, `LoadMore`'s focus and Back keeping the loaded cards, Place Order's `window.location.assign`, and
   `data-astro-reload` on the forms that end at the gateway. The Classic guard and Classic's e2e tests must pass
   unchanged (the look must not change).
-- **Share a product on Facebook (added 2026-12-06, agreed: after 29b):** for every design, Classic too. (1) Link
-  previews: the product page gives the layout a `share` prop (`LayoutProps` in `apps/shop/src/designs/types.ts`), and
-  the layout's `<head>` gets `og:type` `product`, `og:site_name`, `og:title` and `og:description` (from `product.seo`),
-  `og:image` (the first photo's `large`, 1200px) with `og:image:alt`, `og:url`, `product:price:amount` and
-  `product:price:currency` `BDT`, and `twitter:card` `summary_large_image`. Every address is absolute `https://` on
-  the host the middleware names, never `Astro.url` (behind Caddy it can be the inner `http` address). `og:url` is the
-  page's own address, never the canonical: with variant chips the canonical is the first size, and Facebook draws the
-  preview from `og:url`. (2) `/p/<slug>?add=1`: the page's script calls `ensureInCart()` (once, never a second piece)
-  when the listing is in stock, shows "Added to cart" and bumps the badge, then drops `add` with
-  `history.replaceState` so a reload after removing it does not add it again. Out of stock adds nothing; a draft is
-  404 as today; `fbclid` is ignored; Facebook's crawler runs no script, so it never adds anything. (3) The listing
-  editor's "In the shop now" column gets a "Share link" box with Copy. Points to check: Facebook's Sharing
-  Debugger with our WebP photos, and whether a square photo cut to 1.91:1 looks bad (then the image job adds a
-  1200 × 630 `share.jpg`, the photo on white, plus a one-time job for old photos); Cloudflare's bot rules must let
-  `facebookexternalhit` through on the shop hosts; a changed preview needs "Scrape again" in the Debugger. Tests:
-  shop e2e for `?add=1` (badge 1, `add` gone, still 1 after a reload, 0 when out of stock) and the absolute
-  `og:image` in the HTML.
 - **Staff delete a person (step 31b; added 2026-12-08, the rest built in step 31a on 2026-12-11):** the People page
   (see "People" under "Platform routes and plans") finds, confirms, turns off and turns on; deleting is left, together
   with "Delete unused workspaces after 3 months":
@@ -1484,6 +1467,10 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   shop now": the first photo (56px), the name, the price at the KPI size, the struck price, a `brand` `Tag01` pill
   ("10% OFF") and when the sale starts or ends. Sale days are whole days in the workspace's time zone, Until
   included. Save waits until every photo is ready.
+- **Share link card (listing editor, since 2026-12-13):** `storefront-share-link.tsx`, under "In the shop now": "Share
+  link", the saved listing's address in a read-only input (selected on focus), the checkbox "Put it in the cart when the
+  link opens" (ticked at first, adds `?add=1`) and "Copy link" (secondary `sm`, `Copy01`, the toast "Link copied"). A
+  draft, or a shop not opened yet, shows one sentence in its place.
 - **Listing photos card:** up to 4 tiles, two columns from `sm` (1px `line`, radius 10px, 12px padding): "Photo 1"
   with move earlier / later (`ArrowLeft01` / `ArrowRight01`) and remove icon buttons, a 4:3 `subtle` box with the
   photo (`object-contain`, `mix-blend-multiply`), a `brand` "On the shop's card" pill (`Image01`) on the first one,
@@ -2867,6 +2854,18 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
     `own-domain.spec.ts`, `cloudflare-saas.spec.ts`, `fake-hostnames.spec.ts`; shop `src/server/own-domain.spec.ts`;
     app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS
     runs on production: Sunan Mart's shop is on its own domain (the owner, 2026-12-13).
+
+## Sharing a product (since 2026-12-13)
+
+Every design, Classic too. The product page gives its layout `share` (`productShare()` in
+`apps/shop/src/lib/product-share.ts`), and each design's layout draws `components/ShareTags.astro` in its `<head>`: a new
+design's layout must too. `og:url` is the page's own address, never the canonical (with size chips that is the first
+size), always https outside localhost, and keeps `add=1` only, because Facebook may open `og:url` in place of the posted
+address. `/p/<slug>?add=1` (`lib/add-from-link.ts`) puts the listing in the cart once when it is in stock, then drops `add`
+from the address and keeps `history.state` (Bento's router needs it). Tests: `e2e/share.e2e.ts`, `e2e/bento/share.e2e.ts`.
+Still to check on a live shop: Facebook's Sharing Debugger with our WebP photos, whether a square photo cut to 1.91:1 looks
+bad (then the image job adds a 1200 × 630 `share.jpg`), and that Cloudflare lets `facebookexternalhit` through. A changed
+preview needs "Scrape again" in the Debugger.
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

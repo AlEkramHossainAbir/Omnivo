@@ -6454,6 +6454,18 @@ export const en = {
       previewUntil: 'The sale ends after {{date}}.',
       previewLater: 'The sale starts on {{date}}.',
       previewEnded: 'The sale ended on {{date}}.',
+      share: {
+        title: 'Share link',
+        description:
+          'For a Facebook post or a WhatsApp message. It shows the photo, name and price.',
+        link: 'Link',
+        add: 'Put it in the cart when the link opens',
+        copy: 'Copy link',
+        copied: 'Link copied',
+        draft: 'Show this listing in the shop first. A draft’s link opens “page not found”.',
+        notOpen:
+          'Open the shop first, in Shop settings. Until then the link opens “page not found”.',
+      },
       descriptionTitle: 'Description',
       descriptionHint:
         'Sections under the photos on the product page, like Benefits and How to use.',
