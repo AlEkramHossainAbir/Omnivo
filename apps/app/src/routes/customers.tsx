@@ -159,11 +159,24 @@ export function CustomersPage() {
   );
 
   const more = local?.more ?? false;
+  // Only once the rows asked for are here (like the products page): the end of the list stays in
+  // view while the device reads, and asking again on every render started that read over
+  const arrived = (local?.rows.length ?? 0) >= limit;
   const loadMore = useCallback(() => {
     if (!archived) {
-      if (more) setGrown({ key: filterKey, limit: limit + PAGE });
+      if (more && arrived) setGrown({ key: filterKey, limit: limit + PAGE });
     } else if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [archived, more, filterKey, limit, hasNextPage, isFetchingNextPage, fetchNextPage, setGrown]);
+  }, [
+    archived,
+    more,
+    arrived,
+    filterKey,
+    limit,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    setGrown,
+  ]);
 
   const columns = useMemo(
     () =>

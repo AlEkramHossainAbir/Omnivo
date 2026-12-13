@@ -944,7 +944,8 @@ Classic guard is not needed: nothing in `apps/shop` changes.
 The products list asks for 100 more rows when its end comes into view. While the device was still reading them, the
 page asked again on every render, and each ask started the read over: one scroll could grow the list by thousands
 of rows. "Select every product shown" would have ticked them all. The page now waits for the rows it asked for
-(`arrived` in `products.tsx`). `customers.tsx` has the same code and is not changed here.
+(`arrived` in `products.tsx`). `customers.tsx` had the same code and has
+the same fix.
 
 ### 14.3 A limit to know
 
