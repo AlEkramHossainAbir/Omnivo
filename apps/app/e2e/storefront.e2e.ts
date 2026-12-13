@@ -140,8 +140,13 @@ test('finds listings by name, status and category', async ({ page, context }) =>
   await page.getByLabel('Search the catalog').fill('polo');
   await expect(listItem(page, /Pique polo shirt/)).toHaveCount(3);
   await page.getByText('Drafts', { exact: true }).click();
-  await expect(listItem(page, /Pique polo shirt/)).toHaveCount(1);
-  await expect(listItem(page, /White · M/)).toContainText('Draft');
+  // Step 32: "Add a photo to Pique polo shirt…" is a button too, so the name starts with it, or
+  // with its box
+  await expect(listItem(page, /^(Select )?Pique polo shirt/)).toHaveCount(1);
+  // Step 32: on this tab every row is a draft, so it says what each still needs
+  await expect(listItem(page, /^(Select )?Pique polo shirt · White · M/)).toContainText(
+    'Needs a photo',
+  );
 
   await page.getByLabel('Search the catalog').fill('');
   await page.getByText('All', { exact: true }).click();
@@ -239,9 +244,9 @@ test('refuses a photo the shop cannot use, and a listing with no photo', async (
   await photo.getByRole('button', { name: 'Remove it' }).click();
   await expect(photo).toHaveCount(0);
 
-  // A draft with no photo cannot go into the shop
-  await page.getByRole('button', { name: 'Show in the shop' }).click();
-  await expect(page.getByText('Add at least one photo, then show it in the shop.')).toBeVisible();
+  // A draft with no photo cannot go into the shop, and the page says so before the click (step 32)
+  await expect(page.getByRole('button', { name: 'Show in the shop' })).toBeDisabled();
+  await expect(page.getByText('Add a photo first, then show it in the shop.')).toBeVisible();
 });
 
 test('keeps the shop categories in order and deletes only empty ones', async ({ page }) => {

@@ -3,6 +3,7 @@ import {
   PackageIcon,
   PlusSignIcon,
   Search01Icon,
+  Store04Icon,
   WifiDisconnected02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -12,12 +13,15 @@ import {
   PRODUCT_STATUSES,
   type ProductStatus,
   type ProductSummary,
+  type StorefrontProductStatus,
 } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import {
   Button,
   DataTable,
   dataTableColumns,
+  type DataTableSelection,
+  Dialog,
   EmptyState,
   Input,
   PageHeader,
@@ -33,12 +37,15 @@ import {
   productSummaryOf,
 } from '@omnivo/sync';
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { lazy, Suspense, type SyntheticEvent, useCallback, useMemo, useState } from 'react';
 
 import { LocalState, SyncNotice } from '../components/local-state';
+import { SelectionBar } from '../components/selection-bar';
+import { ListingStatusPill } from '../components/storefront-parts';
 import { useLocalData, useLocalQuery } from '../lib/local-data';
 import { useCan } from '../lib/permissions';
+import { usePlanFeature } from '../lib/plan';
 import { categoryAndBelow, categoryOptions, categoryPath } from '../lib/products';
 import {
   productCategoriesQuery,
@@ -47,12 +54,24 @@ import {
   unitsQuery,
 } from '../lib/queries';
 import { useSession } from '../lib/session-store';
+import { storefrontProductStatusQuery, storefrontSetupQuery } from '../lib/storefront-products';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
 
 // A row with its buying price: the lowest and highest average cost of its variants. undefined =
 // not known here (offline, still loading, or never bought); the column then shows a dash.
-type ProductRow = ProductSummary & { cost?: { min: string; max: string } };
+// Step 32: and where it stands in the shop. undefined = no listing, or not known (yet).
+type ProductRow = ProductSummary & {
+  cost?: { min: string; max: string };
+  shop?: StorefrontProductStatus;
+};
+
+// Step 32: loaded the first time "Add to shop" is clicked
+const AddToShopDialog = lazy(() =>
+  import('../components/add-to-shop-dialog').then((module) => ({
+    default: module.AddToShopDialog,
+  })),
+);
 
 const column = dataTableColumns<ProductRow>();
 
@@ -84,6 +103,23 @@ function combineCosts(
     byId: new Map(results.flatMap((result) => [...(result.data ?? [])])),
     failed: results.some((result) => result.isError),
   };
+}
+
+// Step 32: the same for the Shop column
+function combineShop(
+  results: { data?: Map<string, StorefrontProductStatus> | undefined; isError: boolean }[],
+) {
+  return {
+    byId: new Map(results.flatMap((result) => [...(result.data ?? [])])),
+    failed: results.some((result) => result.isError),
+  };
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+// The pill is a link inside a row that opens the product: its click and its Enter stay with it
+function keepInside(event: SyntheticEvent): void {
+  event.stopPropagation();
 }
 
 // The table's sort → the list's. Two sortable columns, each with an index on the device and a
@@ -167,21 +203,81 @@ export function ProductsPage() {
     })),
     combine: combineCosts,
   });
+
+  // Step 32: the Shop column and the ticks, only where they can do something: the person manages
+  // the shop, it is set up, the browser is online, and the list is the active one (an archived
+  // product can't be added). For everyone else this list is what it was
+  const canShop = can('storefront.manage');
+  const setup = useQuery({ ...storefrontSetupQuery(tenantId), enabled: canShop && online });
+  const shopTools = canShop && online && !archived && (setup.data?.shop ?? null) !== null;
+  const planOn = usePlanFeature('feature.storefront');
+  const shop = useQueries({
+    queries: chunksOf(summaries?.map((product) => product.id) ?? []).map((ids) => ({
+      ...storefrontProductStatusQuery(tenantId, ids),
+      enabled: shopTools,
+    })),
+    combine: combineShop,
+  });
+  // Kept with its filter, like `grown`: a new search starts with nothing ticked, so a product
+  // nobody can see any more is never added. The sort changes no row, so it keeps the ticks
+  const pickKey = JSON.stringify([settled, categoryId, status]);
+  const [picks, setPicks] = useState({ key: pickKey, ids: NOTHING });
+  const picked = picks.key === pickKey ? picks.ids : NOTHING;
+  const pick = (ids: ReadonlySet<string>) => {
+    setPicks({ key: pickKey, ids });
+  };
+  const [adding, setAdding] = useState(false);
+  const selecting = shopTools && planOn && picked.size > 0;
+
   const products = useMemo(
     (): ProductRow[] | undefined =>
       summaries?.map((product) => {
         const cost = online ? costs.byId.get(product.id) : undefined;
-        return cost === undefined ? product : { ...product, cost };
+        const listed = shopTools ? shop.byId.get(product.id) : undefined;
+        return {
+          ...product,
+          ...(cost !== undefined && { cost }),
+          ...(listed !== undefined && { shop: listed }),
+        };
       }),
-    [summaries, costs.byId, online],
+    [summaries, costs.byId, online, shopTools, shop.byId],
   );
+  const selection: DataTableSelection<ProductRow> | undefined =
+    shopTools && planOn
+      ? {
+          selected: picked,
+          onChange: pick,
+          // A service is never in the shop, and a product whose every variant is there has nothing
+          // left to add. Not known yet = can be ticked: the dialog asks the server anyway
+          canSelect: (product) =>
+            product.type === 'goods' &&
+            (product.shop === undefined ||
+              product.shop.published + product.shop.drafts < product.variantCount),
+          allLabel: t('products.bulk.selectAll'),
+          rowLabel: (product) => t('products.bulk.selectRow', { name: product.name }),
+        }
+      : undefined;
 
   const more = local?.more ?? false;
+  // Ask for the next rows only once the ones asked for are here. Without this the end of the list,
+  // still in view while the device reads, asked again on every render, and each ask started the
+  // read over: one scroll grew the list by thousands, and "Select every product shown" with it
+  const arrived = (local?.rows.length ?? 0) >= limit;
   const loadMore = useCallback(() => {
     if (!archived) {
-      if (more) setGrown({ key: filterKey, limit: limit + PAGE });
+      if (more && arrived) setGrown({ key: filterKey, limit: limit + PAGE });
     } else if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [archived, more, filterKey, limit, hasNextPage, isFetchingNextPage, fetchNextPage, setGrown]);
+  }, [
+    archived,
+    more,
+    arrived,
+    filterKey,
+    limit,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    setGrown,
+  ]);
 
   const columns = useMemo(
     () =>
@@ -199,13 +295,42 @@ export function ProductsPage() {
           cell: ({ row }) => {
             const where = categoryPath(categories ?? [], row.original.categoryId);
             return (
-              <span className="grid max-w-[22rem]">
+              // A least width: with the ticks and the Shop column (step 32) a laptop squeezed the
+              // names to "Kids polo …", all alike. The table scrolls inside its box instead
+              <span className="grid max-w-[22rem] min-[860px]:min-w-44">
                 <span className="truncate font-medium">{row.original.name}</span>
                 {where !== '' && <span className="truncate text-caption text-ink-3">{where}</span>}
               </span>
             );
           },
         }),
+        // Beside the name, not at the end: on a laptop the end of the table is scrolled away, and
+        // this is what the ticks are decided by
+        ...(shopTools
+          ? [
+              column.accessor((product) => product.shop?.listingId ?? '', {
+                id: 'shop',
+                header: t('products.columns.shop'),
+                enableSorting: false,
+                meta: { card: 'detail' },
+                cell: ({ row }) => {
+                  const { shop: listed } = row.original;
+                  if (listed === undefined) return <span className="text-ink-3">—</span>;
+                  return (
+                    <Link
+                      to="/storefront/listings/$listingId"
+                      params={{ listingId: listed.listingId }}
+                      onClick={keepInside}
+                      onKeyDown={keepInside}
+                      className="inline-flex rounded-full"
+                    >
+                      <ListingStatusPill status={listed.published > 0 ? 'published' : 'draft'} />
+                    </Link>
+                  );
+                },
+              }),
+            ]
+          : []),
         column.accessor('variantCount', {
           header: t('products.columns.variants'),
           enableSorting: false,
@@ -275,7 +400,7 @@ export function ProductsPage() {
             ]
           : []),
       ]),
-    [t, format, categories, unitCode, canSeeCost, online],
+    [t, format, categories, unitCode, canSeeCost, online, shopTools],
   );
 
   const filtered = settled !== '' || categoryId !== '';
@@ -324,7 +449,11 @@ export function ProductsPage() {
                 <HugeiconsIcon icon={FileImportIcon} size={17} strokeWidth={1.5} />
                 {t('products.import')}
               </Button>
-              <Button onClick={() => void navigate({ to: '/products/new' })}>
+              <Button
+                // One primary at a time: "Add to shop" while something is ticked (step 32)
+                variant={selecting ? 'secondary' : 'primary'}
+                onClick={() => void navigate({ to: '/products/new' })}
+              >
                 <HugeiconsIcon icon={PlusSignIcon} size={17} strokeWidth={1.5} />
                 {t('products.add')}
               </Button>
@@ -376,6 +505,9 @@ export function ProductsPage() {
       {canSeeCost && online && costs.failed && (
         <p className="text-body-sm text-crit">{t('products.costsFailed')}</p>
       )}
+      {shopTools && shop.failed && (
+        <p className="text-body-sm text-crit">{t('products.bulk.shopFailed')}</p>
+      )}
       {archived && server.isError && (
         <p className="text-body-sm text-crit">{t('products.loadFailed')}</p>
       )}
@@ -398,6 +530,7 @@ export function ProductsPage() {
             void navigate({ to: '/products/$productId', params: { productId: product.id } })
           }
           onEndReached={loadMore}
+          selection={selection}
           maxHeight={640}
           empty={empty}
           footer={
@@ -407,6 +540,41 @@ export function ProductsPage() {
           }
         />
       )}
+      {selecting && (
+        <SelectionBar
+          label={t('products.bulk.label')}
+          summary={t('products.bulk.selected', {
+            count: picked.size,
+            formatted: format.number(picked.size),
+          })}
+          clearLabel={t('products.bulk.clear')}
+          onClear={() => {
+            pick(NOTHING);
+          }}
+        >
+          <Button
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            <HugeiconsIcon icon={Store04Icon} size={17} strokeWidth={1.5} />
+            {t('products.bulk.addToShop')}
+          </Button>
+        </SelectionBar>
+      )}
+      <Dialog open={adding} onOpenChange={setAdding}>
+        {adding && (
+          <Suspense fallback={null}>
+            <AddToShopDialog
+              productIds={[...picked]}
+              onAdded={(sent) => {
+                setAdding(false);
+                pick(new Set([...picked].filter((id) => !sent.includes(id))));
+              }}
+            />
+          </Suspense>
+        )}
+      </Dialog>
     </div>
   );
 }

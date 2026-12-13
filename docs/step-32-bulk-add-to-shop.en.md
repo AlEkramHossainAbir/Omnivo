@@ -1,6 +1,7 @@
 # Step 32: Add many products to the shop at once
 
-Status: agreed design, code not written yet. Pictures of the screens are on the design canvas
+Status: built on 2026-12-13. Sections 1–13 are the design as agreed; § 14 says what was built differently and why,
+and which checks ran. Where they differ, § 14 and the code are right. Pictures of the screens are on the design canvas
 "Add products to the shop: switch vs bulk select" (https://claude.ai/artifact/QSpFD12XG9ygLzoE43rp5r, private to
 the owner). This guide is the source of truth; the canvas only shows the idea.
 
@@ -915,6 +916,49 @@ Classic guard is not needed: nothing in `apps/shop` changes.
 
 ## 13. Open points
 
-- One audit row per bulk add, or one per draft (§ 7.3).
+- Closed: one audit row per bulk add, with every draft's id (§ 7.3). Publishing many writes one per listing.
 - Later, not in this step: a photo on the ERP product itself, so the shop, the POS tiles and printed documents could
   share it. Today the ERP's product has no image field, so every photo lives on the listing.
+
+## 14. As built (2026-12-13)
+
+### 14.1 What differs from the design above
+
+| Where | Built | Why |
+|---|---|---|
+| § 4, § 7.3, § 7.5 | The API files are `bulk.service.ts` and `storefront-bulk.controller.ts`. `publishMany()` is in `listings.service.ts`. | A controller of its own keeps the long one as it was. Publishing many uses the private parts of the single publish, so it sits beside it. |
+| § 5 | The foreign key is on `(tenant_id, product_category_id)`, with `ON DELETE SET NULL (product_category_id)`, written by hand in the SQL. | The database itself then refuses another workspace's category, not only the API. Drizzle cannot write a column list after `SET NULL`, and a plain one would also clear `tenant_id`. |
+| § 6.1 | The status counts only variants that are not archived. | Its two numbers are compared with the product's own variant count, which leaves archived ones out. |
+| § 6.2 | The preview is a POST that changes nothing, so a read-only workspace gets 423 for it. | 100 ids do not fit well in an address. A read-only workspace could not add the drafts anyway. |
+| § 6.4 | A listing's summary has its `version`. | The Drafts tab must send the version it showed. |
+| § 7.3 | `publishMany()` locks the rows in the order of their ids. | Two members who show overlapping lists wait for each other instead of a deadlock. |
+| § 7.4 | The category form sends the link only when the member changed it. | A bulk add may have remembered a link while the form was open. That changes no version, so the form's save would silently undo it. |
+| § 8.2 | The Shop column is right after the product, not beside the cost. The name has a least width. | On a 1280px screen the last columns are scrolled out of view, and the names were cut to "Kids polo …", all alike. |
+| § 8.2 | The bar is sticky at the bottom (`SelectionBar`). | Above the table, the first tick would push every row down under the pointer. |
+| § 8.3 | The dialog uses plain state and a segmented control ("Match each product" / "One for all"), with the rules in `lib/bulk-add.ts`. | The rows depend on each other: two "Snacks" products share one "Remember". Plain functions are easy to test. |
+| § 8.3 | "Remember" shows only when it takes no link away. | A shop category holds one link (K5). Without this, two product categories sent to one shop category would fight over it. |
+| § 8.4 | A draft that needs both a photo and a price shows both pills. The "Changed" day is not on the Drafts tab. | One pill would hide the second problem until the first was solved. The day's place is needed for the row's buttons. |
+
+### 14.2 A bug found on the way
+
+The products list asks for 100 more rows when its end comes into view. While the device was still reading them, the
+page asked again on every render, and each ask started the read over: one scroll could grow the list by thousands
+of rows. "Select every product shown" would have ticked them all. The page now waits for the rows it asked for
+(`arrived` in `products.tsx`). `customers.tsx` has the same code and is not changed here.
+
+### 14.3 A limit to know
+
+One shop category remembers one product category. If "Snacks" and "Biscuits" should both go to "Dry food", only one
+can be remembered; the other is picked in the dialog each time. Lifting this needs a table of links in place of the
+column.
+
+### 14.4 Checks
+
+Ran here: the type check, all unit tests, `pnpm format`, the two new API specs and `storefront-admin`'s two, the new
+`storefront-bulk-add.e2e.ts` with the other app e2e files that open these pages, bundle size, OpenAPI and boundaries.
+
+From § 11, these are covered by the tests above: 2 and 3 (`changed` and `needs_photo`, in the API spec), 4 (Space) and
+5 (over 100 products). Number 1 (a product archived while the dialog is open) was not tried by hand.
+
+Not run here: `pnpm db:migrate` on the dev database (this machine has no `.env`; the migration ran in the API specs'
+own databases). Left to CI: lint, the full integration and tenant-leak suites, the other e2e suites and the build.

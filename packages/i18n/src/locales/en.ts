@@ -1807,6 +1807,19 @@ export const en = {
       price: 'Sale price',
       // The average cost per base unit, with inventory.stock.value only
       cost: 'Buying price',
+      // Step 32: in the shop, a draft there, or neither (storefront.manage, online)
+      shop: 'Shop',
+    },
+    // Step 32: tick products, then add them to the shop
+    bulk: {
+      label: 'Selected products',
+      selectAll: 'Select every product shown',
+      selectRow: 'Select {{name}}',
+      selected_one: '{{formatted}} selected',
+      selected_other: '{{formatted}} selected',
+      clear: 'Clear',
+      addToShop: 'Add to shop',
+      shopFailed: "Couldn't load which products are in the shop. Refresh the page to try again.",
     },
     variantCount_one: '{{count}} variant',
     variantCount_other: '{{count}} variants',
@@ -6163,6 +6176,12 @@ export const en = {
       // No tint: the shop gives one by the category's place in the menu
       tintAuto: 'By its place in the menu',
       tintHint: 'The soft color behind the icon and the product photos.',
+      // Step 32: the product category a bulk "Add to shop" puts here
+      fillsFrom: 'Fills from',
+      fillsFromNone: 'None',
+      fillsFromHint: 'Adding many products to the shop puts this product category’s products here.',
+      fillsFromMoves: 'Now {{name}} fills from it. Saving moves it here.',
+      from: 'From {{name}}',
       icons: {
         honey: 'Honey',
         oil: 'Oil',
@@ -6220,6 +6239,9 @@ export const en = {
         stock: 'Stock',
         status: 'Status',
         updated: 'Changed',
+        // Step 32: on the Drafts tab, in the status column's place
+        needs: 'Before it can show',
+        actions: 'Actions',
       },
       // packSize may be empty; the page then shows the SKU alone
       subline: '{{sku}} · {{packSize}}',
@@ -6241,6 +6263,46 @@ export const en = {
       noMatchBody: 'Check the spelling, or clear the filters.',
       clearFilters: 'Clear the filters',
       loadFailed: "Couldn't load the catalog. Refresh the page to try again.",
+      // Step 32: what a draft still needs, and showing many at once
+      needs: { photo: 'Needs a photo', price: 'Needs a price', ready: 'Ready to show' },
+      addPhoto: 'Add photo',
+      addPhotoTo: 'Add a photo to {{name}}',
+      photoAdded: '{{name}} has a photo now',
+      setPrice: 'Set price',
+      setPriceOf: 'Set the price of {{name}}',
+      bulk: {
+        label: 'Selected drafts',
+        selectAll: 'Select every draft shown',
+        selectRow: 'Select {{name}}',
+        selected_one: '{{formatted}} selected',
+        selected_other: '{{formatted}} selected',
+        ready_one: '{{formatted}} ready',
+        ready_other: '{{formatted}} ready',
+        needPhoto_one: '{{formatted}} needs a photo',
+        needPhoto_other: '{{formatted}} need a photo',
+        needPrice_one: '{{formatted}} needs a price',
+        needPrice_other: '{{formatted}} need a price',
+        noneReady: 'None of these has a photo and a price yet.',
+        tooMany: 'The first 100 are shown at a time.',
+        clear: 'Clear',
+        publish_one: 'Show {{formatted}} in the shop',
+        publish_other: 'Show {{formatted}} in the shop',
+        // The toast: one sentence per outcome, joined
+        shown_one: '{{formatted}} shown in the shop.',
+        shown_other: '{{formatted}} shown in the shop.',
+        shownNone: 'Nothing was shown in the shop.',
+        skipped: {
+          needs_photo_one: '{{formatted}} still needs a photo.',
+          needs_photo_other: '{{formatted}} still need a photo.',
+          needs_price_one: '{{formatted}} still needs a price.',
+          needs_price_other: '{{formatted}} still need a price.',
+          archived_one: '{{formatted}} is archived in Products.',
+          archived_other: '{{formatted}} are archived in Products.',
+          changed_one: '{{formatted}} changed since you opened the list. Check it and try again.',
+          changed_other:
+            '{{formatted}} changed since you opened the list. Check them and try again.',
+        },
+      },
     },
     // The "Add to shop" dialog (decisions 14 and 16)
     add: {
@@ -6261,6 +6323,37 @@ export const en = {
       submit: 'Add to shop',
       added: '{{name}} added as a draft',
     },
+    // Step 32: the products list's "Add to shop" dialog, for many products at once
+    bulk: {
+      title_one: 'Add {{formatted}} product to the shop',
+      title_other: 'Add {{formatted}} products to the shop',
+      description:
+        'They are added as drafts. Nothing shows in the shop until it has a photo and a price.',
+      finding: 'Finding shop categories…',
+      how: 'Shop category',
+      matchEach: 'Match each product',
+      oneCategory: 'One for all',
+      categoryOf: 'Shop category of {{name}}',
+      variants_one: '{{formatted}} variant',
+      variants_other: '{{formatted}} variants',
+      byName: 'Matched by name',
+      noMatch: 'No shop category matches {{name}}',
+      noProductCategory: 'This product has no category, so pick one here',
+      remember: 'Remember: {{from}} → this category',
+      alreadyIn_one: '{{formatted}} product is in the shop already.',
+      alreadyIn_other: '{{formatted}} products are in the shop already.',
+      cantAdd_one: '{{formatted}} product can’t be added: it is archived or a service.',
+      cantAdd_other: '{{formatted}} products can’t be added: they are archived or services.',
+      tooMany: 'Add up to 100 products at a time. The first 100 are here.',
+      submit_one: 'Add {{formatted}} draft',
+      submit_other: 'Add {{formatted}} drafts',
+      done_one: '{{formatted}} draft added. Add a photo, then show it in the shop.',
+      done_other: '{{formatted}} drafts added. Add photos, then show them in the shop.',
+      doneNone: 'Nothing was added: these products are in the shop already, or archived.',
+      missed_one: '{{formatted}} was left out: it changed while this was open.',
+      missed_other: '{{formatted}} were left out: they changed while this was open.',
+      openDrafts: 'Open drafts',
+    },
     // A listing's editor (/storefront/listings/$id)
     listing: {
       back: 'Catalog',
@@ -6272,6 +6365,9 @@ export const en = {
       unpublished: '{{name}} is a draft again',
       // The publish button waits for the form: the server publishes what is saved
       saveFirst: 'Save your changes first, then show it in the shop.',
+      // Step 32: why the publish button is off, before the click
+      photoFirst: 'Add a photo first, then show it in the shop.',
+      priceFirst: 'Set a price first, then show it in the shop.',
       viewInShop: 'View in the shop',
       // 26g.6: the header's menu button (View in the shop, Delete listing)
       moreActions: 'More actions',
@@ -8360,6 +8456,8 @@ export const en = {
       },
       storefront_listing: {
         created: 'Put a product in the shop',
+        // Step 32: one row for the whole click
+        bulk_created: 'Added products to the shop as drafts',
         updated: 'Edited a shop listing',
         published: 'Showed a listing in the shop',
         unpublished: 'Took a listing out of the shop',
@@ -8690,6 +8788,10 @@ export const en = {
       // design's own options (their change says only "changed")
       altName: 'Second name',
       tint: 'Color',
+      // Step 32
+      fillsFrom: 'Fills from',
+      drafts: 'Drafts',
+      listingIds: 'Listing IDs',
       subtitle: 'Subtitle',
       textColor: 'Words color',
       tileImage: 'Tile picture',
@@ -9093,6 +9195,7 @@ export const en = {
     too_long: 'This is too long. Shorten it and try again.',
     too_small: 'Enter a larger number.',
     too_large: 'Enter a smaller number.',
+    too_many: 'Too many at once. Pick fewer and try again.',
     invalid_format: 'Check the format and try again.',
     invalid_value: 'Enter a valid value.',
     company_name_required: 'Enter your company name.',

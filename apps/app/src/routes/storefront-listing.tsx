@@ -47,8 +47,8 @@ import {
   toast,
 } from '@omnivo/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import { DocumentNotice } from '../components/document-notice';
@@ -240,12 +240,20 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
     handleSubmit,
     reset,
     setError,
+    setFocus,
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(schema, { error: contractErrorMap }),
     defaultValues: listingFormValues(listing, timeZone),
   });
+
+  // Step 32: "Set price" on a draft in the catalog opens the editor at its price box (the hash is
+  // the box's id, so the router has scrolled to it)
+  const atPrice = useLocation({ select: (location) => location.hash === 'priceOverride' });
+  useEffect(() => {
+    if (atPrice) setFocus('priceOverride');
+  }, [atPrice, setFocus]);
 
   const saved = async (next: StorefrontListing) => {
     queryClient.setQueryData(storefrontListingQuery(tenantId, next.id).queryKey, next);
@@ -312,6 +320,18 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const actionError = publish.error ?? remove.error;
   const shownSlug = slug.trim() === '' ? listing.slug : slug.trim();
   const isPublished = listing.status === 'published';
+  // Step 32: why "Show in the shop" is off, before the click and not after it. The API's rule
+  // (publishBlocker) on what is saved: a photo added here but not saved is not in the shop's data
+  // yet, and "Save your changes first" says that one. An archived product has its own notice below
+  const missing = isPublished
+    ? null
+    : listing.images.length === 0
+      ? t('storefront.listing.photoFirst')
+      : (listing.priceOverride ?? listing.variant.salePrice) === null
+        ? t('storefront.listing.priceFirst')
+        : null;
+  const archived = listing.product.status === 'archived';
+  const blocked = isDirty || (!isPublished && (archived || missing !== null));
 
   return (
     <div className="grid grid-cols-1 gap-5">
@@ -367,9 +387,9 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button
-                variant={isPublished || isDirty ? 'secondary' : 'primary'}
-                disabled={isDirty || publish.isPending}
-                title={isDirty ? t('storefront.listing.saveFirst') : undefined}
+                variant={isPublished || blocked ? 'secondary' : 'primary'}
+                disabled={blocked || publish.isPending}
+                title={isDirty ? t('storefront.listing.saveFirst') : (missing ?? undefined)}
                 onClick={() => {
                   publish.mutate(!isPublished);
                 }}
@@ -387,13 +407,19 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
         {isDirty && (
           <p className="text-label text-ink-3 sm:text-right">{t('storefront.listing.saveFirst')}</p>
         )}
+        {!isDirty && !archived && missing !== null && (
+          <p className="flex items-center gap-1.5 text-label text-warn sm:justify-end">
+            <HugeiconsIcon icon={Alert02Icon} size={15} strokeWidth={1.5} className="shrink-0" />
+            {missing}
+          </p>
+        )}
       </div>
       {actionError && (
         <FormAlert
           message={actionError instanceof ApiRequestError ? actionError.code : 'unknown_error'}
         />
       )}
-      {listing.product.status === 'archived' && (
+      {archived && (
         <DocumentNotice tone="warn" icon={Alert02Icon}>
           {t('storefront.listing.archivedNotice', { name: listing.product.name })}
         </DocumentNotice>

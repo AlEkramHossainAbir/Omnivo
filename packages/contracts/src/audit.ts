@@ -272,6 +272,9 @@ export const AUDIT_ACTIONS = [
   'storefront_category.moved',
   'storefront_category.deleted',
   'storefront_listing.created',
+  // Step 32: "Add to shop" for many products. One row per click, not one per draft (up to 500):
+  // entityId is the first new listing, and the changes keep every id
+  'storefront_listing.bulk_created',
   'storefront_listing.updated',
   'storefront_listing.published',
   'storefront_listing.unpublished',

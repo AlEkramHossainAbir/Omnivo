@@ -24,7 +24,9 @@ import { useVirtualizer, useWindowVirtualizer } from '@tanstack/react-virtual';
 import {
   type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -32,6 +34,7 @@ import {
 
 import { cn } from '../lib/cn.js';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { Checkbox } from './checkbox.js';
 
 export interface DataTableColumnMeta {
   // CLAUDE.md: সংখ্যা ডানে
@@ -83,6 +86,21 @@ interface DataTableProps<TData extends RowData> {
   onEndReached?: (() => void) | undefined;
   // তালিকার নিচে, যেমন "Loading more…"
   footer?: ReactNode;
+  // Step 32: না দিলে টেবিল আগের মতোই, কোনো checkbox ছাড়া
+  selection?: DataTableSelection<TData> | undefined;
+}
+
+// Step 32: a checkbox on every row. The page keeps the selected ids and the table only draws them:
+// TanStack's own selection feature would add its code to every page with a table, and the ids are
+// all a bulk action needs. An id stays selected when its row scrolls out of the DOM
+export interface DataTableSelection<TData extends RowData> {
+  selected: ReadonlySet<string>;
+  onChange: (next: Set<string>) => void;
+  // false = its box is disabled (a product that is all in the shop already)
+  canSelect?: (row: TData) => boolean;
+  // Accessible names: "Select every product shown", "Select Neem face wash"
+  allLabel: string;
+  rowLabel: (row: TData) => string;
 }
 
 // শেষ রো-র এতগুলো আগে থেকেই পরের পাতা চাওয়া — ব্যবহারকারী তলায় পৌঁছানোর আগেই ডেটা এসে যায়
@@ -102,6 +120,7 @@ export function DataTable<TData extends RowData>({
   sorting,
   onEndReached,
   footer,
+  selection,
 }: DataTableProps<TData>) {
   const { t, format } = useLocale();
   const table = useTable({
@@ -137,6 +156,7 @@ export function DataTable<TData extends RowData>({
           maxHeight={maxHeight}
           onRowClick={onRowClick}
           onEndReached={onEndReached}
+          selection={selection}
         />
       ) : (
         <MobileCards
@@ -145,6 +165,7 @@ export function DataTable<TData extends RowData>({
           label={label}
           onRowClick={onRowClick}
           onEndReached={onEndReached}
+          selection={selection}
         />
       )}
       {footer}
@@ -181,6 +202,73 @@ interface ViewProps<TData extends RowData> {
   label: string;
   onRowClick: ((row: TData) => void) | undefined;
   onEndReached: (() => void) | undefined;
+  selection: DataTableSelection<TData> | undefined;
+}
+
+// A box inside a row that opens on a click: its own clicks and keys stay with it. Without this a
+// click, or Space on the box, would also reach the row and open the page
+function keepInside(event: SyntheticEvent): void {
+  event.stopPropagation();
+}
+
+function SelectRow<TData extends RowData>({
+  row,
+  selection,
+}: {
+  row: Row<Features, TData>;
+  selection: DataTableSelection<TData>;
+}) {
+  const id = useId();
+  return (
+    <Checkbox
+      id={id}
+      label={selection.rowLabel(row.original)}
+      hideLabel
+      checked={selection.selected.has(row.id)}
+      disabled={selection.canSelect?.(row.original) === false}
+      onCheckedChange={(checked) => {
+        const next = new Set(selection.selected);
+        if (checked === true) next.add(row.id);
+        else next.delete(row.id);
+        selection.onChange(next);
+      }}
+    />
+  );
+}
+
+// Every row loaded so far that may be selected, not every row of the list: the ones further down
+// are not here yet, and "all 10,000" would be a surprise. Clicking it when all are ticked clears
+// those rows only
+function SelectAll<TData extends RowData>({
+  rows,
+  selection,
+  hideLabel,
+}: {
+  rows: Row<Features, TData>[];
+  selection: DataTableSelection<TData>;
+  hideLabel: boolean;
+}) {
+  const id = useId();
+  const choosable = rows.filter((row) => selection.canSelect?.(row.original) !== false);
+  const ticked = choosable.filter((row) => selection.selected.has(row.id)).length;
+  return (
+    <Checkbox
+      id={id}
+      label={selection.allLabel}
+      hideLabel={hideLabel}
+      checked={ticked === 0 ? false : ticked === choosable.length ? true : 'indeterminate'}
+      disabled={choosable.length === 0}
+      onCheckedChange={() => {
+        const next = new Set(selection.selected);
+        const all = ticked === choosable.length;
+        for (const row of choosable) {
+          if (all) next.delete(row.id);
+          else next.add(row.id);
+        }
+        selection.onChange(next);
+      }}
+    />
+  );
 }
 
 // virtualizer যে শেষ রো-টা আঁকছে সেটা তালিকার শেষের কাছে হলে onEndReached। scroll event না শুনে
@@ -208,6 +296,7 @@ function DesktopTable<TData extends RowData>({
   maxHeight,
   onRowClick,
   onEndReached,
+  selection,
 }: ViewProps<TData> & { maxHeight: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -224,7 +313,7 @@ function DesktopTable<TData extends RowData>({
   // <table> রাখা হয়েছে (div-grid না): কলামের চওড়া ব্রাউজার নিজে মেলায়, স্ক্রিন রিডারও টেবিল চেনে
   const paddingTop = items[0]?.start ?? 0;
   const paddingBottom = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0);
-  const columnCount = table.getAllLeafColumns().length;
+  const columnCount = table.getAllLeafColumns().length + (selection ? 1 : 0);
 
   return (
     // overflow-auto: চওড়া টেবিল নিজের বাক্সে আড়াআড়ি scroll করে, পুরো পেজ না (CLAUDE.md)
@@ -239,6 +328,11 @@ function DesktopTable<TData extends RowData>({
         <thead className="sticky top-0 z-10 bg-subtle shadow-[inset_0_-1px_0_var(--color-line)]">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
+              {selection && (
+                <th scope="col" className="w-0 py-2.5 pr-0 pl-5">
+                  <SelectAll rows={rows} selection={selection} hideLabel />
+                </th>
+              )}
               {group.headers.map((header) => (
                 <HeaderCell key={header.id} header={header} table={table} />
               ))}
@@ -278,8 +372,18 @@ function DesktopTable<TData extends RowData>({
                 className={cn(
                   'border-t border-line transition-colors duration-150 first:border-t-0 hover:bg-subtle',
                   open && 'cursor-pointer',
+                  selection?.selected.has(row.id) && 'bg-brand-soft hover:bg-brand-soft',
                 )}
               >
+                {selection && (
+                  <td
+                    className="w-0 cursor-default py-3 pr-0 pl-5"
+                    onClick={keepInside}
+                    onKeyDown={keepInside}
+                  >
+                    <SelectRow row={row} selection={selection} />
+                  </td>
+                )}
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
@@ -365,6 +469,7 @@ function MobileCards<TData extends RowData>({
   label,
   onRowClick,
   onEndReached,
+  selection,
 }: ViewProps<TData>) {
   const listRef = useRef<HTMLUListElement>(null);
   // তালিকার শুরু পেজের উপর থেকে কত নিচে — window scroll থেকে এটা বাদ দিয়ে কোন কার্ড দেখা যাচ্ছে বোঝা যায়
@@ -383,7 +488,7 @@ function MobileCards<TData extends RowData>({
   });
   useEndReached(virtualizer.getVirtualItems().at(-1)?.index, rows.length, onEndReached);
 
-  return (
+  const list = (
     <ul
       ref={listRef}
       aria-label={label}
@@ -401,11 +506,36 @@ function MobileCards<TData extends RowData>({
             className="absolute inset-x-0 top-0 pb-2"
             style={{ transform: `translateY(${String(item.start - scrollMargin)}px)` }}
           >
-            <RowCard row={row} table={table} onRowClick={onRowClick} />
+            {selection ? (
+              // Beside the card, not in it: the card is a button, and a checkbox inside a button
+              // is read out as one thing
+              <div className="flex items-start gap-3">
+                <div className="pt-4">
+                  <SelectRow row={row} selection={selection} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <RowCard
+                    row={row}
+                    table={table}
+                    onRowClick={onRowClick}
+                    selected={selection.selected.has(row.id)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <RowCard row={row} table={table} onRowClick={onRowClick} selected={false} />
+            )}
           </li>
         );
       })}
     </ul>
+  );
+  if (!selection) return list;
+  return (
+    <div className="grid gap-3">
+      <SelectAll rows={rows} selection={selection} hideLabel={false} />
+      {list}
+    </div>
   );
 }
 
@@ -413,10 +543,12 @@ function RowCard<TData extends RowData>({
   row,
   table,
   onRowClick,
+  selected,
 }: {
   row: Row<Features, TData>;
   table: ReactTable<Features, TData>;
   onRowClick: ((row: TData) => void) | undefined;
+  selected: boolean;
 }) {
   const cells = row.getAllCells();
   const slot = (name: DataTableColumnMeta['card']) =>
@@ -441,7 +573,10 @@ function RowCard<TData extends RowData>({
             }
           : undefined
       }
-      className="rounded-card border border-line bg-surface p-4 shadow-sm transition-colors duration-150"
+      className={cn(
+        'rounded-card border border-line bg-surface p-4 shadow-sm transition-colors duration-150',
+        selected && 'border-brand bg-brand-soft',
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 text-body-sm">

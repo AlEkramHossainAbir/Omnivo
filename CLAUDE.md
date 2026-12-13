@@ -218,8 +218,8 @@ its old name). Runbook: [docs/vps-deploy.en.md](docs/vps-deploy.en.md); addresse
   API's and the worker's `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_SAAS_TOKEN` and `SHOP_FALLBACK_ORIGIN` are all set or none
   (none = the card says own domains are not available; the demo has none); `DOMAINS_MODE` is `fake` outside
   production and `live` in it (fake is refused in production). The purge of the website needs only its own token
-  now. Caddy has a catch-all `http://` site for the shop with no `noindex`; the tunnel needs no change. The first real
-  run is on production with a test domain of the owner's. Runbook:
+  now. Caddy has a catch-all `http://` site for the shop with no `noindex`; the tunnel needs no change. Sunan Mart's
+  shop runs on its own domain (2026-12-13). Runbook:
   [docs/vps-deploy.en.md](docs/vps-deploy.en.md) "Shops on their own domains".
 
 ## Platform routes and plans (since 2026-11-29, step 23a)
@@ -446,17 +446,6 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Storefront designs and Bento (added 2026-12-04, agreed; 29a built 2026-12-04, 29b built 2026-12-07, 29c and 29d built 2026-12-08, 29e built 2026-12-09, 29f built 2026-12-10, merged into `main` and Bento given to Sunan Mart in the console and picked in its Shop appearance on 2026-12-11; left: Cloudflare for SaaS set up on production, the test run with our own domain, then `www.sunanmart.com` with `sunanmart.com` redirected to it, all in [docs/vps-deploy.en.md](docs/vps-deploy.en.md) "Shops on their own domains"):** step 29,
-  sub-steps 29a (foundation: `storefront_settings.design`, migration 0098, the registry, the dispatchers, the
-  Classic guard; nothing visible changed) → 29b (shared data: migrations 0101–0103, the admin routes and ERP
-  editors behind `useDesignHas()`, `group=product`, the `bento` Playwright project; nothing visible changed) → 29c (Bento in the shop) → 29d (checkout extras) → 29e (choosing, preview,
-  grants) → 29f (a shop on its own domain, Cloudflare for SaaS). Guide:
-  [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md); rules in "Storefront designs" and
-  "Bento design" below. **Continuing on another machine:** start with the guide's § 16 (what to check on the demo,
-  setting up the Mac, retaking the Classic guard's pictures, what went wrong in 29a, where 29b starts). Sunan Mart (own domain) opens on Bento after 29e and 29f; nirvorshop stays on Classic
-  untouched. Decisions (guide § 14): Bento is granted to Sunan Mart for now (public later, no migration); each size
-  keeps its own page with a canonical to the product's first listing; slots may have a capacity; the language is a
-  cookie (no shop HTML is cached); Bento's other pages are drawn on the canvas before 29c; no separate repo per client.
 - **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
   sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
   is built. Steps:
@@ -603,19 +592,6 @@ it from this list once it is done.
   pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
   form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
   nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
-- **Add many products to the shop at once (step 32; added 2026-12-11, agreed, code not written yet):** today each
-  product goes into the shop through its own "Add to shop" dialog, and its shop category is picked by hand every
-  time. Build: checkboxes on the products list (not a switch per row: a listing with no photo can't be shown, and a
-  switch can't ask for the category), a "Shop" column (In the shop / Draft / none, `storefront.manage` and online
-  only), and a "3 selected · Add to shop" bar that opens one dialog. The dialog finds each product's shop category
-  (a remembered link `storefront_categories.product_category_id`, migration `0115`, else the same name), asks only
-  for the ones with no match (with "Remember"), and makes every new variant a **draft**, at most 100 products and
-  500 variants a call. Catalog's Drafts then says what each draft still needs ("Needs a photo", "Needs a price",
-  "Ready to show"), has "Add photo" on its row, and "Show 2 in the shop" publishes only the ready ones and says what it
-  skipped. The rule "no photo or no price, not in the shop" does not change. Guide:
-  [docs/step-32-bulk-add-to-shop.en.md](docs/step-32-bulk-add-to-shop.en.md); screens on the canvas
-  https://claude.ai/artifact/QSpFD12XG9ygLzoE43rp5r. Point to decide: one audit row per bulk add or one per draft
-  (guide § 7.3).
 
 ## App UI design system (approved 2026-09-24)
 
@@ -810,6 +786,19 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   `onEndReached`. A list whose rows are on the device (the active products and customers) searches, filters and
   sorts in the browser and shows 100 more rows at its end (`onEndReached`); its Archived tab stays a paged server
   list, online only.
+  **Selection (step 32):** the `selection` prop adds a checkbox first on every row (beside the card on a phone, with
+  "Select every product shown" above the list) and one in the header (`indeterminate` when some are ticked; it ticks
+  the rows loaded so far, never the whole list). A ticked row is `brand-soft`; a row that can't be picked has a
+  disabled box. The page keeps the ids, with the filter they were ticked under: a new search starts with none. The
+  box's click and Space never open the row.
+- **Selection bar:** `SelectionBar` (`apps/app/src/components/selection-bar.tsx`), what to do with the ticked rows:
+  sticky at the bottom (a card with `shadow-md`, a named `section`), "3 selected" (500, `role="status"`), Clear
+  (secondary `sm`), then on the right an optional 13px `ink-3` reason and the one primary button. While it shows, the
+  page header's primary button is secondary.
+- **Products list's shop tools (step 32):** with `storefront.manage`, the shop set up, online, on the Active tab: a
+  "Shop" column right after the product (the listing pills In the shop / Draft as a link to the listing, or a dash),
+  and, with the shop in the plan, the selection with "Add to shop" (`Store04`) in the bar. A service, and a product
+  whose every variant is in the shop, can't be ticked. For everyone else the list has none of it.
 - **Tree list:** `TreeList` from `@omnivo/ui`, for lists with a parent (chart of accounts, product categories).
   A card (`surface`, 1px `line`, radius 14px, `shadow-sm`) of nested lists; rows 44px high with a 1px `line`
   rule, hover `subtle`, indented 16px per level. Each group has a 28px show/hide button (`ArrowRight01` closed,
@@ -1458,7 +1447,10 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   (`/c/skin-care`, `Geist Mono` caption `ink-3`, from `sm`), "12 listings" (caption `ink-3` `tabular-nums`), then
   icon buttons: `FolderAdd` (add one inside it, the tree list's hover rule), `ArrowUp01` / `ArrowDown01` (Move up /
   down, disabled at the ends and while a search is on) and a `MoreHorizontal` menu (Edit `Edit02`, Delete
-  `Delete02`). The dialog form: Inside (a select, "Top level" first), Name, Link name (empty = made from the name).
+  `Delete02`). The dialog form: Inside (a select, "Top level" first), Name, Link name (empty = made from the name),
+  Fills from (optional, `FolderLibrary`, the ERP's product categories, "None" first: where a bulk "Add to shop" puts that
+  category's products; taking one from another shop category says so in the hint). A linked row says "From Snacks" in
+  caption `ink-3` from `md`.
   Delete asks first; a category with listings or categories inside is refused with the reason.
 - **Catalog (`/storefront/listings`):** "View shop" and "Add to shop" (primary, `PlusSign`) in the header; before
   the shop is set up, the empty state "Set up the shop first" (`Store04`) with "Go to shop settings". A filter row
@@ -1467,7 +1459,19 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   photo, radius 8px, 1px `line`, `object-contain`, or a `subtle` tile with `Image01`; the name at 500 and "SKU ·
   150 ml" in caption `ink-3`, the SKU in `Geist Mono`), category, shop price (right, the struck old price under it,
   or "No price"), stock (`good` "In stock" `CheckmarkCircle02`, `warn` "Out of stock" `Alert02`, or "No warehouse"
-  in `ink-3`), status (`good` "In the shop" `Store04`, neutral "Draft" `FileEdit`), and the day it changed.
+  in `ink-3`), status (`good` "In the shop" `Store04`, neutral "Draft" `FileEdit`), and the day it changed. The tab is
+  in the address (`?status=draft`). On **Drafts** the status column is "Before it can show": `warn` "Needs a photo" and
+  "Needs a price" (`Alert02`, both when both) or `good` "Ready to show" (`CheckmarkCircle02`), and the day gives its
+  place to the row's actions: "Add photo" (secondary `sm`, `ImageAdd01`: the file picker, then "Uploading…" /
+  "Preparing the photo…", saved with the listing's name as its alt text) and "Set price" (opens the editor at its price
+  box). Its selection bar says "4 selected · 2 ready · 2 need a photo" and "Show 2 in the shop"; the toast says why
+  each other one stayed, and those stay ticked.
+- **Add many to the shop dialog (step 32):** `add-to-shop-dialog.tsx`, its own lazy chunk, 600px: "Add 3 products to the
+  shop", a "Match each product" / "One for all" segmented control, then one row per product in a 1px `line` box that
+  scrolls inside (the name, "Snacks · 2 variants", a shop category select; "Matched by name" in caption `ink-3`; with no
+  match an empty required select and a `warn` `Alert02` line that says why; once picked, a ticked "Remember: Snacks →
+  this category"). Products already in the shop, or that can't be added, are one sentence under the list. "Add 4
+  drafts" (primary) is disabled while a category is missing. The toast has "Open drafts".
 - **Add to shop dialog:** "Add a product to the shop": a `Combobox` of the products not in the shop yet (the server
   searches; detail "SKU · ৳price"), a shop category select ("Add categories" when there are none), and "Add to shop".
   It makes a draft and opens its editor, with the toast "Neem face wash 150 ml added as a draft".
@@ -1475,7 +1479,7 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   header: the listing's name, its status pill above "Sells Neem face wash · NFW-150" and the shop line; on the right
   a 42px `MoreHorizontal` menu button (View in the shop, Delete listing) and "Show in the shop" (primary, `Store04`)
   or "Take out of the shop" (secondary, `FileEdit`), disabled with "Save your changes first…" while the form has
-  changes. A `warn` notice (`Alert02`) when the product is archived, a neutral one on a draft. The cards Basics,
+  changes, and on a saved draft with no photo or no price (a 13px `warn` line says which to add first). A `warn` notice (`Alert02`) when the product is archived, a neutral one on a draft. The cards Basics,
   Photos, Price and sale, Description and Search engines sit beside a 320px column, sticky from `lg`, with "In the
   shop now": the first photo (56px), the name, the price at the KPI size, the struck price, a `brand` `Tag01` pill
   ("10% OFF") and when the sale starts or ends. Sale days are whole days in the workspace's time zone, Until
@@ -1928,7 +1932,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   gets a `brand` border, a `brand-soft` background and a `brand` icon tile. A group of them is
   `SelectableCardGroup`: real radio inputs, one choice.
 - **Toast:** `ink` background with `bg` text, radius 10px, `shadow-lg`, bottom-center,
-  about 3s. The copy names what happened ("Workspace created").
+  about 3s. The copy names what happened ("Workspace created"). It may have one action (`toast(text, { label,
+  onClick })`, a 500 underlined button in the toast's own text color: "Open drafts"), and then stays 8s.
 - **Charts:** `LineChart` from `@omnivo/ui`, our own SVG (no chart library), in the page's lazy chunk. A single
   series uses a 2px `brand` line, a `brand` area fill fading from 14% to 0 down to the zero line, dashed `line`
   gridlines at round steps (below zero too, for a day with more returns than sales), 11px `ink-3` axis labels and
@@ -2682,6 +2687,26 @@ answers by its own integration and tenant-leak tests (`apps/api/src/storefront/`
 limits and the race for the last piece in `storefront/orders/`, each test with its own phones and shopper address,
 because the limits count them across tests).
 
+## Many products into the shop at once (step 32, 2026-12-13)
+
+Guide: [docs/step-32-bulk-add-to-shop.en.md](docs/step-32-bulk-add-to-shop.en.md) (decisions K1–K8 and, in § 14, what
+was built differently).
+
+- **Routes** in `packages/contracts/src/storefront-bulk.ts` (its own file, so the products page does not load the
+  storefront's schemas), all `storefront.manage`: `GET /storefront/product-status?ids=` (the Shop column, 100 ids),
+  `POST /storefront/listings/bulk-preview` (changes nothing), `POST /storefront/listings/bulk` and
+  `POST /storefront/listings/publish-many` (both in `PLAN_GATED_ROUTES`). Code: `bulk.service.ts` and
+  `listings.service.ts` (`insertDraft()`, `publishBlocker()` and `writePublished()` are shared with the single routes).
+- **Bulk add only makes drafts**: every active goods variant not in the shop yet, at most 100 products and 500 variants a
+  call (`too_many`), all or nothing. The rule "no photo or no price, not in the shop" has no way around it.
+- **The shop category** it suggests: the remembered link (`storefront_categories.product_category_id`, migration `0115`),
+  else the same name (any case, a top category first), else none. One product category fills one shop category and the
+  other way round, so a shop category remembers only one; remembering it elsewhere moves it. The link never raises the
+  category's `version`; an update that does not name it keeps it.
+- **Publish many** shows the ready ones and answers why each other one stayed: `needs_photo`, `needs_price`, `archived`,
+  `changed` (its version is not the one the list showed).
+- **Audit:** one row per bulk add (`storefront_listing.bulk_created`, with every draft's id), one per listing shown.
+
 ## Storefront designs (agreed 2026-12-04, step 29; 29a–29f built)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
@@ -2689,8 +2714,9 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
 [docs/step-29-storefront-designs.en.md](docs/step-29-storefront-designs.en.md) (sub-steps 29a–29f).
 
 - **Clients:** nirvorshop sells on Classic in production and must never notice step 29 (no visible change, no break,
-  no slowdown). Sunan Mart opens directly on **Bento** (below) with all of its features, after 29e; it never starts on
-  a cut-down version.
+  no slowdown). Sunan Mart sells on **Bento** (below) on its own domain, in production since 2026-12-13 at the latest.
+  Bento is granted to Sunan Mart only for now (public later, no migration). No separate repo per client. Setting up
+  another machine, and retaking the Classic guard's pictures: the guide's § 16.
 - **Words:** in code it is `design` (`storefront_settings.design`, `publicShopSchema.design.id`), never `theme`:
   `publicShopSchema.theme` already means the tenant's two colors.
 - **The registry** is `packages/contracts/src/storefront-designs.ts`: `SHOP_DESIGN_IDS`, `SHOP_DESIGNS` (each
@@ -2839,8 +2865,8 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
     order in progress keeps its cookie's host; `/health` answers before the middleware).
   - **Tests:** API `storefront/domains/storefront-domains.int.spec.ts` and `.tenant-leak.int.spec.ts`, unit
     `own-domain.spec.ts`, `cloudflare-saas.spec.ts`, `fake-hostnames.spec.ts`; shop `src/server/own-domain.spec.ts`;
-    app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS itself has not
-    run yet: the first real run is on production with the owner's test domain, before Sunan Mart's.
+    app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS
+    runs on production: Sunan Mart's shop is on its own domain (the owner, 2026-12-13).
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

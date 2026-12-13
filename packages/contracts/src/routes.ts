@@ -32,6 +32,7 @@ import { fiscalYearRoutes, reportExportRoutes, reportRoutes } from './reports.js
 import { stockMovementReportRoutes } from './stock-movement-report.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
+import { storefrontBulkRoutes } from './storefront-bulk.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
 import { storefrontDomainRoutes } from './storefront-domain.js';
@@ -181,6 +182,7 @@ type Routes = Readonly<{
   posReturns: typeof posReturnRoutes;
   publicStorefront: typeof publicStorefrontRoutes;
   storefront: typeof storefrontRoutes;
+  storefrontBulk: typeof storefrontBulkRoutes;
   storefrontAppearance: typeof storefrontAppearanceRoutes;
   storefrontOrders: typeof storefrontOrderRoutes;
   storefrontOrderDeliveries: typeof storefrontOrderDeliveryRoutes;
@@ -294,6 +296,7 @@ export const routes: Routes = {
   posReturns: posReturnRoutes,
   publicStorefront: publicStorefrontRoutes,
   storefront: storefrontRoutes,
+  storefrontBulk: storefrontBulkRoutes,
   storefrontAppearance: storefrontAppearanceRoutes,
   storefrontOrders: storefrontOrderRoutes,
   storefrontOrderDeliveries: storefrontOrderDeliveryRoutes,

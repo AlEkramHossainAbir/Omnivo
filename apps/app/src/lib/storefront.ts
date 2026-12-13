@@ -32,12 +32,8 @@ import { ApiRequestError, call } from './api';
 // ---------------------------------------------------------------------------------------------
 // Reads
 
-export function storefrontSetupQuery(tenantId: string) {
-  return queryOptions({
-    queryKey: ['storefront', tenantId, 'settings'],
-    queryFn: () => call(routes.storefront.getSettings),
-  });
-}
+// Step 32: it lives in storefront-products.ts, which the products list loads without this file
+export { storefrontSetupQuery } from './storefront-products';
 
 // Step 27d: the Online payment card's read (the saved gateway, never its password, and the two
 // account selects' choices). Under the same ['storefront', tenantId] key, so a save refreshes it

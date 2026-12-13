@@ -19,6 +19,7 @@ import { requisitionRoutes } from './requisitions.js';
 import { shippingRoutes } from './shipping.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
+import { storefrontBulkRoutes } from './storefront-bulk.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
 import { supplierGroupRoutes, supplierRoutes } from './suppliers.js';
@@ -65,6 +66,9 @@ export const PLAN_GATED_ROUTES = {
     storefrontRoutes.createCategory,
     storefrontRoutes.createListing,
     storefrontRoutes.publishListing,
+    // Step 32: the same two, for many at once. The dialog's preview changes nothing, so it is open
+    storefrontBulkRoutes.createListings,
+    storefrontBulkRoutes.publishListings,
     storefrontAppearanceRoutes.createBanner,
     storefrontAppearanceRoutes.createCollection,
     // Step 29b: a tile is one more block of the look, like a banner. The spotlight and the design

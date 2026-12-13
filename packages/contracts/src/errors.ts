@@ -10,6 +10,8 @@ export const ERROR_CODES = [
   'too_long',
   'too_small',
   'too_large',
+  // Step 32: more ids, or more new variants, than one bulk call takes
+  'too_many',
   'invalid_format',
   'invalid_value',
   // নির্দিষ্ট ফিল্ডের যাচাই

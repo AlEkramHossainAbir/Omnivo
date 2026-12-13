@@ -395,6 +395,9 @@ export const storefrontCategorySchema = z.object({
   altName: z.string().nullable(),
   icon: z.enum(SHOP_CATEGORY_ICONS).nullable(),
   tint: z.enum(SHOP_TINTS).nullable(),
+  // Step 32 (K5): the ERP product category whose products a bulk "Add to shop" puts here. null =
+  // none: the name decides
+  productCategoryId: z.uuid().nullable(),
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
@@ -418,6 +421,12 @@ const categoryTintSchema = z
   .transform((value) => (value === '' ? null : value))
   .nullable()
   .default(null);
+
+// Step 32: the "Fills from" select sends '' for "None"
+const productCategoryIdSchema = z
+  .union([z.uuid(errorCode('product_category_invalid')), z.literal('')])
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
 
 const categoryFieldsSchema = z.object({
   parentId: parentIdSchema,
@@ -445,10 +454,16 @@ function notAllProducts(value: { slug: string }, ctx: z.RefinementCtx): void {
 
 // A new category goes last among its siblings; a new parent moves it, with everything under it, to
 // the end of that parent's list
-export const createStorefrontCategoryInputSchema =
-  withSlug(categoryFieldsSchema).superRefine(notAllProducts);
+export const createStorefrontCategoryInputSchema = withSlug(
+  categoryFieldsSchema.extend({ productCategoryId: productCategoryIdSchema.default(null) }),
+).superRefine(notAllProducts);
+// Step 32: optional, not a default: an app opened before step 32 sends no link, and its save must
+// keep the one set since, never clear it
 export const updateStorefrontCategoryInputSchema = withSlug(
-  categoryFieldsSchema.extend({ version: versionSchema }),
+  categoryFieldsSchema.extend({
+    productCategoryId: productCategoryIdSchema.optional(),
+    version: versionSchema,
+  }),
 ).superRefine(notAllProducts);
 export type CreateStorefrontCategoryInput = z.infer<typeof createStorefrontCategoryInputSchema>;
 export type UpdateStorefrontCategoryInput = z.infer<typeof updateStorefrontCategoryInputSchema>;
@@ -579,6 +594,8 @@ export const storefrontListingSummarySchema = z.object({
   inStock: z.boolean().nullable(),
   status: z.enum(STOREFRONT_LISTING_STATUSES),
   publishedAt: z.iso.datetime().nullable(),
+  // Step 32: for "Show in the shop" on many drafts at once, checked like the editor's
+  version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
 export type StorefrontListingSummary = z.infer<typeof storefrontListingSummarySchema>;

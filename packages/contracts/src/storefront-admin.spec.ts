@@ -109,6 +109,8 @@ describe('a shop category', () => {
       altName: null,
       icon: null,
       tint: null,
+      // Step 32: a new category fills from no product category until one is picked
+      productCategoryId: null,
     });
   });
 

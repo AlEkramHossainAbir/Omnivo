@@ -35,6 +35,9 @@ const LoadedToaster = lazy(async () => {
           classNames: {
             toast:
               'flex w-full items-center gap-2.5 rounded-control bg-ink px-4 py-3 text-body-sm font-medium text-bg shadow-lg',
+            // Step 32: a text link at the end of the line, in the toast's own text color
+            actionButton:
+              'ml-auto shrink-0 text-body-sm font-medium text-bg underline underline-offset-3',
           },
         }}
       />
@@ -54,8 +57,11 @@ export function Toaster() {
 
 // sonner-এর পুরো API বাইরে না দিয়ে একটাই ফাংশন: পরে লাইব্রেরি বদলালে শুধু এই ফাইল বদলাবে।
 // লেখা হবে কী ঘটল তা ("Workspace created") — CLAUDE.md
-export function toast(message: string): void {
+// Step 32: an optional action, for work that goes on somewhere else ("12 drafts added" → "Open
+// drafts"). It stays 8 seconds instead of 3: there is something to read and to press. Never the
+// only way there, because it goes away by itself
+export function toast(message: string, action?: { label: string; onClick: () => void }): void {
   void ready.then(async () => {
-    (await loadSonner()).toast(message);
+    (await loadSonner()).toast(message, action && { action, duration: 8000 });
   });
 }

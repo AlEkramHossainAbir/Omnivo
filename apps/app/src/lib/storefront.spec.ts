@@ -169,6 +169,7 @@ describe('categories', () => {
       altName: null,
       icon: null,
       tint: null,
+      productCategoryId: null,
       version: 1,
       updatedAt: '2026-11-16T00:00:00.000Z',
     }) satisfies StorefrontCategory;

@@ -806,6 +806,13 @@
       "when": 1797002664059,
       "tag": "0114_storefront-hero-layout",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797130981026,
+      "tag": "0115_storefront-category-link",
+      "breakpoints": true
     }
   ]
 }

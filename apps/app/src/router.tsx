@@ -1163,6 +1163,10 @@ const storefrontOrderRoute = createRoute({
 const storefrontListingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/storefront/listings',
+  // Step 32: ?status=draft, so "Open drafts" after a bulk add lands on the Drafts tab. The All tab
+  // has no status in the address
+  validateSearch: (search: Record<string, unknown>): { status?: 'published' | 'draft' } =>
+    search.status === 'published' || search.status === 'draft' ? { status: search.status } : {},
   component: lazyRouteComponent(
     () => import('./routes/storefront-catalog'),
     'StorefrontCatalogPage',

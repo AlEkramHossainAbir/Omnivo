@@ -7,6 +7,7 @@ import {
   type CreateStorefrontUploadInput,
   type ErrorCode,
   listingPricing,
+  MAX_BULK_VARIANTS,
   SHOP_SLOT_DAYS_DEFAULT,
   type ShopDeliverySlot,
   type ShopDeliveryZone,
@@ -14,6 +15,11 @@ import {
   STOREFRONT_IMAGE_MAX_PIXELS,
   STOREFRONT_IMAGE_MIN_SIDE,
   STOREFRONT_SLUG_MAX,
+  type StorefrontBulkCreated,
+  type StorefrontBulkCreateInput,
+  type StorefrontBulkPreviewItem,
+  type StorefrontBulkPublished,
+  type StorefrontBulkPublishInput,
   type StorefrontCandidate,
   type storefrontCandidateQuerySchema,
   type StorefrontCategory,
@@ -22,6 +28,8 @@ import {
   type StorefrontListing,
   type storefrontListingQuerySchema,
   type StorefrontListingSummary,
+  type StorefrontProductStatus,
+  type StorefrontPublishSkip,
   type StorefrontReadiness,
   type StorefrontSale,
   type StorefrontSettings,
@@ -390,7 +398,7 @@ function presentCategory(data: WorkspaceData, category: MockCategory): Storefron
 // The two unique indexes: the slug in the workspace, the name among its siblings (any case)
 function assertCategoryFree(
   data: WorkspaceData,
-  input: CreateStorefrontCategoryInput,
+  input: Pick<CreateStorefrontCategoryInput, 'parentId' | 'name' | 'slug'>,
   except?: string,
 ): void {
   const others = data.storefront.categories.filter((category) => category.id !== except);
@@ -426,7 +434,36 @@ function categorySnapshot(data: WorkspaceData, category: MockCategory) {
     altName: category.altName,
     icon: category.icon,
     tint: category.tint,
+    fillsFrom: productCategoryName(data, category.productCategoryId),
   };
+}
+
+// Step 32 (categories.service.ts's takeLink): one product category fills one shop category, so
+// taking it here moves it from the one that had it, and that one's log says so
+function productCategoryName(data: WorkspaceData, id: string | null): string | null {
+  return data.catalog.categories.find((category) => category.id === id)?.name ?? null;
+}
+
+function takeLink(
+  data: WorkspaceData,
+  productCategoryId: string | null,
+  takerId: string | null,
+  field: 'productCategoryId' | 'remember',
+): void {
+  if (productCategoryId === null) return;
+  const name = productCategoryName(data, productCategoryId);
+  if (name === null) throw fieldProblem('product_category_invalid', field);
+  for (const category of data.storefront.categories) {
+    if (category.productCategoryId !== productCategoryId || category.id === takerId) continue;
+    category.productCategoryId = null;
+    record(
+      data,
+      'storefront_category.updated',
+      'storefront_category',
+      category.id,
+      diff({ fillsFrom: name }, { fillsFrom: null }),
+    );
+  }
 }
 
 export function createCategory(
@@ -437,6 +474,7 @@ export function createCategory(
     throw fieldProblem('category_parent_invalid', 'parentId');
   }
   assertCategoryFree(data, input);
+  takeLink(data, input.productCategoryId, null, 'productCategoryId');
   const category: MockCategory = {
     id: crypto.randomUUID(),
     parentId: input.parentId,
@@ -447,6 +485,7 @@ export function createCategory(
     altName: input.altName,
     icon: input.icon,
     tint: input.tint,
+    productCategoryId: input.productCategoryId,
     version: 1,
     updatedAt: now(),
   };
@@ -480,6 +519,10 @@ export function updateCategory(
     }
   }
   assertCategoryFree(data, input, id);
+  // Step 32: not sent keeps the link, as the API does
+  const productCategoryId = input.productCategoryId ?? null;
+  const keepLink = input.productCategoryId === undefined;
+  if (!keepLink) takeLink(data, productCategoryId, id, 'productCategoryId');
   const after: MockCategory = {
     ...before,
     parentId: input.parentId,
@@ -490,6 +533,7 @@ export function updateCategory(
     altName: input.altName,
     icon: input.icon,
     tint: input.tint,
+    productCategoryId: keepLink ? before.productCategoryId : productCategoryId,
     version: before.version + 1,
     updatedAt: now(),
   };
@@ -705,6 +749,7 @@ export function toSummary(data: WorkspaceData, listing: MockListing): Storefront
     inStock: stockOf(data, listing.variantId),
     status: listing.publishedAt === null ? 'draft' : 'published',
     publishedAt: listing.publishedAt,
+    version: listing.version,
     updatedAt: listing.updatedAt,
   };
 }
@@ -881,16 +926,33 @@ export function createListing(
   if (data.storefront.listings.some((listing) => listing.variantId === input.variantId)) {
     throw fieldProblem('storefront_variant_listed', 'variantId');
   }
-  const name = [found.product.name, optionsText(found.variant.optionValues)]
+  const listing = insertDraft(data, found, input.categoryId);
+  record(
+    data,
+    'storefront_listing.created',
+    'storefront_listing',
+    listing.id,
+    diff({}, { ...listingSnapshot(listing), variant: found.variant.sku }),
+  );
+  return toListing(data, listing);
+}
+
+// Step 32: one draft, for the single add and the bulk one
+function insertDraft(
+  data: WorkspaceData,
+  { product, variant }: NonNullable<ReturnType<typeof findVariant>>,
+  categoryId: string,
+): MockListing {
+  const name = [product.name, optionsText(variant.optionValues)]
     .filter(Boolean)
     .join(' · ')
     .normalize('NFC');
   const listing: MockListing = {
     id: crypto.randomUUID(),
-    productId: found.product.id,
-    variantId: found.variant.id,
-    categoryId: input.categoryId,
-    slug: freeSlug(data, name, found.variant.sku),
+    productId: product.id,
+    variantId: variant.id,
+    categoryId,
+    slug: freeSlug(data, name, variant.sku),
     name,
     packSize: '',
     altName: null,
@@ -906,14 +968,171 @@ export function createListing(
     updatedAt: now(),
   };
   data.storefront.listings.push(listing);
-  record(
-    data,
-    'storefront_listing.created',
-    'storefront_listing',
-    listing.id,
-    diff({}, { ...listingSnapshot(listing), variant: found.variant.sku }),
+  return listing;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 32: many products at once (bulk.service.ts, and the listings' publishMany)
+
+// The variants a bulk add would take: active goods, not in the shop yet
+function newVariantsOf(data: WorkspaceData, productId: string) {
+  const product = data.catalog.products.find((item) => item.id === productId);
+  if (product?.type !== 'goods' || product.archivedAt !== null) return [];
+  const listed = new Set(data.storefront.listings.map((listing) => listing.variantId));
+  return product.variants
+    .filter((variant) => variant.archivedAt === null && !listed.has(variant.id))
+    .map((variant) => ({ product, variant }));
+}
+
+export function productStatusOf(
+  data: WorkspaceData,
+  ids: readonly string[],
+): StorefrontProductStatus[] {
+  return [...new Set(ids)].flatMap((id) => {
+    const listings = data.storefront.listings.filter(
+      (listing) => listing.productId === id && sold(data, listing).variant.archivedAt === null,
+    );
+    const published = listings.filter((listing) => listing.publishedAt !== null);
+    const first = published[0] ?? listings[0];
+    if (first === undefined) return [];
+    return [
+      {
+        id,
+        published: published.length,
+        drafts: listings.length - published.length,
+        listingId: first.id,
+      },
+    ];
+  });
+}
+
+// The remembered link, else the same name (case and spaces around it ignored; the top level first)
+function suggestionOf(
+  data: WorkspaceData,
+  productCategoryId: string | null,
+): StorefrontBulkPreviewItem['suggestion'] {
+  const name = productCategoryName(data, productCategoryId)?.trim().toLowerCase();
+  if (name === undefined) return null;
+  const { categories } = data.storefront;
+  const linked = categories.find((item) => item.productCategoryId === productCategoryId);
+  if (linked) return { categoryId: linked.id, how: 'remembered' };
+  const [named] = categories
+    .filter((item) => item.name.trim().toLowerCase() === name)
+    .sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null) || byPlace(a, b));
+  return named ? { categoryId: named.id, how: 'same_name' } : null;
+}
+
+export function bulkPreviewOf(
+  data: WorkspaceData,
+  ids: readonly string[],
+): StorefrontBulkPreviewItem[] {
+  const asked = new Set(ids);
+  return data.catalog.products
+    .filter((product) => asked.has(product.id))
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .map((product) => {
+      const category = productCategoryName(data, product.categoryId);
+      return {
+        productId: product.id,
+        name: product.name,
+        productCategory:
+          product.categoryId === null || category === null
+            ? null
+            : { id: product.categoryId, name: category },
+        newVariants: newVariantsOf(data, product.id).length,
+        listedVariants: data.storefront.listings.filter((item) => item.productId === product.id)
+          .length,
+        suggestion: suggestionOf(data, product.categoryId),
+      };
+    });
+}
+
+export function createListings(
+  data: WorkspaceData,
+  input: StorefrontBulkCreateInput,
+): StorefrontBulkCreated {
+  if (data.storefront.shop === null) throw notSetUp();
+  const known = new Set(data.storefront.categories.map((category) => category.id));
+  if ([...input.items, ...input.remember].some((item) => !known.has(item.categoryId))) {
+    throw fieldProblem('storefront_category_invalid', 'items');
+  }
+  const categoryOf = new Map(input.items.map((item) => [item.productId, item.categoryId]));
+  const listedBefore = data.storefront.listings.filter((item) =>
+    categoryOf.has(item.productId),
+  ).length;
+  const variants = [...categoryOf].flatMap(([productId, categoryId]) =>
+    newVariantsOf(data, productId).map((found) => ({ found, categoryId })),
   );
-  return toListing(data, listing);
+  if (variants.length > MAX_BULK_VARIANTS) throw fieldProblem('too_many', 'items');
+  const made = variants.map(({ found, categoryId }) => insertDraft(data, found, categoryId));
+  for (const link of input.remember) {
+    const category = findCategory(data, link.categoryId);
+    if (category.productCategoryId === link.productCategoryId) continue;
+    const before = productCategoryName(data, category.productCategoryId);
+    takeLink(data, link.productCategoryId, category.id, 'remember');
+    category.productCategoryId = link.productCategoryId;
+    record(
+      data,
+      'storefront_category.updated',
+      'storefront_category',
+      category.id,
+      diff({ fillsFrom: before }, { fillsFrom: productCategoryName(data, link.productCategoryId) }),
+    );
+  }
+  const [first] = made;
+  if (first) {
+    record(
+      data,
+      'storefront_listing.bulk_created',
+      'storefront_listing',
+      first.id,
+      diff(
+        {},
+        {
+          products: categoryOf.size,
+          drafts: made.length,
+          listingIds: made.map((listing) => listing.id).join(', '),
+        },
+      ),
+    );
+  }
+  return { created: made.length, skipped: listedBefore };
+}
+
+// The API's publishBlocker(), for one draft
+function publishBlocker(
+  data: WorkspaceData,
+  listing: MockListing,
+): Exclude<StorefrontPublishSkip, 'changed'> | null {
+  const { product, variant } = sold(data, listing);
+  if (product.archivedAt !== null || variant.archivedAt !== null) return 'archived';
+  if (listing.images.length === 0) return 'needs_photo';
+  return regularOf(data, listing) === null ? 'needs_price' : null;
+}
+
+export function publishListings(
+  data: WorkspaceData,
+  items: StorefrontBulkPublishInput['items'],
+): StorefrontBulkPublished {
+  if (data.storefront.shop === null) throw notSetUp();
+  const answer: StorefrontBulkPublished = { published: [], skipped: [] };
+  for (const item of items) {
+    const listing = data.storefront.listings.find((candidate) => candidate.id === item.id);
+    if (!listing) continue;
+    const reason =
+      listing.publishedAt !== null
+        ? null
+        : listing.version === item.version
+          ? publishBlocker(data, listing)
+          : 'changed';
+    if (reason !== null) {
+      answer.skipped.push({ id: listing.id, reason });
+      continue;
+    }
+    setPublished(data, listing.id, listing.version, true);
+    answer.published.push(listing.id);
+  }
+  return answer;
 }
 
 export function listingOf(data: WorkspaceData, id: string): StorefrontListing {
@@ -1023,12 +1242,10 @@ export function setPublished(
   // Already so (a second click, two tabs)
   if ((before.publishedAt !== null) === on) return toListing(data, before);
   if (on) {
-    const { product, variant } = sold(data, before);
-    if (product.archivedAt !== null || variant.archivedAt !== null) {
-      throw new MockProblem(409, 'storefront_variant_archived');
-    }
-    if (before.images.length === 0) throw new MockProblem(409, 'storefront_listing_needs_photo');
-    if (regularOf(data, before) === null) throw new MockProblem(409, 'storefront_listing_no_price');
+    const blocker = publishBlocker(data, before);
+    if (blocker === 'archived') throw new MockProblem(409, 'storefront_variant_archived');
+    if (blocker === 'needs_photo') throw new MockProblem(409, 'storefront_listing_needs_photo');
+    if (blocker === 'needs_price') throw new MockProblem(409, 'storefront_listing_no_price');
   }
   const after: MockListing = {
     ...before,

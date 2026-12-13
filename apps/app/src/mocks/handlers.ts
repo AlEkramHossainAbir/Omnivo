@@ -172,16 +172,20 @@ import {
 } from './trade-report-data';
 import { stockMovementOf, vatDocumentsOf, vatReportOf } from './vat-stock-report-data';
 import {
+  bulkPreviewOf,
   candidatePage,
   categoryList,
   completeUpload,
   createCategory,
   createListing,
+  createListings,
   createShop,
   launchShop,
   listingOf,
   listingPage,
   moveCategory,
+  productStatusOf,
+  publishListings,
   receivePhoto,
   removeCategory,
   removeListing,
@@ -6126,6 +6130,47 @@ export const handlers = [
       const data = shopData();
       const body = await readBody(routes.storefront.createListing.body, request);
       return reply(routes.storefront.createListing, createListing(data, body));
+    }),
+  ),
+
+  // Step 32: many products at once. Before getListing: MSW takes the first path that fits
+  mock(
+    routes.storefrontBulk.productStatus,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const { ids } = readQuery(routes.storefrontBulk.productStatus.query, request);
+      await delay();
+      return reply(routes.storefrontBulk.productStatus, { items: productStatusOf(data, ids) });
+    }),
+  ),
+
+  mock(
+    routes.storefrontBulk.previewListings,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const { productIds } = await readBody(routes.storefrontBulk.previewListings.body, request);
+      await delay();
+      return reply(routes.storefrontBulk.previewListings, {
+        items: bulkPreviewOf(data, productIds),
+      });
+    }),
+  ),
+
+  mock(
+    routes.storefrontBulk.createListings,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.storefrontBulk.createListings.body, request);
+      return reply(routes.storefrontBulk.createListings, createListings(data, body));
+    }),
+  ),
+
+  mock(
+    routes.storefrontBulk.publishListings,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const { items } = await readBody(routes.storefrontBulk.publishListings.body, request);
+      return reply(routes.storefrontBulk.publishListings, publishListings(data, items));
     }),
   ),
 

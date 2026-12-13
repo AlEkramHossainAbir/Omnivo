@@ -288,6 +288,11 @@ export const storefrontCategories = pgTable(
     // added later needs no migration and a key removed later never makes an old row fail
     icon: text('icon'),
     tint: text('tint'),
+    // Step 32 (K5): the ERP product category whose products a bulk "Add to shop" puts here. NULL =
+    // none, and the name decides. Its FK, (tenant_id, product_category_id) with ON DELETE SET NULL
+    // of this one column, is in migration 0115, like the spotlight's: drizzle cannot write a column
+    // list after SET NULL
+    productCategoryId: uuid('product_category_id'),
   },
   (table) => [
     uniqueIndex('storefront_categories_slug_idx').on(table.tenantId, table.slug),
@@ -301,6 +306,10 @@ export const storefrontCategories = pgTable(
     // The target of the parent FK and of the listings' category FK
     uniqueIndex('storefront_categories_tenant_id_idx').on(table.tenantId, table.id),
     index('storefront_categories_tenant_parent_idx').on(table.tenantId, table.parentId),
+    // Step 32: one product category fills at most one shop category. Partial: most rows have no link
+    uniqueIndex('storefront_categories_product_category_idx')
+      .on(table.tenantId, table.productCategoryId)
+      .where(sql`${table.productCategoryId} IS NOT NULL`),
     // A category with children cannot be deleted (no ON DELETE): step 26g says so in words
     foreignKey({
       name: 'storefront_categories_parent_fk',

@@ -1,6 +1,10 @@
 import {
+  Alert02Icon,
+  CheckmarkCircle02Icon,
   FolderLibraryIcon,
   Image01Icon,
+  ImageAdd01Icon,
+  Loading03Icon,
   PackageIcon,
   PlusSignIcon,
   Search01Icon,
@@ -9,9 +13,13 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ATTACHMENT_RULES,
   contractErrorMap,
   createStorefrontListingInputSchema,
+  MAX_BULK_PRODUCTS,
   routes,
+  STOREFRONT_PUBLISH_SKIPS,
+  type StorefrontBulkPublished,
   type StorefrontListingSort,
   type StorefrontListingSummary,
   todayIn,
@@ -23,6 +31,7 @@ import {
   type ComboboxOption,
   DataTable,
   dataTableColumns,
+  type DataTableSelection,
   Dialog,
   DialogClose,
   DialogContent,
@@ -31,18 +40,20 @@ import {
   FormField,
   Input,
   PageHeader,
+  Pill,
   SegmentedControl,
   Select,
   SelectField,
   type SortingState,
   toast,
 } from '@omnivo/ui';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { type SyntheticEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { PlanLockedNotice } from '../components/plan-parts';
+import { SelectionBar } from '../components/selection-bar';
 import {
   ListingStatusPill,
   ShopLine,
@@ -52,7 +63,8 @@ import {
   useStorefrontRefresh,
   ViewShopLink,
 } from '../components/storefront-parts';
-import { call } from '../lib/api';
+import { ApiRequestError, call } from '../lib/api';
+import { useDraftPhotos } from '../lib/draft-photos';
 import { applyApiError } from '../lib/field-errors';
 import { usePlanFeature } from '../lib/plan';
 import {
@@ -73,6 +85,30 @@ import { useTenantId, useTimeZone } from '../lib/workspace';
 
 const column = dataTableColumns<StorefrontListingSummary>();
 const STATUSES = ['all', 'published', 'draft'] as const;
+const NOTHING: ReadonlySet<string> = new Set();
+
+// Step 32: what the summary says a draft can go into the shop with. The API checks it again
+// (publishBlocker), and says "archived" too, which the list does not know
+function isReady(listing: StorefrontListingSummary): boolean {
+  return listing.image !== null && listing.price !== null;
+}
+
+// "2 need a photo · 1 needs a price", only what there is
+function needsOf(
+  listings: readonly StorefrontListingSummary[],
+): ['needPhoto' | 'needPrice', number][] {
+  const photo = listings.filter((listing) => listing.image === null).length;
+  const price = listings.filter((listing) => listing.price === null).length;
+  const needs: ['needPhoto' | 'needPrice', number][] = [];
+  if (photo > 0) needs.push(['needPhoto', photo]);
+  if (price > 0) needs.push(['needPrice', price]);
+  return needs;
+}
+
+// A button inside a row that opens on a click: its events stay with it
+function keepInside(event: SyntheticEvent): void {
+  event.stopPropagation();
+}
 
 // Only the name sorts both ways; with no sort the newest change is first (the API's default)
 function sortOf(state: SortingState): StorefrontListingSort {
@@ -225,8 +261,35 @@ function AddDialog({ onDone }: { onDone: () => void }) {
   );
 }
 
+// Step 32: what a draft still needs before the shop can show it, both when it needs both
+function NeedsPills({ listing }: { listing: StorefrontListingSummary }) {
+  const { t } = useLocale();
+  if (isReady(listing)) {
+    return (
+      <Pill tone="good" icon={CheckmarkCircle02Icon}>
+        {t('storefront.catalog.needs.ready')}
+      </Pill>
+    );
+  }
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {listing.image === null && (
+        <Pill tone="warn" icon={Alert02Icon}>
+          {t('storefront.catalog.needs.photo')}
+        </Pill>
+      )}
+      {listing.price === null && (
+        <Pill tone="warn" icon={Alert02Icon}>
+          {t('storefront.catalog.needs.price')}
+        </Pill>
+      )}
+    </span>
+  );
+}
+
 export function StorefrontCatalogPage() {
   const { t, format } = useLocale();
+  const refresh = useStorefrontRefresh();
   // Step 24c (decision C9): without the shop in the plan its listings are still changed and taken
   // out of the shop; only a new one is closed (createListing, publishListing)
   const planOn = usePlanFeature('feature.storefront');
@@ -237,7 +300,19 @@ export function StorefrontCatalogPage() {
   const money = useShopMoney();
   const [search, setSearch] = useState('');
   const settled = useDebounced(search.trim(), 300);
-  const [status, setStatus] = useState<ListingFilter['status']>('all');
+  // Step 32: the tab is in the address (?status=draft), so "Open drafts" after a bulk add lands
+  // here, and Back from an editor comes back to the same tab
+  const { status = 'all' } = useSearch({ from: '/app/storefront/listings' });
+  const setStatus = useCallback(
+    (next: ListingFilter['status']) => {
+      void navigate({
+        to: '/storefront/listings',
+        search: next === 'all' ? {} : { status: next },
+        replace: true,
+      });
+    },
+    [navigate],
+  );
   const [categoryId, setCategoryId] = useState('');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [adding, setAdding] = useState(false);
@@ -257,6 +332,71 @@ export function StorefrontCatalogPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const filtered = settled !== '' || status !== 'all' || categoryId !== '';
 
+  // Step 32: the Drafts tab. A photo straight from the row, and many drafts shown at once
+  const drafts = status === 'draft';
+  const photos = useDraftPhotos(timeZone, refresh);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // The draft whose "Add photo" opened the file picker
+  const photoFor = useRef<string | null>(null);
+  // Kept with its filter: another search starts with nothing ticked
+  const pickKey = JSON.stringify([settled, categoryId]);
+  const [picks, setPicks] = useState({ key: pickKey, ids: NOTHING });
+  const picked = picks.key === pickKey ? picks.ids : NOTHING;
+  const pick = (ids: ReadonlySet<string>) => {
+    setPicks({ key: pickKey, ids });
+  };
+  // From the rows, not the ids: a draft shown meanwhile has left the list and counts no more
+  const selected =
+    drafts && planOn && online
+      ? (rows ?? []).filter((row) => picked.has(row.id) && row.status === 'draft')
+      : [];
+  const ready = selected.filter(isReady);
+  const counted = (count: number) => ({ count, formatted: format.number(count) });
+
+  const publish = useMutation({
+    // The ready ones first, so a hundred that still need a photo never push them out of the call.
+    // The others go too: the API's answer says why each stayed, from what is saved now
+    mutationFn: () =>
+      call(routes.storefrontBulk.publishListings, {
+        body: {
+          items: [...ready, ...selected.filter((row) => !isReady(row))]
+            .slice(0, MAX_BULK_PRODUCTS)
+            .map(({ id, version }) => ({ id, version })),
+        },
+      }),
+    onSuccess: async ({ published, skipped }: StorefrontBulkPublished) => {
+      const reasons = STOREFRONT_PUBLISH_SKIPS.flatMap((reason) => {
+        const count = skipped.filter((item) => item.reason === reason).length;
+        return count === 0 ? [] : [t(`storefront.catalog.bulk.skipped.${reason}`, counted(count))];
+      });
+      toast(
+        [
+          published.length === 0
+            ? t('storefront.catalog.bulk.shownNone')
+            : t('storefront.catalog.bulk.shown', counted(published.length)),
+          ...reasons,
+        ].join(' '),
+      );
+      // The skipped ones stay ticked: add the photo, click again
+      const shown = new Set(published);
+      pick(new Set([...picked].filter((id) => !shown.has(id))));
+      await refresh();
+    },
+  });
+
+  const selection: DataTableSelection<StorefrontListingSummary> | undefined =
+    drafts && planOn
+      ? {
+          selected: picked,
+          onChange: pick,
+          // The other tab's rows stay on the screen until the drafts come
+          canSelect: (row) => row.status === 'draft',
+          allLabel: t('storefront.catalog.bulk.selectAll'),
+          rowLabel: (row) => t('storefront.catalog.bulk.selectRow', { name: row.name }),
+        }
+      : undefined;
+  const photoSteps = photos.steps;
+
   const columns = useMemo(
     () =>
       column.columns([
@@ -264,7 +404,9 @@ export function StorefrontCatalogPage() {
           header: t('storefront.catalog.columns.listing'),
           meta: { card: 'title' },
           cell: ({ row }) => (
-            <span className="flex min-w-0 items-center gap-3">
+            // A least width: the Drafts tab has two columns more, and names cut to "P…" can't be
+            // told apart
+            <span className="flex min-w-0 items-center gap-3 min-[860px]:min-w-52">
               <Thumb url={row.original.image?.url ?? null} />
               <span className="grid min-w-0">
                 <span className="truncate font-medium text-ink">{row.original.name}</span>
@@ -310,25 +452,109 @@ export function StorefrontCatalogPage() {
           meta: { card: 'detail' },
           cell: ({ getValue }) => <StockPill inStock={getValue()} />,
         }),
+        // On the Drafts tab every row is a draft, so the column says what each still needs
         column.accessor('status', {
-          header: t('storefront.catalog.columns.status'),
+          header: t(
+            drafts ? 'storefront.catalog.columns.needs' : 'storefront.catalog.columns.status',
+          ),
           enableSorting: false,
           meta: { card: 'subtitle' },
-          cell: ({ getValue }) => <ListingStatusPill status={getValue()} />,
+          cell: ({ row, getValue }) =>
+            drafts && getValue() === 'draft' ? (
+              <NeedsPills listing={row.original} />
+            ) : (
+              <ListingStatusPill status={getValue()} />
+            ),
         }),
-        column.accessor('updatedAt', {
-          header: t('storefront.catalog.columns.updated'),
-          enableSorting: false,
-          meta: { card: 'detail' },
-          // The day in the workspace's time zone, like every other list's date
-          cell: ({ getValue }) => (
-            <span className="text-ink-2 tabular-nums">
-              {format.date(new Date(`${todayIn(timeZone, new Date(getValue()))}T00:00:00`))}
-            </span>
-          ),
-        }),
+        // Not on the Drafts tab: its place is the row's actions'
+        ...(drafts
+          ? []
+          : [
+              column.accessor('updatedAt', {
+                header: t('storefront.catalog.columns.updated'),
+                enableSorting: false,
+                meta: { card: 'detail' },
+                // The day in the workspace's time zone, like every other list's date
+                cell: ({ getValue }) => (
+                  <span className="text-ink-2 tabular-nums">
+                    {format.date(new Date(`${todayIn(timeZone, new Date(getValue()))}T00:00:00`))}
+                  </span>
+                ),
+              }),
+            ]),
+        ...(drafts
+          ? [
+              column.display({
+                id: 'actions',
+                header: () => (
+                  <span className="sr-only">{t('storefront.catalog.columns.actions')}</span>
+                ),
+                meta: { align: 'end', card: 'detail' },
+                cell: ({ row }) => {
+                  const listing = row.original;
+                  const step = photoSteps.get(listing.id);
+                  if (listing.status !== 'draft' || (isReady(listing) && step === undefined)) {
+                    return null;
+                  }
+                  return (
+                    <span
+                      className="flex flex-wrap items-center justify-end gap-2"
+                      onClick={keepInside}
+                      onKeyDown={keepInside}
+                    >
+                      {step !== undefined ? (
+                        <span
+                          role="status"
+                          className="flex items-center gap-1.5 text-body-sm whitespace-nowrap text-ink-2"
+                        >
+                          <HugeiconsIcon
+                            icon={Loading03Icon}
+                            size={16}
+                            strokeWidth={1.5}
+                            className="motion-safe:animate-spin"
+                          />
+                          {t(`storefront.listing.${step}`)}
+                        </span>
+                      ) : (
+                        listing.image === null && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-label={t('storefront.catalog.addPhotoTo', { name: listing.name })}
+                            onClick={() => {
+                              photoFor.current = listing.id;
+                              fileInput.current?.click();
+                            }}
+                          >
+                            <HugeiconsIcon icon={ImageAdd01Icon} size={17} strokeWidth={1.5} />
+                            {t('storefront.catalog.addPhoto')}
+                          </Button>
+                        )
+                      )}
+                      {listing.price === null && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={t('storefront.catalog.setPriceOf', { name: listing.name })}
+                          onClick={() => {
+                            void navigate({
+                              to: '/storefront/listings/$listingId',
+                              params: { listingId: listing.id },
+                              hash: 'priceOverride',
+                            });
+                          }}
+                        >
+                          {t('storefront.catalog.setPrice')}
+                        </Button>
+                      )}
+                    </span>
+                  );
+                },
+              }),
+            ]
+          : []),
       ]),
-    [t, format, money, timeZone],
+    [t, format, money, timeZone, drafts, photoSteps, navigate],
   );
 
   const statusOptions = STATUSES.map((value) => ({
@@ -352,6 +578,8 @@ export function StorefrontCatalogPage() {
               <ViewShopLink href={shop.shopUrl} />
               {planOn && (
                 <Button
+                  // One primary at a time: "Show in the shop" while drafts are ticked (step 32)
+                  variant={selected.length > 0 ? 'secondary' : 'primary'}
                   onClick={() => {
                     setAdding(true);
                   }}
@@ -421,6 +649,14 @@ export function StorefrontCatalogPage() {
               />
             </div>
           </div>
+          {photos.failure !== null && <FormAlert message={photos.failure} />}
+          {publish.error && (
+            <FormAlert
+              message={
+                publish.error instanceof ApiRequestError ? publish.error.code : 'unknown_error'
+              }
+            />
+          )}
           {rows && (
             <DataTable
               label={t('storefront.catalog.title')}
@@ -435,6 +671,7 @@ export function StorefrontCatalogPage() {
                 })
               }
               onEndReached={loadMore}
+              selection={selection}
               empty={
                 filtered ? (
                   <EmptyState
@@ -469,6 +706,59 @@ export function StorefrontCatalogPage() {
               }
             />
           )}
+          {selected.length > 0 && (
+            <SelectionBar
+              label={t('storefront.catalog.bulk.label')}
+              summary={[
+                t('storefront.catalog.bulk.selected', counted(selected.length)),
+                ...(ready.length > 0
+                  ? [t('storefront.catalog.bulk.ready', counted(ready.length))]
+                  : []),
+                ...needsOf(selected).map(([key, count]) =>
+                  t(`storefront.catalog.bulk.${key}`, counted(count)),
+                ),
+              ].join(' · ')}
+              clearLabel={t('storefront.catalog.bulk.clear')}
+              onClear={() => {
+                pick(NOTHING);
+              }}
+            >
+              {ready.length === 0 && (
+                <p className="text-label text-ink-3">{t('storefront.catalog.bulk.noneReady')}</p>
+              )}
+              {ready.length > MAX_BULK_PRODUCTS && (
+                <p className="text-label text-ink-3">{t('storefront.catalog.bulk.tooMany')}</p>
+              )}
+              <Button
+                disabled={ready.length === 0 || publish.isPending}
+                onClick={() => {
+                  publish.mutate();
+                }}
+              >
+                <HugeiconsIcon icon={Store04Icon} size={17} strokeWidth={1.5} />
+                {ready.length === 0
+                  ? t('storefront.listing.publish')
+                  : t(
+                      'storefront.catalog.bulk.publish',
+                      counted(Math.min(ready.length, MAX_BULK_PRODUCTS)),
+                    )}
+              </Button>
+            </SelectionBar>
+          )}
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ATTACHMENT_RULES.storefront_image.contentTypes.join(',')}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Emptied, so the same file again (after a failure) is a change again
+              event.target.value = '';
+              if (file && photoFor.current !== null) photos.add(photoFor.current, file);
+            }}
+          />
         </>
       )}
       <Dialog open={adding} onOpenChange={setAdding}>

@@ -1,4 +1,4 @@
-import { Alert02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { Alert02Icon, MinusSignIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale } from '@omnivo/i18n';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
@@ -28,11 +28,16 @@ export function Checkbox({ id, label, hideLabel = false, ...props }: CheckboxPro
       <CheckboxPrimitive.Root
         id={id}
         // disabled: ৬০% — বাটনের মতোই; cursor: not-allowed আসে global base layer থেকে
-        className="mt-px grid size-[17px] shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface shadow-sm transition-colors duration-150 hover:border-ink-3 disabled:opacity-60 data-[state=checked]:border-brand data-[state=checked]:bg-brand"
+        className="mt-px grid size-[17px] shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface shadow-sm transition-colors duration-150 hover:border-ink-3 disabled:opacity-60 data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=indeterminate]:border-brand data-[state=indeterminate]:bg-brand"
         {...props}
       >
         <CheckboxPrimitive.Indicator className="text-brand-ink">
-          <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={1.5} />
+          {/* Step 32: some of the rows, not all (a table's "Select all") */}
+          <HugeiconsIcon
+            icon={props.checked === 'indeterminate' ? MinusSignIcon : Tick02Icon}
+            size={13}
+            strokeWidth={1.5}
+          />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       <label htmlFor={id} className={cn('text-body-sm text-ink-2', hideLabel && 'sr-only')}>

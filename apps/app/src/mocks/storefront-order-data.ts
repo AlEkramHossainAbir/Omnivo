@@ -1598,6 +1598,7 @@ function seedAccessories(data: WorkspaceData, warehouseId: string): MockListing[
     altName: null,
     icon: null,
     tint: null,
+    productCategoryId: null,
     version: 1,
     updatedAt: minutesAgo(60 * 24 * 12),
   };
