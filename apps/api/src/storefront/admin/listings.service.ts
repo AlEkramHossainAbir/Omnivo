@@ -9,10 +9,13 @@ import {
   STOREFRONT_LISTING_SORTS,
   STOREFRONT_SALE_KINDS,
   STOREFRONT_SLUG_MAX,
+  type StorefrontBulkPublished,
+  type StorefrontBulkPublishInput,
   type StorefrontCandidate,
   type StorefrontListing,
   type StorefrontListingSort,
   type StorefrontListingSummary,
+  type StorefrontPublishSkip,
   type StorefrontSale,
   storefrontCandidateQuerySchema,
   storefrontImagesSchema,
@@ -177,6 +180,47 @@ function regularOf(priceOverride: string | null, salePrice: string | null): stri
 // A refusal that belongs to one box of the form
 function fieldError(code: ErrorCode, field: string, detail: string): AppError {
   return new AppError(409, code, detail, { fieldErrors: { [field]: [code] } });
+}
+
+// Step 32: why a listing can't be shown in the shop, or null when it can. One rule for the single
+// publish (which answers it as a 409) and the bulk one (which skips the listing and says why), so
+// the two can never disagree. Archived first: a photo would not help that one
+export type PublishBlocker = Exclude<StorefrontPublishSkip, 'changed'>;
+
+export function publishBlocker(row: {
+  archived: boolean;
+  images: readonly unknown[];
+  price_override: string | null;
+  sale_price: string | null;
+}): PublishBlocker | null {
+  if (row.archived) return 'archived';
+  if (row.images.length === 0) return 'needs_photo';
+  if (regularOf(row.price_override, row.sale_price) === null) return 'needs_price';
+  return null;
+}
+
+function publishError(blocker: PublishBlocker): AppError {
+  switch (blocker) {
+    case 'archived':
+      return new AppError(
+        409,
+        'storefront_variant_archived',
+        'The product or its variant is archived in the ERP.',
+      );
+    case 'needs_photo':
+      return new AppError(409, 'storefront_listing_needs_photo', 'Add a photo first.');
+    case 'needs_price':
+      return new AppError(409, 'storefront_listing_no_price', 'Give it a price first.');
+  }
+}
+
+// Step 32: a variant on its way into the shop, as insertDraft() needs it
+export interface ListableVariant {
+  id: string;
+  productId: string;
+  productName: string;
+  optionValues: string[];
+  sku: string;
 }
 
 // The audit's view of a listing: plain values only. The sale and the photos as short text, so a
@@ -359,40 +403,55 @@ export class StorefrontListingsService {
         if (!(await this.categories.exists(tx, input.categoryId))) {
           throw fieldError('storefront_category_invalid', 'categoryId', 'Pick a category.');
         }
-        // The product's name and the variant's options, in NFC (26f, decision 34)
-        const name = [variant.productName, optionsText(variant.optionValues)]
-          .filter(Boolean)
-          .join(' · ')
-          .normalize('NFC');
-        const [row] = await tx
-          .insert(storefrontListings)
-          .values({
-            tenantId: getTenantId(),
-            productId: variant.productId,
-            variantId: variant.id,
-            categoryId: input.categoryId,
-            slug: await this.freeSlug(tx, name, variant.sku),
-            name,
-            updatedBy: currentPrincipal().userId,
-          })
-          .returning({ id: storefrontListings.id });
-        if (!row) throw new Error('Listing insert returned no row');
-        const listing = await this.load(tx, row.id, shop.defaultWarehouseId);
+        const id = await this.insertDraft(tx, variant, input.categoryId);
+        // It is in the shop already, or a second click's row got there first
+        if (id === null) {
+          throw fieldError('storefront_variant_listed', 'variantId', 'It is in the shop already.');
+        }
+        const listing = await this.load(tx, id, shop.defaultWarehouseId);
         await audit(tx, {
           action: 'storefront_listing.created',
           entityType: 'storefront_listing',
-          entityId: row.id,
+          entityId: id,
           changes: created({ ...snapshotOf(listing), variant: variant.sku }),
         });
         return this.toListing(listing, await shopAddressOf(tx, shop.subdomain));
       });
     } catch (error) {
-      // Two "Add to shop" clicks for one variant: the second one finds the first's row
-      if (isUniqueViolation(error, 'storefront_listings_variant_idx')) {
-        throw fieldError('storefront_variant_listed', 'variantId', 'It is in the shop already.');
-      }
+      // Another member's add took the same link at the same moment: a click more finds a free one
+      if (isUniqueViolation(error, 'storefront_listings_slug_idx')) throw slugTaken();
       throw error;
     }
+  }
+
+  // Step 32: one variant into the shop as a draft, for the single add and the bulk one. null = the
+  // variant is listed already. "Do nothing" and not a caught error: a unique violation would end
+  // the whole transaction, and the bulk add must go on. Only that index is named, so a link
+  // (slug) taken in a race is still an error, never a draft that silently was not made
+  async insertDraft(
+    tx: Transaction,
+    variant: ListableVariant,
+    categoryId: string,
+  ): Promise<string | null> {
+    // The product's name and the variant's options, in NFC (26f, decision 34)
+    const name = [variant.productName, optionsText(variant.optionValues)]
+      .filter(Boolean)
+      .join(' · ')
+      .normalize('NFC');
+    const [row] = await tx
+      .insert(storefrontListings)
+      .values({
+        tenantId: getTenantId(),
+        productId: variant.productId,
+        variantId: variant.id,
+        categoryId,
+        slug: await this.freeSlug(tx, name, variant.sku),
+        name,
+        updatedBy: currentPrincipal().userId,
+      })
+      .onConflictDoNothing({ target: [storefrontListings.tenantId, storefrontListings.variantId] })
+      .returning({ id: storefrontListings.id });
+    return row?.id ?? null;
   }
 
   get(id: string): Promise<StorefrontListing> {
@@ -526,39 +585,68 @@ export class StorefrontListingsService {
       if ((before.published_at !== null) === on)
         return this.toListing(before, await shopAddressOf(tx, shop.subdomain));
       if (on) {
-        if (before.archived) {
-          throw new AppError(
-            409,
-            'storefront_variant_archived',
-            'The product or its variant is archived in the ERP.',
-          );
-        }
-        if (before.images.length === 0) {
-          throw new AppError(409, 'storefront_listing_needs_photo', 'Add a photo first.');
-        }
-        if (regularOf(before.price_override, before.sale_price) === null) {
-          throw new AppError(409, 'storefront_listing_no_price', 'Give it a price first.');
-        }
+        const blocker = publishBlocker(before);
+        if (blocker !== null) throw publishError(blocker);
       }
-      await tx
-        .update(storefrontListings)
-        .set({
-          // The "Newest" sort's time: a listing published again goes back to the top
-          publishedAt: on ? new Date() : null,
-          version: sql`${storefrontListings.version} + 1`,
-          updatedBy: currentPrincipal().userId,
-        })
-        .where(and(eq(storefrontListings.tenantId, getTenantId()), eq(storefrontListings.id, id)));
-      await audit(tx, {
-        action: on ? 'storefront_listing.published' : 'storefront_listing.unpublished',
-        entityType: 'storefront_listing',
-        entityId: id,
-        changes: diff({ published: !on }, { published: on }),
-      });
+      await this.writePublished(tx, id, on);
       return this.toListing(
         await this.load(tx, id, shop.defaultWarehouseId),
         await shopAddressOf(tx, shop.subdomain),
       );
+    });
+  }
+
+  // Step 32 (K7): the ready ones of these drafts into the shop, and why each other one stayed. The
+  // rows are locked in the order of their ids, whatever order they were asked in, so two members
+  // showing overlapping lists wait for each other instead of deadlocking
+  publishMany(items: StorefrontBulkPublishInput['items']): Promise<StorefrontBulkPublished> {
+    return this.withTenant(async (tx) => {
+      const shop = await this.settings.find(tx, false);
+      if (shop === null) throw notSetUp();
+      const versions = new Map(items.map((item) => [item.id, item.version]));
+      const rows = await this.select(
+        tx,
+        null,
+        '-updated',
+        idIn(sql`l.id`, [...versions.keys()]),
+        sql`ORDER BY l.id FOR UPDATE OF l`,
+      );
+      const answer: StorefrontBulkPublished = { published: [], skipped: [] };
+      for (const row of rows) {
+        // In the shop already (a second click): what they wanted
+        if (row.published_at !== null) {
+          answer.published.push(row.id);
+          continue;
+        }
+        const reason = row.version === versions.get(row.id) ? publishBlocker(row) : 'changed';
+        if (reason !== null) {
+          answer.skipped.push({ id: row.id, reason });
+          continue;
+        }
+        await this.writePublished(tx, row.id, true);
+        answer.published.push(row.id);
+      }
+      return answer;
+    });
+  }
+
+  // One audit row per listing, from the bulk publish too: what shoppers see changed, and "when did
+  // this go live?" must find it
+  private async writePublished(tx: Transaction, id: string, on: boolean): Promise<void> {
+    await tx
+      .update(storefrontListings)
+      .set({
+        // The "Newest" sort's time: a listing published again goes back to the top
+        publishedAt: on ? new Date() : null,
+        version: sql`${storefrontListings.version} + 1`,
+        updatedBy: currentPrincipal().userId,
+      })
+      .where(and(eq(storefrontListings.tenantId, getTenantId()), eq(storefrontListings.id, id)));
+    await audit(tx, {
+      action: on ? 'storefront_listing.published' : 'storefront_listing.unpublished',
+      entityType: 'storefront_listing',
+      entityId: id,
+      changes: diff({ published: !on }, { published: on }),
     });
   }
 
@@ -601,7 +689,7 @@ export class StorefrontListingsService {
   }
 
   // A variant that may go into the shop: this workspace's, goods, not archived
-  private async variant(tx: Transaction, variantId: string) {
+  private async variant(tx: Transaction, variantId: string): Promise<ListableVariant> {
     const [variant] = z
       .array(
         z.object({
@@ -703,6 +791,7 @@ export class StorefrontListingsService {
       inStock: row.in_stock,
       status: row.published_at === null ? 'draft' : 'published',
       publishedAt: row.published_at,
+      version: row.version,
       updatedAt: row.updated_at,
     };
   }

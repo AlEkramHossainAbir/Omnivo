@@ -529,6 +529,8 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       altName: null,
       icon: null,
       tint: null,
+      // Step 32: no link yet, so a bulk "Add to shop" goes by the name
+      productCategoryId: null,
       version: 1,
       updatedAt: daysAgo(12),
     };

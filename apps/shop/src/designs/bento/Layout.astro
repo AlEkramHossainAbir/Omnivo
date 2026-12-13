@@ -6,6 +6,7 @@ import { designHas } from '@omnivo/contracts';
 import { ClientRouter } from 'astro:transitions';
 
 import PreviewBar from '../../components/PreviewBar.astro';
+import ShareTags from '../../components/ShareTags.astro';
 import { zoneOf } from '../../lib/delivery-zone';
 import type { LayoutProps } from '../types';
 import CartBar from './CartBar.astro';
@@ -20,7 +21,16 @@ import Header from './Header.astro';
 // one. Only this layout has it, so a Classic shop keeps its normal page loads (spec § 1.9).
 type Props = LayoutProps;
 
-const { shop, locale, title, description = '', canonical, search = null, categories } = Astro.props;
+const {
+  shop,
+  locale,
+  title,
+  description = '',
+  canonical,
+  share,
+  search = null,
+  categories,
+} = Astro.props;
 const { t } = locale;
 
 // The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
@@ -47,6 +57,7 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
     {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
     {/* fallback="swap": a browser without view transitions (an older Safari) still swaps the
         page without a load, with no animation. The default ("animate") would fake one there */}
     <ClientRouter fallback="swap" />

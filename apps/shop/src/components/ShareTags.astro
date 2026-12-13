@@ -1,0 +1,28 @@
+---
+import type { ProductShare } from '../lib/product-share';
+
+// The tags Facebook, WhatsApp and Messenger read to draw a shared link's card. One file for every
+// design: a design's layout only puts it in its <head>. The crawlers run no script, so the tags must
+// be in the server's HTML.
+interface Props {
+  share: ProductShare;
+  siteName: string;
+}
+
+const { share, siteName } = Astro.props;
+---
+
+<meta property="og:type" content="product" />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:title" content={share.title} />
+{share.description !== '' && <meta property="og:description" content={share.description} />}
+<meta property="og:url" content={share.url} />
+{share.image !== null && (
+  <>
+    <meta property="og:image" content={share.image.url} />
+    <meta property="og:image:alt" content={share.image.alt} />
+  </>
+)}
+<meta property="product:price:amount" content={share.price} />
+<meta property="product:price:currency" content="BDT" />
+<meta name="twitter:card" content="summary_large_image" />

@@ -55248,8 +55248,8 @@ nirvorshop's pages did not move: 29f touches the shop's middleware, and a Classi
 ##### What is not covered
 
 - **Cloudflare for SaaS itself.** Every test runs on the fake. The adapter's requests and answers follow Cloudflare's
-  documented API (`cloudflare-saas.spec.ts` checks what we send and how we read the answer), but no real hostname
-  has been made yet.
+  documented API (`cloudflare-saas.spec.ts` checks what we send and how we read the answer). Update, 2026-12-13: the
+  owner says Sunan Mart's shop now runs on its own domain in production, so the real service has been used.
 - **The bare domain** (`sunanshop.com`). The card tells the owner to forward it to `www.` at the domain company; Omnivo
   does nothing for it.
 
@@ -55281,7 +55281,7 @@ the work stands, what to check first, how to set the machine up, and what went w
 | 29c Bento in the shop | Bento's other pages and fast navigation are specified and agreed in [step-29c-bento-pages.en.md](step-29c-bento-pages.en.md) (2026-12-07). 29c.1 (the stale-answer cache, every shop) committed by the owner. 29c.2–29c.8 built on the Mac on 2026-12-07 and 2026-12-08 (section 9) and in the repo's working tree on 2026-12-08 for the owner to commit. No migration. The ERP app's, PWA, admin and website e2e tests did not finish on the Mac (low disk): CI runs them |
 | 29d checkout extras | Built on the Mac on 2026-12-08 (section 10, parts 29d.0–29d.8), checked on 2026-12-08 and 2026-12-09 on top of `d1f0b02`, and in the repo's working tree on 2026-12-09 for the owner to commit. Migrations `0104`–`0106`. Every check passes. The shop's `e2e/bento/basket.e2e.ts:217`, which `d1f0b02`'s drawer motion broke on `dev` too, now allows a sub-pixel width (29d.8) |
 | 29e choosing a design | Built on the Mac on 2026-12-09 (section 11, parts 29e.0–29e.8) on top of `6a4af37`, checked on top of `19248e1`, and in the repo's working tree for the owner to commit. Migrations `0107`–`0108` |
-| 29f a shop on its own domain | Built on the Mac on 2026-12-09 and 2026-12-10 (section 15, parts 29f.1–29f.8) on top of `b747d75`, and in the repo's working tree for the owner to commit. Migrations `0109`–`0110`. Cloudflare for SaaS itself has not run yet: the first real run is on production with the owner's test domain, before Sunan Mart's (the runbook's "Shops on their own domains") |
+| 29f a shop on its own domain | Built on the Mac on 2026-12-09 and 2026-12-10 (section 15, parts 29f.1–29f.8) on top of `b747d75`, and in the repo's working tree for the owner to commit. Migrations `0109`–`0110`. Sunan Mart's shop runs on its own domain in production (the owner, 2026-12-13) |
 
 Files 29a added or changed, so you know what is new when you read the code:
 

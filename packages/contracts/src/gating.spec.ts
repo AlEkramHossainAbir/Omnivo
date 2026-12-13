@@ -23,6 +23,7 @@ import { routes } from './routes.js';
 import { shippingRoutes } from './shipping.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
+import { storefrontBulkRoutes } from './storefront-bulk.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
 import { supplierPaymentRoutes } from './supplier-payments.js';
@@ -57,6 +58,7 @@ const FEATURE_GROUPS: Record<PlanFlagKey, Record<string, RouteDef>[]> = {
   'feature.approvals': [approvalRoutes],
   'feature.storefront': [
     storefrontRoutes,
+    storefrontBulkRoutes,
     storefrontAppearanceRoutes,
     storefrontCouponRoutes,
     storefrontPaymentRoutes,

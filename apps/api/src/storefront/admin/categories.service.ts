@@ -5,8 +5,8 @@ import {
   type StorefrontCategory,
   type UpdateStorefrontCategoryInput,
 } from '@omnivo/contracts';
-import { storefrontCategories, storefrontListings } from '@omnivo/db';
-import { and, asc, count, eq, isNull, max, sql } from 'drizzle-orm';
+import { productCategories, storefrontCategories, storefrontListings } from '@omnivo/db';
+import { and, asc, count, eq, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 
 import { audit, created, diff } from '../../common/audit/audit.js';
 import {
@@ -34,16 +34,18 @@ function toCategory(row: CategoryRow, listingCount: number): StorefrontCategory 
     altName: row.altName,
     icon: shopCategorySchema.shape.icon.parse(row.icon),
     tint: shopCategorySchema.shape.tint.parse(row.tint),
+    productCategoryId: row.productCategoryId,
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
 // The audit's view of a category. Step 29b: its second name, icon and tint too, so the log shows
-// "icon: none → honey"
+// "icon: none → honey". Step 32: and the product category it fills from, by name
 function snapshot(
   row: Pick<CategoryRow, 'name' | 'slug' | 'altName' | 'icon' | 'tint'>,
   parent: string | null,
+  fillsFrom: string | null,
 ) {
   return {
     name: row.name,
@@ -52,6 +54,7 @@ function snapshot(
     altName: row.altName,
     icon: row.icon,
     tint: row.tint,
+    fillsFrom,
   };
 }
 
@@ -70,6 +73,13 @@ function nameTaken(): AppError {
 function parentInvalid(): AppError {
   return new AppError(409, 'category_parent_invalid', 'Pick a category from the list.', {
     fieldErrors: { parentId: ['category_parent_invalid'] },
+  });
+}
+
+// Step 32: a product category that is not this workspace's, or was deleted since the page read it
+function productCategoryInvalid(field: 'productCategoryId' | 'remember'): AppError {
+  return new AppError(409, 'product_category_invalid', 'Pick a product category from the list.', {
+    fieldErrors: { [field]: ['product_category_invalid'] },
   });
 }
 
@@ -126,6 +136,12 @@ export class StorefrontCategoriesService {
         await lockTree(tx);
         const parent = input.parentId === null ? null : await this.find(tx, input.parentId);
         if (input.parentId !== null && !parent) throw parentInvalid();
+        const fillsFrom = await this.takeLink(
+          tx,
+          input.productCategoryId,
+          null,
+          'productCategoryId',
+        );
         const [row] = await tx
           .insert(storefrontCategories)
           .values({
@@ -138,6 +154,7 @@ export class StorefrontCategoriesService {
             altName: input.altName,
             icon: input.icon,
             tint: input.tint,
+            productCategoryId: input.productCategoryId,
             updatedBy: currentPrincipal().userId,
           })
           .returning();
@@ -146,7 +163,7 @@ export class StorefrontCategoriesService {
           action: 'storefront_category.created',
           entityType: 'storefront_category',
           entityId: row.id,
-          changes: created(snapshot(row, parent?.name ?? null)),
+          changes: created(snapshot(row, parent?.name ?? null, fillsFrom)),
         });
         return toCategory(row, 0);
       });
@@ -165,6 +182,16 @@ export class StorefrontCategoriesService {
         const moved = input.parentId !== before.parentId;
         const parentBefore = before.parentId === null ? null : await this.find(tx, before.parentId);
         const parentAfter = moved ? await this.moveTarget(tx, id, input.parentId) : parentBefore;
+        // Step 32: not sent (an app opened before step 32) keeps the link
+        const linkId =
+          input.productCategoryId === undefined
+            ? before.productCategoryId
+            : input.productCategoryId;
+        const fillsBefore = await this.productCategoryName(tx, before.productCategoryId);
+        const fillsAfter =
+          linkId === before.productCategoryId
+            ? fillsBefore
+            : await this.takeLink(tx, linkId, id, 'productCategoryId');
         const [after] = await tx
           .update(storefrontCategories)
           .set({
@@ -177,6 +204,7 @@ export class StorefrontCategoriesService {
             altName: input.altName,
             icon: input.icon,
             tint: input.tint,
+            productCategoryId: linkId,
             version: sql`${storefrontCategories.version} + 1`,
             updatedBy: currentPrincipal().userId,
           })
@@ -190,8 +218,8 @@ export class StorefrontCategoriesService {
           entityType: 'storefront_category',
           entityId: id,
           changes: diff(
-            snapshot(before, parentBefore?.name ?? null),
-            snapshot(after, parentAfter?.name ?? null),
+            snapshot(before, parentBefore?.name ?? null, fillsBefore),
+            snapshot(after, parentAfter?.name ?? null, fillsAfter),
           ),
         });
         return toCategory(after, await this.listingCount(tx, id));
@@ -298,6 +326,104 @@ export class StorefrontCategoriesService {
   // A category of this workspace, for a listing's category box
   async exists(tx: Transaction, id: string): Promise<boolean> {
     return (await this.find(tx, id)) !== null;
+  }
+
+  // Step 32: these categories are all of this workspace's, for a bulk "Add to shop"
+  async allExist(tx: Transaction, ids: readonly string[]): Promise<boolean> {
+    const asked = [...new Set(ids)];
+    if (asked.length === 0) return true;
+    const [counted] = await tx
+      .select({ total: count() })
+      .from(storefrontCategories)
+      .where(
+        and(
+          eq(storefrontCategories.tenantId, getTenantId()),
+          inArray(storefrontCategories.id, asked),
+        ),
+      );
+    return counted?.total === asked.length;
+  }
+
+  // Step 32 (K5): the links a bulk "Add to shop" was asked to remember. The caller has checked the
+  // shop categories (allExist). Each is an edit of the category in the audit log, but its version
+  // stays: the link changes nothing a category form open in another tab shows as its own, and that
+  // form's save must not be refused for it
+  async rememberLinks(
+    tx: Transaction,
+    links: readonly { productCategoryId: string; categoryId: string }[],
+  ): Promise<void> {
+    if (links.length === 0) return;
+    await lockTree(tx);
+    for (const link of links) {
+      const before = await this.find(tx, link.categoryId, true);
+      if (!before) throw notFound('Category');
+      if (before.productCategoryId === link.productCategoryId) continue;
+      const fillsBefore = await this.productCategoryName(tx, before.productCategoryId);
+      const fillsFrom = await this.takeLink(tx, link.productCategoryId, before.id, 'remember');
+      await tx
+        .update(storefrontCategories)
+        .set({
+          productCategoryId: link.productCategoryId,
+          updatedBy: currentPrincipal().userId,
+        })
+        .where(
+          and(
+            eq(storefrontCategories.tenantId, getTenantId()),
+            eq(storefrontCategories.id, before.id),
+          ),
+        );
+      await audit(tx, {
+        action: 'storefront_category.updated',
+        entityType: 'storefront_category',
+        entityId: before.id,
+        changes: diff({ fillsFrom: fillsBefore }, { fillsFrom }),
+      });
+    }
+  }
+
+  // Frees a product category for the shop category that is about to take it, and answers its name.
+  // One product category fills one shop category (the partial unique index), so picking it here
+  // moves it from the one that had it; that one's log says it lost it. Under the tree's lock, so
+  // two moves at once cannot meet in the index
+  private async takeLink(
+    tx: Transaction,
+    productCategoryId: string | null,
+    takerId: string | null,
+    field: 'productCategoryId' | 'remember',
+  ): Promise<string | null> {
+    if (productCategoryId === null) return null;
+    const name = await this.productCategoryName(tx, productCategoryId);
+    if (name === null) throw productCategoryInvalid(field);
+    const freed = await tx
+      .update(storefrontCategories)
+      .set({ productCategoryId: null, updatedBy: currentPrincipal().userId })
+      .where(
+        and(
+          eq(storefrontCategories.tenantId, getTenantId()),
+          eq(storefrontCategories.productCategoryId, productCategoryId),
+          takerId === null ? undefined : ne(storefrontCategories.id, takerId),
+        ),
+      )
+      .returning({ id: storefrontCategories.id });
+    for (const row of freed) {
+      await audit(tx, {
+        action: 'storefront_category.updated',
+        entityType: 'storefront_category',
+        entityId: row.id,
+        changes: diff({ fillsFrom: name }, { fillsFrom: null }),
+      });
+    }
+    return name;
+  }
+
+  // null for "no link" and for a product category this workspace does not have
+  private async productCategoryName(tx: Transaction, id: string | null): Promise<string | null> {
+    if (id === null) return null;
+    const [row] = await tx
+      .select({ name: productCategories.name })
+      .from(productCategories)
+      .where(and(eq(productCategories.tenantId, getTenantId()), eq(productCategories.id, id)));
+    return row?.name ?? null;
   }
 
   private async all(tx: Transaction): Promise<StorefrontCategory[]> {

@@ -21,6 +21,7 @@ export {
   dataTableColumns,
   dataTableFeatures,
   type DataTableColumnMeta,
+  type DataTableSelection,
   type SortingState,
 } from './components/data-table.js';
 export { DatePicker } from './components/date-picker.js';

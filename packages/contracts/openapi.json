@@ -234,6 +234,9 @@
       "name": "storefront"
     },
     {
+      "name": "storefrontBulk"
+    },
+    {
       "name": "storefrontAppearance"
     },
     {
@@ -107678,6 +107681,18 @@
                               }
                             ]
                           },
+                          "productCategoryId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -107699,6 +107714,7 @@
                           "altName",
                           "icon",
                           "tint",
+                          "productCategoryId",
                           "version",
                           "updatedAt"
                         ]
@@ -107853,6 +107869,26 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "productCategoryId": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -107970,6 +108006,18 @@
                         }
                       ]
                     },
+                    "productCategoryId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -107991,6 +108039,7 @@
                     "altName",
                     "icon",
                     "tint",
+                    "productCategoryId",
                     "version",
                     "updatedAt"
                   ]
@@ -108152,6 +108201,26 @@
                       }
                     ]
                   },
+                  "productCategoryId": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -108274,6 +108343,18 @@
                         }
                       ]
                     },
+                    "productCategoryId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -108295,6 +108376,7 @@
                     "altName",
                     "icon",
                     "tint",
+                    "productCategoryId",
                     "version",
                     "updatedAt"
                   ]
@@ -108517,6 +108599,18 @@
                               }
                             ]
                           },
+                          "productCategoryId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -108538,6 +108632,7 @@
                           "altName",
                           "icon",
                           "tint",
+                          "productCategoryId",
                           "version",
                           "updatedAt"
                         ]
@@ -109235,6 +109330,11 @@
                               }
                             ]
                           },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -109255,6 +109355,7 @@
                           "inStock",
                           "status",
                           "publishedAt",
+                          "version",
                           "updatedAt"
                         ]
                       }
@@ -111794,6 +111895,458 @@
         }
       }
     },
+    "/storefront/product-status": {
+      "get": {
+        "operationId": "storefrontBulk.productStatus",
+        "tags": [
+          "storefrontBulk"
+        ],
+        "summary": "Which of up to 100 products have listings in the shop",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "published": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "drafts": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "listingId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "published",
+                          "drafts",
+                          "listingId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/listings/bulk-preview": {
+      "post": {
+        "operationId": "storefrontBulk.previewListings",
+        "tags": [
+          "storefrontBulk"
+        ],
+        "summary": "What adding these products to the shop would do, with a shop category for each",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "productIds": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "productIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "productCategory": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "newVariants": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "listedVariants": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "categoryId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "enum": [
+                                      "remembered",
+                                      "same_name"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "categoryId",
+                                  "how"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "productCategory",
+                          "newVariants",
+                          "listedVariants",
+                          "suggestion"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/listings/bulk": {
+      "post": {
+        "operationId": "storefrontBulk.createListings",
+        "tags": [
+          "storefrontBulk"
+        ],
+        "summary": "Put every new variant of up to 100 products in the shop as drafts",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "categoryId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "categoryId"
+                      ]
+                    }
+                  },
+                  "remember": {
+                    "default": [],
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productCategoryId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "categoryId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "productCategoryId",
+                        "categoryId"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/listings/publish-many": {
+      "post": {
+        "operationId": "storefrontBulk.publishListings",
+        "tags": [
+          "storefrontBulk"
+        ],
+        "summary": "Show up to 100 drafts in the shop; the ones not ready are skipped with the reason",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "x-plan-feature": "feature.storefront",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "published": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "needs_photo",
+                              "needs_price",
+                              "archived",
+                              "changed"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "published",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/storefront/appearance": {
       "get": {
         "operationId": "storefrontAppearance.getAppearance",
@@ -112414,6 +112967,11 @@
                                     }
                                   ]
                                 },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "updatedAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -112434,6 +112992,7 @@
                                 "inStock",
                                 "status",
                                 "publishedAt",
+                                "version",
                                 "updatedAt"
                               ]
                             },
@@ -113729,6 +114288,11 @@
                               }
                             ]
                           },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -113749,6 +114313,7 @@
                           "inStock",
                           "status",
                           "publishedAt",
+                          "version",
                           "updatedAt"
                         ]
                       }
@@ -114014,6 +114579,11 @@
                               }
                             ]
                           },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -114034,6 +114604,7 @@
                           "inStock",
                           "status",
                           "publishedAt",
+                          "version",
                           "updatedAt"
                         ]
                       }
@@ -114329,6 +114900,11 @@
                               }
                             ]
                           },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -114349,6 +114925,7 @@
                           "inStock",
                           "status",
                           "publishedAt",
+                          "version",
                           "updatedAt"
                         ]
                       }
@@ -114542,6 +115119,11 @@
                                 }
                               ]
                             },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
                             "updatedAt": {
                               "type": "string",
                               "format": "date-time",
@@ -114562,6 +115144,7 @@
                             "inStock",
                             "status",
                             "publishedAt",
+                            "version",
                             "updatedAt"
                           ]
                         },
@@ -116819,6 +117402,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -117689,6 +118273,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -118595,6 +119180,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -119404,6 +119990,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -120758,6 +121345,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -121628,6 +122216,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -122534,6 +123123,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -123343,6 +123933,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -124967,6 +125558,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -125837,6 +126429,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -126743,6 +127336,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -127552,6 +128146,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -128906,6 +129501,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -129776,6 +130372,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -130682,6 +131279,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -131491,6 +132089,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -132855,6 +133454,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -133725,6 +134325,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -134631,6 +135232,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -135440,6 +136042,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -136806,6 +137409,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -137676,6 +138280,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -138582,6 +139187,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -139391,6 +139997,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -140755,6 +141362,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -141625,6 +142233,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -142531,6 +143140,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -143340,6 +143950,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -144706,6 +145317,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -145576,6 +146188,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -146482,6 +147095,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -147291,6 +147905,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -148651,6 +149266,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -149521,6 +150137,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -150427,6 +151044,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -151236,6 +151854,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -152796,6 +153415,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -153666,6 +154286,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -154572,6 +155193,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -155381,6 +156003,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -156747,6 +157370,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -157617,6 +158241,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -158523,6 +159148,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -159332,6 +159958,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -160696,6 +161323,7 @@
                             "too_long",
                             "too_small",
                             "too_large",
+                            "too_many",
                             "invalid_format",
                             "invalid_value",
                             "company_name_required",
@@ -161566,6 +162194,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -162472,6 +163101,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",
@@ -163281,6 +163911,7 @@
                                   "too_long",
                                   "too_small",
                                   "too_large",
+                                  "too_many",
                                   "invalid_format",
                                   "invalid_value",
                                   "company_name_required",

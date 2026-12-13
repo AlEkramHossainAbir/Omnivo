@@ -6,6 +6,7 @@ import { NumberingModule } from '../numbering/numbering.module.js';
 import { ProductsModule } from '../products/products.module.js';
 import { SalesModule } from '../sales/sales.module.js';
 import { StorefrontAppearanceService } from './admin/appearance.service.js';
+import { StorefrontBulkService } from './admin/bulk.service.js';
 import { StorefrontDesignService } from './admin/design.service.js';
 import { StorefrontDesignSettingsService } from './admin/design-settings.service.js';
 import { StorefrontCategoriesService } from './admin/categories.service.js';
@@ -17,6 +18,7 @@ import { StorefrontPagesService } from './admin/pages.service.js';
 import { StorefrontSettingsService } from './admin/settings.service.js';
 import { StorefrontAdminController } from './admin/storefront-admin.controller.js';
 import { StorefrontAppearanceController } from './admin/storefront-appearance.controller.js';
+import { StorefrontBulkController } from './admin/storefront-bulk.controller.js';
 import { StorefrontDesignController } from './admin/storefront-design.controller.js';
 import { StorefrontDomainsController } from './domains/domains.controller.js';
 import { StorefrontDomainsService } from './domains/domains.service.js';
@@ -76,6 +78,7 @@ import { ShopDb } from './shop-db.js';
     PublicStorefrontController,
     ShopOrdersController,
     StorefrontAdminController,
+    StorefrontBulkController,
     StorefrontAppearanceController,
     StorefrontDesignController,
     StorefrontDomainsController,
@@ -95,6 +98,8 @@ import { ShopDb } from './shop-db.js';
     StorefrontCategoriesService,
     StorefrontImagesService,
     StorefrontListingsService,
+    // Step 32: "Add to shop" for many products, and the products list's Shop column
+    StorefrontBulkService,
     StorefrontCollectionsService,
     StorefrontAppearanceService,
     // Step 29b: a design's own options (the Appearance page reads them through it)

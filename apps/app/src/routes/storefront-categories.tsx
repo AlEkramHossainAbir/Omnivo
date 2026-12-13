@@ -56,6 +56,8 @@ import {
 import { ApiRequestError, call } from '../lib/api';
 import { usePlanFeature } from '../lib/plan';
 import { applyApiError } from '../lib/field-errors';
+import { categoryOptions } from '../lib/products';
+import { productCategoriesQuery } from '../lib/queries';
 import {
   siblingPlace,
   storefrontCategoriesQuery,
@@ -87,6 +89,10 @@ function CategoryForm({
 }) {
   const { t } = useLocale();
   const refresh = useStorefrontRefresh();
+  const tenantId = useTenantId();
+  // Step 32: the ERP's own categories, for "Fills from" (any member may read them)
+  const productCategories = useQuery(productCategoriesQuery(tenantId)).data;
+  const savedLink = category?.productCategoryId ?? '';
   // Step 29b: the boxes only some designs show; hidden, their saved values still go back
   const showAltName = useDesignHas('alt_names');
   const showIcons = useDesignHas('category_icons');
@@ -114,6 +120,7 @@ function CategoryForm({
       altName: category?.altName ?? '',
       icon: category?.icon ?? '',
       tint: category?.tint ?? '',
+      productCategoryId: savedLink,
       // A new category has no version; 1 passes the schema, and the create route never reads it
       version: category?.version ?? 1,
     },
@@ -145,7 +152,31 @@ function CategoryForm({
     [t],
   );
 
-  const onSubmit = handleSubmit(async ({ version, ...fields }) => {
+  // Step 32: a product category fills one shop category, so picking a taken one moves it. Said
+  // before the save, not found out after it
+  const link = watch('productCategoryId') ?? '';
+  const holder =
+    link === '' || link === savedLink
+      ? undefined
+      : categories.find((item) => item.productCategoryId === link);
+  // A native select can't hold a value it has no option for: until the product categories are
+  // here, the saved link is its own option
+  const linkOptions = useMemo(() => {
+    const known = categoryOptions(productCategories ?? []);
+    return [
+      { value: '', label: t('storefront.categories.fillsFromNone') },
+      ...(savedLink !== '' && !known.some((option) => option.value === savedLink)
+        ? [{ value: savedLink, label: '…' }]
+        : []),
+      ...known,
+    ];
+  }, [productCategories, savedLink, t]);
+
+  const onSubmit = handleSubmit(async ({ version, productCategoryId = null, ...rest }) => {
+    // The link goes with the save only when this form changed it: a bulk "Add to shop" may have
+    // remembered one since the form opened (that changes no version), and it must stay
+    const fields =
+      category && (productCategoryId ?? '') === savedLink ? rest : { ...rest, productCategoryId };
     try {
       const saved = category
         ? await call(routes.storefront.updateCategory, {
@@ -255,6 +286,19 @@ function CategoryForm({
             />
           </div>
         )}
+        <SelectField
+          label={t('storefront.categories.fillsFrom')}
+          optional
+          icon={FolderLibraryIcon}
+          options={linkOptions}
+          hint={
+            holder
+              ? t('storefront.categories.fillsFromMoves', { name: holder.name })
+              : t('storefront.categories.fillsFromHint')
+          }
+          {...register('productCategoryId')}
+          error={errors.productCategoryId?.message}
+        />
       </form>
     </DialogContent>
   );
@@ -315,6 +359,7 @@ type Editing =
 function CategoryRow({
   category,
   categories,
+  fillsFrom,
   canMove,
   canAdd,
   moving,
@@ -323,6 +368,8 @@ function CategoryRow({
 }: {
   category: StorefrontCategory;
   categories: readonly StorefrontCategory[];
+  // Step 32: the product category a bulk "Add to shop" puts here, by name
+  fillsFrom: string | undefined;
   // Not while a search hides some siblings: "up" would jump over rows nobody can see
   canMove: boolean;
   // Step 24c: false while the plan has no shop (a new category is closed)
@@ -351,6 +398,11 @@ function CategoryRow({
       <span className="hidden truncate font-mono text-caption text-ink-3 sm:inline">
         /c/{category.slug}
       </span>
+      {fillsFrom !== undefined && (
+        <span className="hidden min-w-0 truncate text-caption text-ink-3 md:inline">
+          {t('storefront.categories.from', { name: fillsFrom })}
+        </span>
+      )}
       <span className="ml-auto flex shrink-0 items-center gap-0.5">
         <span className="mr-2 text-caption text-ink-3 tabular-nums">
           {t('storefront.categories.listingCount', {
@@ -432,6 +484,11 @@ export function StorefrontCategoriesPage() {
     ...storefrontCategoriesQuery(tenantId),
     enabled: online,
   });
+  // Step 32: the names behind "From Snacks", asked only when a category has a link
+  const productCategories = useQuery({
+    ...productCategoriesQuery(tenantId),
+    enabled: online && categories?.some((item) => item.productCategoryId !== null) === true,
+  }).data;
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<Editing>(null);
@@ -565,6 +622,9 @@ export function StorefrontCategoriesPage() {
             <CategoryRow
               category={category}
               categories={categories}
+              fillsFrom={
+                productCategories?.find((item) => item.id === category.productCategoryId)?.name
+              }
               canMove={query === ''}
               canAdd={planOn}
               moving={move.isPending}
