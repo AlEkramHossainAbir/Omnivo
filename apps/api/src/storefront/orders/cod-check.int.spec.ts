@@ -290,6 +290,8 @@ describe('a shop whose staff call the shopper', () => {
 
   it('keeps the call when the sales order is refused, with the reason on the order', async () => {
     const order = await placed(903, 'call');
+    // The worker's job must be done first: run after the call, it would raise the version too
+    await bellFor(order.id);
     await sql`UPDATE tax_rates SET is_default = false WHERE tenant_id = ${shop.tenantId}`;
     let after: StorefrontOrder;
     try {
