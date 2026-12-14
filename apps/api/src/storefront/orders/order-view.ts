@@ -62,6 +62,31 @@ export function historyOf(order: OrderRow): ShopOrder['history'] {
   }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
+// Step 34a: a new Cash on Delivery order no member has called about yet. A cancelled one waits for
+// nothing
+export function waitsForCall(order: OrderRow): boolean {
+  return order.codCheck === 'call' && order.calledAt === null && order.status === 'confirmed';
+}
+
+// Step 34a: the same order as its shopper sees it. To the database it is confirmed (it has its
+// number), but the shopper was told "we'll call you to confirm": until the call it is only placed,
+// and then it was confirmed at the call. A cancelled order nobody called about never was
+function shopView(order: OrderRow): Pick<ShopOrder, 'status' | 'history' | 'waitsForCall'> {
+  const waits = waitsForCall(order);
+  const history = historyOf(order);
+  return {
+    status: waits ? 'pending' : order.status,
+    history:
+      order.codCheck === 'call'
+        ? history.flatMap((step) => {
+            if (step.status !== 'confirmed') return [step];
+            return order.calledAt === null ? [] : [{ ...step, at: order.calledAt.toISOString() }];
+          })
+        : history,
+    waitsForCall: waits,
+  };
+}
+
 // A confirmed order always has its number (storefront_orders_pending_check). The routes never show
 // a pending order, so a missing number here is a bug, and a loud one is better than "W-null"
 function numberOf(order: OrderRow): string {
@@ -81,8 +106,7 @@ export function orderOf(
   return {
     orderNo: numberOf(order),
     placedAt: order.createdAt.toISOString(),
-    status: order.status,
-    history: historyOf(order),
+    ...shopView(order),
     name: order.customerName,
     phone: order.phone,
     address: order.address,
@@ -129,8 +153,7 @@ export function trackingOf(
   return {
     orderNo: numberOf(order),
     placedAt: order.createdAt.toISOString(),
-    status: order.status,
-    history: historyOf(order),
+    ...shopView(order),
     // Pieces, not lines: two face washes and a tea are 3 items
     itemCount: lines.reduce((count, line) => count + line.quantity, 0),
     total: order.total,

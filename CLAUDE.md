@@ -576,6 +576,15 @@ it from this list once it is done.
   form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
   nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
 
+- **A shop's own SMS provider (step 34b, agreed 2026-12-13):** a card in Shop settings like Online payment: a provider
+  from our fixed list (never a free address), its keys sealed with `CREDENTIALS_KEY`, the sender name, "Test SMS". Free
+  on every plan with the online shop. Waits for the owner to name the providers. Guide:
+  [docs/step-34-cod-check.en.md](docs/step-34-cod-check.en.md) § 8.
+- **SMS credits in the plans (step 34c, agreed 2026-12-13):** `limit.sms_per_month` (1 credit = 1 SMS part, no carry
+  over, 20 in a trial), extra credits as an add-on, the bell and an email at 80% and 100%, and a fall back to "Your team
+  calls" when they end. Every SMS of the shop uses them, and the owner ticks which go. Waits for Omnivo's own SMS
+  provider. Same guide, § 9.
+
 ## App UI design system (approved 2026-09-24)
 
 Every screen in the ERP app, Admin console and auth flows (login, sign-up) uses this
@@ -1271,7 +1280,10 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   select (the workspace's active services, "name · SKU"; empty = "Made by the first order with a charge", and it
   can't be emptied again once an order used one); Payment: a checkbox group of Cash on Delivery and Pay online, where
   Pay online is disabled while it is unticked and the Online payment card is not ready, with an `InformationCircle`
-  line under the group that says to save that card first; a ticked box stays enabled so it can be unticked) beside a
+  line under the group that says to save that card first; a ticked box stays enabled so it can be unticked; while Cash
+  on Delivery is ticked, "Check Cash on Delivery orders" under it, three selectable cards: "Your team calls" (`Call02`),
+  "SMS code" (`SmartPhone01`) and "No check" (`MinusSignCircle`); where the SMS are not live the SMS code card shows only
+  to a shop that has it, with a `warn` notice, and the others read a 13px `ink-3` line) beside a
   340px column, sticky from `lg`. Before the first save the form starts from the company's details under a neutral
   document notice, and "Set up the shop" is the primary button; after it, the save bar. The column is the "Open
   the shop" checklist: three rows with 1px `line` rules, each a 22px circle (`good-bg` with a `good` `Tick02` when
@@ -1586,7 +1598,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   payment ("Cash on Delivery" or "Paid online"), total (sortable) and status (the status pill; on a shipped order
   whose newest parcel did not all reach the shopper (`parcelStatus`), a second `warn` pill, "Partly delivered"
   (`PackageRemove`) or "Coming back" (`DeliveryReturn01`); and a `crit` "Needs attention" pill when its sales order,
-  its parcel's booking or its COD receipt failed). A row click opens the
+  its parcel's booking or its COD receipt failed; and a "Call to confirm" pill (`Call02`, `brand`, `warn` once it waited
+  24 hours) on a new order whose shopper nobody has called, step 34a). A row click opens the
   order. On a phone the card leaves out Payment. A pending order (waiting for its phone code) never shows. Empty: "No
   shop orders yet" on All, the tab's own line on the others, and "No order matches" with "Search every order" (moves
   to All, keeps the search). Online only.
@@ -1594,7 +1607,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   its pills beside it and "Placed …" under it; on the right "Cancel order" (secondary,
   `CancelCircle`, while New or Packed), "Book courier" (secondary, `ShippingTruck01`, on a packed order with no
   parcel on its way, also while a failed one waits, so another account can take it) and the next step's primary
-  button: "Make the sales order" (`Agreement01`, a
+  button: "Confirmed by phone" (`Call02`, an order that waits for its call; on a phone it and Cancel each take a whole
+  row), "Make the sales order" (`Agreement01`, a
   New order without one), "Mark packed" (`Package`), "Mark shipped" (`DeliveryTruck01`, at once; it stays while an
   API parcel is on its way, as a way out when the courier's news are late). A shipped order has three buttons, the
   primary last: "Record what came back" (`PackageRemove`), "Receive the return" (`PackageReceive`) and "Mark
@@ -1602,7 +1616,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   asks for (partly delivered → Record what came back; going back or returned → Receive the return; else Mark
   delivered), the other two secondary. On a phone the buttons are two columns and the step's button takes the whole
   second row. One notice under
-  the header: `crit` "The sales order could not be made." with the error's own words, else `crit` "The COD receipt
+  the header: while it waits for the call "Call Farhana before you pack…" (neutral, `Call02`; after 24 hours `warn`,
+  `Hourglass`) with a `tel:` link at its end, else `crit` "The sales order could not be made." with the error's own words, else `crit` "The COD receipt
   could not be made." with the error's words and a "Make the receipt" text link (with `storefront.order.manage`), else
   `crit` "Steadfast Dhaka
   did not book the parcel." with the error's words and a "Book again" button (books the same parcel with the same
@@ -1628,7 +1643,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   the Total at 500, all on `subtle`), the parcel cards under it (newest first), the Payments card (only when the
   order has a payment try) and Timeline (oldest first, 24px round icons on `subtle`, the step it is at on
   `brand-soft`/`brand`, a 1px `line` between them, the time in 12px `ink-3`, and "Why: …" under Cancelled), beside a
-  340px column of Deliver to (name, mobile number, address with its line breaks, zone, payment ("Paid online"), "Customer in Omnivo"
+  340px column of Deliver to (name, mobile number with this phone's other orders in this shop under it in caption
+  `ink-3`, "Other orders from this phone: 3 delivered, 1 returned" or "First order from this phone", address with its line breaks, zone, payment ("Paid online"), "Customer in Omnivo"
   or "Found by the phone with the sales order") and Documents (sales order, challan, invoice, sales return; each
   number a link, or when it comes: "When it is packed"; a cancelled order lists only what it made). On a phone the
   cards are Items, Parcels, Payments, Deliver to, Documents, Timeline. Amounts like the shop (paisa only when there is some). Online
@@ -1719,8 +1735,9 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   order could not be made, its parcel's booking failed or a delivered parcel's COD receipt failed (`needsAttention`,
   set by the API). A shipped order whose newest parcel is partly delivered or going back has a second `warn` pill
   (Partly delivered, `PackageRemove`; Coming back, `DeliveryReturn01`). The timeline's icons: placed `ShoppingCart01`, confirmed `SmartPhone01` ("Confirmed with the phone
-  code") or, on an order paid online, `CreditCardAccept` ("Confirmed when the payment arrived"), then the pills'
-  icons.
+  code") or, on an order paid online, `CreditCardAccept` ("Confirmed when the payment arrived"), or with no phone
+  code `ShoppingBag01` ("Came in, to be confirmed by phone", "Came in with no check") and the call `Call02` ("Confirmed
+  by phone · Sumi Akter"), then the pills' icons.
 - **Filter chips / segmented control:** radius 8px, 1px `line-strong` border. The
   selected chip is inverted (`ink` background, `bg` text). The selected segment uses a
   `subtle` background. With more options than fit (a sales order has six statuses), the control scrolls inside
@@ -2535,6 +2552,8 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   email; the shop takes a phone, not an email). 64px down two 44px buttons 12px apart, full width (344px),
   radius 4, 16px/500 `brand`: "View Order Details" (`cream`, opens `/order/[no]`) and "Continue shopping"
   (`accent`, goes home, has the focus). Closing it any way is "Continue shopping": the cart is already empty.
+  Step 34a: in a shop whose staff call, the title is "Order Received" and the line "We'll call **…** to confirm it."; in
+  one that checks nothing, "Track it any time with its number and **…**" (no SMS is promised). Bento's says the same.
 
 ### Storefront screens not in Figma
 
@@ -2693,6 +2712,30 @@ was built differently).
 - **Publish many** shows the ready ones and answers why each other one stayed: `needs_photo`, `needs_price`, `archived`,
   `changed` (its version is not the one the list showed).
 - **Audit:** one row per bulk add (`storefront_listing.bulk_created`, with every draft's id), one per listing shown.
+
+## Checking Cash on Delivery orders (step 34, 34a built 2026-12-13)
+
+Guide: [docs/step-34-cod-check.en.md](docs/step-34-cod-check.en.md) (decisions S1–S11, and what 34b and 34c are).
+
+- **The shop picks the check** (`storefront_settings.cod_check`, `SHOP_COD_CHECKS`, migration `0116`): `sms_code` (the
+  phone code, 27a), `call` (a member calls first) or `none`. An order keeps the check it was placed with
+  (`storefront_orders.cod_check`, `NULL` when paid online or from before 34a). "Pay on delivery instead" follows it too.
+- **`call` and `none` confirm the order inside the place-order transaction** (its number and its hold at once). With
+  `call` nothing else happens until "Confirmed by phone" (`POST /storefront/orders/:id/called`,
+  `storefront.order.manage`): no customer, no sales order, no SMS; packing and making the sales order are refused (409
+  `storefront_order_call_first`, and the table's check `storefront_orders_call_first_check`). It is never cancelled by
+  itself.
+- **Ask `waitsForCall()`** (`orders/order-view.ts`), never `cod_check` alone. The ERP sees such an order as `confirmed`;
+  its shopper sees it as placed ("We'll call you to confirm this order before we pack it."), and confirmed at the call.
+- **`confirmByPhone` is two transactions on purpose:** the call stays written when the sales order is refused
+  (`document_error`, "Needs attention"). It makes a new tracking token for the SMS: only the old one's hash exists.
+- **`SHOP_SMS_LIVE`** (API; left out: `true` outside production, `false` in it): while `false`, `sms_code` can't be newly
+  picked (422 `storefront_sms_code_not_ready`); a shop that has it keeps it. A new shop starts on `call`; the column's
+  default stays `sms_code`, so the deploy changes nothing for the live shops. Set it `true` on production with a real SMS
+  provider.
+- **Tests:** API `orders/cod-check.int.spec.ts` (and cases in `shop-payments`, `storefront-admin` and the tenant leak
+  spec); shop `e2e/cod-check/` in its own Playwright projects `cod-call` (Classic, port 4334) and `cod-no-check` (Bento,
+  4335), by the mock's `SHOP_MOCK_COD_CHECK`; app `e2e/storefront-cod-check.e2e.ts`.
 
 ## Storefront designs (agreed 2026-12-04, step 29; 29a–29f built)
 

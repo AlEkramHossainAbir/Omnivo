@@ -3,16 +3,19 @@ import {
   Alert02Icon,
   AlertCircleIcon,
   ArrowLeft01Icon,
+  Call02Icon,
   CancelCircleIcon,
   Clock01Icon,
   CreditCardAcceptIcon,
   DeliveryTruck01Icon,
+  HourglassIcon,
   Image01Icon,
   PackageDeliveredIcon,
   PackageIcon,
   PackageReceiveIcon,
   PackageRemoveIcon,
   ShippingTruck01Icon,
+  ShoppingBag01Icon,
   ShoppingCart01Icon,
   SmartPhone01Icon,
 } from '@hugeicons/core-free-icons';
@@ -55,7 +58,11 @@ import {
   ParcelCards,
   ParcelLabel,
 } from '../components/storefront-order-parcels';
-import { NeedsAttentionPill, OrderStatusPill } from '../components/storefront-order-pills';
+import {
+  CallPill,
+  NeedsAttentionPill,
+  OrderStatusPill,
+} from '../components/storefront-order-pills';
 import {
   invoiceTookPayment,
   PaymentsCard,
@@ -67,6 +74,7 @@ import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
 import {
+  callIsLate,
   canBook,
   canCancel,
   type DoorMove,
@@ -75,6 +83,7 @@ import {
   openParcel,
   type OrderStep,
   parcelFailed,
+  phoneHistoryOf,
   primaryDoorMove,
   receiptFailed,
   storefrontOrderQuery,
@@ -117,14 +126,40 @@ const STEP_ICONS = {
 } as const satisfies Record<ShopOrderStatus, IconSvgElement>;
 
 // Step 27d: an online order is confirmed by its payment, not by a code. A cash on delivery order
-// keeps the phone's step even when a try was paid later (the code confirmed it)
+// keeps the phone's step even when a try was paid later (the code confirmed it). Step 34a: a shop
+// whose staff call, or that checks nothing, sent no code: its order only came in
 function stepOf(order: StorefrontOrder, status: ShopOrderStatus) {
-  return status === 'confirmed' && order.paymentMethod === 'online'
-    ? ({ word: 'confirmedOnline', icon: CreditCardAcceptIcon } as const)
-    : { word: status, icon: STEP_ICONS[status] };
+  if (status === 'confirmed') {
+    if (order.paymentMethod === 'online') {
+      return { word: 'confirmedOnline', icon: CreditCardAcceptIcon } as const;
+    }
+    if (order.codCheck === 'call') {
+      return { word: 'confirmedWaits', icon: ShoppingBag01Icon } as const;
+    }
+    if (order.codCheck === 'none') {
+      return { word: 'confirmedUnchecked', icon: ShoppingBag01Icon } as const;
+    }
+  }
+  return { word: status, icon: STEP_ICONS[status] };
+}
+
+// The timeline's rows: the order's history, and (step 34a) the call, which is not a status of its
+// own. By time: a member may call an order only while it is new, so it falls before Packed
+function timelineOf(order: StorefrontOrder) {
+  const steps = order.history.map((step) => ({
+    ...stepOf(order, step.status),
+    at: step.at,
+    by: null as string | null,
+  }));
+  if (order.calledAt === null) return steps;
+  return [
+    ...steps,
+    { word: 'called' as const, icon: Call02Icon, at: order.calledAt, by: order.calledBy },
+  ].toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
 const STEP_BUTTONS = {
+  confirmByPhone: Call02Icon,
   makeSalesOrder: Agreement01Icon,
   pack: PackageIcon,
   ship: DeliveryTruck01Icon,
@@ -281,6 +316,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 // Decision 37: what the shopper typed, then the ERP customer the phone found or made
 function ShopperCard({ order }: { order: StorefrontOrder }) {
   const { t, format } = useLocale();
+  const others = phoneHistoryOf(order);
   return (
     <Card>
       <CardHeader title={t('storefront.order.shopperTitle')} />
@@ -288,6 +324,20 @@ function ShopperCard({ order }: { order: StorefrontOrder }) {
         <Fact label={t('storefront.orders.columns.customer')}>{order.customerName}</Fact>
         <Fact label={t('storefront.order.phone')}>
           <span className="tabular-nums">{order.phone}</span>
+          {/* Step 34a (S4): what became of this phone's other orders here, for the caller */}
+          <span className="mt-0.5 block text-caption text-ink-3 tabular-nums">
+            {others.length === 0
+              ? t('storefront.order.phoneHistory.first')
+              : t('storefront.order.phoneHistory.line', {
+                  parts: others
+                    .map(({ kind, count }) =>
+                      t(`storefront.order.phoneHistory.${kind}`, {
+                        formatted: format.number(count),
+                      }),
+                    )
+                    .join(', '),
+                })}
+          </span>
         </Fact>
         <Fact label={t('storefront.order.address')}>
           <span className="whitespace-pre-line">{order.address}</span>
@@ -439,16 +489,16 @@ function DocumentsCard({ order }: { order: StorefrontOrder }) {
 function TimelineCard({ order }: { order: StorefrontOrder }) {
   const { t, format } = useLocale();
   const timeZone = useTimeZone();
-  const last = order.history.length - 1;
+  const steps = timelineOf(order);
+  const last = steps.length - 1;
   return (
     <Card>
       <CardHeader title={t('storefront.order.timelineTitle')} />
       <ol className="grid px-5 pt-4 pb-5">
-        {order.history.map((step, index) => {
-          const shown = stepOf(order, step.status);
+        {steps.map((step, index) => {
           return (
             <li
-              key={`${step.status}-${step.at}`}
+              key={`${step.word}-${step.at}`}
               className="relative grid grid-cols-[24px_minmax(0,1fr)] gap-x-3 pb-4 last:pb-0"
             >
               {/* The line down to the next step, behind the dots; none after the last one */}
@@ -466,17 +516,18 @@ function TimelineCard({ order }: { order: StorefrontOrder }) {
                   index === last ? 'bg-brand-soft text-brand' : 'bg-subtle text-ink-3',
                 )}
               >
-                <HugeiconsIcon icon={shown.icon} size={14} strokeWidth={1.5} />
+                <HugeiconsIcon icon={step.icon} size={14} strokeWidth={1.5} />
               </span>
               <span className="grid min-w-0">
                 <span className="text-body-sm font-medium text-ink">
-                  {t(`storefront.order.history.${shown.word}`)}
+                  {t(`storefront.order.history.${step.word}`)}
                 </span>
                 <span className="text-caption text-ink-3 tabular-nums">
                   {format.dateTime(new Date(step.at), timeZone)}
+                  {step.by !== null && ` · ${step.by}`}
                 </span>
                 {/* Decision 19: the staff's reason, under the step it explains */}
-                {step.status === 'cancelled' && order.cancelReason !== null && (
+                {step.word === 'cancelled' && order.cancelReason !== null && (
                   <span className="mt-1 text-body-sm text-ink-2">
                     {t('storefront.order.cancelReason', { reason: order.cancelReason })}
                   </span>
@@ -652,14 +703,18 @@ function OrderView({ order }: { order: StorefrontOrder }) {
     },
   });
 
-  // The two moves with no dialog of their own (Make the sales order, Shipped). Their refusals
+  // The moves with no dialog of their own (Confirmed by phone, Make the sales order, Shipped). Their refusals
   // (version_conflict, storefront_order_step_invalid, a sales error on the retry) belong to no
   // box, so they show above the cards. Step 28b: Delivered has its own dialog now (the amount)
   const move = useMutation({
-    mutationFn: (kind: 'makeSalesOrder' | 'ship') => {
+    mutationFn: (kind: 'confirmByPhone' | 'makeSalesOrder' | 'ship') => {
       const body = { version: order.version };
       const params = { id: order.id };
       switch (kind) {
+        // Step 34a: the call is kept whatever the sales order's rules say, so a refused sales order
+        // is in the answer (documentError), not an error here
+        case 'confirmByPhone':
+          return call(routes.storefrontOrderDeliveries.confirmByPhone, { params, body });
         case 'makeSalesOrder':
           return call(routes.storefrontOrders.makeSalesOrder, { params, body });
         case 'ship':
@@ -669,14 +724,22 @@ function OrderView({ order }: { order: StorefrontOrder }) {
     onSuccess: async (saved, kind) => {
       await applyMove(saved);
       setDialog(null);
-      toast(
-        kind === 'makeSalesOrder'
-          ? t('storefront.order.salesOrderMade', {
-              number: saved.orderNo,
+      const number = saved.orderNo;
+      switch (kind) {
+        case 'confirmByPhone':
+          toast(t('storefront.order.phoneConfirmed', { number }));
+          break;
+        case 'makeSalesOrder':
+          toast(
+            t('storefront.order.salesOrderMade', {
+              number,
               salesOrder: saved.salesOrder?.number ?? '',
-            })
-          : t('storefront.order.shipped', { number: saved.orderNo }),
-      );
+            }),
+          );
+          break;
+        case 'ship':
+          toast(t('storefront.order.shipped', { number }));
+      }
     },
   });
   const moveError =
@@ -707,6 +770,35 @@ function OrderView({ order }: { order: StorefrontOrder }) {
         {t('storefront.order.documentError', { reason: errorText(order.documentError) })}
       </DocumentNotice>,
     );
+  } else if (step === 'confirmByPhone') {
+    // Step 34a: what to do before anything else, with the number as a link a phone dials. A reader
+    // gets the "can't manage" line below instead
+    if (canManage) {
+      const late = callIsLate(order.confirmedAt);
+      notices.push(
+        <DocumentNotice
+          key="call"
+          tone={late ? 'warn' : 'neutral'}
+          icon={late ? HourglassIcon : Call02Icon}
+          action={
+            <a
+              href={`tel:${order.phone}`}
+              className={cn(
+                'font-medium tabular-nums underline-offset-3 hover:underline',
+                // Never brand on warn (the plan banner's rule)
+                !late && 'text-brand',
+              )}
+            >
+              {t('storefront.order.callShopper', { phone: order.phone })}
+            </a>
+          }
+        >
+          {t(late ? 'storefront.order.callLate' : 'storefront.order.callFirst', {
+            name: order.customerName,
+          })}
+        </DocumentNotice>,
+      );
+    }
   } else if (step === 'makeSalesOrder') {
     notices.push(
       <DocumentNotice key="no-so" tone="neutral">
@@ -718,7 +810,8 @@ function OrderView({ order }: { order: StorefrontOrder }) {
   // the rider takes no cash too
   if (refundCase(order) !== null) notices.push(<RefundNotice key="refund" order={order} />);
   // The two notices above say what comes first; the step's own line only after them
-  const blocked = order.documentError !== null || step === 'makeSalesOrder';
+  const blocked =
+    order.documentError !== null || step === 'makeSalesOrder' || step === 'confirmByPhone';
   if (!blocked && noReceipt !== null) {
     // Step 28b (mine 14, approved with the mockup): the COD receipt failed. crit, like a failed
     // booking: the rider's cash is in no account until someone makes it. Its reason is the
@@ -850,6 +943,7 @@ function OrderView({ order }: { order: StorefrontOrder }) {
             <h1 className="text-h1">{order.orderNo}</h1>
             <span className="flex flex-wrap gap-1.5">
               <OrderStatusPill status={order.status} />
+              <CallPill order={order} />
               {/* The sales order could not be made, or (step 28a) the parcel failed to book */}
               {order.needsAttention && <NeedsAttentionPill />}
             </span>
@@ -866,7 +960,8 @@ function OrderView({ order }: { order: StorefrontOrder }) {
             {cancellable && (
               <Button
                 variant="secondary"
-                className={cn(step === null && 'col-span-2')}
+                // Step 34a: "Confirmed by phone" does not fit half a phone's width with its icon
+                className={cn((step === null || step === 'confirmByPhone') && 'col-span-2')}
                 onClick={() => {
                   move.reset();
                   setDialog('cancel');
@@ -907,7 +1002,7 @@ function OrderView({ order }: { order: StorefrontOrder }) {
             {step !== null && step !== 'deliver' && (
               <Button
                 className={cn(
-                  (!cancellable || bookable) && 'col-span-2',
+                  (!cancellable || bookable || step === 'confirmByPhone') && 'col-span-2',
                   bookable && 'sm:col-span-1',
                 )}
                 disabled={move.isPending}

@@ -813,6 +813,13 @@
       "when": 1797130981026,
       "tag": "0115_storefront-category-link",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797142252976,
+      "tag": "0116_storefront-cod-check",
+      "breakpoints": true
     }
   ]
 }

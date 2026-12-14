@@ -45,6 +45,7 @@ import {
   postInvoice,
   saveInvoice,
 } from './invoice-data';
+import { mockCodCalls } from './fixtures';
 import { MockProblem } from './mock';
 import { saveProduct } from './product-data';
 import { postReturn, saveReturn } from './return-data';
@@ -155,6 +156,30 @@ function summaryOf(order: MockShopOrder): StorefrontOrderSummary {
     needsAttention: order.documentError !== null || parcelNeedsAttention(order),
     // Step 28b: the newest parcel's status, for the Shipped tab's second pill
     parcelStatus: order.shipments.at(-1)?.status ?? null,
+    waitsForCall: waitsForCall(order),
+  };
+}
+
+// Step 34a: the API's waitsForCall()
+function waitsForCall(order: MockShopOrder): boolean {
+  return order.codCheck === 'call' && order.calledAt === null && order.status === 'confirmed';
+}
+
+// Step 34a: what became of this phone's other orders, as the API counts them
+function phoneHistoryOf(
+  data: WorkspaceData,
+  order: MockShopOrder,
+): StorefrontOrder['phoneHistory'] {
+  const others = data.storefront.orders.filter(
+    (other) => other.phone === order.phone && other.id !== order.id,
+  );
+  const of = (...statuses: MockShopOrder['status'][]) =>
+    others.filter((other) => statuses.includes(other.status)).length;
+  return {
+    open: of('confirmed', 'packed', 'shipped'),
+    delivered: of('delivered'),
+    cancelled: of('cancelled'),
+    returned: of('returned'),
   };
 }
 
@@ -276,6 +301,10 @@ export function toShopOrder(data: WorkspaceData, order: MockShopOrder): Storefro
     codAmount: codAmountOf(order),
     shipments: shipmentsOf(data, order),
     deliverySlot: order.deliverySlot,
+    codCheck: order.codCheck,
+    calledAt: order.calledAt,
+    calledBy: order.calledBy,
+    phoneHistory: phoneHistoryOf(data, order),
     version: order.version,
     updatedAt: order.updatedAt,
   };
@@ -503,12 +532,43 @@ export function makeShopPaymentReceipt(
   return { order, receiptId };
 }
 
+function refuseBeforeCall(order: MockShopOrder): void {
+  if (waitsForCall(order)) throw new MockProblem(409, 'storefront_order_call_first');
+}
+
+// Step 34a: "Confirmed by phone". The call is kept whatever the sales order's rules say; a refused
+// sales order is on the order, like the API's, and null comes back in its place
+export function confirmShopOrderByPhone(
+  data: WorkspaceData,
+  id: string,
+  version: number,
+  caller: string | null,
+): { order: MockShopOrder; made: MadeSalesOrder | null } {
+  const order = lockShopOrder(data, id, version);
+  if (!waitsForCall(order)) throw stepInvalid();
+  const at = now();
+  Object.assign(order, {
+    calledAt: at,
+    calledBy: caller,
+    version: order.version + 1,
+    updatedAt: at,
+  });
+  try {
+    return { order, made: makeShopSalesOrder(data, order) };
+  } catch (error) {
+    if (!(error instanceof MockProblem)) throw error;
+    order.documentError = error.code;
+    return { order, made: null };
+  }
+}
+
 // "Make the sales order" (decision 1's retry): a refusal is kept on the order, as the handler
 // keeps it, and still answered. The handler calls it outside transaction(): the order's error must
 // stay when the sales order is refused
 export function retrySalesOrder(data: WorkspaceData, id: string, version: number): MadeSalesOrder {
   const order = lockShopOrder(data, id, version);
   if (order.status !== 'confirmed' || order.salesOrderId !== null) throw stepInvalid();
+  refuseBeforeCall(order);
   try {
     return makeShopSalesOrder(data, order);
   } catch (error) {
@@ -561,6 +621,7 @@ function fefo(
 export function packPlanOf(data: WorkspaceData, id: string): StorefrontPackPlan {
   const order = findShopOrder(data, id);
   if (order.status !== 'confirmed') throw stepInvalid();
+  refuseBeforeCall(order);
   const salesOrder = salesOrderOf(data, order);
   const warehouse = data.stock.warehouses.find((place) => place.id === salesOrder.warehouseId);
   if (!warehouse) throw new Error(`Warehouse ${salesOrder.warehouseId} is missing`);
@@ -621,6 +682,7 @@ export function packShopOrder(
 ): { order: MockShopOrder; delivery: MockDelivery; courier: MockCourierAccount | null } {
   const order = lockShopOrder(data, id, input.version);
   if (order.status !== 'confirmed') throw stepInvalid();
+  refuseBeforeCall(order);
   // Step 28a: the courier first, so a wrong pick is refused before any stock moves
   if (input.courierAccountId !== null) bookableAtPack(data, input.courierAccountId);
   const salesOrder = salesOrderOf(data, order);
@@ -1286,6 +1348,8 @@ interface OrderSpec {
   confirmed: number;
   // Step 27d: Cash on Delivery unless it says so
   paymentMethod?: ShopPaymentMethod;
+  // Step 34a: the shop's staff call about it, and nobody has yet
+  waits?: boolean;
 }
 
 // The shop's price now (the listing's own, or the variant's, less a running sale)
@@ -1354,6 +1418,9 @@ function placeOrder(
     payments: [],
     shipments: [],
     deliverySlot: null,
+    codCheck: spec.waits ? 'call' : spec.paymentMethod === 'online' ? null : 'sms_code',
+    calledAt: null,
+    calledBy: null,
     version: 1,
     updatedAt: confirmed,
   };
@@ -1885,6 +1952,36 @@ export function seedShopOrders(data: WorkspaceData, payouts = false): void {
     { collectedAmount: null, courierCharge: '130.0000' },
   );
   if (payouts) seedPayoutWeek(data, dhaka, attar, { inside, outside }, warehouseId);
+  // Step 34a: two orders that wait for the call, after the payout week's numbers: Farhana's, whose
+  // phone has ordered here before, and one from a new phone that has waited more than a day
+  if (mockCodCalls()) {
+    placeOrder(
+      data,
+      13,
+      {
+        name: 'Arif Mahmud',
+        phone: '01998877665',
+        address: 'Holding 14, Zindabazar, Sylhet 3100',
+        zone: outside,
+        lines: [{ listing: tee, quantity: 1 }],
+        confirmed: hours(30),
+        waits: true,
+      },
+      warehouseId,
+    );
+    placeOrder(
+      data,
+      12,
+      {
+        ...farhana,
+        zone: inside,
+        lines: [{ listing: tee, quantity: 2 }],
+        confirmed: 10,
+        waits: true,
+      },
+      warehouseId,
+    );
+  }
 
   // The bell of the newest order that is not refused, unread (27a's handler rings it)
   const newest = orders[5];

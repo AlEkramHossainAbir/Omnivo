@@ -69,9 +69,8 @@ const choices = checkoutChoices(locale, settings);
     numberLocale={numberLocale(locale.language)}
   />
 )}
-{/* Step 26c.5: opens when the island announces a confirmed order. Step 27d: no order is confirmed
-    here any more (Pay online confirms on /checkout/paid); the island keeps the event for the
-    contract's `confirmed` answer. Step 29c.7: each design's own dialog */}
+{/* Step 26c.5: opens when the island announces a confirmed order. Step 34a: Cash on Delivery in a
+    shop that sends no code (Pay online confirms on /checkout/paid). Step 29c.7: each design's own */}
 {design === 'bento' ? (
   <BentoOrderConfirmedDialog locale={locale} />
 ) : (

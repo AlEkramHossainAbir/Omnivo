@@ -1,6 +1,7 @@
 import {
   SHOP_CART_MAX_LINES,
   SHOP_CART_MAX_QUANTITY,
+  SHOP_COD_CHECKS,
   SHOP_CODE_SENDS,
   SHOP_CODE_TRIES,
   SHOP_ORDER_STATUSES,
@@ -142,6 +143,14 @@ export const storefrontOrders = pgTable(
     // after it keeps its slot (decision E6), and the ERP shows it as late: confirmed_at >
     // delivery_slot_closes_at. Copied for the hours' reason: the cut-off may change later
     deliverySlotClosesAt: timestamp('delivery_slot_closes_at', { withTimezone: true }),
+    // Step 34a: the check a Cash on Delivery order was placed with, copied at confirm, so a later
+    // change of the shop's setting never moves an old order. NULL: pending, paid online, or
+    // confirmed before 34a (then always by the phone code). 'call' with no called_at is an order
+    // that waits for a member's call
+    codCheck: text('cod_check', { enum: SHOP_COD_CHECKS }),
+    // "Confirmed by phone": when, and the member who called. No FK to users, like updated_by
+    calledAt: timestamp('called_at', { withTimezone: true }),
+    calledBy: uuid('called_by'),
   },
   (table) => [
     // The target of the lines' and the holds' FKs. A constraint, not a uniqueIndex like the other
@@ -247,6 +256,27 @@ export const storefrontOrders = pgTable(
     index('storefront_orders_list_idx')
       .on(table.tenantId, table.status, table.confirmedAt.desc())
       .where(sql`${table.status} <> 'pending'`),
+    // Step 34a: this phone's other orders, read on every order page (decision S4)
+    index('storefront_orders_phone_idx')
+      .on(table.tenantId, table.phone)
+      .where(sql`${table.status} <> 'pending'`),
+    // Step 34a: only a confirmed Cash on Delivery order has a check, and only the call has a caller.
+    // IS NOT DISTINCT FROM, because a CHECK that comes out NULL passes
+    check(
+      'storefront_orders_cod_check_check',
+      sql`(${table.codCheck} IS NULL OR (${table.paymentMethod} = 'cod' AND ${table.status} <> 'pending'
+          AND ${table.codCheck} IN (${sql.raw(SHOP_COD_CHECKS.map((c) => `'${c}'`).join(', '))})))
+        AND (${table.calledAt} IS NULL OR ${table.codCheck} IS NOT DISTINCT FROM 'call')
+        AND (${table.calledBy} IS NULL OR ${table.calledAt} IS NOT NULL)`,
+    ),
+    // Step 34a (decisions S1 and S2): until the call, the order is a wish. It has no sales order and
+    // can only be cancelled, whatever code tries to move it
+    check(
+      'storefront_orders_call_first_check',
+      sql`${table.codCheck} IS DISTINCT FROM 'call' OR ${table.calledAt} IS NOT NULL
+        OR (${table.status} IN ('confirmed', 'cancelled')
+          AND num_nonnulls(${table.salesOrderId}, ${table.documentError}) = 0)`,
+    ),
     // One document belongs to one order. 27b.3 writes each link once; unique all the same, so a
     // bug that linked one challan to two orders fails here instead of packing one parcel twice
     uniqueIndex('storefront_orders_sales_order_idx')

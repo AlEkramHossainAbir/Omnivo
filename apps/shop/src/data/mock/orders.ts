@@ -13,6 +13,7 @@ import {
   SHOP_PAYMENT_TRIES,
   type ShopCartQuote,
   type ShopCheckoutSettings,
+  type ShopCodCheck,
   type ShopCodeResent,
   type ShopCodeWait,
   type ShopCouponRule,
@@ -21,6 +22,7 @@ import {
   type ShopOrderConfirmed,
   type ShopOrderLine,
   type ShopOrderRequest,
+  type ShopPayOnDelivery,
   type ShopPaymentRetry,
   type ShopPaymentSettled,
   type ShopPaymentSettleRequest,
@@ -112,6 +114,7 @@ function trackingOf({ order, shipments }: MockOrder): ShopTracking {
     paymentMethod: order.paymentMethod,
     shipments: structuredClone(shipments),
     deliverySlot: structuredClone(order.deliverySlot),
+    waitsForCall: order.waitsForCall,
   };
 }
 
@@ -189,6 +192,13 @@ function pickedSlot(
   return open === undefined ? { ok: false, code: 'shop_slot_closed' } : { ok: true, value: open };
 }
 
+// Step 34a: not an order yet: it still waits for its phone code or its payment. One that waits for
+// the staff's call is `pending` to the shopper too, but it is in, like any other (the API's
+// shopView in apps/api/src/storefront/orders/order-view.ts)
+function notPlaced(order: ShopOrder): boolean {
+  return order.status === 'pending' && !order.waitsForCall;
+}
+
 // W-000123: W for web, so a shop order is never mistaken for an ERP sales order (decision 3)
 function orderNumber(sequence: number): string {
   return `W-${String(sequence).padStart(6, '0')}`;
@@ -237,7 +247,7 @@ export function createOrderBook(
   function waiting(token: string): MockOrder | null {
     const entry = byToken.get(token);
     // A confirmed order, or none under this token: nothing waits
-    if (entry?.order.status !== 'pending') return null;
+    if (entry === undefined || !notPlaced(entry.order)) return null;
     if (entry.expiresAt <= now().getTime()) {
       byToken.delete(token);
       return null;
@@ -280,7 +290,7 @@ export function createOrderBook(
   function holdsUse(entry: MockOrder, code: string): boolean {
     const { order } = entry;
     if (order.couponCode !== code || order.status === 'cancelled') return false;
-    return order.status !== 'pending' || entry.expiresAt > now().getTime();
+    return !notPlaced(order) || entry.expiresAt > now().getTime();
   }
 
   function couponUses(code: string): number {
@@ -303,11 +313,15 @@ export function createOrderBook(
     return taken;
   }
 
-  function confirm(entry: MockOrder): ShopOrderConfirmed {
-    const at = now().toISOString();
-    entry.order.status = 'confirmed';
-    entry.order.history.push({ status: 'confirmed', at });
-    return { orderNo: entry.order.orderNo, phone: entry.order.phone };
+  function confirm(entry: MockOrder, codCheck: ShopCodCheck): ShopOrderConfirmed {
+    // Step 34a: in, but the shopper's timeline has no "Confirmed" until the staff have called.
+    // Nobody calls in the mock, so such an order stays there
+    if (codCheck === 'call') entry.order.waitsForCall = true;
+    else {
+      entry.order.status = 'confirmed';
+      entry.order.history.push({ status: 'confirmed', at: now().toISOString() });
+    }
+    return { orderNo: entry.order.orderNo, phone: entry.order.phone, codCheck };
   }
 
   return {
@@ -394,7 +408,7 @@ export function createOrderBook(
       // Orders that never got their code are dropped once their hour is over. Done here, on the
       // way in, so a script that places orders all day cannot fill the server's memory with them
       for (const [key, waitingEntry] of byToken) {
-        if (waitingEntry.order.status === 'pending' && waitingEntry.expiresAt <= now().getTime()) {
+        if (notPlaced(waitingEntry.order) && waitingEntry.expiresAt <= now().getTime()) {
           byToken.delete(key);
         }
       }
@@ -424,6 +438,7 @@ export function createOrderBook(
           slot.value === null
             ? null
             : { date: slot.value.date, from: slot.value.slot.from, to: slot.value.slot.to },
+        waitsForCall: false,
       };
       const entry: MockOrder = {
         token,
@@ -465,6 +480,14 @@ export function createOrderBook(
           },
         };
       }
+      // Step 34a: no code in this shop: the order is in at once
+      if (checkout.codCheck !== 'sms_code') {
+        entry.codeSends = 0;
+        return {
+          ok: true,
+          value: { answer: { next: 'confirmed', ...confirm(entry, checkout.codCheck) }, token },
+        };
+      }
       return {
         ok: true,
         value: {
@@ -489,7 +512,7 @@ export function createOrderBook(
       // Step 27a: a code past its 10 minutes is refused before it is compared, as the API does: it
       // cannot be right any more, so it costs no try
       if (entry.codeExpiresAt <= now().getTime()) return { ok: false, code: 'shop_code_expired' };
-      if (code === MOCK_CODE) return { ok: true, value: confirm(entry) };
+      if (code === MOCK_CODE) return { ok: true, value: confirm(entry, 'sms_code') };
 
       entry.wrongCodes += 1;
       // The fifth wrong code drops the order: guessing six digits five times has a 1 in 200,000
@@ -544,19 +567,19 @@ export function createOrderBook(
       // Still waiting: this payment confirms it, as an online order, even when the shopper had
       // switched to Cash on Delivery in the meantime. An order confirmed already keeps its status:
       // the money is one more payment, which the ERP's order page says to refund
-      if (entry.order.status === 'pending') {
+      if (notPlaced(entry.order)) {
         entry.order.paymentMethod = 'online';
-        confirm(entry);
+        confirm(entry, 'sms_code');
       }
       return { status: 'paid' };
     },
 
     // Step 27d: /checkout/paid. The fake gateway answers at once, so the mock is never "checking"
-    paymentWait(token: string, settings: ShopCheckoutSettings): ShopPaymentWait | null {
+    paymentWait(token: string, { settings, codCheck }: MockCheckout): ShopPaymentWait | null {
       const entry = byToken.get(token);
       if (entry === undefined) return null;
       const { order } = entry;
-      if (order.status !== 'pending') {
+      if (!notPlaced(order)) {
         // Confirmed by a payment: "Order Confirmed". One confirmed by its phone code is the verify
         // page's
         if (!entry.payments.some((payment) => payment.status === 'paid')) return null;
@@ -577,6 +600,7 @@ export function createOrderBook(
         problem: last === 'started' || last === 'paid' ? 'not_finished' : last,
         triesLeft: Math.max(0, SHOP_PAYMENT_TRIES - entry.payments.length),
         payOnDelivery: settings.paymentMethods.includes('cod'),
+        codCheck,
         total: order.total,
       };
     },
@@ -611,13 +635,25 @@ export function createOrderBook(
     // the verify page's answer again, with no new code, as in the API
     payOnDelivery(
       token: string,
-      settings: ShopCheckoutSettings,
-    ): SourceResult<ShopCodeWait, ShopPayOnDeliveryRefusal> {
+      { settings, codCheck }: MockCheckout,
+    ): SourceResult<ShopPayOnDelivery, ShopPayOnDeliveryRefusal> {
       const entry = waiting(token);
       if (entry === null) return { ok: false, code: 'shop_payment_no_order' };
       if (entry.order.paymentMethod === 'cod') return { ok: true, value: codeWaitOf(entry) };
       if (!settings.paymentMethods.includes('cod')) {
         return { ok: false, code: 'shop_payment_unavailable' };
+      }
+      // Step 34a: no code in this shop: the order is in at once, as place() does it
+      if (codCheck !== 'sms_code') {
+        entry.order.paymentMethod = 'cod';
+        return {
+          ok: true,
+          value: {
+            next: 'confirmed',
+            ...confirm(entry, codCheck),
+            listingIds: entry.order.lines.map((line) => line.listingId),
+          },
+        };
       }
       // The code is "sent" now: its 45 seconds, its 10 minutes, its five tries start here
       const at = now().getTime();
@@ -633,7 +669,7 @@ export function createOrderBook(
     // shown. An order still waiting for its code is not one yet
     find(orderNo: string, token: string): ShopOrder | null {
       const entry = byToken.get(token);
-      if (entry?.order.orderNo !== orderNo || entry.order.status === 'pending') return null;
+      if (entry?.order.orderNo !== orderNo || notPlaced(entry.order)) return null;
       // A copy: the page that draws it must not be able to change the book
       return structuredClone(entry.order);
     },
@@ -644,7 +680,7 @@ export function createOrderBook(
     trackByLink(trackingToken: string): ShopTracking | null {
       const key = byTrackingToken.get(trackingToken);
       const entry = key === undefined ? undefined : byToken.get(key);
-      if (!entry || entry.order.status === 'pending') return null;
+      if (!entry || notPlaced(entry.order)) return null;
       return trackingOf(entry);
     },
 
@@ -655,7 +691,7 @@ export function createOrderBook(
       for (const entry of byToken.values()) {
         if (entry.order.orderNo !== orderNo) continue;
         // One number is one order, so the search ends here, matched or not
-        if (entry.order.phone !== phone || entry.order.status === 'pending') return null;
+        if (entry.order.phone !== phone || notPlaced(entry.order)) return null;
         return trackingOf(entry);
       }
       return null;

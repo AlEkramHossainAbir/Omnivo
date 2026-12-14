@@ -63,8 +63,9 @@ export class ProductImportsService {
           fileName: input.fileName,
           sizeBytes: input.sizeBytes,
           // The key is fixed before the row exists, so it can hold no id; a random part keeps two
-          // uploads of the same name apart
-          storageKey: ['tenants', tenantId, 'product-imports', `${randomUUID()}.csv`].join('/'),
+          // uploads of the same name apart. No .csv at its end: Cloudflare caches that file type and
+          // turns the HEAD in start() into a GET, so the signature no longer matches (a 500)
+          storageKey: ['tenants', tenantId, 'product-imports', randomUUID()].join('/'),
         })
         .returning();
       if (!row) throw new Error('Product import insert returned no row');

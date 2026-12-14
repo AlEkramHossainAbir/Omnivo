@@ -8,6 +8,7 @@ import {
   orderOf,
   type OrderRow,
   trackingOf,
+  waitsForCall,
 } from './order-view.js';
 
 const TENANT = '0193a000-0000-7000-8000-000000000001';
@@ -64,6 +65,10 @@ function order(overrides: Partial<OrderRow> = {}): OrderRow {
     deliverySlotFrom: null,
     deliverySlotTo: null,
     deliverySlotClosesAt: null,
+    // Step 34a: placed with a phone code, so nobody has to call
+    codCheck: 'sms_code',
+    calledAt: null,
+    calledBy: null,
     ...overrides,
   };
 }
@@ -131,7 +136,35 @@ describe('order view', () => {
       shipments: [],
       // Step 29d: a day and hours, never a person's details
       deliverySlot: null,
+      waitsForCall: false,
     });
+  });
+
+  // Step 34a: to the database the order is confirmed (it has its number); its shopper was told
+  // "we'll call you"
+  it('shows an order nobody has called about as placed, and as confirmed at the call', () => {
+    const waiting = order({ codCheck: 'call' });
+    expect(waitsForCall(waiting)).toBe(true);
+    const view = shopOrderSchema.parse(orderOf(waiting, LINES, MEDIA));
+    expect(view).toMatchObject({ status: 'pending', waitsForCall: true });
+    expect(view.history).toEqual([{ status: 'pending', at: PLACED.toISOString() }]);
+
+    const calledAt = new Date('2026-11-17T09:30:00.000Z');
+    const after = trackingOf(order({ codCheck: 'call', calledAt }), LINES, []);
+    expect(after).toMatchObject({ status: 'confirmed', waitsForCall: false });
+    expect(after.history.at(-1)).toEqual({ status: 'confirmed', at: calledAt.toISOString() });
+  });
+
+  it('waits for no call once cancelled, nor in the other checks', () => {
+    const cancelled = order({ codCheck: 'call', status: 'cancelled', cancelledAt: CONFIRMED });
+    expect(waitsForCall(cancelled)).toBe(false);
+    expect(orderOf(cancelled, LINES, MEDIA).history.map((step) => step.status)).toEqual([
+      'pending',
+      'cancelled',
+    ]);
+    for (const codCheck of ['none', 'sms_code', null] as const) {
+      expect(waitsForCall(order({ codCheck }))).toBe(false);
+    }
   });
 
   it('refuses to show an order without a number', () => {

@@ -6,6 +6,7 @@ import {
   productSchema,
   roleListSchema,
   setupSchema,
+  type ShopCodCheck,
   storefrontCandidatePageSchema,
   type StorefrontCategory,
   storefrontCategoryListSchema,
@@ -311,6 +312,8 @@ describe('the settings', () => {
       launchedAt: null,
       // Step 29a: a new shop starts on Classic (the column's default)
       design: 'classic',
+      // Step 34a: and with its staff calling, which needs no SMS
+      codCheck: 'call',
       readiness: { warehouse: false, zone: true, listing: false },
       version: 1,
     });
@@ -353,6 +356,49 @@ describe('the settings', () => {
       409,
     );
     expect(problem.code).toBe('version_conflict');
+  });
+
+  // Step 34a (decision S5): until the SMS reach phones, picking the code would lose every order
+  it('lets the SMS code be newly picked only where the SMS are live', async () => {
+    const config = testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url });
+    const quiet = await createTestApp({
+      ...config,
+      storefront: { ...config.storefront, smsLive: false },
+    });
+    const saveAt = async (at: NestFastifyApplication, codCheck?: ShopCodCheck) => {
+      const form = formOf(await shopNow());
+      return at.inject({
+        method: 'PUT',
+        url: '/storefront/settings',
+        headers: bearer(owner.accessToken),
+        payload: codCheck === undefined ? form : { ...form, codCheck },
+      });
+    };
+    try {
+      const setup = await quiet.inject({
+        method: 'GET',
+        url: '/storefront/settings',
+        headers: bearer(owner.accessToken),
+      });
+      expect(storefrontSetupSchema.parse(setup.json()).smsCodeReady).toBe(false);
+      const problem = await refused(saveAt(quiet, 'sms_code'), 422);
+      expect(problem.code).toBe('storefront_sms_code_not_ready');
+      expect(problem.fieldErrors).toEqual({ codCheck: ['storefront_sms_code_not_ready'] });
+      expect((await shopNow()).codCheck).toBe('call');
+
+      // Picked where they are live, it stays through every other save where they are not
+      expect((await saveAt(app, 'sms_code')).statusCode).toBe(200);
+      expect((await saveAt(quiet, 'sms_code')).statusCode).toBe(200);
+      // A form from before 34a names no check: the saved one stays
+      expect((await saveAt(quiet)).statusCode).toBe(200);
+      expect((await shopNow()).codCheck).toBe('sms_code');
+      // Once given up there, it can't be taken again
+      expect((await saveAt(quiet, 'none')).statusCode).toBe(200);
+      await refused(saveAt(quiet, 'sms_code'), 422);
+      expect((await shopNow()).codCheck).toBe('none');
+    } finally {
+      await quiet.close();
+    }
   });
 
   it('does not open the shop before it has a published listing', async () => {

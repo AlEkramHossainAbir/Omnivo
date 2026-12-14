@@ -1,7 +1,7 @@
 import { SHOP_PAYMENT_RETURN_PATH, shopGatewayPostSchema } from '@omnivo/contracts';
 
 import type { ShopSource } from '../data/types';
-import { checkoutToken } from './cookies';
+import { checkoutToken, clearCheckoutCookie, ordersCookie, type CookieOptions } from './cookies';
 import { refused } from './orders';
 import { problemResponse, sourceFailed } from './problem';
 
@@ -101,8 +101,14 @@ export async function answerRetryPayment(
   return Response.json(result.value, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-// "Pay on delivery instead". The same cookie: the order is the same, it only waits for a code now
-export async function answerPayOnDelivery(request: Request, source: ShopSource): Promise<Response> {
+// "Pay on delivery instead". The same cookie: the order is the same, it only waits for a code now.
+// Step 34a: a shop that sends no code confirms it at once. The order then moves to this browser's
+// orders and the checkout cookie goes, as Confirm Order's `confirmed` does (orders.ts)
+export async function answerPayOnDelivery(
+  request: Request,
+  source: ShopSource,
+  options: CookieOptions,
+): Promise<Response> {
   const token = checkoutToken(request);
   if (token === null) return refused({ ok: false, code: 'shop_payment_no_order' });
   let result;
@@ -112,5 +118,10 @@ export async function answerPayOnDelivery(request: Request, source: ShopSource):
     return sourceFailed('pay on delivery', error);
   }
   if (!result.ok) return refused(result);
-  return Response.json(result.value, { headers: { 'Cache-Control': 'no-store' } });
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  if (result.value.next === 'confirmed') {
+    headers.append('Set-Cookie', ordersCookie(request, result.value.orderNo, token, options));
+    headers.append('Set-Cookie', clearCheckoutCookie(options));
+  }
+  return Response.json(result.value, { headers });
 }

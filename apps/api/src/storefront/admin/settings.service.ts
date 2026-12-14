@@ -4,6 +4,7 @@ import {
   addMoney,
   type CreateStorefrontSettingsInput,
   defaultLineDescription,
+  type ShopCodCheck,
   type ShopDeliverySlot,
   type ShopDeliveryZone,
   type ShopPaymentMethod,
@@ -162,6 +163,8 @@ function columnsOf(
     paymentMethods: input.paymentMethods,
     deliveryProductId: delivery?.productId ?? null,
     deliveryVariantId: delivery?.variantId ?? null,
+    // Step 34a (decision S5): a new shop starts with its staff calling, which needs no SMS
+    codCheck: input.codCheck ?? before?.codCheck ?? 'call',
     onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
     deliverySlots:
       input.deliverySlots === undefined
@@ -201,6 +204,7 @@ function snapshot(row: SettingsRow) {
     minimumOrder: money(row.minimumOrder),
     paymentMethods: row.paymentMethods.join(', '),
     deliveryVariantId: row.deliveryVariantId,
+    codCheck: row.codCheck,
     // Step 29d.3
     onlineChannels: row.onlineChannels.join(', '),
     deliverySlots: row.deliverySlots.map(slotText).join('; '),
@@ -259,6 +263,7 @@ export class StorefrontSettingsService {
         baseDomain: this.config.storefront.baseDomain,
         shop: row === null ? null : await this.toSettings(tx, row),
         deliveryChoices: await this.deliveryChoices(tx, row?.deliveryVariantId ?? null),
+        smsCodeReady: this.config.storefront.smsLive,
         suggested: {
           subdomain: storefrontSubdomainSchema.safeParse(slug).success ? slug : '',
           name: company?.name ?? '',
@@ -275,6 +280,7 @@ export class StorefrontSettingsService {
         await this.checkWarehouse(tx, input.defaultWarehouseId);
         const delivery = await this.checkDelivery(tx, input.deliveryVariantId, null);
         await checkOnline(tx, input.paymentMethods, []);
+        this.checkCodCheck(input.codCheck, null);
         const [row] = await tx
           .insert(storefrontSettings)
           .values({
@@ -326,6 +332,7 @@ export class StorefrontSettingsService {
         }
         const delivery = await this.checkDelivery(tx, input.deliveryVariantId, before);
         await checkOnline(tx, input.paymentMethods, before.paymentMethods);
+        this.checkCodCheck(input.codCheck, before.codCheck);
         const [after] = await tx
           .update(storefrontSettings)
           .set({
@@ -394,6 +401,19 @@ export class StorefrontSettingsService {
       .where(eq(storefrontSettings.tenantId, getTenantId()));
     const [row] = forUpdate ? await query.for('update') : await query;
     return row ?? null;
+  }
+
+  // Step 34a (decision S5): the SMS code can be newly picked only where the SMS reach a phone, or
+  // every Cash on Delivery order would wait for a code nobody gets and be deleted after an hour. A
+  // shop that has it already keeps it, so a save of its other settings is never refused
+  private checkCodCheck(picked: ShopCodCheck | undefined, saved: ShopCodCheck | null): void {
+    if (picked !== 'sms_code' || saved === 'sms_code' || this.config.storefront.smsLive) return;
+    throw new AppError(
+      422,
+      'storefront_sms_code_not_ready',
+      'The SMS do not reach phones yet. Pick another check.',
+      { fieldErrors: { codCheck: ['storefront_sms_code_not_ready'] } },
+    );
   }
 
   // null is allowed before the launch ("Pick a warehouse"); otherwise an active warehouse of
@@ -552,6 +572,7 @@ export class StorefrontSettingsService {
       minimumOrder: row.minimumOrder,
       paymentMethods: row.paymentMethods,
       deliveryVariantId: row.deliveryVariantId,
+      codCheck: row.codCheck,
       // Step 29d.3: whatever the design, so the form sends them back unchanged. The editors show
       // only when the design has the feature (29d.5); the shop gets them only then (E2)
       onlineChannels: row.onlineChannels,

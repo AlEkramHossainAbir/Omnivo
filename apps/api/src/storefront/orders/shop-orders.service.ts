@@ -224,7 +224,8 @@ export class ShopOrdersService {
   }
 
   // Confirm Order (27a's decision 2: Cash on Delivery waits for the phone code). Step 27d: Pay
-  // online waits for its payment instead, on the gateway's page
+  // online waits for its payment instead, on the gateway's page. Step 34a: in a shop whose staff
+  // call the shopper, or that checks nothing, Cash on Delivery is confirmed here at once
   async place(
     host: string | undefined,
     client: string,
@@ -459,9 +460,22 @@ export class ShopOrdersService {
                 tryValues(scope.tenantId, order.id, 1, quote.total, account, scope.now, channel),
               )
               .returning();
+      // Step 34a: no code to wait for, so the order gets its number in this same transaction. The
+      // row was written with its code like any other (storefront_orders_pending_check wants a
+      // pending Cash on Delivery order whole), and the confirm empties it: that code is never sent
+      const codCheck = settings.codCheck;
+      const confirmed =
+        online || codCheck === 'sms_code'
+          ? null
+          : {
+              ...(await confirmPendingOrder(tx, scope.tenantId, order.id, scope.now, { codCheck })),
+              codCheck,
+            };
       return {
         words: await shopWords(tx, scope),
         payment,
+        confirmed,
+        shopAddress: { subdomain: scope.subdomain, ownDomain: scope.ownDomain },
         address: checkoutAddress(scope),
         items: sold.reduce((sum, line) => sum + line.quantity, 0),
         zoneName: zone.name,
@@ -483,6 +497,19 @@ export class ShopOrdersService {
         shopName: shop.name,
       });
       return { answer: { next: 'pay', paymentUrl }, token };
+    }
+    if (placed.confirmed !== null) {
+      // Step 34a: confirmed at once. With the call still to come nobody has agreed to anything yet,
+      // so its SMS goes out when the member presses "Confirmed by phone"
+      const { orderNo, trackingToken, codCheck } = placed.confirmed;
+      if (codCheck === 'none') {
+        const link = shopUrl(this.config.storefront, placed.shopAddress, `/t/${trackingToken}`);
+        await this.sms.send({
+          to: request.phone,
+          text: confirmedSms(shop.language, shop.name, orderNo, link),
+        });
+      }
+      return { answer: { next: 'confirmed', orderNo, phone: request.phone, codCheck }, token };
     }
     // Cash on Delivery: now the code goes out
     await this.sms.send({ to: request.phone, text: codeSms(shop.language, shop.name, code) });
@@ -541,7 +568,7 @@ export class ShopOrdersService {
       to: result.phone,
       text: confirmedSms(result.shop.language, result.shop.name, result.orderNo, link),
     });
-    return { orderNo: result.orderNo, phone: result.phone };
+    return { orderNo: result.orderNo, phone: result.phone, codCheck: 'sms_code' };
   }
 
   private async checkCode(
@@ -595,6 +622,7 @@ export class ShopOrdersService {
       shop.tenantId,
       order.id,
       shop.now,
+      { codCheck: 'sms_code' },
     );
 
     return {

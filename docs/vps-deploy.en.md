@@ -594,6 +594,11 @@ things make that work:
    two always match. `CREDENTIALS_KEY` seals the workspaces' SSLCommerz passwords and courier keys.
    Keep it in the password manager: if it is lost or changed, every saved password and key must be
    typed again. Do not set `SHOP_PUBLIC_PORT`: in production a shop's address has no port.
+
+   One more line is optional, `SHOP_SMS_LIVE` (step 34a). Leave it `false` on production until a real
+   SMS provider sends the SMS: while it is `false`, a shop owner can't newly pick "SMS code" as the
+   check of Cash on Delivery orders, because the code would only reach Mailpit and the order would be
+   deleted after an hour. A shop that already uses the code keeps it. The demo can set `true`.
 4. **Health check.** The shop's container and `deploy.sh` check `/health`. It answers on any host
    without asking the API. With the API source, `/` on `127.0.0.1` or on `shop.omnivosoft.com` is
    no shop and answers 404.

@@ -518,6 +518,17 @@ export type ShopCouponResult = z.infer<typeof shopCouponResultSchema>;
 // every order already, and it never was the words.
 export const SHOP_PAYMENT_METHODS = ['cod', 'online'] as const;
 
+// Step 34a: how a Cash on Delivery order is checked before the shop works on it. A fake order costs
+// the shop a courier's trip, so it asks for something a joker does not have. Set by the tenant
+// (Shop settings); an online order needs none, because its payment is the proof.
+// - sms_code: the shopper types the code sent to the phone, or there is no order (27a)
+// - call: the order comes in at once, marked "Call to confirm". Nobody makes its sales order or
+//   packs it until a member has spoken to the shopper
+// - none: the order comes in at once and goes straight to work
+// The order keeps the check it was placed with, so a change of the setting never moves an old one
+export const SHOP_COD_CHECKS = ['sms_code', 'call', 'none'] as const;
+export type ShopCodCheck = (typeof SHOP_COD_CHECKS)[number];
+
 // Step 29d (online_channels): "Pay online" split into buttons, so a shopper who pays with bKash
 // taps bKash and SSLCommerz's page opens on it. A channel is not a payment method: the order is
 // still `online` (one gateway, one money account, one receipt), and the channel only says which
@@ -720,7 +731,7 @@ export function maskPhone(phone: string): string {
 export const shopPaymentUrlSchema = z.url({ protocol: /^https?$/ });
 
 // What Confirm Order answers. Which page comes next depends on the payment method:
-// - verify: Cash on Delivery. The order waits for the phone code; the browser goes to
+// - verify: Cash on Delivery with a phone code. The order waits for it; the browser goes to
 //   /checkout/verify, which says where the code went ("+880 17•• ••• 356": the middle is hidden, so
 //   a screenshot of the page does not give away the number)
 // - pay (step 27d): Pay online. The order waits for its payment, with no phone code (27c's
@@ -728,9 +739,9 @@ export const shopPaymentUrlSchema = z.url({ protocol: /^https?$/ });
 //   page. paymentUrl is null when the gateway did not open a page (it was down, or it refused the
 //   shop's account): the order still exists and holds its stock, and the browser goes to
 //   /checkout/paid, which offers "Try again" and "Pay on delivery"
-// - confirmed: the order needs no code and is paid already. Only the mock answered it (26c); the
-//   API never does now, because an online order is confirmed when its payment arrives. Kept, so
-//   the checkout's dialog code stays the one place that opens "Order Confirmed"
+// - confirmed: the order needs no code. Step 34a: Cash on Delivery in a shop whose staff call the
+//   shopper, or that checks nothing. The checkout opens the "Order Confirmed" dialog over itself,
+//   and codCheck picks the dialog's sentence
 // The order's secret token is not in the body: the route sets it as an httpOnly cookie, so no
 // script on the page can read it (decisions 4 and 5).
 export const shopOrderPlacedSchema = z.discriminatedUnion('next', [
@@ -747,6 +758,7 @@ export const shopOrderPlacedSchema = z.discriminatedUnion('next', [
     next: z.literal('confirmed'),
     orderNo: z.string().min(1),
     phone: z.string().min(1),
+    codCheck: z.enum(SHOP_COD_CHECKS).default('none'),
   }),
 ]);
 
@@ -763,6 +775,9 @@ export const shopVerifyCodeRequestSchema = z.object({
 export const shopOrderConfirmedSchema = z.object({
   orderNo: z.string().min(1),
   phone: z.string().min(1),
+  // Step 34a: which sentence the dialog says: "we'll send updates by SMS" after a code, "we'll
+  // call you" when the staff call, and the way to track it when neither is true
+  codCheck: z.enum(SHOP_COD_CHECKS).default('sms_code'),
 });
 
 // "Resend code" answers when the next one may be asked for
@@ -780,6 +795,20 @@ export const shopCodeWaitSchema = z.object({
   resendInSeconds: z.number().int().min(0),
   listingIds: z.array(listingIdSchema).min(1).max(SHOP_CART_MAX_LINES),
 });
+
+// Step 34a: what "Pay on delivery instead" answers: the order waits for its phone code, or (a shop
+// that sends none) it is confirmed at once, like Confirm Order's two answers. The listings are the
+// ones to take out of the cart
+export const shopPayOnDeliverySchema = z.discriminatedUnion('next', [
+  shopCodeWaitSchema,
+  z.object({
+    next: z.literal('confirmed'),
+    orderNo: z.string().min(1),
+    phone: z.string().min(1),
+    codCheck: z.enum(SHOP_COD_CHECKS).default('none'),
+    listingIds: z.array(listingIdSchema).min(1).max(SHOP_CART_MAX_LINES),
+  }),
+]);
 
 // ---------------------------------------------------------------------------------------------
 // Step 27d: paying online. An online order is placed like any other (pending, holding its stock),
@@ -879,6 +908,8 @@ export const shopPaymentWaitSchema = z.discriminatedUnion('state', [
       .min(0)
       .max(SHOP_PAYMENT_TRIES - 1),
     payOnDelivery: z.boolean(),
+    // Step 34a: what happens after "Pay on delivery", for the words under its button
+    codCheck: z.enum(SHOP_COD_CHECKS).default('sms_code'),
     total: shopMoneySchema,
   }),
 ]);
@@ -980,6 +1011,9 @@ export const shopOrderSchema = z.object({
   total: shopMoneySchema,
   // Step 29d: the slot it was placed for. null = none (no slots, or a design without them)
   deliverySlot: shopOrderSlotSchema.nullable().default(null),
+  // Step 34a: the staff still have to call the shopper. The page says so, and the timeline has no
+  // "Confirmed" step yet
+  waitsForCall: z.boolean().default(false),
 });
 
 export type ShopPaymentMethod = (typeof SHOP_PAYMENT_METHODS)[number];
@@ -992,6 +1026,7 @@ export type ShopVerifyCodeRequest = z.infer<typeof shopVerifyCodeRequestSchema>;
 export type ShopOrderConfirmed = z.infer<typeof shopOrderConfirmedSchema>;
 export type ShopCodeResent = z.infer<typeof shopCodeResentSchema>;
 export type ShopCodeWait = z.infer<typeof shopCodeWaitSchema>;
+export type ShopPayOnDelivery = z.infer<typeof shopPayOnDeliverySchema>;
 export type ShopOrderStatus = (typeof SHOP_ORDER_STATUSES)[number];
 export type ShopOrderLine = z.infer<typeof shopOrderLineSchema>;
 export type ShopOrder = z.infer<typeof shopOrderSchema>;
@@ -1217,6 +1252,8 @@ export const shopTrackingSchema = z.object({
   // Step 29d: when the shop said it would come. A day and hours name no person, so the tracking
   // link (which can be forwarded) may show it
   deliverySlot: shopOrderSlotSchema.nullable().default(null),
+  // Step 34a: as on the order page
+  waitsForCall: z.boolean().default(false),
 });
 
 // The footer's four pages: SHOP_TEXT_PAGES, near the top (publicShopSchema lists the written ones)
@@ -1591,17 +1628,17 @@ export const publicStorefrontRoutes = {
     body: orderTokenBodySchema,
     response: shopPaymentRetrySchema,
   }),
-  // "Pay on delivery": the order becomes Cash on Delivery and gets its phone code, then goes on as
-  // any such order does (/checkout/verify). 422 shop_payment_unavailable when the shop does not
+  // "Pay on delivery": the order becomes Cash on Delivery and is checked like any such order of the
+  // shop: its phone code (/checkout/verify), or step 34a's confirm at once. 422 shop_payment_unavailable when the shop does not
   // take it; 409 shop_payment_settled when it is paid already
   payOnDelivery: defineRoute({
     method: 'POST',
     path: '/public/v1/orders/payment/cod',
     summary:
-      'Turn the online order into cash on delivery and send its phone code (shop server only)',
+      'Turn the online order into cash on delivery: send its phone code, or confirm it at once (shop server only)',
     auth: 'shop',
     status: 200,
     body: orderTokenBodySchema,
-    response: shopCodeWaitSchema,
+    response: shopPayOnDeliverySchema,
   }),
 };

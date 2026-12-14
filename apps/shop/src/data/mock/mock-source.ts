@@ -3,6 +3,7 @@ import {
   designHas,
   SHOP_TRACK_TRIES,
   SHOP_TRACK_WINDOW_MINUTES,
+  type ShopCodCheck,
   shopDesignIdOf,
   shopDesignOf,
 } from '@omnivo/contracts';
@@ -17,6 +18,7 @@ import {
   mockCheckoutFor,
   mockCheckoutSettings,
   mockCoupons,
+  mockSavedSlots,
 } from './checkout';
 import { mockDemoOrders } from './demo-orders';
 import { mockOpenPreview, mockPreviewDesign } from './design-preview';
@@ -110,10 +112,10 @@ export function createMockSource(
     // Step 27d: paying online, against the fake gateway (decision 8). The shop's settings decide
     // which buttons /checkout/paid offers, as the API's do
     settlePayment: (request) => Promise.resolve(orders.settle(request)),
-    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, checkout.settings)),
+    paymentWait: (token) => Promise.resolve(orders.paymentWait(token, checkout)),
     retryPayment: (token, origin) =>
       Promise.resolve(orders.retry(token, checkout.settings, origin)),
-    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, checkout.settings)),
+    payOnDelivery: (token) => Promise.resolve(orders.payOnDelivery(token, checkout)),
 
     // Step 26e
     tracking: (token) => Promise.resolve(orders.trackByLink(token)),
@@ -161,9 +163,16 @@ export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders
 // (SHOP_MOCK_DESIGN). A new order book, not mockSource's: a book checks orders with its design's
 // checkout (Bento's times and buttons), so a Bento server needs one made with Bento's. Unset or
 // empty is the mock's own design, as in withMockDesign
-export function designedMockSource(design: string | undefined): ShopSource {
+// Step 34a: `codCheck` is how its Cash on Delivery orders are checked (SHOP_MOCK_COD_CHECK)
+export function designedMockSource(
+  design: string | undefined,
+  codCheck: ShopCodCheck = 'sms_code',
+): ShopSource {
   const id = design === undefined || design === '' ? mockShop.design.id : shopDesignIdOf(design);
-  return withMockDesign(createMockSource(undefined, mockDemoOrders, mockCheckoutFor(id)), design);
+  return withMockDesign(
+    createMockSource(undefined, mockDemoOrders, mockCheckoutFor(id, mockSavedSlots, codCheck)),
+    design,
+  );
 }
 
 // Step 29a: the same source with its shop in another design (SHOP_MOCK_DESIGN, data/source.ts).

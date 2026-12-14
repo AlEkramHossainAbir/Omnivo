@@ -10,6 +10,7 @@ import {
   MAX_BULK_VARIANTS,
   SHOP_SLOT_DAYS_DEFAULT,
   type ShopDeliverySlot,
+  type ShopCodCheck,
   type ShopDeliveryZone,
   slugFromName,
   STOREFRONT_IMAGE_MAX_PIXELS,
@@ -42,7 +43,7 @@ import {
 } from '@omnivo/contracts';
 import type { z } from 'zod';
 
-import type { Workspace } from './fixtures';
+import { mockCodCalls, type Workspace } from './fixtures';
 import { MockProblem } from './mock';
 import { pageOf } from './sales-document-data';
 import { balancesOf, findVariant } from './stock-data';
@@ -155,6 +156,7 @@ export function setupOf(data: WorkspaceData, workspace: Workspace): StorefrontSe
     },
     // Step 27b: the services the delivery charge may be billed as (storefront-order-data.ts)
     deliveryChoices: deliveryChoicesOf(data),
+    smsCodeReady: !mockCodCalls(),
   };
 }
 
@@ -226,6 +228,8 @@ function fieldsOf(input: CreateStorefrontSettingsInput, before: MockShop | null)
     paymentMethods: input.paymentMethods,
     // Step 27b: checked by checkDeliveryService() before it is kept
     deliveryVariantId: input.deliveryVariantId,
+    // Step 34a: checked by checkCodCheck() before it is kept
+    codCheck: input.codCheck ?? before?.codCheck ?? 'call',
     onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
     deliverySlots: slotsOf(input.deliverySlots, before?.deliverySlots ?? [], zones),
     slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
@@ -251,6 +255,7 @@ function settingsSnapshot(shop: MockShop) {
     minimumOrder: shop.minimumOrder,
     paymentMethods: shop.paymentMethods.join(', '),
     deliveryVariantId: shop.deliveryVariantId,
+    codCheck: shop.codCheck,
     // Step 29d.5: as the API's snapshot() writes them
     onlineChannels: shop.onlineChannels.join(', '),
     deliverySlots: shop.deliverySlots
@@ -266,6 +271,13 @@ function settingsSnapshot(shop: MockShop) {
 
 function assertSubdomainFree(subdomain: string): void {
   if (OTHER_SHOPS.has(subdomain)) throw fieldProblem('storefront_subdomain_taken', 'subdomain');
+}
+
+// Step 34a: as the API's checkCodCheck(): the SMS code is newly picked only where the SMS reach a
+// phone
+function checkCodCheck(picked: ShopCodCheck | undefined, saved: ShopCodCheck | null): void {
+  if (picked !== 'sms_code' || saved === 'sms_code' || !mockCodCalls()) return;
+  throw fieldProblem('storefront_sms_code_not_ready', 'codCheck');
 }
 
 function assertWarehouse(data: WorkspaceData, id: string | null): void {
@@ -285,6 +297,7 @@ export function createShop(
   checkDeliveryService(data, input.deliveryVariantId);
   // Step 27d: Pay online needs the Online payment card ready
   checkOnline(data, input.paymentMethods, []);
+  checkCodCheck(input.codCheck, null);
   const shop: MockShop = {
     ...fieldsOf(input, null),
     launchedAt: null,
@@ -320,6 +333,7 @@ export function updateShop(
   if (input.subdomain !== before.subdomain) assertSubdomainFree(input.subdomain);
   checkDeliveryService(data, input.deliveryVariantId);
   checkOnline(data, input.paymentMethods, before.paymentMethods);
+  checkCodCheck(input.codCheck, before.codCheck);
   const after: MockShop = {
     ...before,
     ...fieldsOf(input, before),

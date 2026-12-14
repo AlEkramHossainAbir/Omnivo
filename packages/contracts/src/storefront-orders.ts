@@ -25,6 +25,7 @@ import { storefrontImageViewSchema } from './storefront-admin.js';
 import {
   SHOP_CART_MAX_LINES,
   SHOP_CART_MAX_QUANTITY,
+  SHOP_COD_CHECKS,
   SHOP_ONLINE_CHANNELS,
   SHOP_ORDER_STATUSES,
   SHOP_PAYMENT_METHODS,
@@ -98,8 +99,15 @@ export const storefrontOrderSummarySchema = z.object({
   // the staff: a partly delivered or returned parcel needs "Record what came back" or "Receive the
   // return" on the order's page. null: no parcel
   parcelStatus: z.enum(SHIPMENT_STATUSES).nullable(),
+  // Step 34a: a new Cash on Delivery order nobody has called about yet: the list shows "Call to
+  // confirm", in warn once it waited PHONE_CHECK_LATE_HOURS. It has no sales order until then
+  waitsForCall: z.boolean().default(false),
 });
 export type StorefrontOrderSummary = z.infer<typeof storefrontOrderSummarySchema>;
+
+// Step 34a: a call still not made after this long is late (decision S3). It is only a color: nothing
+// cancels the order by itself
+export const PHONE_CHECK_LATE_HOURS = 24;
 
 export const storefrontOrderPageSchema = pageOf(storefrontOrderSummarySchema);
 export type StorefrontOrderPage = z.infer<typeof storefrontOrderPageSchema>;
@@ -204,6 +212,23 @@ export const storefrontOrderSchema = storefrontOrderSummarySchema.extend({
   // arrived after the slot's cut-off (decision E6). It keeps its slot, and the page shows the line
   // in warn, so the staff call the shopper instead of promising a time that has passed
   deliverySlot: shopOrderSlotSchema.extend({ late: z.boolean() }).nullable().default(null),
+  // Step 34a: how the order was checked when it was placed, for the timeline's words. null: paid
+  // online, or placed before 34a (Cash on Delivery then always had the code)
+  codCheck: z.enum(SHOP_COD_CHECKS).nullable().default(null),
+  // Who pressed "Confirmed by phone", and when. null while it waits, and for the other checks. The
+  // name is null when the member's account is gone
+  calledAt: z.iso.datetime().nullable().default(null),
+  calledBy: z.string().nullable().default(null),
+  // This phone's other orders in this shop (decision S4), so the caller sees "3 delivered, 2
+  // returned" before dialing. Never another shop's
+  phoneHistory: z
+    .object({
+      open: z.number().int().min(0),
+      delivered: z.number().int().min(0),
+      cancelled: z.number().int().min(0),
+      returned: z.number().int().min(0),
+    })
+    .default({ open: 0, delivered: 0, cancelled: 0, returned: 0 }),
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
@@ -602,6 +627,19 @@ export const storefrontOrderRoutes = {
 // route table in 27d): each route repeats the order's answer. Same rules: storefront.order.manage,
 // the order in the answer
 export const storefrontOrderDeliveryRoutes = {
+  // Step 34a: a member called the shopper, who wants the goods. In this group and not the one above
+  // for the same TypeScript reason
+  confirmByPhone: defineRoute({
+    method: 'POST',
+    path: '/storefront/orders/:id/called',
+    summary: 'Confirmed by phone: the order goes to work, and its sales order is made',
+    auth: 'bearer',
+    permission: 'storefront.order.manage',
+    status: 200,
+    params: idParamsSchema,
+    body: storefrontOrderVersionInputSchema,
+    response: storefrontOrderSchema,
+  }),
   deliverOrder: defineRoute({
     method: 'POST',
     path: '/storefront/orders/:id/deliver',

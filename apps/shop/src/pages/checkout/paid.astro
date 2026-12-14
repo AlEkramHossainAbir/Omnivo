@@ -50,7 +50,11 @@ const words = {
   tryAgain: t('shop.paid.tryAgain'),
   opening: t('shop.paid.opening'),
   payOnDelivery: t('shop.paid.payOnDelivery'),
-  sendingCode: t('shop.paid.sendingCode'),
+  // Step 34a: a shop that sends no code places the order at once
+  sendingCode:
+    wait.state === 'unpaid' && wait.codCheck !== 'sms_code'
+      ? t('shop.checkout.placing')
+      : t('shop.paid.sendingCode'),
   failed: t('shop.paid.failed'),
   // Step 29c.7: every key the element reads (lib/payment-wait-element.ts), checked by the type
 } satisfies Record<PaymentWaitWordKey, string>;

@@ -1,4 +1,4 @@
-import { type ShopPaymentMethod } from '@omnivo/contracts';
+import { type ShopCodCheck, type ShopPaymentMethod } from '@omnivo/contracts';
 import { storefrontOrderCounters, storefrontOrders, storefrontStockHolds } from '@omnivo/db';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -16,13 +16,15 @@ function orderNumber(value: number): string {
 // tracking token and the same events. The caller holds the order's row lock and knows it is
 // pending. `paymentMethod` is set in the same UPDATE when the payment confirms an order that had
 // turned into Cash on Delivery (decision 3): the method guard (27d.2) lets it change only while the
-// row is still pending, which it is until this statement
+// row is still pending, which it is until this statement. Step 34a: `codCheck` is the check a Cash
+// on Delivery order went through (or, for a shop that calls or checks nothing, the one it was placed
+// with); an order confirmed by its payment has none
 export async function confirmPendingOrder(
   tx: Transaction,
   tenantId: string,
   orderId: string,
   now: Date,
-  paymentMethod?: ShopPaymentMethod,
+  { paymentMethod, codCheck }: { paymentMethod?: ShopPaymentMethod; codCheck?: ShopCodCheck },
 ): Promise<{ orderNo: string; trackingToken: string }> {
   // The shop's next number. INSERT … ON CONFLICT: the first order of a shop makes its counter
   // row. The row's lock holds until this transaction ends, so two confirms in one shop take
@@ -49,6 +51,7 @@ export async function confirmPendingOrder(
       trackingTokenHash: tokenHash(trackingToken),
       confirmedAt: now,
       ...(paymentMethod === undefined ? {} : { paymentMethod }),
+      ...(codCheck === undefined ? {} : { codCheck }),
       codeHash: null,
       codeExpiresAt: null,
       codeSentAt: null,

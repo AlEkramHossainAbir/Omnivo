@@ -296,6 +296,7 @@ describe('POST /api/orders/verify', () => {
     expect(shopOrderConfirmedSchema.parse(await response.json())).toEqual({
       orderNo: 'W-000001',
       phone: '01786120356',
+      codCheck: 'sms_code',
     });
 
     // The token moves from the waiting cookie to this browser's orders, and the order shows

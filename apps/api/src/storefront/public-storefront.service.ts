@@ -19,6 +19,7 @@ import {
   type ShopCartQuoteRequest,
   type ShopCategory,
   type ShopCheckoutSettings,
+  type ShopCodCheck,
   type ShopCollection,
   type ShopDeliverySlot,
   type ShopDesignPreview,
@@ -324,7 +325,8 @@ export class PublicStorefrontService {
   // the quote and the payment routes read the rules alone, so they never count orders
   checkoutSettings(visit: ShopVisit): Promise<ShopCheckoutSettings> {
     return this.shopDb.read(visit, async (tx, shop) => {
-      const { deliverySlots, slotDays, timeZone, ...rules } = await checkoutSettingsOf(tx, shop);
+      const rules = await checkoutSettingsOf(tx, shop);
+      const { deliverySlots, slotDays, timeZone } = rules;
       const open = openSlots(deliverySlots, slotDays, timeZone, shop.now);
       const first = open[0];
       const last = open.at(-1);
@@ -335,7 +337,16 @@ export class PublicStorefrontService {
       const taken = counted
         ? await slotTaken(tx, first.date, last.date)
         : new Map<string, number>();
-      return { ...rules, slots: slotChoicesOf(open, taken) };
+      // Field by field: the rules hold more than a shopper's page needs (slots, time zone, step
+      // 34a's check)
+      return {
+        zones: rules.zones,
+        paymentMethods: rules.paymentMethods,
+        freeDeliveryFrom: rules.freeDeliveryFrom,
+        minimumOrder: rules.minimumOrder,
+        onlineChannels: rules.onlineChannels,
+        slots: slotChoicesOf(open, taken),
+      };
     });
   }
 
@@ -651,6 +662,9 @@ export interface CheckoutRules extends Omit<ShopCheckoutSettings, 'slots'> {
   slotDays: number;
   // The workspace's, which is the shop's: slots are wall-clock hours there
   timeZone: string;
+  // Step 34a: whether Cash on Delivery waits for a phone code. Only placing an order asks; the
+  // checkout's own answer leaves it out
+  codCheck: ShopCodCheck;
 }
 
 // A slot whose zones are all gone is offered nowhere, and a zone id that is not the shop's any
@@ -677,6 +691,7 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
       onlineChannels: storefrontSettings.onlineChannels,
       deliverySlots: storefrontSettings.deliverySlots,
       slotDays: storefrontSettings.slotDays,
+      codCheck: storefrontSettings.codCheck,
       timeZone: tenantSettings.timezone,
     })
     .from(storefrontSettings)
@@ -712,6 +727,7 @@ export async function checkoutSettingsOf(tx: Transaction, shop: ShopScope): Prom
     onlineChannels,
     deliverySlots: liveSlots(saved, new Set(zones.map((zone) => zone.id))),
     slotDays: settings.slotDays,
+    codCheck: settings.codCheck,
     // A workspace has its settings row from its first day; the default is only for TypeScript
     timeZone: settings.timeZone ?? DEFAULT_SETTINGS.timezone,
   };

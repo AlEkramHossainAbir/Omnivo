@@ -21,6 +21,19 @@ export function paymentUrlOf(body: unknown): string | null | undefined {
   }
 }
 
+// Step 34a: "Pay on delivery" in a shop that sends no code: the order is in already. Its number
+// goes into a link and its listings leave the cart, so both are checked
+export function codConfirmedOf(body: unknown): { orderNo: string; listingIds: string[] } | null {
+  if (typeof body !== 'object' || body === null) return null;
+  if (!('next' in body) || body.next !== 'confirmed') return null;
+  if (!('orderNo' in body) || typeof body.orderNo !== 'string' || body.orderNo === '') return null;
+  const ids: unknown = 'listingIds' in body ? body.listingIds : [];
+  return {
+    orderNo: body.orderNo,
+    listingIds: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [],
+  };
+}
+
 // "Pay on delivery" answered the verify page's wait: the browser goes there
 export function isCodeWait(body: unknown): boolean {
   return typeof body === 'object' && body !== null && 'next' in body && body.next === 'verify';

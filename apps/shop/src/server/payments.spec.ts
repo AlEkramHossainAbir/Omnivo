@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { fakePageOf } from '../data/mock/fake-payment';
-import { createMockSource } from '../data/mock/mock-source';
+import { createMockSource, designedMockSource } from '../data/mock/mock-source';
 import type { ShopSource } from '../data/types';
 import { answerPlaceOrder } from './orders';
 import {
@@ -187,7 +187,11 @@ describe('the buttons on /checkout/paid (step 27d)', () => {
   it('turns the order into Cash on Delivery and keeps the cookie for the verify page', async () => {
     const source = createMockSource();
     const { cookie } = await placeOnline(source);
-    const response = await answerPayOnDelivery(withCookie('/api/payments/cod', cookie), source);
+    const response = await answerPayOnDelivery(
+      withCookie('/api/payments/cod', cookie),
+      source,
+      OPTIONS,
+    );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ next: 'verify', resendInSeconds: 45 });
     expect(response.headers.getSetCookie()).toEqual([]);
@@ -200,11 +204,32 @@ describe('the buttons on /checkout/paid (step 27d)', () => {
     expect(retry.status).toBe(409);
   });
 
+  // Step 34a: no code to type, so there is no verify page: the order moves to this browser's orders
+  it.each(['call', 'none'] as const)(
+    'confirms it at once in a shop on "%s", and moves the cookie',
+    async (codCheck) => {
+      const source = designedMockSource('classic', codCheck);
+      const { cookie } = await placeOnline(source);
+      const response = await answerPayOnDelivery(
+        withCookie('/api/payments/cod', cookie),
+        source,
+        OPTIONS,
+      );
+      expect(response.status).toBe(200);
+      const body: unknown = await response.json();
+      expect(body).toMatchObject({ next: 'confirmed', codCheck });
+      const cookies = response.headers.getSetCookie();
+      expect(cookies).toHaveLength(2);
+      expect(cookies.some((value) => value.includes('W-'))).toBe(true);
+      expect(cookies.some((value) => value.includes('Max-Age=0'))).toBe(true);
+    },
+  );
+
   it('needs the checkout cookie', async () => {
     const source = createMockSource();
     const answers = [
       (request: Request) => answerRetryPayment(request, source, ORIGIN),
-      (request: Request) => answerPayOnDelivery(request, source),
+      (request: Request) => answerPayOnDelivery(request, source, OPTIONS),
     ];
     for (const answer of answers) {
       const response = await answer(withCookie('/api/payments/x', null));

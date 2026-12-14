@@ -486,7 +486,7 @@ describe('orders on the API source', () => {
     expect(source.testCode).toBeNull();
     expect(await source.verifyCode(token, MOCK_CODE)).toEqual({
       ok: true,
-      value: { orderNo: 'W-000001', phone: '01786120356' },
+      value: { orderNo: 'W-000001', phone: '01786120356', codCheck: 'sms_code' },
     });
     expect(await source.codeWait(token)).toBeNull();
     expect((await source.order('W-000001', token))?.total).toBe(await expectedTotal());

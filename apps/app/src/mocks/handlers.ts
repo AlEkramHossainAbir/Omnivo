@@ -245,6 +245,7 @@ import {
   packPlanOf,
   packShopOrder,
   partlyDeliverShopOrder,
+  confirmShopOrderByPhone,
   retrySalesOrder,
   retryShopParcel,
   returnPlanOf,
@@ -6616,6 +6617,27 @@ export const handlers = [
       const order = shipShopOrder(data, id, version);
       recordShopMove(data, 'storefront_order.shipped', order, 'packed');
       return reply(routes.storefrontOrders.shipOrder, toShopOrder(data, order));
+    }),
+  ),
+
+  // Step 34a: not in transaction(), like makeSalesOrder: the call stays whatever the sales order says
+  mock(
+    routes.storefrontOrderDeliveries.confirmByPhone,
+    guarded(async ({ request, params }) => {
+      const route = routes.storefrontOrderDeliveries.confirmByPhone;
+      const data = shopOrderData(route.permission);
+      const { id } = route.params.parse(params);
+      const { version } = await readBody(route.body, request);
+      const { order, made } = confirmShopOrderByPhone(data, id, version, OWNER.fullName);
+      record(
+        data,
+        'storefront_order.called',
+        'storefront_order',
+        order.id,
+        diff({}, { order: order.orderNo }),
+      );
+      if (made !== null) recordSalesOrderMade(data, order, made);
+      return reply(route, toShopOrder(data, order));
     }),
   ),
 

@@ -144,6 +144,7 @@ Going back to Mailpit at any time: remove the `SMTP_URL` line from production's 
 ## Later
 
 - A real SMS provider: a new `SmsSender` class in `apps/api/src/sms/` and one line in `worker.module.ts`
-  (`SMS_SENDER`). Then `SMS_SMTP_URL`, `SMS_MAIL` and production's Mailpit can go.
+  (`SMS_SENDER`). Then `SMS_SMTP_URL`, `SMS_MAIL` and production's Mailpit can go, and production's
+  `.env` gets `SHOP_SMS_LIVE=true`, so shop owners can pick the SMS code again (step 34a).
 - Bounce and complaint handling (Resend webhooks), so an address that bounces is not mailed again. Not
   needed at today's volume.

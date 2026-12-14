@@ -10,11 +10,13 @@ import {
   problemSchema,
   publicOrderPlacedSchema,
   roleSchema,
+  type ShopCodCheck,
   type ShopPaymentMethod,
   type ShopPaymentWait,
   shopCheckoutSettingsSchema,
   shopCodeWaitSchema,
   shopPaymentRetrySchema,
+  shopPayOnDeliverySchema,
   shopPaymentSettledSchema,
   shopPaymentWaitSchema,
   type StorefrontOrder,
@@ -747,6 +749,7 @@ describe('placing an online order', () => {
         problem: 'not_opened',
         triesLeft: 2,
         payOnDelivery: true,
+        codCheck: 'sms_code',
         total: '538.0000',
       });
     } finally {
@@ -857,6 +860,7 @@ describe('/checkout/paid and its two buttons', () => {
       problem: 'not_finished',
       triesLeft: 2,
       payOnDelivery: true,
+      codCheck: 'sms_code',
       total: '538.0000',
     });
     const first = pageOf(order.paymentUrl);
@@ -944,6 +948,61 @@ describe('/checkout/paid and its two buttons', () => {
     });
     expect(verified.statusCode, verified.body).toBe(404);
     expect(await waitOf(order)).toMatchObject({ state: 'paid' });
+  });
+
+  // Step 34a: the shop's check of a Cash on Delivery order counts here too
+  it('confirms at once in a shop that sends no code, and calls first where its staff call', async () => {
+    const shopCheck = (check: ShopCodCheck) =>
+      sql`UPDATE storefront_settings SET cod_check = ${check} WHERE tenant_id = ${shop.tenantId}`;
+    try {
+      await shopCheck('none');
+      const open = await placeOnline(35);
+      expect(await waitOf(open)).toMatchObject({ state: 'unpaid', codCheck: 'none' });
+      const now = shopPayOnDeliverySchema.parse((await payOnDelivery(open)).json());
+      expect(now).toMatchObject({
+        next: 'confirmed',
+        phone: open.phone,
+        codCheck: 'none',
+        listingIds: [shop.listingId],
+      });
+      await trackingTokenFor(mail.apiUrl, open.phone);
+      expect(await smsCount(open.phone)).toBe(1);
+
+      await shopCheck('call');
+      const order = await placeOnline(36);
+      const page = pageOf(order.paymentUrl);
+      const waits = shopPayOnDeliverySchema.parse((await payOnDelivery(order)).json());
+      expect(waits).toMatchObject({ next: 'confirmed', codCheck: 'call' });
+      expect(await erpOrder(order.phone)).toMatchObject({
+        paymentMethod: 'cod',
+        waitsForCall: true,
+        salesOrder: null,
+      });
+      expect(await smsCount(order.phone)).toBe(0);
+      // The page left open pays before the call: the money is kept, and its receipt needs the
+      // customer, whom "Confirmed by phone" makes
+      expect(await settled(36, page.tranId, paidValId(page))).toBe('paid');
+      const before = await erpOrder(order.phone, (found) => {
+        expect(found.payments[0]?.status).toBe('paid');
+      });
+      expect(before).toMatchObject({ waitsForCall: true, customer: null });
+      expect(before.payments[0]?.receipt).toBeNull();
+      const res = await send('POST', `/storefront/orders/${before.id}/called`, {
+        version: before.version,
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const after = storefrontOrderSchema.parse(res.json());
+      expect(after.salesOrder).not.toBeNull();
+      expect(after.payments[0]?.receipt?.number).toMatch(/^MR-/);
+
+      // An order paid online is checked by its payment: nobody calls
+      const paid = await placeOnline(37);
+      const paidPage = pageOf(paid.paymentUrl);
+      expect(await settled(37, paidPage.tranId, paidValId(paidPage))).toBe('paid');
+      expect(await erpOrder(paid.phone)).toMatchObject({ codCheck: null, waitsForCall: false });
+    } finally {
+      await shopCheck('sms_code');
+    }
   });
 
   it('offers neither button on a paid order, nor a way the shop no longer takes', async () => {

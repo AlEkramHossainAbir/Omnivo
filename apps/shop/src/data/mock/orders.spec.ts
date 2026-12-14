@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlacedOrder, ShopSource } from '../types';
 import { fakePageOf, payPlaced, pressOnFakePage } from './fake-payment';
 import { mockCheckoutFor, mockSavedSlots } from './checkout';
-import { createMockSource } from './mock-source';
+import { createMockSource, designedMockSource } from './mock-source';
 import { MOCK_CODE } from './orders';
 
 const NEEM = 'lst-himalaya-purifying-neem-face-wash-150ml'; // ৳229
@@ -82,7 +82,7 @@ describe('the mock’s orders', () => {
     const orderNo = 'W-000001';
     expect(await source.verifyCode(token, MOCK_CODE)).toEqual({
       ok: true,
-      value: { orderNo, phone: '01786120356' },
+      value: { orderNo, phone: '01786120356', codCheck: 'sms_code' },
     });
 
     const order = await source.order(orderNo, token);
@@ -125,6 +125,7 @@ describe('the mock’s orders', () => {
       problem: 'not_finished',
       triesLeft: 2,
       payOnDelivery: true,
+      codCheck: 'sms_code',
       total: '767.0000',
     });
   });
@@ -230,6 +231,51 @@ describe('the mock’s orders', () => {
       status: 'confirmed',
       paymentMethod: 'cod',
     });
+  });
+
+  // Step 34a: a shop whose staff call, and one that checks nothing
+  it('takes an order at once in a shop whose staff call, and says it waits', async () => {
+    const source = designedMockSource('classic', 'call');
+    const { answer, token } = await placed(source);
+    if (answer.next !== 'confirmed') throw new Error(`answered ${answer.next}`);
+    expect(answer).toMatchObject({ phone: '01786120356', codCheck: 'call' });
+    const { orderNo } = answer;
+
+    // An order already, but not confirmed to the shopper: nobody has called
+    const order = await source.order(orderNo, token);
+    expect(() => shopOrderSchema.parse(order)).not.toThrow();
+    expect(order).toMatchObject({ status: 'pending', waitsForCall: true });
+    expect(order?.history.map((step) => step.status)).toEqual(['pending']);
+    expect(await source.track({ orderNo, phone: '01786120356' }, ADDRESS)).toMatchObject({
+      ok: true,
+      value: { waitsForCall: true },
+    });
+    // No code waits, so the code pages have nothing
+    expect(await source.codeWait(token)).toBeNull();
+    expect(await source.verifyCode(token, MOCK_CODE)).toMatchObject({ code: 'shop_code_no_order' });
+  });
+
+  it('takes an order at once in a shop that checks nothing', async () => {
+    const source = designedMockSource('classic', 'none');
+    const { answer, token } = await placed(source);
+    if (answer.next !== 'confirmed') throw new Error(`answered ${answer.next}`);
+    expect(await source.order(answer.orderNo, token)).toMatchObject({
+      status: 'confirmed',
+      waitsForCall: false,
+    });
+  });
+
+  it('turns an online order into Cash on Delivery at once where no code is sent', async () => {
+    const source = designedMockSource('classic', 'call');
+    const order = await placed(source, ONLINE);
+    expect(await source.paymentWait(order.token)).toMatchObject({ codCheck: 'call' });
+    expect(await source.payOnDelivery(order.token)).toMatchObject({
+      ok: true,
+      value: { next: 'confirmed', codCheck: 'call', listingIds: [NEEM] },
+    });
+    // The first page was still open and paid: one more payment on an order that is in already
+    expect(await pressOnFakePage(source, pageOf(order))).toEqual({ status: 'paid' });
+    expect(await source.payOnDelivery(order.token)).toMatchObject({ ok: false });
   });
 
   it('confirms as online an order paid while it waited for its phone code', async () => {

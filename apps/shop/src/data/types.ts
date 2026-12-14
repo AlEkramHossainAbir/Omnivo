@@ -17,6 +17,7 @@ import type {
   ShopOrderRequest,
   ShopPaymentRetry,
   ShopPaymentSettled,
+  ShopPayOnDelivery,
   ShopPaymentSettleRequest,
   ShopPaymentWait,
   ShopProductPage,
@@ -161,7 +162,7 @@ export interface ShopSource {
   ): Promise<SourceResult<ShopPaymentRetry, ShopRetryRefusal>>;
   // "Pay on delivery instead": the order becomes Cash on Delivery and gets its phone code. The
   // answer is the verify page's (codeWait's)
-  payOnDelivery(token: string): Promise<SourceResult<ShopCodeWait, ShopPayOnDeliveryRefusal>>;
+  payOnDelivery(token: string): Promise<SourceResult<ShopPayOnDelivery, ShopPayOnDeliveryRefusal>>;
 
   // Step 26e: tracking. The order a tracking link names, or null for "no such order", never an
   // error: an old link is normal traffic, like an unknown slug in product(). The page checks the

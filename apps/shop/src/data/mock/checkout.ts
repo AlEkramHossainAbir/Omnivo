@@ -4,6 +4,7 @@ import {
   SHOP_ONLINE_CHANNELS,
   SHOP_SLOT_DAYS_DEFAULT,
   type ShopCheckoutSettings,
+  type ShopCodCheck,
   type ShopCouponRule,
   type ShopDeliverySlot,
   type ShopDesignId,
@@ -65,6 +66,9 @@ export interface MockCheckout {
   deliverySlots: ShopDeliverySlot[];
   slotDays: number;
   timeZone: string;
+  // Step 34a: how a Cash on Delivery order is checked. Not in the answer: the checkout learns it
+  // from what Confirm Order answers
+  codCheck: ShopCodCheck;
 }
 
 // The mock shop has saved all three buttons and both slots, whatever its design. Like the API, a
@@ -73,6 +77,7 @@ export interface MockCheckout {
 export function mockCheckoutFor(
   design: ShopDesignId,
   deliverySlots: ShopDeliverySlot[] = mockSavedSlots,
+  codCheck: ShopCodCheck = 'sms_code',
 ): MockCheckout {
   const online = mockCheckoutSettings.paymentMethods.includes('online');
   return {
@@ -85,6 +90,7 @@ export function mockCheckoutFor(
     deliverySlots: designHas(design, 'delivery_slots') ? deliverySlots : [],
     slotDays: SHOP_SLOT_DAYS_DEFAULT,
     timeZone: mockShop.timeZone,
+    codCheck,
   };
 }
 

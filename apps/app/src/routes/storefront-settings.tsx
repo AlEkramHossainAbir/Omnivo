@@ -1,4 +1,5 @@
 import {
+  Alert02Icon,
   Call02Icon,
   CheckmarkCircle02Icon,
   Delete02Icon,
@@ -9,21 +10,25 @@ import {
   LanguageSkillIcon,
   Linkedin01Icon,
   Location01Icon,
+  MinusSignCircleIcon,
   NewTwitterIcon,
   PlusSignIcon,
   Rocket01Icon,
+  SmartPhone01Icon,
   Store01Icon,
   StoreVerified01Icon,
   Tick02Icon,
   WarehouseIcon,
 } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/react';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
   routes,
+  SHOP_COD_CHECKS,
   SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
+  type ShopCodCheck,
   STOREFRONT_ZONES_MAX,
   type StorefrontPaymentGateway,
   type StorefrontSettings,
@@ -49,6 +54,7 @@ import {
   MoneyInput,
   PageHeader,
   Pill,
+  SelectableCardGroup,
   SelectField,
   TextField,
   toast,
@@ -119,6 +125,8 @@ function settingsFormValues(
       freeDeliveryFrom: '',
       minimumOrder: '',
       paymentMethods: ['cod'],
+      // Step 34a (S5): the staff call, which needs no SMS
+      codCheck: 'call',
       // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
       deliveryVariantId: '',
       version: 1,
@@ -143,6 +151,7 @@ function settingsFormValues(
     freeDeliveryFrom: plainAmount(shop.freeDeliveryFrom ?? ''),
     minimumOrder: plainAmount(shop.minimumOrder ?? ''),
     paymentMethods: shop.paymentMethods,
+    codCheck: shop.codCheck,
     // null (none picked yet) is the select's empty choice, ''
     deliveryVariantId: shop.deliveryVariantId ?? '',
     // Step 29d.5: what is saved, whatever the design. Shop settings sends each one back only when
@@ -155,6 +164,13 @@ function settingsFormValues(
     version: shop.version,
   };
 }
+
+// Step 34a: the pictures of the three ways to check a Cash on Delivery order
+const COD_CHECK_ICONS = {
+  call: Call02Icon,
+  sms_code: SmartPhone01Icon,
+  none: MinusSignCircleIcon,
+} as const satisfies Record<ShopCodCheck, IconSvgElement>;
 
 type SettingsValues = ReturnType<typeof settingsFormValues>;
 
@@ -313,6 +329,16 @@ function SettingsForm({
   const slotZones = watch('deliveryZones').flatMap((zone) =>
     zone.id === null ? [] : [{ id: zone.id, name: zone.name.trim() || zone.id }],
   );
+  // Step 34a (S5): while the SMS reach no phone, the code is offered only to the shop that has it
+  // already (the API refuses a newly picked one too), and the others read why it is missing
+  const codCheckOptions = SHOP_COD_CHECKS.filter(
+    (check) => check !== 'sms_code' || setup.smsCodeReady || shop?.codCheck === 'sms_code',
+  ).map((check) => ({
+    value: check,
+    icon: COD_CHECK_ICONS[check],
+    title: t(`storefront.settings.codChecks.${check}.title`),
+    description: t(`storefront.settings.codChecks.${check}.text`),
+  }));
   // A box already ticked stays enabled even when the gateway is not ready (an account archived
   // since): the member must be able to untick it. The API checks only a newly ticked one
   const paymentOptions = SHOP_PAYMENT_METHODS.map((method) => ({
@@ -606,6 +632,42 @@ function SettingsForm({
               />
               {t('storefront.settings.paymentsOnlineNotReady')}
             </p>
+          )}
+          {/* Step 34a: only Cash on Delivery needs a check, so it shows only while the shop takes it.
+              Hidden, the form still holds the saved one and sends it back unchanged */}
+          {ticked.includes('cod') && (
+            <div className="mt-5 grid gap-1.5">
+              {/* The group's legend is for screen readers; this is the same words on screen */}
+              <p aria-hidden="true" className="text-label font-medium text-ink">
+                {t('storefront.settings.codCheck')}
+              </p>
+              <Controller
+                control={control}
+                name="codCheck"
+                render={({ field }) => (
+                  <SelectableCardGroup
+                    legend={t('storefront.settings.codCheck')}
+                    value={field.value ?? 'call'}
+                    options={codCheckOptions}
+                    onChange={(next: ShopCodCheck) => {
+                      field.onChange(next);
+                    }}
+                  />
+                )}
+              />
+              {errors.codCheck?.message !== undefined && (
+                <FormAlert message={errors.codCheck.message} />
+              )}
+              <p className="text-label text-ink-3">{t('storefront.settings.codCheckHint')}</p>
+              {!setup.smsCodeReady &&
+                (shop?.codCheck === 'sms_code' ? (
+                  <DocumentNotice tone="warn" icon={Alert02Icon}>
+                    {t('storefront.settings.smsCodeNotReady')}
+                  </DocumentNotice>
+                ) : (
+                  <p className="text-label text-ink-3">{t('storefront.settings.smsCodeLater')}</p>
+                ))}
+            </div>
           )}
           {/* Step 29d.5: Pay online as separate buttons, only in a design that draws them */}
           {shows.channels && (

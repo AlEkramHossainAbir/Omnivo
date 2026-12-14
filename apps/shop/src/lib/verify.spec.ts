@@ -52,9 +52,13 @@ describe('the answers the verify page reads', () => {
   });
 
   it('takes a confirmed order only with its number and phone', () => {
-    expect(isOrderConfirmed({ orderNo: 'W-000001', phone: '01786120356' })).toBe(true);
-    expect(isOrderConfirmed({ orderNo: '', phone: '01786120356' })).toBe(false);
-    expect(isOrderConfirmed({ orderNo: 1, phone: '01786120356' })).toBe(false);
+    const whole = { orderNo: 'W-000001', phone: '01786120356', codCheck: 'sms_code' };
+    expect(isOrderConfirmed(whole)).toBe(true);
+    // Step 34a: the check picks the dialog's words, so one this build has no words for is refused
+    expect(isOrderConfirmed({ ...whole, codCheck: 'toString' })).toBe(false);
+    expect(isOrderConfirmed({ orderNo: 'W-000001', phone: '01786120356' })).toBe(false);
+    expect(isOrderConfirmed({ ...whole, orderNo: '' })).toBe(false);
+    expect(isOrderConfirmed({ ...whole, orderNo: 1 })).toBe(false);
   });
 
   it('reads the wait from a resend answer and from a 429', () => {

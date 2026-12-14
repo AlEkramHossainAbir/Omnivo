@@ -1,5 +1,6 @@
 import {
   LANGUAGE_CODES,
+  SHOP_COD_CHECKS,
   SHOP_DESIGN_ID_PATTERN,
   SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
@@ -164,6 +165,10 @@ export const storefrontSettings = pgTable(
     // `language`). Off by default: a shop that writes its pages in one language only would show
     // half its words in the other
     secondLanguageOn: boolean('second_language_on').notNull().default(false),
+    // Step 34a: how a Cash on Delivery order is checked before the shop works on it
+    // (SHOP_COD_CHECKS). The default is what every shop had before 34a, so a deploy changes no
+    // shop (decision S5); the API writes 'call' on a new shop's first save
+    codCheck: text('cod_check', { enum: SHOP_COD_CHECKS }).notNull().default('sms_code'),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,
@@ -250,6 +255,10 @@ export const storefrontSettings = pgTable(
     check(
       'storefront_settings_slot_days_check',
       sql`${table.slotDays} BETWEEN 1 AND ${sql.raw(String(SHOP_SLOT_DAYS_MAX))}`,
+    ),
+    check(
+      'storefront_settings_cod_check_check',
+      sql`${table.codCheck} IN (${sql.raw(SHOP_COD_CHECKS.map((c) => `'${c}'`).join(', '))})`,
     ),
     foreignKey({
       name: 'storefront_settings_logo_fk',

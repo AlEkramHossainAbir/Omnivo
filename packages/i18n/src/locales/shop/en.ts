@@ -189,6 +189,17 @@ export const shopEn = {
     // The phone sits between two parts, in weight 500
     textBefore: 'We have received your order. We’ll send updates by SMS to ',
     textAfter: '.',
+    // Step 34a: the shop's staff call before they work on the order, so it is not confirmed yet
+    call: {
+      title: 'Order Received',
+      textBefore: 'We have received your order. We’ll call ',
+      textAfter: ' to confirm it.',
+    },
+    // Step 34a: a shop that checks nothing. No SMS is promised
+    none: {
+      textBefore: 'We have received your order. Track it any time with its number and ',
+      textAfter: '.',
+    },
     close: 'Close',
     details: 'View Order Details',
     continueShopping: 'Continue shopping',
@@ -202,6 +213,9 @@ export const shopEn = {
     pageTitle: 'Order {{orderNo}} | {{shop}}',
     placedOn: 'Placed on {{date}}',
     timeline: 'Order status',
+    // Step 34a: above the timeline until a member has spoken to the shopper. No phone in it: the
+    // tracking page says it too
+    waitsForCall: 'We’ll call you to confirm this order before we pack it.',
     statuses: {
       pending: 'Order placed',
       confirmed: 'Confirmed',
@@ -253,7 +267,12 @@ export const shopEn = {
     opening: 'Opening the payment page…',
     // Decision 3: the order becomes cash on delivery and gets its phone code
     payOnDelivery: 'Pay on delivery instead',
-    payOnDeliveryHint: 'We send a code to your phone, and you pay the rider in cash.',
+    // Step 34a: by how the shop checks a Cash on Delivery order (SHOP_COD_CHECKS)
+    payOnDeliveryHints: {
+      sms_code: 'We send a code to your phone, and you pay the rider in cash.',
+      call: 'We call you to confirm the order, and you pay the rider in cash.',
+      none: 'You pay the rider in cash.',
+    },
     sendingCode: 'Sending the code…',
     // Nothing left to press: no tries, and the shop does not take cash on delivery now
     startAgain: 'Back to checkout',
@@ -543,6 +562,12 @@ export const shopEn = {
       // The phone sits between two parts, in bold
       confirmedBefore: 'We’ve got your order. We’ll send updates by SMS to ',
       confirmedAfter: '.',
+      // Step 34a: as confirmed.call and confirmed.none
+      receivedTitle: 'Order received',
+      callBefore: 'We’ve got your order. We’ll call ',
+      callAfter: ' to confirm it.',
+      noneBefore: 'We’ve got your order. Track it any time with its number and ',
+      noneAfter: '.',
       details: 'View order details',
       trackTitle: 'Track your order',
       phone: 'Mobile number',
