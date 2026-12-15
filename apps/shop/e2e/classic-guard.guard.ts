@@ -24,6 +24,12 @@ const PAGES = [
 
 for (const { name, path } of PAGES) {
   test(`Classic ${name} looks as it did`, async ({ page }) => {
+    // On a phone the lists load by themselves near the button (LoadMore.astro). A full-page
+    // screenshot would set that off, or not, from run to run. Without the observer the page keeps
+    // the button alone, so every picture shows the same cards
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'IntersectionObserver');
+    });
     await page.goto(path);
     // Fonts and photos first: a screenshot taken before them is a different picture every time. A
     // card photo below the fold is `loading="lazy"`, and a full-page screenshot that scrolls past it

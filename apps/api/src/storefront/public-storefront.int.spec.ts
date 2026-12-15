@@ -743,6 +743,18 @@ describe('paging', () => {
       expect(seen, sort).toHaveLength(25);
       expect(new Set(seen).size, sort).toBe(25);
     }
+    // The home page's cursor goes on where its grid stops, grouped or not (Bento's phone home grows
+    // in place from it)
+    for (const group of ['', 'group=product']) {
+      const home = shopHomeSchema.parse((await get(`/public/v1/home?${group}`)).json());
+      expect(home.hasMoreFeatured).toBe(true);
+      const after = await get(`/public/v1/listings?${group}&cursor=${home.featuredCursor ?? ''}`);
+      expect(after.statusCode, after.body).toBe(200);
+      const shown = new Set(home.featured.map((card) => card.id));
+      const { items } = shopListingPageSchema.parse(after.json());
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.some((card) => shown.has(card.id))).toBe(false);
+    }
     // A cursor of one sort is refused in another
     const first = shopListingPageSchema.parse(
       (await get('/public/v1/listings?category=paging&sort=price_asc')).json(),

@@ -342,6 +342,8 @@ Order from the top: header, rail, then in the 1320px content:
    with no "Loading" state in the normal case. If the next page is not there yet, the button says "Loading" with
    `aria-busy` until it is (the only wait left, and it is rare). No script: a link to `?cursor=…`, as today. A live
    region says "20 more products"; on the last page the button goes and the focus moves to the first new card.
+   Since 2026-12-15, on a phone the scroll loads the next cards by itself, 3 times, then the button waits for a press
+   (so the footer stays reachable, as D11 asks). The home page's "Shop everything" does the same.
 
 Empty states (§ 2.6), the same three reasons as Classic:
 

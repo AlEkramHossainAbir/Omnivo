@@ -99,7 +99,9 @@ test('a filter chip swaps the list, keeps the row in view and the focus on the c
   expect(await windowKept(page)).toBe(true);
 });
 
-test('"Load more" is fetched ahead and adds the cards in place', async ({ page }) => {
+test('"Load more" is fetched ahead and adds the cards in place', async ({ page, isMobile }) => {
+  // On a phone the scroll loads them before any click: the tests in "on a phone" below
+  test.skip(isMobile, 'desktop only');
   await page.goto('/c/all');
   await expect(cards(page)).toHaveCount(PAGE_SIZE);
   await markWindow(page);
@@ -123,9 +125,11 @@ test('"Load more" is fetched ahead and adds the cards in place', async ({ page }
 
 test('Back from a product finds the cards "Load more" added, at the same place', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/c/all');
-  await loadMore(page).click();
+  if (isMobile) await cards(page).last().scrollIntoViewIfNeeded();
+  else await loadMore(page).click();
   await expect(cards(page)).toHaveCount(ALL_CARDS);
   await markWindow(page);
 
@@ -197,6 +201,95 @@ test('a Classic shop’s list has none of it', async ({ page }) => {
 test.describe('on a phone', () => {
   // Step 29c.8: the bento-phone project (Pixel 7 at 390px) draws these; the desktop one skips them
   test.skip(({ isMobile }) => !isMobile, 'drawn by the bento-phone project');
+
+  test('the list loads as the shopper scrolls, with one request and the focus not moved', async ({
+    page,
+  }) => {
+    let asked = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/c/all/more')) asked += 1;
+    });
+    await page.goto('/c/all');
+    await expect(cards(page)).toHaveCount(PAGE_SIZE);
+    await markWindow(page);
+    await cards(page).last().scrollIntoViewIfNeeded();
+    await expect(cards(page)).toHaveCount(ALL_CARDS);
+    await expect(loadMore(page)).toHaveCount(0);
+    // The prefetch leaves the button alone while the scroll loads it
+    expect(asked).toBe(1);
+    expect(await windowKept(page)).toBe(true);
+    await expect(page).toHaveURL('/c/all');
+    await expect(page.locator('[data-listing-status]')).toHaveText(
+      `${String(ALL_CARDS - PAGE_SIZE)} more products`,
+    );
+    const focused = cards(page).locator(':focus');
+    await expect(focused).toHaveCount(0);
+  });
+
+  test('the scroll loads three times, then the button waits for a press', async ({ page }) => {
+    // Every load answers with the list's first page, which always has a next one: no end
+    await page.route('**/c/all/more?*', async (route) => {
+      const url = new URL('/c/all/more', page.url()).href;
+      await route.fulfill({ response: await route.fetch({ url }) });
+    });
+    await page.goto('/c/all');
+    for (const count of [40, 60, 80]) {
+      await cards(page).last().scrollIntoViewIfNeeded();
+      await expect(cards(page)).toHaveCount(count);
+    }
+    await loadMore(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await expect(cards(page)).toHaveCount(80);
+    await loadMore(page).click();
+    await expect(cards(page)).toHaveCount(100);
+  });
+
+  test('a load that fails while scrolling keeps the page and gives the button back', async ({
+    page,
+  }) => {
+    let fail = true;
+    let asked = 0;
+    await page.route('**/c/all/more?*', async (route) => {
+      asked += 1;
+      if (fail) await route.fulfill({ status: 503, body: '' });
+      else await route.continue();
+    });
+    await page.goto('/c/all');
+    await markWindow(page);
+    await cards(page).last().scrollIntoViewIfNeeded();
+    await expect.poll(() => asked).toBe(1);
+    await expect(loadMore(page)).not.toHaveAttribute('aria-busy', 'true');
+    await expect(cards(page)).toHaveCount(PAGE_SIZE);
+    fail = false;
+    await loadMore(page).click();
+    await expect(cards(page)).toHaveCount(ALL_CARDS);
+    expect(await windowKept(page)).toBe(true);
+  });
+
+  test('cards that come after the shopper opened a product are dropped', async ({ page }) => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/c/all/more?*', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/c/all');
+    const asked = page.waitForRequest((request) => request.url().includes('/c/all/more'));
+    await cards(page).last().scrollIntoViewIfNeeded();
+    await asked;
+    await cards(page).last().locator('[data-card-link]').click();
+    await expect(page).toHaveURL(/\/p\//);
+    await expect(page.locator('[data-listing-grid]')).toHaveCount(0);
+    const answered = page.waitForResponse((response) => response.url().includes('/c/all/more'));
+    release();
+    await answered;
+    await page.waitForTimeout(200);
+    // Still on the product, and nothing kept under the product's address
+    await expect(page).toHaveURL(/\/p\//);
+    expect(await page.evaluate(() => sessionStorage.getItem('omnivo.shop.bento.lists'))).toBeNull();
+  });
 
   test('the list has two cards a row and never scrolls sideways', async ({ page }) => {
     await page.goto('/c/all');

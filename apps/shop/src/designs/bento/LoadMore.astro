@@ -19,10 +19,12 @@ interface Props {
   href: string;
   // The same cards from the partial (/c/<slug>/more?cursor=…)
   more: string;
+  // Load by itself on a phone when the shopper scrolls near it (lib/auto-load.ts)
+  auto?: boolean;
   locale: ShopLocale;
 }
 
-const { href, more, locale } = Astro.props;
+const { href, more, auto = false, locale } = Astro.props;
 const { t } = locale;
 // The words with a count go to the script with the count left as {{count}}, as in Classic's
 const loaded = (count: number) =>
@@ -37,6 +39,7 @@ const loaded = (count: number) =>
     data-astro-reload
     data-bento-more={more}
     data-prefetch-near={more}
+    data-auto-load={auto ? '' : undefined}
     data-number-locale={numberLocale(locale.language)}
     data-loaded-one={loaded(1)}
     data-loaded-other={loaded(2)}

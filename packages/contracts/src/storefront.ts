@@ -265,6 +265,9 @@ export const shopHomeSchema = z.object({
   // The "All Category" grid; the phone shows its first two as "Featured Products"
   featured: z.array(shopListingSchema),
   hasMoreFeatured: z.boolean(),
+  // Where /c/all goes on after `featured`, for a design whose home grid grows in place (Bento on a
+  // phone). null when there is no more, and in every answer of an API from before 2026-12-15
+  featuredCursor: z.string().min(1).nullable().default(null),
   blocks: z.array(
     z.discriminatedUnion('kind', [
       imageBannerSchema,

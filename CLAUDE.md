@@ -2431,7 +2431,9 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   `rule` border and `brand` 400 text. No "All Filter" or "Sort By" on the phone.
 - **Phone "Featured Products":** below `md` the "All Category" grid becomes this block (Figma
   `featured-products`): a row with "Featured Products" (20px/700 `brand`) and "View All" (14px/600 `brand`, a
-  link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart.
+  link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart. The phone's home page ends,
+  after the banners and collections, with "All Products" (the same title style, from three listings up): the whole
+  list from its first page, which loads as the shopper scrolls (see Load More). Desktop keeps its Load More link.
 - **Section header:** the title row with 20px under it and a 1px `rule` bottom border (no fixed 86px, no fill),
   the cards 24px below. The title (`sf-display`, `brand`) on the left; on the right two 40px round `card` arrow
   buttons 16px apart (`ArrowLeft01` / `ArrowRight01`, 24px `brand`, 8px padding, 1px `rule` border,
@@ -2465,7 +2467,11 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   motion), 10px apart, and the button is disabled. 20 cards a page. Without JavaScript it is a link to the next
   page (`?cursor=…`). With it, a script fetches the next cards from the list's partial (`/c/<slug>/more`,
   `/search/more`) and adds them under the others; the focus stays on the button and a live region says "20 more
-  products". On the last page the button goes and the focus moves to the first new card.
+  products". On the last page the button goes and the focus moves to the first new card. **On a phone (since
+  2026-12-15, Bento too: `src/lib/auto-load.ts`)** the home page's "All Products", the category pages and the search load by themselves
+  when the button is 600px from the screen, 3 times (so the footer can be reached), then the button waits for a press. A
+  load that fails on scroll keeps the page and gives the button back, and a scroll never moves the focus. The Classic
+  guard takes its pictures without the observer.
 - **Footer:** `card`, radius 16, clipped, 64px top padding, content 440px wide and centered with 48px between the
   logo and the rest. Social links: 40px circles, `cream` fill, 15px `brand` icons (`Facebook01`, `Instagram`,
   `NewTwitter`, `Linkedin01`), 14.6px apart; hover fills `accent`. 24px below: the address, 16px/24px `muted`,
@@ -3016,6 +3022,10 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
   cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
   the background, so "within a minute" still holds.
+- **Load More on a phone (since 2026-12-15):** the list, the search and the home page's "Shop everything" load by
+  themselves by Classic's rule (3 times, then a press). The home grid grows in place from the home answer's
+  `featuredCursor` (no duplicate cards); a computer keeps its link to `/c/all`. The prefetch skips a button the scroll
+  is about to load, and cards that come after the shopper left the list are dropped.
 - **The browser keeps a prefetched page (since 2026-12-08, 29c.8):** Astro's prefetch puts the page in the browser's
   HTTP cache and the router's click fetches it again, so without a `Cache-Control` the click went back to the server
   and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento only) sends `Cache-Control:

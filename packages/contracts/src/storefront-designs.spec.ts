@@ -228,7 +228,7 @@ describe('the new fields read from an API without them', () => {
       hasMoreFeatured: false,
       blocks: [],
     });
-    expect(home).toMatchObject({ tiles: [], spotlight: null });
+    expect(home).toMatchObject({ tiles: [], spotlight: null, featuredCursor: null });
   });
 });
 

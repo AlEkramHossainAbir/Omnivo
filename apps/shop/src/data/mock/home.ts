@@ -1,6 +1,6 @@
 import type { ShopHome, ShopListing } from '@omnivo/contracts';
 
-import { listListings, type BrowseContext } from './browse';
+import { encodeCursor, listListings, type BrowseContext } from './browse';
 import { withOptions, type Grouping } from './groups';
 import { diabeticListings, featuredListings, himalayaListings, trendingListings } from './listings';
 
@@ -25,6 +25,8 @@ export const mockHome = {
   },
   featured: featuredListings,
   hasMoreFeatured: true,
+  // The grid is the start of /c/all, so the list goes on after these cards
+  featuredCursor: encodeCursor(featuredListings.length),
   blocks: [
     {
       id: 'bnr-mega-sale',
@@ -113,6 +115,7 @@ export function mockHomeOf(group: boolean, context: BrowseContext): ShopHome {
     ...mockHome,
     featured,
     hasMoreFeatured: grid.length > featured.length,
+    featuredCursor: grid.length > featured.length ? encodeCursor(featured.length) : null,
     blocks: mockHome.blocks.map((block) =>
       block.kind === 'collection'
         ? {

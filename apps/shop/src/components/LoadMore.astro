@@ -7,17 +7,21 @@ import type { ShopLocale } from '../lib/locale';
 
 // CLAUDE.md → Storefront → Load More, on the category and search pages (decision 3). It is a link
 // to the next page, so it works without JavaScript. With JavaScript the script below asks the
-// partial (`more`) for the next cards and adds them to the grid in place. The home page and the
-// product page keep LoadMoreLink.astro: their Load More opens another page on purpose
+// partial (`more`) for the next cards and adds them to the grid in place. The product page and the
+// desktop home page keep LoadMoreLink.astro: their Load More opens another page on purpose.
+// With `auto`, on a phone the next cards also come by themselves as the shopper scrolls near the
+// button. The button stays: for no JavaScript, for a load that failed, and after three loads (lib/auto-load.ts)
 interface Props {
   // The next page, for a shopper without JavaScript and for the script when the partial fails
   href: string;
   // The same cards from the partial (/c/<slug>/more): only the grid, no header or footer
   more: string;
+  // Load by itself on a phone when the shopper scrolls near it
+  auto?: boolean;
   locale: ShopLocale;
 }
 
-const { href, more, locale } = Astro.props;
+const { href, more, auto = false, locale } = Astro.props;
 const { t } = locale;
 // The words with a count go to the script with the count left as {{count}}, as in the cart drawer
 const loaded = (count: number) =>
@@ -30,6 +34,7 @@ const loaded = (count: number) =>
   <a
     href={href}
     data-load-more={more}
+    data-auto-load={auto ? '' : undefined}
     data-number-locale={numberLocale(locale.language)}
     data-loaded-one={loaded(1)}
     data-loaded-other={loaded(2)}
@@ -51,6 +56,7 @@ const loaded = (count: number) =>
 
 <script>
   import { markArrived } from '../lib/arrive';
+  import { watchAutoLoad } from '../lib/auto-load';
 
   // Load More (decision 3): ask the partial for the next cards and add them to the grid. Whatever
   // goes wrong (offline, a server error, a list that changed and a partial that says so), the
@@ -82,12 +88,23 @@ const loaded = (count: number) =>
     else link.removeAttribute('aria-disabled');
   }
 
-  async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void> {
+  // 'scroll': the shopper only scrolled, so nothing may take them off the page or move the focus
+  type Trigger = 'click' | 'scroll';
+
+  // True when the cards were added and there are more to come
+  async function loadMore(
+    link: HTMLAnchorElement,
+    partial: string,
+    trigger: Trigger,
+  ): Promise<boolean> {
+    // A click follows the link instead. A scroll gives the button back, for the shopper to press
+    const giveUp = (): false => {
+      if (trigger === 'click') window.location.assign(link.href);
+      else setLoading(link, false);
+      return false;
+    };
     const grid = document.querySelector<HTMLUListElement>('[data-listing-grid]');
-    if (!grid) {
-      window.location.assign(link.href);
-      return;
-    }
+    if (!grid) return giveUp();
 
     setLoading(link, true);
     let html: string;
@@ -97,8 +114,7 @@ const loaded = (count: number) =>
       html = await response.text();
     } catch {
       // The page itself knows what to do: the next cards, or the first page of a changed list
-      window.location.assign(link.href);
-      return;
+      return giveUp();
     }
 
     // A <template> parses the HTML without running it or loading its pictures: the cards' images
@@ -106,10 +122,7 @@ const loaded = (count: number) =>
     const template = document.createElement('template');
     template.innerHTML = html;
     const cards = template.content.querySelector('[data-listing-grid]');
-    if (!cards) {
-      window.location.assign(link.href);
-      return;
-    }
+    if (!cards) return giveUp();
     const items = [...cards.children];
     grid.append(...items);
     markArrived(items);
@@ -119,17 +132,28 @@ const loaded = (count: number) =>
     const next = template.content.querySelector<HTMLAnchorElement>('a[data-load-more]');
     const nextHref = next?.getAttribute('href');
     const nextPartial = next?.dataset.loadMore;
+    const hasNext = Boolean(nextHref && nextPartial);
     if (nextHref && nextPartial) {
       link.setAttribute('href', nextHref);
       link.dataset.loadMore = nextPartial;
       setLoading(link, false);
     } else {
       // The last page. The focus was on the link that goes away, so it moves to the first new
-      // card's name, where the shopper would read on
+      // card's name, where the shopper would read on. After a scroll the focus was elsewhere and
+      // stays there: moving it would also make the page jump
+      const hadFocus = trigger === 'click' || document.activeElement === link;
       link.closest('[data-load-more-box]')?.remove();
-      items[0]?.querySelector<HTMLAnchorElement>('h3 a')?.focus();
+      if (hadFocus) items[0]?.querySelector<HTMLAnchorElement>('h3 a')?.focus();
     }
     announce(link, items.length);
+    return hasNext;
+  }
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-auto-load]')) {
+    watchAutoLoad(link, async () => {
+      const partial = link.dataset.loadMore;
+      return partial ? loadMore(link, partial, 'scroll') : false;
+    });
   }
 
   document.addEventListener('click', (event) => {
@@ -144,6 +168,6 @@ const loaded = (count: number) =>
     event.preventDefault();
     // A second click while the cards are on their way would add them twice
     if (link.hasAttribute('data-loading')) return;
-    void loadMore(link, partial);
+    void loadMore(link, partial, 'click');
   });
 </script>

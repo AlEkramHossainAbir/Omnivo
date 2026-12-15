@@ -4,6 +4,7 @@ import CategoryFilters from '../CategoryFilters.astro';
 import HeroBanner from '../HeroBanner.astro';
 import HeroPicture from '../HeroPicture.astro';
 import ImageBanner from '../ImageBanner.astro';
+import LoadMore from '../LoadMore.astro';
 import LoadMoreLink from '../LoadMoreLink.astro';
 import ProductCard from '../ProductCard.astro';
 import ProductRow from '../ProductRow.astro';
@@ -68,4 +69,23 @@ const { t } = locale;
   ),
 )}
 
-{home.hasMoreFeatured && <LoadMoreLink href="/c/all" label={t('shop.home.loadMore')} />}
+{home.hasMoreFeatured && (
+  <div class="max-md:hidden">
+    <LoadMoreLink href="/c/all" label={t('shop.home.loadMore')} />
+  </div>
+)}
+
+{/* The phone shows two products at the top, so the whole list goes on here, at the page's end,
+    and loads as the shopper scrolls. Not in the grid above: it would push the banners and the
+    collections down for ever. The list starts empty and from its first page, so the home answer
+    needs no cursor; the two cards above come again under this title. */}
+{home.featured.length > 2 && (
+  <section aria-labelledby="all-products" class="mt-6 md:hidden">
+    <h2 id="all-products" class="text-sf-subtitle leading-[23px] font-bold">
+      {t('shop.listing.all')}
+    </h2>
+    <ul data-listing-grid class="mt-4 grid gap-4"></ul>
+    <LoadMore href="/c/all" more="/c/all/more" auto locale={locale} />
+    <p data-listing-status role="status" class="sr-only"></p>
+  </section>
+)}

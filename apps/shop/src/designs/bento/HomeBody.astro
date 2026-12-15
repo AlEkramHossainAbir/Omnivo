@@ -1,6 +1,7 @@
 ---
 import { bentoSettingsSchema, SHOP_DESIGNS } from '@omnivo/contracts';
 
+import { listingHref, listingMoreHref } from '../../lib/listing-query';
 import type { HomeBodyProps } from '../types';
 import { planBentoGrid } from './bento-grid';
 import BentoGrid from './BentoGrid.astro';
@@ -8,6 +9,7 @@ import CategoryRail from './CategoryRail.astro';
 import { createListingTint } from './category-icons';
 import CollectionRow from './CollectionRow.astro';
 import FilterRow from './FilterRow.astro';
+import LoadMore from './LoadMore.astro';
 import PictureBanner from './PictureBanner.astro';
 import ProductCard from './ProductCard.astro';
 import { promiseCards } from './promises';
@@ -57,17 +59,23 @@ const promises = promiseCards(settings, checkout, shop, locale);
       <FilterRow query={query} locale={locale} />
     </div>
     {/* 4 columns from 1100px, 3 from 860px, 2 below (two on a phone too, open point D4) */}
-    <ul class="mt-5 grid grid-cols-2 gap-3 md:mt-6 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4">
+    <ul
+      data-listing-grid
+      class="mt-5 grid grid-cols-2 gap-3 md:mt-6 min-[860px]:grid-cols-3 min-[860px]:gap-[18px] min-[1100px]:grid-cols-4"
+    >
       {home.featured.map((listing) => (
         <li>
           <ProductCard listing={listing} locale={locale} tint={tintOf(listing)} />
         </li>
       ))}
     </ul>
-    {/* The home answer has the grid's first page and no cursor, so "Load more" goes on in the whole
-        list, as on Classic. The list page's own Load more adds cards in place (29c.5) */}
+    {/* On a computer "Load more" goes on in the whole list, as on Classic. On a phone the grid
+        itself grows as the shopper scrolls, from the cursor of its last card; an API that sends no
+        cursor leaves the phone with the computer's link */}
     {home.hasMoreFeatured && (
-      <div class="mt-8 flex justify-center">
+      <div
+        class:list={['mt-8 flex justify-center', home.featuredCursor !== null && 'max-md:hidden']}
+      >
         <a
           href="/c/all"
           class="flex h-[52px] items-center rounded-full border border-field bg-card px-8 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-brand"
@@ -76,6 +84,17 @@ const promises = promiseCards(settings, checkout, shop, locale);
         </a>
       </div>
     )}
+    {home.featuredCursor !== null && (
+      <div class="md:hidden">
+        <LoadMore
+          href={listingHref(query, { cursor: home.featuredCursor })}
+          more={listingMoreHref(query, home.featuredCursor)}
+          auto
+          locale={locale}
+        />
+      </div>
+    )}
+    <p data-listing-status role="status" class="sr-only"></p>
   </section>
 )}
 

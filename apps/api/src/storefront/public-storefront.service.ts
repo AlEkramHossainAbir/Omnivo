@@ -236,6 +236,7 @@ export class PublicStorefrontService {
         hero: hero === undefined ? null : this.heroOf(hero),
         featured: featured.items,
         hasMoreFeatured: featured.nextCursor !== null,
+        featuredCursor: featured.nextCursor,
         blocks: await this.blocks(tx, shop, banners, group),
         // Step 29b: never in `blocks` above (which takes only image banners), so Classic's list is
         // the same with or without tiles. A broken row is left out before the cap, so it never

@@ -56,7 +56,9 @@ test('the sort in the address orders the cards', async ({ page }) => {
   expect(prices).toEqual(prices.toSorted((a, b) => a - b));
 });
 
-test('Load More adds the next twenty and says so', async ({ page }) => {
+test('Load More adds the next twenty and says so', async ({ page }, testInfo) => {
+  // On a phone the cards come by themselves before the button is pressed: the tests below
+  test.skip(testInfo.project.name === 'phone', 'desktop only');
   await page.goto('/c/all');
   const cards = page.getByRole('main').getByRole('article');
   await expect(cards).toHaveCount(20);
@@ -66,6 +68,105 @@ test('Load More adds the next twenty and says so', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('status')).toHaveText('20 more products');
   await expect(page).toHaveURL('/c/all');
   await expectNoSideScroll(page);
+});
+
+test('on a phone the list loads as the shopper scrolls, three times, then waits for the button', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  // The mock has 62 products, which end with the third load. So every load answers with the list's
+  // first page, which always has a next one: a list with no end
+  let asked = 0;
+  await page.route('**/c/all/more?*', async (route) => {
+    asked += 1;
+    await route.fulfill({
+      response: await route.fetch({ url: new URL('/c/all/more', page.url()).href }),
+    });
+  });
+  await page.goto('/c/all');
+  const cards = page.getByRole('main').getByRole('article');
+  // Nothing comes before the shopper scrolls
+  await expect(cards).toHaveCount(20);
+  for (const count of [40, 60, 80]) {
+    await cards.last().scrollIntoViewIfNeeded();
+    await expect(cards).toHaveCount(count);
+  }
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('20 more products');
+  // The fourth page waits for a press, so the footer can be reached
+  const button = page.getByRole('link', { name: 'Load More' });
+  await button.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  expect(asked).toBe(3);
+  await button.click();
+  await expect(cards).toHaveCount(100);
+  await expect(page).toHaveURL('/c/all');
+  await expectNoSideScroll(page);
+});
+
+test('on a phone the list ends by scrolling, with no button left and the focus not moved', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  await page.goto('/c/all');
+  const cards = page.getByRole('main').getByRole('article');
+  const button = page.getByRole('link', { name: 'Load More' });
+  for (const count of [20, 40, 60]) {
+    await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(count);
+    await cards.last().scrollIntoViewIfNeeded();
+  }
+  await expect(button).toHaveCount(0);
+  expect(await cards.count()).toBeGreaterThan(60);
+  // Moving the focus to a new card would make the page jump under the shopper's finger
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test('on a phone the home page ends with every product, loading on scroll', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  await page.goto('/');
+  const all = page.getByRole('region', { name: 'All Products' });
+  const cards = all.getByRole('article');
+  await expect(cards).toHaveCount(0);
+  await all.getByRole('heading', { name: 'All Products' }).scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(20);
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(40);
+  await expect(page).toHaveURL('/');
+  await expectNoSideScroll(page);
+});
+
+test('on a phone a load that fails while scrolling keeps the page and gives the button back', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  let fail = true;
+  let asked = 0;
+  await page.route('**/c/all/more*', async (route) => {
+    asked += 1;
+    if (fail) await route.fulfill({ status: 503, body: '' });
+    else await route.continue();
+  });
+  await page.goto('/');
+  const all = page.getByRole('region', { name: 'All Products' });
+  const button = all.getByRole('link', { name: 'Load More' });
+  await all.getByRole('heading', { name: 'All Products' }).scrollIntoViewIfNeeded();
+  await expect.poll(() => asked).toBe(1);
+  await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page).toHaveURL('/');
+  // The connection is back: the button adds the cards in place
+  fail = false;
+  await button.click();
+  await expect(all.getByRole('article')).toHaveCount(20);
+  await expect(page).toHaveURL('/');
+});
+
+test('on a desktop the home page keeps its link to the whole list', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'desktop only');
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'All Products' })).toBeHidden();
+  await page.getByRole('main').getByRole('link', { name: 'Load More' }).click();
+  await expect(page).toHaveURL('/c/all');
 });
 
 test('search finds by name, and a search that finds nothing says what to do', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { prefetch } from 'astro:prefetch';
 
+import { loadsByScroll } from '../../lib/auto-load';
 import { prefetchTarget } from './prefetch-target';
 
 // Step 29c: layer B of fast navigation (docs/step-29c-bento-pages.en.md § 1.5). Fetches the next
@@ -78,6 +79,8 @@ function watchPage(): () => void {
       for (const entry of entries) {
         if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
         near.unobserve(entry.target);
+        // On a phone the scroll loads these cards now (list-controls.ts): no second request
+        if (loadsByScroll(entry.target)) continue;
         const url = prefetchTarget(
           entry.target.dataset.prefetchNear ?? '',
           new URL(window.location.href),
