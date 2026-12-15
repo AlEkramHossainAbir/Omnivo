@@ -18,7 +18,7 @@ import Field from './Field.astro';
 import Frame from './Frame.astro';
 import { ACCOUNT_LOOKS } from './look';
 
-// Step 35a: /account, one page: the orders, the details with the email consent, the saved addresses,
+// Step 35a: /account, one page: the orders, the details, the saved addresses,
 // sign out and delete. Every form posts to /account with its name in the hidden `form` box
 // (server/account.ts), so the page works with no script.
 
@@ -60,7 +60,6 @@ const details = formOf('details');
 const detailValues = details?.values ?? {
   name: account.name ?? '',
   phone: account.phone === null ? '' : spacedPhone(account.phone),
-  marketing: account.marketing ? 'yes' : '',
 };
 const addOrder = formOf('add-order');
 const addressAgain = formOf('address');
@@ -239,23 +238,9 @@ const checkbox = 'mt-0.5 size-5 shrink-0 accent-(--brand)';
           attributes={phoneBox}
         />
       </div>
-      {/* Decision A8: never ticked for the shopper */}
-      <label class="flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          name="marketing"
-          value="yes"
-          checked={detailValues.marketing === 'yes'}
-          aria-describedby="details-marketing-hint"
-          class={checkbox}
-        />
-        <span class="flex flex-col gap-0.5">
-          <span class={look.text}>{t('shop.account.marketing')}</span>
-          <span id="details-marketing-hint" class={look.hint}>
-            {t('shop.account.marketingHint')}
-          </span>
-        </span>
-      </label>
+      {/* The "Email me about offers" box (name="marketing", never ticked for the shopper, decision A8)
+          is left out until campaigns are built (35c): no email would come. The server, the API and
+          the words (shop.account.marketing) are ready for it */}
       <button type="submit" class:list={[look.secondary, 'self-start']}>
         {t('shop.account.save')}
       </button>

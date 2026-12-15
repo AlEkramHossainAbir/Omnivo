@@ -103,25 +103,20 @@ test('a guest saves the order to an account, then orders again', async ({ page }
 
 test('the details and two addresses fill the checkout', async ({ page }) => {
   await signIn(page, newEmail());
-  const consent = main(page).getByRole('checkbox', {
-    name: /Email me about offers and new products/,
-  });
-  await expect(consent).not.toBeChecked();
-  await consent.check();
+  // No campaigns yet (35c), so nothing asks to send them
+  await expect(main(page).getByRole('checkbox', { name: /offers/ })).toHaveCount(0);
   const details = main(page).getByRole('form', { name: 'Your details' });
   await details.getByRole('textbox', { name: 'Full name' }).fill('Farhana');
   await details.getByRole('textbox', { name: 'Mobile number' }).fill('123');
   await details.getByRole('button', { name: 'Save details' }).click();
-  // Wrong: everything typed is still there, the tick too
+  // Wrong: everything typed is still there
   await expect(details.getByRole('textbox', { name: 'Mobile number' })).toHaveAttribute(
     'aria-invalid',
     'true',
   );
-  await expect(consent).toBeChecked();
   await details.getByRole('textbox', { name: 'Mobile number' }).fill('01812 345678');
   await details.getByRole('button', { name: 'Save details' }).click();
   await expect(main(page).getByRole('status')).toContainText('Your details are saved.');
-  await expect(consent).toBeChecked();
 
   for (const [name, address, zone] of [
     ['Home', 'House 7, Road 2, Dhanmondi', 'Inside Dhaka'],

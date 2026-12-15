@@ -552,13 +552,38 @@ it from this list once it is done.
   over, 20 in a trial), extra credits as an add-on, the bell and an email at 80% and 100%, and a fall back to "Your team
   calls" when they end. Every SMS of the shop uses them, and the owner ticks which go. Waits for Omnivo's own SMS
   provider. Same guide, § 9.
-- **Points for shoppers (step 35b, agreed 2026-12-15):** earned at Delivered, none for old orders, taken back by a return;
-  a coupon and points together never take off more than the items cost; ৳100 = 1 point = ৳1 for 12 months to start with.
-  Needs 35a. Guide: [docs/step-35a-shop-accounts.en.md](docs/step-35a-shop-accounts.en.md) § 11 (what to decide first).
-- **Campaigns to shoppers (step 35c, agreed 2026-12-15):** an email to the shoppers who ticked the consent, also shown in
-  their account, a one-click unsubscribe, a limit per plan (the owner gives the numbers). After 35b. Same guide, § 12.
 - **Sign in to a shop by mobile number (agreed 2026-12-15, decision A1 of step 35):** once the SMS reach phones (34b/34c).
   `storefront_shoppers.email` is required today, so it needs a migration.
+
+## Parked: points and campaigns for shoppers (parked 2026-12-15)
+
+The owner decided on 2026-12-15 that the shoppers' account (35a) is enough for now. Nothing here is built, and it is
+**not** pending work: don't offer it as the next step, and don't list it under "what is left" except as one line,
+"parked". Start only when the owner asks, and discuss it first (rule 5): the decisions below were agreed on 2026-12-15 and
+may be old by then. Both need 35a; points (35b) come before campaigns (35c), each on the demo first. The guide's § 11 and
+§ 12 ([docs/step-35a-shop-accounts.en.md](docs/step-35a-shop-accounts.en.md)) say the same.
+
+- **35b, points:** a signed-in shopper earns points and spends them in the same shop.
+  - **Earning (A5):** at Delivered only, so a cancelled order earns nothing. None for orders from before points were
+    turned on. A return takes them back.
+  - **The numbers (A7):** ৳100 = 1 point, 1 point = ৳1, for 12 months. These are the start values; the owner turns points
+    on in Shop settings and may change all three.
+  - **Spending (A6):** at the checkout, as a discount on the items next to the coupon. The two work together, but never
+    take off more than the items cost, so the total is never below the delivery charge. They go on the invoice as a
+    discount, so the VAT is right.
+  - **Data:** a ledger of rows that are only added, never changed (earned, taken back, spent, ended). The balance is their
+    sum, never a column of its own.
+  - **To decide first:** whether the promised points go into the books as a liability, and what a partly returned order
+    gives back.
+- **35c, campaigns:** the owner writes to the shoppers who said yes.
+  - **What:** a subject, a text, an optional coupon and a date. It also shows in the account page of everyone signed in.
+  - **Who gets the email:** only shoppers with `marketing_consent_at` (the box "Email me about offers", unticked at
+    first, A8). The box is hidden since 2026-12-15, because no email would come. The column, the API and the words
+    (`shop.account.marketing`) are there: 35c puts the box back in `components/account/AccountBody.astro`.
+  - **Unsubscribe:** a link in every email, one click, no sign-in. It clears the same consent.
+  - **Sending:** slowly, in batches, so one shop's campaign never holds up another shop's sign-in codes.
+  - **To decide first:** the limit of campaign emails per plan (A9: the owner gives the numbers, because Omnivo pays for
+    each email), and a sender address of its own, so spam complaints never hurt invoices and sign-in codes.
 
 ## App UI design system (approved 2026-09-24)
 
@@ -2743,7 +2768,7 @@ shopper, every design; the guest checkout is unchanged.
 - **Screens** (not in Figma; Classic's checkout card or Bento's sheet, `src/components/account/`, the looks in
   `look.ts`; plain forms that post to their own page and answer 303): `/account/sign-in` at 560px (the email, then the
   code, with "You can always order without an account."), `/account` at 848px (Your orders as rows that open the order,
-  "Add an older order", Your details with the consent box unticked at first, Saved addresses with a "Used first" pill,
+  "Add an older order", Your details (no consent box until 35c), Saved addresses with a "Used first" pill,
   Sign out, and "Delete the account" behind a tick), `/account/orders/<no>`. "Order again" (secondary, `Refresh`; here and
   on `/order/<no>`) puts what is in stock into the cart at today's prices and names the rest. `/order/<no>` offers a guest
   "Save this order to an account". The checkout starts with the default address, and a "Saved address" select shows with

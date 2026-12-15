@@ -1,7 +1,7 @@
 # Step 35: A shopper's account in the online shop
 
-Status: 35a (the account) written into the repo on 2026-12-15. 35b (points) and 35c (campaigns) are agreed, not built
-(§ 11 and § 12).
+Status: 35a (the account) written into the repo on 2026-12-15. 35b (points) and 35c (campaigns) are parked: the
+owner decided the same day that the account is enough for now (§ 11 and § 12).
 
 ## 1. What it is
 
@@ -13,9 +13,9 @@ nothing more than before.
 
 | Part | What | Status |
 |---|---|---|
-| 35a | The account: sign in by email, past orders, Order again, saved addresses, saved items, the consent for offers | Built |
-| 35b | Points: earned at Delivered, spent at the checkout | Agreed |
-| 35c | Campaigns: an email to the shoppers who said yes, also shown in the account | Agreed |
+| 35a | The account: sign in by email, past orders, Order again, saved addresses, saved items | Built |
+| 35b | Points: earned at Delivered, spent at the checkout | Parked |
+| 35c | Campaigns: an email to the shoppers who said yes, also shown in the account | Parked |
 
 ## 2. Decisions (all agreed 2026-12-15)
 
@@ -28,7 +28,7 @@ nothing more than before.
 | A5 | 35b: points are earned at Delivered, and none for old orders. | A cancelled or returned order must earn nothing. |
 | A6 | 35b: a coupon and points work together, but never take off more than the items cost. | The total must never be below the delivery charge. |
 | A7 | 35b: ৳100 = 1 point, 1 point = ৳1, for 12 months. These are the start values. | 1% back is easy to say and cheap for the shop. |
-| A8 | The box "Email me about offers" starts unticked. | A consent nobody gave is not a consent, and it gets the sender's address blocked. |
+| A8 | The box "Email me about offers" starts unticked. | A consent nobody gave is not a consent, and it gets the sender's address blocked. Hidden until 35c is built: no email would come. |
 | A9 | 35c: each plan has a limit of campaign emails. The owner gives the numbers. | Omnivo pays for each email. |
 | A10 | The order is 35a, 35b, 35c. Each goes to the demo first. | Points and campaigns both need the account. |
 
@@ -113,7 +113,7 @@ email never goes into an address. The logic is in `src/server/account.ts`, with 
 it.
 
 - `/account/sign-in`: the email, then the code, on one page.
-- `/account`: orders, "Add an older order", details with the consent, saved addresses, sign out, delete.
+- `/account`: orders, "Add an older order", details, saved addresses, sign out, delete.
 - `/account/orders/<number>`: the order as on `/order/<number>`, with its parcels and "Order again".
 - `/order/<number>` gets "Order again", and for a guest the link "Save this order to an account". The link can be
   ignored: the order is the same without it.
@@ -189,7 +189,7 @@ Browser tests failed at times while other heavy jobs ran on the same machine. Ru
 Left to CI: the full integration and tenant leak suites, the rest of the shop's and the app's e2e, the PWA, admin and
 website e2e, and lint of the whole repo. Not run: the migrations on the dev database, and a code sent through Resend.
 
-## 11. 35b: points (agreed, not built)
+## 11. 35b: points (parked, not built)
 
 - The owner turns points on in Shop settings and sets the three numbers of A7.
 - Points are written to a ledger of rows that are only added, never changed: earned at Delivered, taken back by a
@@ -199,8 +199,10 @@ website e2e, and lint of the whole repo. Not run: the migrations on the dev data
 - To decide first: whether the promise of points goes into the books as a liability, and what a partly returned order
   gives back.
 
-## 12. 35c: campaigns (agreed, not built)
+## 12. 35c: campaigns (parked, not built)
 
+- Put the box "Email me about offers" back in `components/account/AccountBody.astro` (A8). The column, the API and the
+  words are ready; only the page leaves it out.
 - A campaign has a subject, a text, an optional coupon and a date. It goes to the shoppers with `marketing_consent_at`,
   and it shows in the account's page for everyone signed in.
 - Every email has an unsubscribe link that works with one click and no sign-in. It clears the same consent.
