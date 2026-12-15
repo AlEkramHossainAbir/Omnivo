@@ -1,0 +1,100 @@
+---
+import {
+  designHas,
+  type PublicShop,
+  type ShopListing,
+  type ShopListingQuery,
+} from '@omnivo/contracts';
+
+import { listingHref } from '../lib/listing-query';
+import type { ShopLocale } from '../lib/locale';
+
+// What the search box's panel holds (pages/search/suggest.astro): a photo, the name and the price of
+// each product, and a link to the whole search. One component for both designs: the panel in each
+// design's header sets the two colors that differ, --suggest-price and --suggest-fill.
+// Links only, no "Add to cart": a phone's panel is short, and a thumb would add by mistake.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  query: ShopListingQuery;
+  listings: readonly ShopListing[];
+}
+
+const { shop, locale, query, listings } = Astro.props;
+const { t } = locale;
+const q = query.q ?? '';
+const secondNames = designHas(shop.design.id, 'alt_names');
+// outline-brand: in Classic the panel sits in the brand header, whose focus outline is the accent,
+// which can't be seen on the panel's white. Inside the row, because the panel clips what is outside
+const row =
+  'rounded-lg transition-colors duration-150 hover:bg-(--suggest-fill) focus-visible:bg-(--suggest-fill) focus-visible:outline-brand focus-visible:-outline-offset-2';
+---
+
+{/* data-suggest-count: what the script tells a screen reader (the header's data-search-status) */}
+<div
+  data-suggest-count={
+    listings.length === 0
+      ? t('shop.header.suggestNone', { q })
+      : t('shop.header.suggestCount', { count: listings.length })
+  }
+>
+  {listings.length === 0 ? (
+    <p class="px-3 py-4 text-sf-small wrap-anywhere text-muted">
+      {t('shop.header.suggestNone', { q })}
+    </p>
+  ) : (
+    <>
+      <ul>
+        {listings.map((listing) => (
+          <li>
+            <a href={`/p/${listing.slug}`} class:list={['flex items-center gap-3 p-2', row]}>
+              <span class="size-12 shrink-0 overflow-hidden rounded-lg bg-(--suggest-fill)">
+                {listing.images[0] && (
+                  <img
+                    src={listing.images[0].url}
+                    alt=""
+                    class:list={[
+                      'size-full object-contain p-1 mix-blend-multiply',
+                      !listing.inStock && 'opacity-50 grayscale',
+                    ]}
+                  />
+                )}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="line-clamp-2 text-[15px] leading-5 font-semibold">{listing.name}</span>
+                {secondNames && listing.altName !== null && (
+                  <span class="block truncate font-bangla text-[13px] leading-5 text-muted">
+                    {listing.altName}
+                  </span>
+                )}
+                {(listing.packSize !== '' || !listing.inStock) && (
+                  <span class="block truncate text-[13px] leading-5 text-muted">
+                    {[listing.packSize, listing.inStock ? '' : t('shop.card.outOfStock')]
+                      .filter((part) => part !== '')
+                      .join(' · ')}
+                  </span>
+                )}
+              </span>
+              <span class="shrink-0 text-[15px] font-semibold text-(--suggest-price) tabular-nums">
+                {locale.money(listing.price)}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {/* Stays at the panel's foot while the rows scroll under it: on a short screen it would be
+          cut off. The negative margins cover the panel's own 8px padding */}
+      <div class="sticky -bottom-2 -mx-2 mt-1 -mb-2 border-t border-rule bg-card p-2">
+        <a
+          href={listingHref(query)}
+          class:list={[
+            'flex min-h-11 items-center justify-center px-3 text-[15px] font-semibold',
+            row,
+          ]}
+        >
+          {t('shop.header.suggestAll')}
+        </a>
+      </div>
+    </>
+  )}
+</div>
