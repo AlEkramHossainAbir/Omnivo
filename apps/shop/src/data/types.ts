@@ -1,6 +1,18 @@
 import type {
   PublicOrderPlaced,
+  PublicOrderRequest,
   PublicShop,
+  ShopAccount,
+  ShopAccountAddressInput,
+  ShopAccountCodeRequest,
+  ShopAccountCodeSent,
+  ShopAccountOrder,
+  ShopAccountOrderPage,
+  ShopAccountSaved,
+  ShopAccountSavedChange,
+  ShopAccountSignedIn,
+  ShopAccountSignInRequest,
+  ShopAccountUpdate,
   ShopCartQuote,
   ShopCartQuoteRequest,
   ShopCategory,
@@ -14,7 +26,6 @@ import type {
   ShopListingQuery,
   ShopOrder,
   ShopOrderConfirmed,
-  ShopOrderRequest,
   ShopPaymentRetry,
   ShopPaymentSettled,
   ShopPayOnDelivery,
@@ -97,6 +108,55 @@ export interface ShopTestTracking {
   token: string;
 }
 
+// Step 35a: what an account route may be refused with. One list for all of them: the account pages
+// treat `shop_account_signed_out` and `shop_accounts_off` the same everywhere (server/account.ts), and
+// draw any other as its words (`errors.<code>`)
+export const SHOP_ACCOUNT_REFUSALS = [
+  'shop_account_signed_out',
+  'shop_accounts_off',
+  'shop_account_code_limit',
+  'shop_account_code_wrong',
+  'shop_account_code_ended',
+  'shop_account_addresses_full',
+  'shop_account_order_taken',
+  'shop_zone_unknown',
+  'shop_track_not_found',
+  'shop_track_too_many',
+  // An order that is not in this account, or an address deleted in another tab
+  'not_found',
+] as const;
+export type ShopAccountRefusal = (typeof SHOP_ACCOUNT_REFUSALS)[number];
+export type AccountResult<T> = SourceResult<T, ShopAccountRefusal>;
+
+// Step 35a: the shoppers' accounts. Every method but the first two takes the session's token, which
+// the shop's server reads from the httpOnly cookie. `address` is the shopper's own, as in placeOrder
+export interface ShopAccountSource {
+  requestCode(
+    request: ShopAccountCodeRequest,
+    address: string,
+  ): Promise<AccountResult<ShopAccountCodeSent>>;
+  signIn(request: ShopAccountSignInRequest): Promise<AccountResult<ShopAccountSignedIn>>;
+  signOut(session: string): Promise<void>;
+  view(session: string): Promise<AccountResult<ShopAccount>>;
+  update(session: string, change: ShopAccountUpdate): Promise<AccountResult<ShopAccount>>;
+  saveAddress(
+    session: string,
+    address: ShopAccountAddressInput & { id?: string | undefined; isDefault: boolean },
+  ): Promise<AccountResult<ShopAccount>>;
+  deleteAddress(session: string, id: string): Promise<AccountResult<ShopAccount>>;
+  orders(session: string, cursor: string | null): Promise<AccountResult<ShopAccountOrderPage>>;
+  order(session: string, orderNo: string): Promise<AccountResult<ShopAccountOrder>>;
+  addOrder(
+    session: string,
+    request: ShopTrackRequest,
+    address: string,
+  ): Promise<AccountResult<{ orderNo: string }>>;
+  saved(session: string, change: ShopAccountSavedChange): Promise<AccountResult<ShopAccountSaved>>;
+  deleteAccount(session: string): Promise<AccountResult<void>>;
+  // The sign-in code a test shop takes, shown because no email is sent. null for a real shop
+  readonly testCode: string | null;
+}
+
 // What every data source answers. Its own file, so the mock can implement it without importing
 // source.ts, which imports the mock (a circle .dependency-cruiser.cjs refuses)
 export interface ShopSource {
@@ -130,8 +190,10 @@ export interface ShopSource {
   // Step 27d: `origin` is this shop's own address as the shopper's browser sees it (Astro.url's
   // origin, behind the proxy too). Only the mock reads it, to build its fake gateway page's whole
   // address (shopPaymentUrlSchema); the API builds that address from its own settings
+  // Step 35a: the request may carry the signed-in shopper's `session`, which the route takes from its
+  // cookie. One that has ended makes a guest's order, never an error
   placeOrder(
-    request: ShopOrderRequest,
+    request: PublicOrderRequest,
     address: string,
     origin: string,
   ): Promise<SourceResult<PlacedOrder>>;
@@ -186,4 +248,6 @@ export interface ShopSource {
   // made for another shop). A source made for a preview (sourceFor's second argument) answers
   // every read in that design
   openPreview(token: string): Promise<ShopDesignPreview | null>;
+  // Step 35a: asked only when the shop has accounts (PublicShop.accounts)
+  readonly accounts: ShopAccountSource;
 }

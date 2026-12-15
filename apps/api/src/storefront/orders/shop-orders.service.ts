@@ -6,6 +6,7 @@ import {
   type LanguageCode,
   maskPhone,
   type PublicOrderPlaced,
+  type PublicOrderRequest,
   SHOP_CODE_RESEND_SECONDS,
   SHOP_CODE_SENDS,
   SHOP_CODE_TRIES,
@@ -43,6 +44,7 @@ import type { Config } from '../../config.js';
 import { CONFIG } from '../../infra/tokens.js';
 import { codeSms, confirmedSms } from '../../sms/shop-sms.js';
 import { SmsQueue } from '../../sms/sms-queue.js';
+import { rememberDelivery, shopperOf } from '../accounts/shopper-session.js';
 import { lockedCoupon, markOrdered, usedByPhone } from '../coupon-sql.js';
 import { GatewayAccounts } from '../gateway-accounts.js';
 import {
@@ -229,7 +231,7 @@ export class ShopOrdersService {
   async place(
     host: string | undefined,
     client: string,
-    request: ShopOrderRequest,
+    request: PublicOrderRequest,
   ): Promise<PublicOrderPlaced> {
     // The limits first, before any database work: a script that is over them costs one Redis read
     const wait = await this.limits.orderWait(request.phone, client);
@@ -355,6 +357,10 @@ export class ShopOrdersService {
         );
       }
       if (coupon !== undefined) await markOrdered(tx, scope, coupon.id);
+      // Step 35a: the signed-in shopper, or null for a guest. A session that ended is a guest too:
+      // an account problem must never stop a sale
+      const shopper =
+        request.session === undefined ? null : await shopperOf(tx, scope, request.session);
 
       const [order] = await tx
         .insert(storefrontOrders)
@@ -390,6 +396,7 @@ export class ShopOrdersService {
                 deliverySlotClosesAt: slot.closesAt,
               }),
           orderTokenHash,
+          shopperId: shopper?.id ?? null,
           // Step 27d: an online order waits for its payment, not for a code, so it has none of the
           // five code columns (storefront_orders_pending_check, 27d.2)
           ...(online
@@ -405,6 +412,8 @@ export class ShopOrdersService {
         .returning({ id: storefrontOrders.id });
       // INSERT … RETURNING always gives the row it wrote; the check is for TypeScript
       if (order === undefined) throw new Error('The order was not written');
+      // Step 35a: a new account's first order gives it its name, phone and address
+      if (shopper !== null) await rememberDelivery(tx, scope, shopper.id, request);
 
       const until = minutesAfter(scope.now, SHOP_ORDER_HOLD_MINUTES);
       const rows = sold.map((line, index) => {

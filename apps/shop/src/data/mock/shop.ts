@@ -34,6 +34,8 @@ export const mockShop = {
   preview: false,
   // Step 29f: the mock shop has no own domain
   ownDomain: null,
+  // Step 35a: off, as in a new shop. SHOP_MOCK_ACCOUNTS=on turns them on (withMockAccounts)
+  accounts: false,
 } satisfies PublicShop;
 
 const categoryRows = [

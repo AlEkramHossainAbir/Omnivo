@@ -1,0 +1,39 @@
+---
+import type { AccountLook } from './look';
+import ErrorLine from './ErrorLine.astro';
+
+// Step 35a: one box of an account form, with its label and error. The value is what the shopper
+// typed, put back as it was
+interface Props {
+  // Unique on the page: two forms have a `name` box
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  error: string | null;
+  look: AccountLook;
+  autofocus?: boolean;
+  // The keyboard and autofill attributes (type, inputmode, autocomplete, placeholder…)
+  attributes?: Readonly<Record<string, string | boolean>>;
+}
+
+const { id, name, label, value, error, look, autofocus = false, attributes = {} } = Astro.props;
+const errorId = `${id}-error`;
+---
+
+<div class="flex min-w-0 flex-col gap-2">
+  <label for={id} class={look.label}>
+    {label}
+  </label>
+  <input
+    id={id}
+    name={name}
+    value={value}
+    {...attributes}
+    autofocus={autofocus}
+    aria-invalid={error === null ? undefined : 'true'}
+    aria-describedby={error === null ? undefined : errorId}
+    class={look.input}
+  />
+  {error !== null && <ErrorLine id={errorId} text={error} look={look.error} />}
+</div>

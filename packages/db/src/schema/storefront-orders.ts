@@ -10,6 +10,7 @@ import {
 } from '@omnivo/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -151,6 +152,13 @@ export const storefrontOrders = pgTable(
     // "Confirmed by phone": when, and the member who called. No FK to users, like updated_by
     calledAt: timestamp('called_at', { withTimezone: true }),
     calledBy: uuid('called_by'),
+    // Step 35a: the shopper's account the order is in; NULL for a guest's. Its FK, (tenant_id,
+    // shopper_id) with ON DELETE SET NULL of this one column, is in migration 0118: drizzle cannot
+    // write a column list after SET NULL. Deleting an account keeps the order for the books (A4)
+    shopperId: uuid('shopper_id'),
+    // true: the shopper added it by its number and phone (decision A2), so their account shows it
+    // without the name, the phone and the address, as /track does
+    shopperAdded: boolean('shopper_added').notNull().default(false),
   },
   (table) => [
     // The target of the lines' and the holds' FKs. A constraint, not a uniqueIndex like the other
@@ -260,6 +268,10 @@ export const storefrontOrders = pgTable(
     index('storefront_orders_phone_idx')
       .on(table.tenantId, table.phone)
       .where(sql`${table.status} <> 'pending'`),
+    // Step 35a: an account's orders, newest first (the id breaks a tie). Partial: most are guests'
+    index('storefront_orders_shopper_idx')
+      .on(table.tenantId, table.shopperId, table.createdAt.desc(), table.id.desc())
+      .where(sql`${table.shopperId} IS NOT NULL`),
     // Step 34a: only a confirmed Cash on Delivery order has a check, and only the call has a caller.
     // IS NOT DISTINCT FROM, because a CHECK that comes out NULL passes
     check(

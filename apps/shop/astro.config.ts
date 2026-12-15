@@ -79,6 +79,14 @@ export default defineConfig({
         values: ['sms_code', 'call', 'none'],
         default: 'sms_code',
       }),
+      // Step 35a: 'on' gives the mock shop the shoppers' accounts, for e2e/accounts/. A real shop's
+      // switch is in its settings
+      SHOP_MOCK_ACCOUNTS: envField.enum({
+        context: 'server',
+        access: 'secret',
+        values: ['on', 'off'],
+        default: 'off',
+      }),
     },
   },
 });

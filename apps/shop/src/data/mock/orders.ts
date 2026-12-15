@@ -121,7 +121,7 @@ function trackingOf({ order, shipments }: MockOrder): ShopTracking {
 // A token nobody can guess. Step 27a: the API's shape (shopOrderTokenSchema): 16 random bytes (128
 // bits) as 22 base64url characters, so the cookies check one shape for both sources. Web Crypto
 // and btoa, not node:crypto or Buffer, so it runs wherever the shop's server runs
-function newToken(): string {
+export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const base64 = btoa(String.fromCharCode(...bytes));
   // base64 → base64url: no "+" or "/" (they would need escaping in a cookie), no "=" padding
@@ -672,6 +672,23 @@ export function createOrderBook(
       if (entry?.order.orderNo !== orderNo || notPlaced(entry.order)) return null;
       // A copy: the page that draws it must not be able to change the book
       return structuredClone(entry.order);
+    },
+
+    // Step 35a: an order as its account shows it, with its parcels. The accounts (accounts.ts) know
+    // whose it is; null while it still waits for its code or its payment
+    shown(orderNo: string): { order: ShopOrder; shipments: ShopShipment[] } | null {
+      for (const entry of byToken.values()) {
+        if (entry.order.orderNo !== orderNo) continue;
+        if (notPlaced(entry.order)) return null;
+        return structuredClone({ order: entry.order, shipments: entry.shipments });
+      }
+      return null;
+    },
+
+    // Step 35a: the number of the order under this token, waiting or not: an order belongs to its
+    // account from the moment it is placed (accounts.ts shows it once shown() does)
+    numberUnder(token: string): string | null {
+      return byToken.get(token)?.order.orderNo ?? null;
     },
 
     // Step 26e: what a tracking link shows. null for a token no order has. An order waiting for its

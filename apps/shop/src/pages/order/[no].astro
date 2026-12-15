@@ -1,9 +1,11 @@
 ---
+import OrderAgain from '../../components/account/OrderAgain.astro';
+import { ACCOUNT_LOOKS } from '../../components/account/look';
 import OrderBody from '../../designs/OrderBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
 import { pageLanguage } from '../../lib/shop-language';
-import { orderTokens } from '../../server/cookies';
+import { accountSession, orderTokens } from '../../server/cookies';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -27,6 +29,11 @@ const { t } = locale;
 // A phone and a home address: no cache may keep them. A search engine never sees the page: it
 // has no orders cookie, so it gets the 404 above
 Astro.response.headers.set('Cache-Control', 'no-store');
+
+// Step 35a: in a shop with accounts, the order can be put in the cart again, and a guest may save it
+// to an account (it joins at the sign-in, from the same cookie this page reads). Both may be skipped
+const look = ACCOUNT_LOOKS[shop.design.id];
+const guest = accountSession(Astro.request) === null;
 ---
 
 <ShopLayout
@@ -36,5 +43,17 @@ Astro.response.headers.set('Cache-Control', 'no-store');
   categories={categories}
 >
   {/* Step 29c.7: the order in the shop's design (Classic's card, or Bento's sheet) */}
-  <OrderBody shop={shop} locale={locale} order={order} />
+  <OrderBody shop={shop} locale={locale} order={order}>
+    {shop.accounts && (
+      <OrderAgain design={shop.design.id} locale={locale} orderNo={order.orderNo} />
+    )}
+    {shop.accounts && guest && (
+      <div class="flex flex-col gap-1 border-t border-rule pt-8">
+        <a href="/account/sign-in" class:list={['self-start', look.link]}>
+          {t('shop.account.saveOrder')}
+        </a>
+        <p class={look.hint}>{t('shop.account.saveOrderHint')}</p>
+      </div>
+    )}
+  </OrderBody>
 </ShopLayout>

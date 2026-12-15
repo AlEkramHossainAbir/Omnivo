@@ -6,6 +6,7 @@ import {
   Location01Icon,
   Search01Icon,
   Tick02Icon,
+  User02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { numberLocale } from '@omnivo/i18n';
@@ -27,7 +28,8 @@ import Logo from './Logo.astro';
 // 29d.7) the delivery area, the language and the saved items. Phone: 60px, the logo, a round search
 // button that opens a search row under the header, the language and the saved items (the delivery
 // area waits for the checkout there: the bar has no room for a zone's name).
-// No cart button (D10: the cart bar is the way to the cart) and no account button (Pending work).
+// No cart button (D10: the cart bar is the way to the cart). Step 35a: the account button, only in a
+// shop whose owner turned accounts on.
 // Persisted: the server draws this header once per visit, so everything on it that changes (the
 // picked zone, the saved count, the page the language form returns to) is the script's to update.
 interface Props {
@@ -212,6 +214,14 @@ const round =
           class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[12px] leading-none font-bold text-white tabular-nums"
         ></span>
       </a>
+
+      {/* Step 35a: the same link signed in or not (the header is persisted, so it could not change
+          at the sign-in): /account sends a guest to the sign-in page */}
+      {shop.accounts && (
+        <a href="/account" aria-label={t('shop.header.account')} class={round}>
+          <HugeiconsIcon icon={User02Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      )}
 
       <button
         type="button"

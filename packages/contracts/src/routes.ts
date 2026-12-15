@@ -30,6 +30,7 @@ import { meRoutes } from './preferences.js';
 import { reportScheduleRoutes } from './report-schedules.js';
 import { fiscalYearRoutes, reportExportRoutes, reportRoutes } from './reports.js';
 import { stockMovementReportRoutes } from './stock-movement-report.js';
+import { publicShopAccountRoutes } from './storefront-account.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
 import { storefrontBulkRoutes } from './storefront-bulk.js';
@@ -192,6 +193,7 @@ type Routes = Readonly<{
   // Step 29e: the Design card, and the shop server's check of a preview link
   storefrontDesign: typeof storefrontDesignRoutes;
   publicDesignPreview: typeof publicDesignPreviewRoutes;
+  publicShopAccount: typeof publicShopAccountRoutes;
   // Step 29f: the "Your own domain" card
   storefrontDomain: typeof storefrontDomainRoutes;
   shipping: typeof shippingRoutes;
@@ -305,6 +307,7 @@ export const routes: Routes = {
   storefrontPayouts: storefrontPayoutRoutes,
   storefrontDesign: storefrontDesignRoutes,
   publicDesignPreview: publicDesignPreviewRoutes,
+  publicShopAccount: publicShopAccountRoutes,
   storefrontDomain: storefrontDomainRoutes,
   shipping: shippingRoutes,
   adminPlans: adminPlanRoutes,

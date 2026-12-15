@@ -11,8 +11,9 @@ import type { ShopCartQuote, ShopPaymentMethod } from '@omnivo/contracts';
 import type { Language } from '@omnivo/i18n';
 
 import { fill, shortBy } from './checkout';
+import type { CheckoutContact } from '../../lib/contact';
 import { CheckoutLines } from './CheckoutLines';
-import { FieldError, RadioCards, TextField } from './fields';
+import { FieldError, RadioCards, SavedAddressSelect, TextField } from './fields';
 import { PromoBox } from './PromoBox';
 import { useCheckout } from './use-checkout';
 import type { CheckoutChoice, CheckoutWords } from './words';
@@ -26,6 +27,8 @@ import type { CheckoutChoice, CheckoutWords } from './words';
 interface CheckoutFormProps {
   words: CheckoutWords;
   zones: CheckoutChoice[];
+  // Step 35a: a signed-in shopper's saved addresses, empty for a guest
+  contacts: CheckoutContact[];
   payments: CheckoutChoice<ShopPaymentMethod>[];
   minimumOrder: string | null;
   language: Language;
@@ -35,6 +38,7 @@ interface CheckoutFormProps {
 export default function CheckoutForm({
   words,
   zones,
+  contacts,
   payments,
   minimumOrder,
   language,
@@ -59,6 +63,7 @@ export default function CheckoutForm({
     frozen,
     termsAccepted,
     paymentMethod,
+    contact,
     coupon,
     submit,
     submitError,
@@ -66,7 +71,7 @@ export default function CheckoutForm({
     busy,
     canOrder,
     removedText,
-  } = useCheckout({ words, payments, language, numberLocale });
+  } = useCheckout({ words, payments, language, numberLocale, contacts });
 
   if (empty) {
     return <EmptyCheckout words={words} />;
@@ -98,6 +103,16 @@ export default function CheckoutForm({
         // counted from the card, so 32px inside the 4px frame at the sides and the bottom
         className="flex flex-col gap-8 p-5 md:px-8 md:pt-9 md:pb-8"
       >
+        {contacts.length > 1 && (
+          <SavedAddressSelect
+            label={words.savedAddresses}
+            contacts={contacts}
+            value={contact.id}
+            onChoose={contact.choose}
+            labelClass="trim-text font-semibold"
+            selectClass="h-12 rounded-lg border-field bg-card hover:border-muted-line focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand"
+          />
+        )}
         <div className="grid gap-8 md:grid-cols-2 md:gap-4">
           <TextField
             label={words.name}

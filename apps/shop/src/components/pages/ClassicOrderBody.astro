@@ -6,20 +6,24 @@ import type { OrderBodyProps } from '../../designs/types';
 import { spacedPhone } from '../../lib/phone';
 import { orderSlotText } from '../../lib/slot-text';
 import OrderTimeline from '../OrderTimeline.astro';
+import Parcels from '../Parcels.astro';
 
 // Step 26c: one order, from "View Order Details" (CLAUDE.md → Order details).
 // Step 29c.7: Classic's markup, moved here unchanged from src/pages/order/[no].astro, which still
 // checks the orders cookie and now draws the shop's design (src/designs/OrderBody.astro)
 type Props = OrderBodyProps;
 
-const { shop, locale, order } = Astro.props;
+const { shop, locale, order, shipments } = Astro.props;
 const { t, money } = locale;
 const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
 
 const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
 const details = [
   { label: t('shop.checkout.name'), value: order.name },
-  { label: t('shop.checkout.phone'), value: spacedPhone(order.phone) },
+  {
+    label: t('shop.checkout.phone'),
+    value: order.phone === null ? null : spacedPhone(order.phone),
+  },
   { label: t('shop.checkout.address'), value: order.address },
   { label: t('shop.checkout.zone'), value: order.zoneName },
   // Step 27d: "Paid online", not the checkout's "Pay online": a confirmed online order is paid
@@ -60,16 +64,23 @@ const heading = 'font-semibold';
       />
     </section>
 
+    {shipments !== undefined && (
+      <Parcels shipments={shipments} locale={locale} timeZone={shop.timeZone} />
+    )}
+
     <section class="flex flex-col gap-4">
       <h2 class={heading}>{t('shop.order.delivery')}</h2>
       {/* Two columns from md, like the checkout's Full Name and Mobile Number */}
       <dl class="grid gap-4 md:grid-cols-2">
-        {details.map(({ label, value }) => (
-          <div class="flex flex-col gap-1">
-            <dt class="text-sf-small font-medium text-muted">{label}</dt>
-            <dd class="wrap-break-word text-body">{value}</dd>
-          </div>
-        ))}
+        {details.map(
+          ({ label, value }) =>
+            value !== null && (
+              <div class="flex flex-col gap-1">
+                <dt class="text-sf-small font-medium text-muted">{label}</dt>
+                <dd class="wrap-break-word text-body">{value}</dd>
+              </div>
+            ),
+        )}
       </dl>
     </section>
 
@@ -142,5 +153,7 @@ const heading = 'font-semibold';
         </p>
       </div>
     </section>
+    {/* Step 35a: what the page offers for this order (order again, save it to an account) */}
+    <slot />
   </div>
 </div>

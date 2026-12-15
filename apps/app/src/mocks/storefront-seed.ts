@@ -487,6 +487,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     paymentMethods: payments,
     deliveryVariantId: null,
     codCheck: mockCodCalls() ? 'call' : 'sms_code',
+    accountsOn: false,
     onlineChannels: bento ? ['bkash', 'nagad', 'card'] : [],
     deliverySlots: bento
       ? [

@@ -71,7 +71,7 @@ export function waitsForCall(order: OrderRow): boolean {
 // Step 34a: the same order as its shopper sees it. To the database it is confirmed (it has its
 // number), but the shopper was told "we'll call you to confirm": until the call it is only placed,
 // and then it was confirmed at the call. A cancelled order nobody called about never was
-function shopView(order: OrderRow): Pick<ShopOrder, 'status' | 'history' | 'waitsForCall'> {
+export function shopView(order: OrderRow): Pick<ShopOrder, 'status' | 'history' | 'waitsForCall'> {
   const waits = waitsForCall(order);
   const history = historyOf(order);
   return {
@@ -89,7 +89,7 @@ function shopView(order: OrderRow): Pick<ShopOrder, 'status' | 'history' | 'wait
 
 // A confirmed order always has its number (storefront_orders_pending_check). The routes never show
 // a pending order, so a missing number here is a bug, and a loud one is better than "W-null"
-function numberOf(order: OrderRow): string {
+export function numberOf(order: OrderRow): string {
   if (order.orderNo === null) throw new Error(`Order ${order.id} has no number yet`);
   return order.orderNo;
 }

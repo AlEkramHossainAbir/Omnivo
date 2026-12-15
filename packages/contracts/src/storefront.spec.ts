@@ -91,13 +91,15 @@ describe('public shop', () => {
   };
 
   // Step 29d: an answer without languageSwitch (an API before 29d) is a shop with no switch.
-  // Step 29e: and one without preview is no preview. Step 29f: and one without ownDomain has none
+  // Step 29e: and one without preview is no preview. Step 29f: and one without ownDomain has none.
+  // Step 35a: and one without accounts has no accounts
   it('takes the workspace time zone', () => {
     expect(publicShopSchema.parse(SHOP)).toEqual({
       ...SHOP,
       languageSwitch: false,
       preview: false,
       ownDomain: null,
+      accounts: false,
     });
   });
 

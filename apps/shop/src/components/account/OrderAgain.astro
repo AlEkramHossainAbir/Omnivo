@@ -1,0 +1,108 @@
+---
+import { RefreshIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import { ACCOUNT_LOOKS } from './look';
+
+// Step 35a: "Order again" under an order. The button asks the server which of the old order's items
+// the shop has today (pages/api/account/reorder.ts) and puts those into this browser's cart: the
+// cart lives in the browser, so only a script can fill it. Without a script the button stays hidden
+// (there would be nothing for it to do). What was left out is named, never dropped in silence.
+interface Props {
+  design: ShopDesignId;
+  locale: ShopLocale;
+  orderNo: string;
+}
+
+const { design, locale, orderNo } = Astro.props;
+const { t } = locale;
+const look = ACCOUNT_LOOKS[design];
+---
+
+<order-again
+  data-order-no={orderNo}
+  data-working={t('shop.account.orderAgainWorking')}
+  data-done={t('shop.account.orderAgainDone')}
+  data-missing={t('shop.account.orderAgainMissing', { names: '{{names}}' })}
+  data-none={t('shop.account.orderAgainNone')}
+  data-failed={t('shop.account.orderAgainFailed')}
+  class="flex flex-col gap-3 not-defined:hidden"
+>
+  <button type="button" class:list={[look.secondary, 'self-start']}>
+    <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
+    <span data-label>{t('shop.account.orderAgain')}</span>
+  </button>
+  <p class={look.hint}>{t('shop.account.orderAgainHint')}</p>
+  <div role="status" class:list={['flex flex-col gap-1', look.text]}>
+    <p data-result hidden></p>
+    <p data-left-out hidden></p>
+  </div>
+  <a href="/checkout" data-checkout hidden class:list={['self-start', look.link]}>
+    {t('shop.account.orderAgainCheckout')}
+  </a>
+</order-again>
+
+<script>
+  import { addOrderToCart } from '../../lib/cart';
+  import { isReorder } from '../../lib/reorder';
+
+  class OrderAgain extends HTMLElement {
+    private asking = false;
+
+    connectedCallback(): void {
+      this.querySelector('button')?.addEventListener('click', () => {
+        void this.order();
+      });
+    }
+
+    private say(selector: string, text: string): void {
+      const line = this.querySelector<HTMLElement>(selector);
+      if (!line) return;
+      line.textContent = text;
+      line.hidden = text === '';
+    }
+
+    private async order(): Promise<void> {
+      // aria-disabled would need styles of its own: a second press while one works does nothing
+      if (this.asking) return;
+      this.asking = true;
+      const label = this.querySelector('[data-label]');
+      const words = label?.textContent ?? '';
+      if (label) label.textContent = this.dataset.working ?? words;
+      this.say('[data-result]', '');
+      this.say('[data-left-out]', '');
+      try {
+        const response = await fetch('/api/account/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderNo: this.dataset.orderNo }),
+        });
+        const answer: unknown = response.ok ? await response.json() : null;
+        if (!isReorder(answer)) throw new Error(`order again answered ${String(response.status)}`);
+        const { lines, missing } = answer;
+        if (lines.length > 0) addOrderToCart(lines);
+        this.say('[data-result]', (lines.length > 0 ? this.dataset.done : this.dataset.none) ?? '');
+        if (lines.length > 0 && missing.length > 0) {
+          // replace() with a function: a name with "$&" in it stays as it is
+          const text = this.dataset.missing ?? '';
+          this.say(
+            '[data-left-out]',
+            text.replace('{{names}}', () => missing.join(', ')),
+          );
+        }
+        const checkout = this.querySelector<HTMLElement>('[data-checkout]');
+        if (checkout) checkout.hidden = lines.length === 0;
+      } catch (error) {
+        console.error(error);
+        this.say('[data-result]', this.dataset.failed ?? '');
+      } finally {
+        if (label) label.textContent = words;
+        this.asking = false;
+      }
+    }
+  }
+
+  customElements.define('order-again', OrderAgain);
+</script>

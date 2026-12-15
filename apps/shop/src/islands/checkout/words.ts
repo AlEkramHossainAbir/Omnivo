@@ -31,6 +31,8 @@ export function checkoutWords(
     phone: t('shop.checkout.phone'),
     address: t('shop.checkout.address'),
     zone: t('shop.checkout.zone'),
+    // Step 35a: the select of a signed-in shopper's saved addresses
+    savedAddresses: t('shop.account.savedAddresses'),
     // Known on the server: the settings are part of the page
     freeDeliveryFrom:
       settings.freeDeliveryFrom === null

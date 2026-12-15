@@ -279,6 +279,9 @@ const settingsFieldsSchema = z.object({
     .optional(),
   slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).optional(),
   secondLanguageOn: z.boolean().optional(),
+  // Step 35a (decision A3): shoppers may make an account. Every design has it. Left out = keep what
+  // is saved (off on the first save), so an ERP tab opened before 35a cannot turn it off
+  accountsOn: z.boolean().optional(),
 });
 
 // Two zones with one name would be two radio cards nobody can tell apart. Compared without case
@@ -352,6 +355,8 @@ export const storefrontSettingsSchema = z.object({
   deliverySlots: z.array(shopDeliverySlotSchema).max(SHOP_SLOTS_MAX).default([]),
   slotDays: z.number().int().min(1).max(SHOP_SLOT_DAYS_MAX).default(SHOP_SLOT_DAYS_DEFAULT),
   secondLanguageOn: z.boolean().default(false),
+  // Step 35a: shoppers may make an account
+  accountsOn: z.boolean().default(false),
   // null = not open yet: the address answers "No shop has this address"
   launchedAt: z.iso.datetime().nullable(),
   // Step 29a: the shop's design, read only until step 29e's Design card. The Storefront pages ask

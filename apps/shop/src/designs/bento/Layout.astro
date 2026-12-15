@@ -8,6 +8,7 @@ import { ClientRouter } from 'astro:transitions';
 import PreviewBar from '../../components/PreviewBar.astro';
 import ShareTags from '../../components/ShareTags.astro';
 import { zoneOf } from '../../lib/delivery-zone';
+import { accountSession } from '../../server/cookies';
 import type { LayoutProps } from '../types';
 import CartBar from './CartBar.astro';
 import CartDrawer from './CartDrawer.astro';
@@ -58,6 +59,11 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
     {description !== '' && <meta name="description" content={description} />}
     {canonical !== undefined && <link rel="canonical" href={canonical} />}
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
+    {/* Step 35a: says to lib/saved-account.ts that this browser has a sign-in, which no script can
+        see in the httpOnly cookie. Never in a preview: its cookie is not for this shop's account */}
+    {shop.accounts && !shop.preview && accountSession(Astro.request) !== null && (
+      <meta name="shop-account" content="on" />
+    )}
     {/* fallback="swap": a browser without view transitions (an older Safari) still swaps the
         page without a load, with no animation. The default ("animate") would fake one there */}
     <ClientRouter fallback="swap" />
@@ -97,6 +103,7 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
       import { startListControls } from './list-controls';
       import { startIntentPrefetch } from './prefetch-intent';
       import { startSavedControls } from './saved-controls';
+      import { startSavedAccount } from '../../lib/saved-account';
 
       // A module script runs once per visit (the router never loads it again), so everything here
       // is a listener on `document` that serves every page (spec § 1.4)
@@ -108,6 +115,8 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
       startListControls();
       // Step 29d.7: the cards' hearts on every page (the saved items, saved.ts)
       startSavedControls();
+      // Step 35a: a signed-in shopper's saved items are their account's too
+      startSavedAccount();
 
       // The progress line: shown only when a page change takes over 400ms (a prefetch missed on a
       // slow network). astro:before-preparation starts the change, astro:after-swap ends it; a

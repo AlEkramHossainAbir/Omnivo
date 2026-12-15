@@ -1,0 +1,97 @@
+---
+import type { PublicShop } from '@omnivo/contracts';
+
+import type { ShopLocale } from '../../lib/locale';
+import Field from './Field.astro';
+import Frame from './Frame.astro';
+import { ACCOUNT_LOOKS } from './look';
+
+// Step 35a: /account/sign-in, in two steps of one page: the email, then the code. Plain forms that
+// post to the page itself (server/account.ts), so the email never goes into the address.
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  step: 'email' | 'code';
+  email: string;
+  // The words of what to fix in the box on screen, or null
+  error: string | null;
+  // The mock's code, shown because it sends no email (ShopAccountSource.testCode)
+  testCode: string | null;
+}
+
+const { shop, locale, step, email, error, testCode } = Astro.props;
+const { t } = locale;
+const look = ACCOUNT_LOOKS[shop.design.id];
+---
+
+{step === 'email' ? (
+  <Frame design={shop.design.id} title={t('shop.account.signInTitle')} narrow>
+    {/* novalidate: the browser's own bubbles would be in the browser's language */}
+    <form method="post" action="/account/sign-in" novalidate class="flex flex-col gap-6">
+      <input type="hidden" name="step" value="email" />
+      <p class={look.text}>{t('shop.account.signInIntro')}</p>
+      <Field
+        id="sign-in-email"
+        name="email"
+        label={t('shop.account.email')}
+        value={email}
+        error={error}
+        look={look}
+        autofocus={error !== null}
+        attributes={{
+          type: 'email',
+          inputmode: 'email',
+          autocomplete: 'email',
+          placeholder: t('shop.account.emailPlaceholder'),
+        }}
+      />
+      <button type="submit" class={look.primary}>
+        {t('shop.account.sendCode')}
+      </button>
+      <p class:list={['text-center', look.hint]}>{t('shop.account.optional')}</p>
+    </form>
+  </Frame>
+) : (
+  <Frame design={shop.design.id} title={t('shop.account.codeTitle')} narrow>
+    <form method="post" action="/account/sign-in" novalidate class="flex flex-col gap-6">
+      <input type="hidden" name="step" value="code" />
+      <input type="hidden" name="email" value={email} />
+      <p class:list={['wrap-anywhere', look.text]}>{t('shop.account.codeIntro', { email })}</p>
+      {testCode !== null && (
+        <p class={look.box}>{t('shop.account.mockCode', { code: testCode })}</p>
+      )}
+      {/* one-time-code: a phone offers the code from the email app where it can */}
+      <Field
+        id="sign-in-code"
+        name="code"
+        label={t('shop.account.code')}
+        value=""
+        error={error}
+        look={look}
+        autofocus
+        attributes={{
+          type: 'text',
+          inputmode: 'numeric',
+          autocomplete: 'one-time-code',
+          maxlength: '12',
+        }}
+      />
+      <button type="submit" class={look.primary}>
+        {t('shop.account.signIn')}
+      </button>
+    </form>
+    <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sf-small">
+      {/* The first step again with the same email: it sends another code, within the limits */}
+      <form method="post" action="/account/sign-in">
+        <input type="hidden" name="step" value="email" />
+        <input type="hidden" name="email" value={email} />
+        <button type="submit" class={look.link}>
+          {t('shop.account.newCode')}
+        </button>
+      </form>
+      <a href="/account/sign-in" class={look.link}>
+        {t('shop.account.otherEmail')}
+      </a>
+    </div>
+  </Frame>
+)}

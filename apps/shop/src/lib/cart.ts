@@ -176,3 +176,18 @@ export function stepInCart(listingId: string, step: 1 | -1): void {
 export function removeFromCart(listingIds: ReadonlySet<string>): void {
   update((lines) => withoutLines(lines, listingIds));
 }
+
+// Step 35a: "Order again". The old order's quantities go on top of what the cart holds, inside the
+// cart's own limits (99 of one, 50 lines)
+export function withOrder(lines: CartLine[], order: readonly CartLine[]): CartLine[] {
+  let next = lines;
+  for (const { listingId, quantity } of order) {
+    const before = next.find((line) => line.listingId === listingId)?.quantity ?? 0;
+    next = withQuantity(withLine(next, listingId), listingId, before + quantity);
+  }
+  return next;
+}
+
+export function addOrderToCart(order: readonly CartLine[]): void {
+  update((lines) => withOrder(lines, order));
+}

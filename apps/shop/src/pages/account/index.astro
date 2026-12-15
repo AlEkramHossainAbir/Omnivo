@@ -1,0 +1,104 @@
+---
+import { formatNumber } from '@omnivo/i18n';
+
+import AccountBody, { type FormAgain } from '../../components/account/AccountBody.astro';
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
+import {
+  accountDone,
+  answerAccountForm,
+  endsSession,
+  joinedOrders,
+  redirectResponse,
+  signedOut,
+  type AccountFormAgain,
+} from '../../server/account';
+import { refusalText } from '../../server/account-words';
+import { accountSession } from '../../server/cookies';
+
+// Step 35a: the signed-in shopper's page. Its forms post here too; a form that worked answers 303
+// back to this page, and one with something to fix is drawn again in its place.
+const { source } = Astro.locals;
+const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+if (!shop.accounts) return Astro.rewrite('/404');
+
+const options = { secure: import.meta.env.PROD };
+const session = accountSession(Astro.request);
+if (session === null) return redirectResponse(signedOut(options));
+
+let formAgain: AccountFormAgain | null = null;
+if (Astro.request.method === 'POST') {
+  const answer = await answerAccountForm(Astro.request, source, Astro.clientAddress, options);
+  if (answer.kind === 'redirect') return redirectResponse(answer);
+  formAgain = answer;
+}
+
+const cursor = Astro.url.searchParams.get('cursor');
+const [account, firstOrders, settings] = await Promise.all([
+  source.accounts.view(session),
+  source.accounts.orders(session, cursor),
+  source.checkoutSettings(),
+]);
+if (!account.ok) {
+  if (endsSession(account)) return redirectResponse(signedOut(options));
+  throw new Error(`the account was refused (${account.code})`);
+}
+// A cursor someone edited is refused: the first page then, never an error page
+const orders =
+  firstOrders.ok || cursor === null ? firstOrders : await source.accounts.orders(session, null);
+if (!orders.ok) throw new Error(`the account's orders were refused (${orders.code})`);
+
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+const { t, language } = locale;
+
+const again: FormAgain | null =
+  formAgain === null
+    ? null
+    : {
+        form: formAgain.form,
+        values: formAgain.values,
+        // The first code of a box is its message: one thing to fix at a time
+        errors: Object.fromEntries(
+          Object.entries(formAgain.fieldErrors).flatMap(([box, [code]]) =>
+            code === undefined ? [] : [[box, refusalText(locale, { code })]],
+          ),
+        ),
+        refusal: formAgain.refusal === null ? null : refusalText(locale, formAgain.refusal),
+      };
+
+const done = again === null ? accountDone(Astro.url) : null;
+const joined = again === null ? joinedOrders(Astro.url) : 0;
+const notice =
+  done !== null
+    ? t(`shop.account.done.${done}`)
+    : joined > 0
+      ? t('shop.account.joined', {
+          count: joined,
+          replace: { count: formatNumber(joined, language) },
+        })
+      : null;
+
+// A person's orders and addresses: no cache may keep them, and no search engine sees them
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<ShopLayout
+  shop={shop}
+  locale={locale}
+  title={t('shop.account.pageTitle', { shop: shop.name })}
+  categories={categories}
+>
+  <AccountBody
+    shop={shop}
+    locale={locale}
+    account={account.value}
+    orders={orders.value}
+    older={cursor !== null && firstOrders.ok}
+    zones={settings.zones}
+    notice={notice}
+    editing={Astro.url.searchParams.get('address')}
+    again={again}
+  />
+</ShopLayout>

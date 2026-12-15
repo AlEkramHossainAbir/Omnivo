@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   addressKey,
+  SHOP_ACCOUNT_CODE_WINDOW_MINUTES,
+  SHOP_ACCOUNT_CODES_PER_ADDRESS,
+  SHOP_ACCOUNT_CODES_PER_EMAIL,
   SHOP_ORDER_WINDOW_MINUTES,
   SHOP_ORDERS_PER_ADDRESS,
   SHOP_ORDERS_PER_PHONE,
@@ -36,6 +39,18 @@ const TRACK_MISSES: Limit = {
   name: 'track-misses',
   max: SHOP_TRACK_TRIES,
   windowMinutes: SHOP_TRACK_WINDOW_MINUTES,
+};
+
+// Step 35a: the sign-in codes, per email and per connection
+const CODES_BY_EMAIL: Limit = {
+  name: 'account-codes-email',
+  max: SHOP_ACCOUNT_CODES_PER_EMAIL,
+  windowMinutes: SHOP_ACCOUNT_CODE_WINDOW_MINUTES,
+};
+const CODES_BY_ADDRESS: Limit = {
+  name: 'account-codes-address',
+  max: SHOP_ACCOUNT_CODES_PER_ADDRESS,
+  windowMinutes: SHOP_ACCOUNT_CODE_WINDOW_MINUTES,
 };
 
 // The Redis key. The phone or the address is hashed: the limits need to tell two phones apart,
@@ -82,6 +97,22 @@ export class ShopLimits {
 
   async trackMiss(address: string): Promise<void> {
     await this.count(TRACK_MISSES, addressKey(address));
+  }
+
+  // Step 35a: before a sign-in code, and after one was sent
+  async codeWait(email: string, address: string): Promise<number> {
+    const waits = await Promise.all([
+      this.wait(CODES_BY_EMAIL, email),
+      this.wait(CODES_BY_ADDRESS, addressKey(address)),
+    ]);
+    return Math.max(...waits);
+  }
+
+  async countCode(email: string, address: string): Promise<void> {
+    await Promise.all([
+      this.count(CODES_BY_EMAIL, email),
+      this.count(CODES_BY_ADDRESS, addressKey(address)),
+    ]);
   }
 
   private async wait(limit: Limit, value: string): Promise<number> {

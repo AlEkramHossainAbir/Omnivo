@@ -6,6 +6,7 @@ import type { OrderBodyProps } from '../types';
 import { orderTimeline } from '../../lib/order-timeline';
 import { spacedPhone } from '../../lib/phone';
 import { orderSlotText } from '../../lib/slot-text';
+import Parcels from './Parcels.astro';
 import Sheet from './Sheet.astro';
 import Steps from './Steps.astro';
 
@@ -14,7 +15,7 @@ import Steps from './Steps.astro';
 // and the lines with the totals, as they were ordered (26c's decision 13), not today's prices.
 type Props = OrderBodyProps;
 
-const { shop, locale, order } = Astro.props;
+const { shop, locale, order, shipments } = Astro.props;
 const { t, money } = locale;
 const when = (iso: string) => formatDateTime(new Date(iso), locale.language, shop.timeZone);
 
@@ -27,7 +28,10 @@ const steps = orderTimeline(order).map((step) => ({
 const freeDelivery = compareMoney(order.deliveryCharge, '0') === 0;
 const details = [
   { label: t('shop.bento.checkout.name'), value: order.name },
-  { label: t('shop.bento.checkout.phone'), value: spacedPhone(order.phone) },
+  {
+    label: t('shop.bento.checkout.phone'),
+    value: order.phone === null ? null : spacedPhone(order.phone),
+  },
   { label: t('shop.bento.checkout.address'), value: order.address },
   { label: t('shop.bento.checkout.area'), value: order.zoneName },
   { label: t('shop.order.payment'), value: t(`shop.order.paymentMethods.${order.paymentMethod}`) },
@@ -50,19 +54,26 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
       <Steps steps={steps} labelledBy="order-timeline" />
     </section>
 
+    {shipments !== undefined && (
+      <Parcels shipments={shipments} locale={locale} timeZone={shop.timeZone} />
+    )}
+
     <section class="flex flex-col gap-4">
       <h2 class={heading}>{t('shop.order.delivery')}</h2>
       {/* A soft box; two columns from md, so a short name and phone sit side by side. The address
           keeps the shopper's line breaks */}
       <dl class="grid gap-4 rounded-[20px] bg-soft p-5 md:grid-cols-2">
-        {details.map(({ label, value }) => (
-          <div class="flex flex-col gap-0.5">
-            <dt class="text-sf-small font-medium text-muted">{label}</dt>
-            <dd class="text-[15px] leading-6 wrap-break-word whitespace-pre-line text-body">
-              {value}
-            </dd>
-          </div>
-        ))}
+        {details.map(
+          ({ label, value }) =>
+            value !== null && (
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-sf-small font-medium text-muted">{label}</dt>
+                <dd class="text-[15px] leading-6 wrap-break-word whitespace-pre-line text-body">
+                  {value}
+                </dd>
+              </div>
+            ),
+        )}
       </dl>
     </section>
 
@@ -128,5 +139,7 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
         </p>
       </div>
     </section>
+    {/* Step 35a: what the page offers for this order (order again, save it to an account) */}
+    <slot />
   </div>
 </Sheet>

@@ -19,10 +19,12 @@ export const REDIRECT_KEEP_SECONDS = 3600;
 //   API's checkoutAddress()), then goes on to /checkout/paid with a GET: a 301 there would lose
 //   the order
 // - /order/<no>: the cookie that says this browser placed the order
+// - /account and everything under it (step 35a): the sign-in's cookies, and the orders cookie whose
+//   orders join the account
 // - /saved and its cards: the saved items (localStorage)
 // /api/* is never sent on either (G5): a script's fetch, the language switch's POST and the
 // gateway's notice. /health answers before the middleware looks at a shop at all.
-const STAYS = [/^\/api\//, /^\/checkout(\/|$)/, /^\/order\//, /^\/saved(\/|$)/];
+const STAYS = [/^\/api\//, /^\/checkout(\/|$)/, /^\/order\//, /^\/saved(\/|$)/, /^\/account(\/|$)/];
 
 // The 301, or null when the request stays here. `url` is the request's own address as Astro sees
 // it (Astro.url: the shopper's host and https, behind the proxy too), and `ownDomain` is the shop

@@ -21,7 +21,7 @@ import type { CheckoutBodyProps } from './types';
 // Both islands run the same hook (islands/checkout/use-checkout.ts); only their markup differs.
 type Props = CheckoutBodyProps;
 
-const { shop, locale, settings, zoneId } = Astro.props;
+const { shop, locale, settings, zoneId, contacts } = Astro.props;
 const design = shop.design.id;
 // The `never` line fails the type check when a design is added to SHOP_DESIGN_IDS and this file is
 // not told about it, as the switch in the other dispatchers does
@@ -54,6 +54,7 @@ const choices = checkoutChoices(locale, settings);
     slots={settings.slots}
     slotWords={bentoSlotWords(locale, settings)}
     zoneId={zoneId}
+    contacts={contacts}
     minimumOrder={settings.minimumOrder}
     language={locale.language}
     numberLocale={numberLocale(locale.language)}
@@ -63,6 +64,7 @@ const choices = checkoutChoices(locale, settings);
     client:load
     words={words}
     zones={choices.zones}
+    contacts={contacts}
     payments={choices.payments}
     minimumOrder={settings.minimumOrder}
     language={locale.language}

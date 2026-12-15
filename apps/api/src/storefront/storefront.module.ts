@@ -5,6 +5,9 @@ import { JournalModule } from '../journal/journal.module.js';
 import { NumberingModule } from '../numbering/numbering.module.js';
 import { ProductsModule } from '../products/products.module.js';
 import { SalesModule } from '../sales/sales.module.js';
+import { ShopAccountController } from './accounts/shop-account.controller.js';
+import { ShopAccountService } from './accounts/shop-account.service.js';
+import { ShopperMailQueue } from '../shopper-mail/shopper-mail-queue.js';
 import { StorefrontAppearanceService } from './admin/appearance.service.js';
 import { StorefrontBulkService } from './admin/bulk.service.js';
 import { StorefrontDesignService } from './admin/design.service.js';
@@ -77,6 +80,8 @@ import { ShopDb } from './shop-db.js';
   controllers: [
     PublicStorefrontController,
     ShopOrdersController,
+    // Step 35a: the shoppers' accounts
+    ShopAccountController,
     StorefrontAdminController,
     StorefrontBulkController,
     StorefrontAppearanceController,
@@ -93,6 +98,8 @@ import { ShopDb } from './shop-db.js';
     PublicStorefrontService,
     ShopOrdersService,
     ShopLimits,
+    ShopAccountService,
+    ShopperMailQueue,
     SmsQueue,
     StorefrontSettingsService,
     StorefrontCategoriesService,

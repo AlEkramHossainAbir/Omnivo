@@ -69,6 +69,9 @@ function order(overrides: Partial<OrderRow> = {}): OrderRow {
     codCheck: 'sms_code',
     calledAt: null,
     calledBy: null,
+    // Step 35a: a guest's order
+    shopperId: null,
+    shopperAdded: false,
     ...overrides,
   };
 }

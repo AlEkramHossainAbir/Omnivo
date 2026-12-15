@@ -659,6 +659,18 @@ export const ERROR_CODES = [
   'shop_order_no_format',
   'shop_track_not_found',
   'shop_track_too_many',
+  // Step 35a: a shopper's account. The shop has no accounts (its owner's switch is off); the sign-in
+  // ended or never was; too many codes asked for (params.minutes); a code that is not six digits; a
+  // wrong code (params.triesLeft); a code that is used up, too old or was never sent to this
+  // browser; five addresses saved already; an order that is in another account
+  'shop_accounts_off',
+  'shop_account_signed_out',
+  'shop_account_code_limit',
+  'shop_account_code_format',
+  'shop_account_code_wrong',
+  'shop_account_code_ended',
+  'shop_account_addresses_full',
+  'shop_account_order_taken',
   // Step 26f: the public API's address is not a shop (no storefront has this domain, or its
   // workspace has turned the shop off), and a listing's sale as the ERP's form sends it: a
   // percent that is not a whole 1 to 99, an amount of zero, an end not after its start

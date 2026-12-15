@@ -28,8 +28,10 @@ import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'r
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
 import { MAX_QUANTITY, removeFromCart, stepInCart } from '../../../lib/cart';
+import type { CheckoutContact } from '../../../lib/contact';
 import { discountText, errorText, fill, type PaymentChoice, shortBy, slotValue } from '../checkout';
 import type { ShownLine } from '../CheckoutLines';
+import { SavedAddressSelect } from '../fields';
 import { useCheckout } from '../use-checkout';
 import type { CheckoutChoice, CheckoutWords } from '../words';
 import { withCountryCode } from './phone';
@@ -54,6 +56,8 @@ interface BentoCheckoutFormProps {
   slotWords: Record<string, BentoSlotWords>;
   // Step 29d.7: the header's delivery area, checked against the zones (pages/checkout.astro)
   zoneId: string | null;
+  // Step 35a: a signed-in shopper's saved addresses, empty for a guest
+  contacts: CheckoutContact[];
   minimumOrder: string | null;
   language: Language;
   numberLocale: string;
@@ -90,6 +94,7 @@ export default function BentoCheckoutForm({
   slots,
   slotWords,
   zoneId,
+  contacts,
   minimumOrder,
   language,
   numberLocale,
@@ -112,6 +117,7 @@ export default function BentoCheckoutForm({
     frozen,
     termsAccepted,
     paymentMethod,
+    contact,
     payment,
     slots: zoneSlots,
     coupon,
@@ -130,6 +136,7 @@ export default function BentoCheckoutForm({
     channels,
     slots,
     zoneId,
+    contacts,
   });
   const id = useId();
 
@@ -193,6 +200,16 @@ export default function BentoCheckoutForm({
           <h2 id={`${id}-details`} className={SECTION_TITLE}>
             {bento.details}
           </h2>
+          {contacts.length > 1 && (
+            <SavedAddressSelect
+              label={words.savedAddresses}
+              contacts={contacts}
+              value={contact.id}
+              onChoose={contact.choose}
+              labelClass="text-[14px] font-semibold text-ink"
+              selectClass="h-12 rounded-2xl border-field bg-card text-[15px] text-ink outline-none focus:border-brand focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)]"
+            />
+          )}
           <div className="grid gap-5 md:grid-cols-2 md:gap-4">
             <Field
               label={bento.name}

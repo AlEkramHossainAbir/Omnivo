@@ -1,0 +1,33 @@
+---
+import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+// Step 35a: one error on an account page: under its box (with an id the box points to), or above a
+// form, where it takes the focus when the page opens so a screen reader reads it first (role="alert"
+// does not speak for text that was in the page when it loaded)
+interface Props {
+  text: string;
+  look: string;
+  id?: string;
+  focus?: boolean;
+}
+
+const { text, look, id, focus = false } = Astro.props;
+---
+
+<p
+  id={id}
+  role={focus ? 'alert' : undefined}
+  tabindex={focus ? '-1' : undefined}
+  autofocus={focus}
+  class={look}
+>
+  <HugeiconsIcon
+    icon={Alert02Icon}
+    size={16}
+    strokeWidth={1.5}
+    className="mt-1 shrink-0"
+    aria-hidden="true"
+  />
+  <span>{text}</span>
+</p>

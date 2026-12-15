@@ -169,6 +169,9 @@ export const storefrontSettings = pgTable(
     // (SHOP_COD_CHECKS). The default is what every shop had before 34a, so a deploy changes no
     // shop (decision S5); the API writes 'call' on a new shop's first save
     codCheck: text('cod_check', { enum: SHOP_COD_CHECKS }).notNull().default('sms_code'),
+    // Step 35a (decision A3): shoppers may make an account. Off by default, so the deploy changes no
+    // shop; the owner turns it on
+    accountsOn: boolean('accounts_on').notNull().default(false),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,

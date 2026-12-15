@@ -1,6 +1,7 @@
 import {
   SHOP_API_KEY,
   SHOP_API_URL,
+  SHOP_MOCK_ACCOUNTS,
   SHOP_MOCK_COD_CHECK,
   SHOP_MOCK_DESIGN,
   SHOP_MOCK_HERO,
@@ -11,7 +12,12 @@ import { createAnswerCache } from './api/answer-cache';
 import { createApiSource } from './api/api-source';
 import { createShopApi } from './api/shop-api';
 import { shopConfigOf } from './config';
-import { designedMockSource, mockPreviewSource, withMockHero } from './mock/mock-source';
+import {
+  designedMockSource,
+  mockPreviewSource,
+  withMockAccounts,
+  withMockHero,
+} from './mock/mock-source';
 import type { ShopSource } from './types';
 
 // Step 26a: the only door to the shop's data. No page or component imports the mock directly
@@ -36,9 +42,10 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
 // Step 29d.6: with that design's checkout too (mock-source.ts → designedMockSource)
 // Step 33: with a full-picture hero when the server was started with SHOP_MOCK_HERO=picture
 // Step 34a: and checking its Cash on Delivery orders as SHOP_MOCK_COD_CHECK says
-const mockSource = withMockHero(
-  designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK),
-  SHOP_MOCK_HERO,
+// Step 35a: and with the shoppers' accounts on when it was started with SHOP_MOCK_ACCOUNTS=on
+const mockSource = withMockAccounts(
+  withMockHero(designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK), SHOP_MOCK_HERO),
+  SHOP_MOCK_ACCOUNTS === 'on',
 );
 
 // Step 29e: `preview` is the design preview token from the browser's cookie (null: none), which

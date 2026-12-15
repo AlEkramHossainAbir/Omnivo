@@ -5585,6 +5585,12 @@ export const en = {
       smsCodeLater: 'The SMS code shows here once Omnivo can send SMS to phones.',
       smsCodeNotReady:
         'The SMS codes do not reach phones yet, so shoppers can’t finish a Cash on Delivery order. Pick another check and save.',
+      // Step 35a: shoppers' accounts, off until the owner ticks the box
+      accountsTitle: 'Customer accounts',
+      accountsText: 'For shoppers who come back. Nobody needs an account to order.',
+      accountsOn: 'Let shoppers make an account',
+      accountsHint:
+        'They sign in with a code sent to their email, see their orders, order again and save addresses. Turned off, the accounts are kept but nobody can sign in.',
       create: 'Set up the shop',
       created: 'Shop set up. Open it when the checklist is done.',
       updated: 'Shop settings saved',
@@ -10000,6 +10006,17 @@ export const en = {
     shop_order_no_format: 'Type the order number from the SMS, like W-000123.',
     shop_track_not_found: 'No order has this number and mobile number. Check both, then try again.',
     shop_track_too_many: 'Too many tries. Wait {{minutes}} minutes, then try again.',
+    // Step 35a: a shopper's account
+    shop_accounts_off: 'This shop has no customer accounts.',
+    shop_account_signed_out: 'You are signed out. Sign in again.',
+    shop_account_code_limit:
+      'Too many codes were asked for. Wait {{minutes}} minutes, then try again.',
+    shop_account_code_format: 'Type the 6 digits from the email.',
+    shop_account_code_wrong: 'That code is wrong. Check the email and type it again.',
+    shop_account_code_ended: 'That code no longer works. Ask for a new one.',
+    shop_account_addresses_full: 'You can save {{max}} addresses. Delete one to add another.',
+    shop_account_order_taken:
+      'This order is already in another account. Sign in with that email to see it.',
     storefront_not_found:
       'This address is not a shop. Check the address, or ask the shop for its link.',
     storefront_shop_key_invalid:

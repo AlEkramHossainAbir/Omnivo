@@ -77,6 +77,9 @@ module.exports = {
           // Step 30: the third. A password belongs to a person, not a workspace, so its emails have
           // no outbox row either; AccountMailQueue adds a job only after the reset's row is saved
           '^apps/api/src/auth/account-mail-queue\\.ts$',
+          // Step 35a: the fourth. A shopper's sign-in code is a secret, like an SMS's, so it never
+          // goes into the outbox table; ShopperMailQueue adds it only after the code's row is saved
+          '^apps/api/src/shopper-mail/shopper-mail-queue\\.ts$',
         ],
       },
       to: { path: 'node_modules/bullmq/' },

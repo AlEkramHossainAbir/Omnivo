@@ -314,6 +314,8 @@ describe('the settings', () => {
       design: 'classic',
       // Step 34a: and with its staff calling, which needs no SMS
       codCheck: 'call',
+      // Step 35a (A3): and with no accounts, until the owner turns them on
+      accountsOn: false,
       readiness: { warehouse: false, zone: true, listing: false },
       version: 1,
     });
@@ -399,6 +401,25 @@ describe('the settings', () => {
     } finally {
       await quiet.close();
     }
+  });
+
+  // Step 35a (decision A3)
+  it('turns the shoppers’ accounts on, and keeps them on for a form that does not know them', async () => {
+    const save = async (accountsOn?: boolean) => {
+      const form = Object.fromEntries(
+        Object.entries(formOf(await shopNow())).filter(([key]) => key !== 'accountsOn'),
+      );
+      const res = await send('PUT', '/storefront/settings', {
+        ...form,
+        ...(accountsOn === undefined ? {} : { accountsOn }),
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      return (await shopNow()).accountsOn;
+    };
+    expect(await save(true)).toBe(true);
+    // An ERP tab opened before 35a sends no such field
+    expect(await save()).toBe(true);
+    expect(await save(false)).toBe(false);
   });
 
   it('does not open the shop before it has a published listing', async () => {

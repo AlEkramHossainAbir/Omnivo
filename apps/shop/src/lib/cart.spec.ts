@@ -11,6 +11,7 @@ import {
   MAX_QUANTITY,
   parseCart,
   withLine,
+  withOrder,
   withoutLines,
   withQuantity,
   withStep,
@@ -191,5 +192,27 @@ describe('withStep', () => {
   it('returns the same cart for a line that is not there', () => {
     // Removed in another tab a moment ago: the minus here changes nothing and stores nothing
     expect(withStep(cart, 'lst-gone', -1)).toBe(cart);
+  });
+});
+
+describe('withOrder (Order again)', () => {
+  const cart = [{ listingId: 'lst-a', quantity: 2 }];
+
+  it('puts the old order on top of what is in the cart', () => {
+    const order = [
+      { listingId: 'lst-a', quantity: 3 },
+      { listingId: 'lst-b', quantity: 1 },
+    ];
+    expect(withOrder(cart, order)).toEqual([
+      { listingId: 'lst-a', quantity: 5 },
+      { listingId: 'lst-b', quantity: 1 },
+    ]);
+  });
+
+  it('keeps the limits of the cart', () => {
+    expect(withOrder(cart, [{ listingId: 'lst-a', quantity: MAX_QUANTITY }])).toEqual([
+      { listingId: 'lst-a', quantity: MAX_QUANTITY },
+    ]);
+    expect(withOrder(cart, [])).toBe(cart);
   });
 });
