@@ -273,3 +273,64 @@ test('a coupon takes money off once per mobile number, and a used-up one says so
   ).toBeVisible();
   await expect(page).toHaveURL('/checkout');
 });
+
+// The mock has two of this one. The stepper used to run past the stock, and the line then locked
+// both its buttons, so the only way out was to delete it
+test('the stepper stops at the stock, and a cart that asks for more comes back down', async ({
+  page,
+}) => {
+  await page.goto('/p/tresemme-hair-fall-defense-1ltr');
+  const add = page.getByRole('main').locator('[data-add-to-cart]').first();
+  // Three into the cart: the product page does not know the stock
+  await add.click();
+  await add.click();
+  await add.click();
+  await page.getByRole('button', { name: 'Cart, 3 items' }).click();
+
+  const drawer = page.getByRole('dialog', { name: 'Your Cart' });
+  const inDrawer = drawer.getByRole('textbox', { name: /^How many/ });
+  await expect(drawer).toContainText('Only 2 in stock: lower the quantity to order');
+  await expect(drawer.getByRole('button', { name: /^One more/ })).toBeDisabled();
+  await drawer.getByRole('button', { name: /^One less/ }).click();
+  await expect(inDrawer).toHaveValue('2');
+  await expect(drawer).not.toContainText('lower the quantity');
+  await expect(drawer).toContainText('Only 2 in stock');
+  await expect(drawer.getByRole('button', { name: /^One more/ })).toBeDisabled();
+  await drawer.getByRole('link', { name: 'Checkout' }).click();
+
+  await expect(page).toHaveURL('/checkout');
+  await waitForCheckout(page);
+  const main = page.getByRole('main');
+  const count = main.getByRole('textbox', { name: /^How many/ });
+  const more = main.getByRole('button', { name: /^One more/ });
+  const less = main.getByRole('button', { name: /^One less/ });
+  await expect(main).toContainText('Only 2 in stock');
+  await expect(more).toBeDisabled();
+  // A typed count stops there too
+  await count.fill('9');
+  await count.press('Enter');
+  await expect(count).toHaveValue('2');
+  await less.click();
+  await expect(count).toHaveValue('1');
+  await expect(main).not.toContainText('in stock');
+  await more.click();
+  await expect(count).toHaveValue('2');
+  await expect(more).toBeDisabled();
+
+  // Another tab asks for more than there is: the line says so, and one less puts it right
+  await page.evaluate(() => {
+    const key = 'omnivo.shop.cart';
+    localStorage.setItem(
+      key,
+      (localStorage.getItem(key) ?? '').replace('"quantity":2', '"quantity":5'),
+    );
+  });
+  await page.reload();
+  await waitForCheckout(page);
+  await expect(main).toContainText('Only 2 in stock: lower the quantity to order');
+  await expect(main.getByRole('button', { name: 'Confirm Order' })).toBeDisabled();
+  await less.click();
+  await expect(count).toHaveValue('2');
+  await expect(main).not.toContainText('lower the quantity');
+  await expectNoSideScroll(page);
+});

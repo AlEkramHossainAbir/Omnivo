@@ -91,6 +91,8 @@ export const shopBn: ShopMessages = {
     quantity: '{{name}} কয়টি',
     remove: '{{name}} সরান',
     outOfStock: 'স্টকে নেই: সাবটোটালে ধরা হয়নি',
+    stockLimit: 'স্টকে আছে মাত্র {{max}}টি',
+    overStock: 'স্টকে আছে মাত্র {{max}}টি: অর্ডার করতে পরিমাণ কমান',
     removed_one: '{{count}}টি পণ্য আর বিক্রি হয় না, তাই কার্ট থেকে সরানো হয়েছে।',
     removed_other: '{{count}}টি পণ্য আর বিক্রি হয় না, তাই কার্ট থেকে সরানো হয়েছে।',
     subtotal: 'সাবটোটাল',

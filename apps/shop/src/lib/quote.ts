@@ -1,6 +1,6 @@
 import type { ShopCartQuote, ShopCartQuoteLine } from '@omnivo/contracts';
 
-import type { CartLine } from './cart';
+import { MAX_QUANTITY, type CartLine } from './cart';
 
 // Step 26b: the cart drawer's one request. The browser sends the cart's ids and counts and gets
 // today's prices back (system design §14.4); it never adds money itself.
@@ -30,7 +30,7 @@ function isQuoteLine(value: unknown): value is ShopCartQuoteLine {
   if (value.status === 'unavailable') return true;
   if (value.status !== 'available' && value.status !== 'out_of_stock') return false;
 
-  const { slug, name, packSize, image, quantity } = value;
+  const { slug, name, packSize, image, quantity, maxQuantity } = value;
   const shown =
     typeof slug === 'string' &&
     typeof name === 'string' &&
@@ -40,9 +40,30 @@ function isQuoteLine(value: unknown): value is ShopCartQuoteLine {
     IMAGE_URL.test(image.url) &&
     typeof image.alt === 'string' &&
     typeof quantity === 'number' &&
-    Number.isInteger(quantity);
+    Number.isInteger(quantity) &&
+    typeof maxQuantity === 'number' &&
+    Number.isInteger(maxQuantity);
   if (value.status === 'out_of_stock') return shown;
   return shown && isMoney(value.unitPrice) && isMoney(value.lineTotal);
+}
+
+// What a line says about its stock, for the count the cart has now. Worked out from the count and not
+// from the line's `status`, because a click changes the count at once and the answer comes later:
+// - none: nothing to sell, so the count cannot change and only delete works
+// - over: the cart asks for more than there are. One less takes it down to what there is
+// - limit: every piece there is; the plus stops
+// - enough: anything else, the cart's own 99 included (that limit is not about the stock)
+export type LineStock = 'none' | 'over' | 'limit' | 'enough';
+
+export function lineStock(maxQuantity: number, quantity: number): LineStock {
+  if (maxQuantity <= 0) return 'none';
+  if (quantity > maxQuantity) return 'over';
+  return quantity === maxQuantity && maxQuantity < MAX_QUANTITY ? 'limit' : 'enough';
+}
+
+// The minus: one less, or straight to what there is when the cart asks for more
+export function oneLess(maxQuantity: number, quantity: number): number {
+  return Math.min(quantity - 1, maxQuantity);
 }
 
 export function isCartQuote(value: unknown): value is ShopCartQuote {

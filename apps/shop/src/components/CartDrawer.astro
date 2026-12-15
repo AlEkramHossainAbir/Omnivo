@@ -43,6 +43,9 @@ const stepper =
   data-label-increase={t('shop.cart.increase', name)}
   data-label-quantity={t('shop.cart.quantity', name)}
   data-label-remove={t('shop.cart.remove', name)}
+  data-label-out-of-stock={t('shop.cart.outOfStock')}
+  data-label-stock-limit={t('shop.cart.stockLimit', { max: '{{max}}' })}
+  data-label-over-stock={t('shop.cart.overStock', { max: '{{max}}' })}
   data-label-removed-one={t('shop.cart.removed', { count: 1, replace: { count: '{{count}}' } })}
   data-label-removed-other={t('shop.cart.removed', { count: 2, replace: { count: '{{count}}' } })}
 >
@@ -177,8 +180,10 @@ const stepper =
             class="flex items-center gap-1 text-sf-small font-medium text-promo"
           >
             <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-            {t('shop.cart.outOfStock')}
+            <span data-out-of-stock-text></span>
           </p>
+          {/* Why the plus is grey: the cart has all there is */}
+          <p data-stock-limit hidden class="text-sf-small font-medium text-muted"></p>
           <div class="mt-2 flex items-center gap-4">
             <div class="flex items-center gap-1.5">
               {/* aria-disabled, not disabled: a disabled button loses the focus, and the shopper
@@ -222,7 +227,7 @@ const stepper =
 
   import { $cart, MAX_QUANTITY, removeFromCart, setQuantity, type CartLine } from '../lib/cart';
   import { shopMoney } from '../lib/money';
-  import { fetchQuote } from '../lib/quote';
+  import { fetchQuote, lineStock, oneLess } from '../lib/quote';
 
   type State = 'loading' | 'failed' | 'empty' | 'ready';
   // The lines the drawer draws: an unavailable one has only its id, and leaves the cart
@@ -468,10 +473,18 @@ const stepper =
         labelIncrease = '',
         labelQuantity = '',
         labelRemove = '',
+        labelOutOfStock = '',
+        labelStockLimit = '',
+        labelOverStock = '',
       } = this.dataset;
       const label = (template: string): string => template.replace('{{name}}', line.name);
       const inStock = line.status === 'available';
+      const stock = lineStock(line.maxQuantity, quantity);
+      const max = (template: string): string =>
+        template.replace('{{max}}', this.number.format(line.maxQuantity));
       li.dataset.line = line.listingId;
+      // For the clicks and the typed count, which know only the line's element
+      li.dataset.max = String(line.maxQuantity);
 
       const image = part<HTMLImageElement>(li, '[data-image]');
       // Setting the same src again would not reload it, but checking keeps the intent plain
@@ -485,7 +498,12 @@ const stepper =
       const total = part<HTMLElement>(li, '[data-line-total]');
       total.hidden = !inStock;
       total.textContent = inStock ? shopMoney(line.lineTotal, this.language) : '';
-      part<HTMLElement>(li, '[data-out-of-stock]').hidden = inStock;
+      part<HTMLElement>(li, '[data-out-of-stock]').hidden = stock !== 'none' && stock !== 'over';
+      part(li, '[data-out-of-stock-text]').textContent =
+        stock === 'over' ? max(labelOverStock) : labelOutOfStock;
+      const limit = part<HTMLElement>(li, '[data-stock-limit]');
+      limit.hidden = stock !== 'limit';
+      limit.textContent = max(labelStockLimit);
 
       const decrease = part<HTMLButtonElement>(li, '[data-decrease]');
       const increase = part<HTMLButtonElement>(li, '[data-increase]');
@@ -494,10 +512,13 @@ const stepper =
       increase.setAttribute('aria-label', label(labelIncrease));
       input.setAttribute('aria-label', label(labelQuantity));
       part(li, '[data-remove]').setAttribute('aria-label', label(labelRemove));
-      decrease.setAttribute('aria-disabled', String(!inStock || quantity <= 1));
-      increase.setAttribute('aria-disabled', String(!inStock || quantity >= MAX_QUANTITY));
-      // An out-of-stock line can only be removed: its count changes nothing
-      input.disabled = !inStock;
+      decrease.setAttribute('aria-disabled', String(stock === 'none' || quantity <= 1));
+      increase.setAttribute(
+        'aria-disabled',
+        String(quantity >= Math.min(line.maxQuantity, MAX_QUANTITY)),
+      );
+      // With none left the line can only be removed: its count changes nothing
+      input.disabled = stock === 'none';
       // Not while the shopper is typing in it: the box would jump back under their fingers
       if (document.activeElement !== input) input.value = this.number.format(quantity);
     }
@@ -511,9 +532,13 @@ const stepper =
       const current = $cart.get().find((line) => line.listingId === id)?.quantity;
       if (current === undefined) return;
 
-      if (button.hasAttribute('data-decrease')) setQuantity(id, current - 1);
+      if (button.hasAttribute('data-decrease')) setQuantity(id, oneLess(this.maxOf(li), current));
       else if (button.hasAttribute('data-increase')) setQuantity(id, current + 1);
       else if (button.hasAttribute('data-remove')) this.removeLine(li, id);
+    }
+
+    private maxOf(li: HTMLElement): number {
+      return Number(li.dataset.max ?? MAX_QUANTITY);
     }
 
     // The focus goes to the next line's delete button (or the one before), so a shopper clearing
@@ -534,11 +559,12 @@ const stepper =
     private onQuantityTyped(event: Event): void {
       const input = event.target;
       if (!(input instanceof HTMLInputElement)) return;
-      const id = input.closest<HTMLElement>('[data-line]')?.dataset.line;
-      if (!id) return;
+      const li = input.closest<HTMLElement>('[data-line]');
+      const id = li?.dataset.line;
+      if (!li || !id) return;
       const typed = parseQuantity(input.value);
-      if (typed !== undefined) setQuantity(id, typed);
-      // A typed 0 became 1 and 500 became 99; letters put the old number back
+      if (typed !== undefined) setQuantity(id, Math.min(typed, this.maxOf(li)));
+      // A typed 0 became 1 and 500 became 99, or what is in stock; letters put the old number back
       const kept = $cart.get().find((line) => line.listingId === id)?.quantity;
       if (kept !== undefined) input.value = this.number.format(kept);
     }

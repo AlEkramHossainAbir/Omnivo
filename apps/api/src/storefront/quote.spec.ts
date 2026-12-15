@@ -119,10 +119,24 @@ describe('quoteCart (public API)', () => {
       [NEEM, quoted(NEEM, 'Himalaya Purifying Neem Face Wash', '229.0000', '2.0000')],
     ]);
     const lines = (quantity: number) =>
-      quoteCart({ lines: [{ listingId: NEEM, quantity }] }, few, SETTINGS, NO_COUPON).lines[0]
-        ?.status;
-    expect(lines(2)).toBe('available');
-    expect(lines(3)).toBe('out_of_stock');
+      quoteCart({ lines: [{ listingId: NEEM, quantity }] }, few, SETTINGS, NO_COUPON).lines[0];
+    // And says how many there are, so the stepper stops at 2 and a cart with 3 can come back to it
+    expect(lines(2)).toMatchObject({ status: 'available', maxQuantity: 2 });
+    expect(lines(3)).toMatchObject({ status: 'out_of_stock', maxQuantity: 2 });
+  });
+
+  it('counts whole pieces only, never below 0 or above the cart limit', () => {
+    const max = (free: string) =>
+      quoteCart(
+        { lines: [{ listingId: NEEM, quantity: 1 }] },
+        new Map([[NEEM, quoted(NEEM, 'Himalaya Purifying Neem Face Wash', '229.0000', free)]]),
+        SETTINGS,
+        NO_COUPON,
+      ).lines[0];
+    expect(max('2.7500')).toMatchObject({ status: 'available', maxQuantity: 2 });
+    expect(max('0.5000')).toMatchObject({ status: 'out_of_stock', maxQuantity: 0 });
+    expect(max('-3.0000')).toMatchObject({ status: 'out_of_stock', maxQuantity: 0 });
+    expect(max('5000.0000')).toMatchObject({ status: 'available', maxQuantity: 99 });
   });
 
   it('adds the zone charge, and none from the free-delivery amount on', () => {

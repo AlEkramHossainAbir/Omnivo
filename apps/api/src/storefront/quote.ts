@@ -3,6 +3,7 @@ import {
   compareQuantity,
   judgeShopCoupon,
   multiplyMoney,
+  SHOP_CART_MAX_QUANTITY,
   shopCouponDiscount,
   subtractMoney,
   sumMoney,
@@ -23,6 +24,12 @@ export interface QuotedListing {
   listing: ShopListing;
   image: ShopImage;
   free: string;
+}
+
+// How many whole pieces one order can take of what is free, at most the cart's own 99. A count for the
+// stepper, not stock math: the check below compares the exact decimals
+function maxQuantityOf(free: string): number {
+  return Math.min(Math.max(Math.floor(Number(free)), 0), SHOP_CART_MAX_QUANTITY);
 }
 
 // Step 26f: the cart's prices, the same rules as the shop's mock (apps/shop/src/data/mock/quote.ts,
@@ -57,16 +64,19 @@ export function quoteCart(
       quantity: line.quantity,
     };
     // Step 27a: as many as the cart asks for must be free, because placing the order holds that
-    // many (27a's decision 6). Fewer is out of stock for this line: the quote has no "only 3
-    // left", and calling it available would let Confirm Order fail on it again and again
+    // many (27a's decision 6). Fewer is out of stock for this line, because calling it available
+    // would let Confirm Order fail on it again and again; maxQuantity says how many there are, so
+    // the shopper can lower the count
+    const maxQuantity = maxQuantityOf(free);
     if (!listing.inStock || compareQuantity(free, String(line.quantity)) < 0) {
-      return { ...shown, status: 'out_of_stock' };
+      return { ...shown, status: 'out_of_stock', maxQuantity };
     }
     return {
       ...shown,
       status: 'available',
       unitPrice: listing.price,
       lineTotal: multiplyMoney(String(line.quantity), listing.price),
+      maxQuantity,
     };
   });
 

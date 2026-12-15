@@ -27,8 +27,9 @@ import { navigate } from 'astro:transitions/client';
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
-import { MAX_QUANTITY, removeFromCart, stepInCart } from '../../../lib/cart';
+import { MAX_QUANTITY, removeFromCart, setQuantity, stepInCart } from '../../../lib/cart';
 import type { CheckoutContact } from '../../../lib/contact';
+import { lineStock, oneLess } from '../../../lib/quote';
 import { discountText, errorText, fill, type PaymentChoice, shortBy, slotValue } from '../checkout';
 import type { ShownLine } from '../CheckoutLines';
 import { SavedAddressSelect } from '../fields';
@@ -630,13 +631,18 @@ function BentoLines({
         const name = { name: line.name };
         const was = changed.get(line.listingId);
         const atOne = quantity <= 1;
+        // Classic's rule (lib/quote.ts): too many is lowered with the minus; only none left has no
+        // stepper
+        const stock = lineStock(line.maxQuantity, quantity);
+        const max = { max: count(line.maxQuantity) };
+        const mostNow = Math.min(line.maxQuantity, MAX_QUANTITY);
         return (
           <li key={line.listingId} data-line={line.listingId} className="flex gap-3.5 py-4">
             <span className="block size-20 shrink-0 overflow-hidden rounded-[18px] bg-tint">
               <img
                 src={line.image.url}
                 alt=""
-                className={`size-full object-contain p-1.5 mix-blend-multiply ${inStock ? '' : 'opacity-60 grayscale'}`}
+                className={`size-full object-contain p-1.5 mix-blend-multiply ${stock === 'none' ? 'opacity-60 grayscale' : ''}`}
               />
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
@@ -652,7 +658,7 @@ function BentoLines({
                   {fill(words.priceChanged, { old: money(was) })}
                 </p>
               )}
-              {!inStock && (
+              {(stock === 'none' || stock === 'over') && (
                 <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sale">
                   <HugeiconsIcon
                     icon={Alert02Icon}
@@ -660,11 +666,16 @@ function BentoLines({
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
-                  {bento.outOfStock}
+                  {stock === 'none' ? bento.outOfStock : fill(words.overStock, max)}
+                </p>
+              )}
+              {stock === 'limit' && !frozen && (
+                <p className="mt-1 text-[13px] font-medium text-muted">
+                  {fill(words.stockLimit, max)}
                 </p>
               )}
               <div className="mt-2.5 flex items-center justify-between gap-3">
-                {inStock ? (
+                {stock !== 'none' ? (
                   <div className="flex items-center rounded-2xl bg-accent">
                     <button
                       type="button"
@@ -673,7 +684,7 @@ function BentoLines({
                       onClick={() => {
                         if (frozen) return;
                         if (atOne) remove(index, line.listingId);
-                        else stepInCart(line.listingId, -1);
+                        else setQuantity(line.listingId, oneLess(line.maxQuantity, quantity));
                       }}
                       className={STEP}
                     >
@@ -690,9 +701,9 @@ function BentoLines({
                     <button
                       type="button"
                       aria-label={fill(bento.more, name)}
-                      aria-disabled={frozen || quantity >= MAX_QUANTITY}
+                      aria-disabled={frozen || quantity >= mostNow}
                       onClick={() => {
-                        if (!frozen && quantity < MAX_QUANTITY) stepInCart(line.listingId, 1);
+                        if (!frozen && quantity < mostNow) stepInCart(line.listingId, 1);
                       }}
                       className={STEP}
                     >

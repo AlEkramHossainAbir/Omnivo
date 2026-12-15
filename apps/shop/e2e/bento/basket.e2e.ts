@@ -223,3 +223,35 @@ test.describe('on a phone', () => {
     await expectNoSideScroll(page);
   });
 });
+
+// The mock has two of this one (Classic's test is in e2e/shopping.e2e.ts)
+test('the steppers stop at the stock, and too many comes back down', async ({ page }) => {
+  await page.goto('/p/tresemme-hair-fall-defense-1ltr');
+  await page.getByRole('button', { name: 'Add to basket' }).click();
+  // The card's stepper does not know the stock
+  const main = page.getByRole('main');
+  await main
+    .getByRole('button', { name: /^One more/ })
+    .first()
+    .click();
+  await main
+    .getByRole('button', { name: /^One more/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Basket, 3 items' }).click();
+
+  const drawer = page.getByRole('dialog', { name: 'Your basket' });
+  await expect(drawer).toContainText('Only 2 in stock: lower the quantity to order');
+  await drawer.getByRole('button', { name: /^One less/ }).click();
+  await expect(drawer).toContainText('2 items');
+  await expect(drawer).not.toContainText('lower the quantity');
+  await expect(drawer.getByRole('button', { name: /^One more/ })).toBeDisabled();
+
+  await page.goto('/checkout');
+  await expect(main.locator('form')).not.toHaveAttribute('inert');
+  await expect(main).toContainText('Only 2 in stock');
+  await expect(main.getByRole('button', { name: /^One more/ })).toBeDisabled();
+  await main.getByRole('button', { name: /^One less/ }).click();
+  await expect(main).not.toContainText('in stock');
+  await expect(main.getByRole('button', { name: /^One more/ })).toBeEnabled();
+});

@@ -103368,6 +103368,12 @@
                               },
                               "lineTotal": {
                                 "type": "string"
+                              },
+                              "maxQuantity": {
+                                "default": 99,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 99
                               }
                             },
                             "required": [
@@ -103379,7 +103385,8 @@
                               "status",
                               "quantity",
                               "unitPrice",
-                              "lineTotal"
+                              "lineTotal",
+                              "maxQuantity"
                             ]
                           },
                           {
@@ -103426,6 +103433,12 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 99
+                              },
+                              "maxQuantity": {
+                                "default": 0,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
                               }
                             },
                             "required": [
@@ -103435,7 +103448,8 @@
                               "packSize",
                               "image",
                               "status",
-                              "quantity"
+                              "quantity",
+                              "maxQuantity"
                             ]
                           },
                           {

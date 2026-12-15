@@ -227,6 +227,7 @@ describe('cart quote', () => {
           quantity: 2,
           unitPrice: '229',
           lineTotal: '458.0000',
+          maxQuantity: 5,
         },
         {
           status: 'out_of_stock',
@@ -236,6 +237,7 @@ describe('cart quote', () => {
           packSize: '400gm',
           image,
           quantity: 1,
+          maxQuantity: 0,
         },
         { status: 'unavailable', listingId: 'lst-gone' },
       ],

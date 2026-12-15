@@ -424,16 +424,27 @@ const quoteLineListingSchema = z.object({
 // - out_of_stock: still shown, so the shopper sees what happened, but not counted and not sold
 // - unavailable: the listing is gone (unpublished or deleted). The answer says only its id, and the
 //   browser drops it from the stored cart
+// `maxQuantity`: the most of it one order can take now (what is free to sell, in whole pieces, never
+// above the cart's own 99, so a big stock is not told). The steppers stop there. On an out_of_stock
+// line 0 means none is left, and more than 0 that the cart asks for too many: lowering the count
+// makes it available again. The defaults read an API from before it, whose shop works as it did
 export const shopCartQuoteLineSchema = z.discriminatedUnion('status', [
   quoteLineListingSchema.extend({
     status: z.literal('available'),
     quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
     unitPrice: shopMoneySchema,
     lineTotal: shopMoneySchema,
+    maxQuantity: z
+      .number()
+      .int()
+      .min(1)
+      .max(SHOP_CART_MAX_QUANTITY)
+      .default(SHOP_CART_MAX_QUANTITY),
   }),
   quoteLineListingSchema.extend({
     status: z.literal('out_of_stock'),
     quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
+    maxQuantity: z.number().int().min(0).max(SHOP_CART_MAX_QUANTITY).default(0),
   }),
   z.object({ status: z.literal('unavailable'), listingId: listingIdSchema }),
 ]);

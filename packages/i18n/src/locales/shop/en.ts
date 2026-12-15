@@ -107,6 +107,9 @@ export const shopEn = {
     quantity: 'How many {{name}}',
     remove: 'Remove {{name}}',
     outOfStock: 'Out of stock: not in the subtotal',
+    // A line that has all there is, and one that asks for more. `max`, not `count`: no plural here
+    stockLimit: 'Only {{max}} in stock',
+    overStock: 'Only {{max}} in stock: lower the quantity to order',
     // Said when the answer drops listings the shop no longer sells
     removed_one: '{{count}} item is no longer sold, so it left your cart.',
     removed_other: '{{count}} items are no longer sold, so they left your cart.',
