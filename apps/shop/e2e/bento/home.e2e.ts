@@ -148,6 +148,7 @@ test('a collection row moves with its arrows', async ({ page }) => {
 
 test('Shop everything has the filter chips as links, and the promise strip says the shop’s facts', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/');
   const everything = page.getByRole('region', { name: 'Shop everything' });
@@ -155,10 +156,13 @@ test('Shop everything has the filter chips as links, and the promise strip says 
     'href',
     '/c/all?badge=organic',
   );
-  await expect(everything.getByRole('link', { name: 'Load more' })).toHaveAttribute(
-    'href',
-    '/c/all',
-  );
+  // A computer goes on to the whole list; a phone's grid grows in place (the test below)
+  if (!isMobile) {
+    await expect(everything.getByRole('link', { name: 'Load more' })).toHaveAttribute(
+      'href',
+      '/c/all',
+    );
+  }
 
   const promises = page.getByRole('region', { name: 'Why shop with us' });
   await expect(promises.getByRole('listitem')).toHaveCount(4);
@@ -172,6 +176,35 @@ test('the home page fits a phone', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Offers and picks' })).toBeVisible();
   await expectNoSideScroll(page);
+});
+
+test('on a phone Shop everything grows as the shopper scrolls, and Back finds it so', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'drawn by the bento-phone project');
+  await page.goto('/');
+  const everything = page.getByRole('region', { name: 'Shop everything' });
+  const cards = everything.getByRole('article');
+  // The mock's 27 products: five on the page, then 20, then the last two, each one once
+  await expect(cards).toHaveCount(5);
+  await everything.getByRole('heading', { name: 'Shop everything' }).scrollIntoViewIfNeeded();
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(25);
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(27);
+  const links = await cards
+    .locator('[data-card-link]')
+    .evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+  expect(new Set(links).size).toBe(27);
+  await expect(everything.getByRole('link', { name: 'Load more' })).toHaveCount(0);
+  await expectNoSideScroll(page);
+
+  await cards.last().locator('[data-card-link]').click();
+  await expect(page).toHaveURL(/\/p\//);
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(cards).toHaveCount(27);
 });
 
 test('a Classic shop’s home page has none of it', async ({ page }) => {

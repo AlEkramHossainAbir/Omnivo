@@ -4,6 +4,7 @@ import type { ShopCartQuoteLine } from '@omnivo/contracts';
 import { useEffect, useRef, useState } from 'react';
 
 import { MAX_QUANTITY, removeFromCart, setQuantity } from '../../lib/cart';
+import { lineStock, oneLess } from '../../lib/quote';
 import { fill, parseQuantity } from './checkout';
 import type { CheckoutWords } from './words';
 
@@ -69,8 +70,12 @@ export function CheckoutLines({
         const inStock = line.status === 'available';
         const name = { name: line.name };
         const was = changed.get(line.listingId);
-        // Out of stock or frozen: the count cannot change; only the delete button works
-        const locked = !inStock || frozen;
+        const stock = lineStock(line.maxQuantity, quantity);
+        const max = { max: count(line.maxQuantity) };
+        // None left or frozen: the count cannot change; only the delete button works. A cart that
+        // asks for too many is not locked: one less brings it back to what there is
+        const locked = stock === 'none' || frozen;
+        const mostNow = Math.min(line.maxQuantity, MAX_QUANTITY);
         return (
           <li key={line.listingId} className="flex gap-4 md:gap-5">
             {/* 155×130 from md (Figma), the drawer's 96×80 on a phone, where the stepper needs the
@@ -97,7 +102,7 @@ export function CheckoutLines({
                       {fill(words.priceChanged, { old: money(was) })}
                     </p>
                   )}
-                  {!inStock && (
+                  {(stock === 'none' || stock === 'over') && (
                     <p className="flex items-center gap-1 text-sf-small font-medium text-promo">
                       <HugeiconsIcon
                         icon={Alert02Icon}
@@ -105,7 +110,13 @@ export function CheckoutLines({
                         strokeWidth={1.5}
                         aria-hidden="true"
                       />
-                      {words.outOfStock}
+                      {stock === 'none' ? words.outOfStock : fill(words.overStock, max)}
+                    </p>
+                  )}
+                  {/* Why the plus is grey */}
+                  {stock === 'limit' && !frozen && (
+                    <p className="text-sf-small font-medium text-muted">
+                      {fill(words.stockLimit, max)}
                     </p>
                   )}
                 </div>
@@ -126,7 +137,9 @@ export function CheckoutLines({
                     aria-label={fill(words.decrease, name)}
                     aria-disabled={locked || quantity <= 1}
                     onClick={() => {
-                      if (!locked && quantity > 1) setQuantity(line.listingId, quantity - 1);
+                      if (!locked && quantity > 1) {
+                        setQuantity(line.listingId, oneLess(line.maxQuantity, quantity));
+                      }
                     }}
                     className={stepButton}
                   >
@@ -143,15 +156,15 @@ export function CheckoutLines({
                     disabled={locked}
                     count={count}
                     onCommit={(wanted) => {
-                      setQuantity(line.listingId, wanted);
+                      setQuantity(line.listingId, Math.min(wanted, mostNow));
                     }}
                   />
                   <button
                     type="button"
                     aria-label={fill(words.increase, name)}
-                    aria-disabled={locked || quantity >= MAX_QUANTITY}
+                    aria-disabled={locked || quantity >= mostNow}
                     onClick={() => {
-                      if (!locked && quantity < MAX_QUANTITY) {
+                      if (!locked && quantity < mostNow) {
                         setQuantity(line.listingId, quantity + 1);
                       }
                     }}
@@ -207,7 +220,7 @@ function QuantityBox({ quantity, label, disabled, count, onCommit }: QuantityBox
 
   function commit(): void {
     if (draft === null) return;
-    // A typed 0 becomes 1 and 500 becomes 99 (cart.ts → withQuantity); letters put the old
+    // A typed 0 becomes 1 and 500 becomes 99, or what is in stock (onCommit); letters put the old
     // number back
     const typed = parseQuantity(draft);
     if (typed !== undefined) onCommit(typed);

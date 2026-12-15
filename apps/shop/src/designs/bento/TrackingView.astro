@@ -1,13 +1,12 @@
 ---
-import { LinkSquare02Icon } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopTracking } from '@omnivo/contracts';
 import { formatDateTime, formatNumber } from '@omnivo/i18n';
 
 import type { ShopLocale } from '../../lib/locale';
 import { orderTimeline } from '../../lib/order-timeline';
 import { orderSlotText } from '../../lib/slot-text';
-import { parcelViews, paymentLine } from '../../lib/tracking-view';
+import { paymentLine } from '../../lib/tracking-view';
+import Parcels from './Parcels.astro';
 import Steps from './Steps.astro';
 
 // Step 29c.7: Bento's tracking view (docs/step-29c-bento-pages.en.md § 4.5), for a tracking link and
@@ -37,7 +36,6 @@ const orderSteps = orderTimeline(tracking).map((step) => ({
   when: step.at === null ? null : when(step.at),
   state: step.state,
 }));
-const parcels = parcelViews(tracking.shipments);
 const heading = 'text-[18px] leading-6 font-extrabold text-ink';
 ---
 
@@ -74,56 +72,7 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
     <Steps steps={orderSteps} labelledBy="tracking-order" />
   </section>
 
-  {/* Before the shop books a courier, the parcel's section says so, as Classic's does */}
-  {parcels.length === 0 && (
-    <section class="flex flex-col gap-3">
-      <h2 class={heading}>{t('shop.track.parcel')}</h2>
-      <p class="text-[15px] text-body">{t('shop.track.noParcel')}</p>
-    </section>
-  )}
-
-  {parcels.map(({ shipment, events, current }, index) => {
-    const id = `tracking-parcel-${String(index)}`;
-    const courier = t(`shop.track.couriers.${shipment.courier}`);
-    const steps = events.map(({ event, state }) => ({
-      label: t(`shop.track.shipmentStatuses.${event.status}`),
-      at: event.at,
-      when: when(event.at),
-      state,
-      note: event.note,
-    }));
-    return (
-      <section class="flex flex-col gap-4" aria-labelledby={id}>
-        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div class="flex flex-col gap-1">
-            <h2 id={id} class={heading}>
-              {current ? t('shop.track.parcel') : t('shop.track.earlierParcel')}
-            </h2>
-            <p class="text-sf-small text-muted tabular-nums">
-              {t('shop.track.courierLine', { courier, code: shipment.trackingCode })}
-            </p>
-          </div>
-          {/* noreferrer: the address of a tracking link is its key (Classic's view says why) */}
-          {shipment.trackingUrl !== null && (
-            <a
-              href={shipment.trackingUrl}
-              rel="noopener noreferrer"
-              class="flex items-center gap-1 text-[15px] font-semibold text-brand underline-offset-3 hover:underline"
-            >
-              {t('shop.track.openCourier', { courier })}
-              <HugeiconsIcon
-                icon={LinkSquare02Icon}
-                size={16}
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            </a>
-          )}
-        </div>
-        <Steps steps={steps} labelledBy={id} />
-      </section>
-    );
-  })}
+  <Parcels shipments={tracking.shipments} locale={locale} timeZone={timeZone} />
 
   {/* The page's own end: the link's privacy line, or "Track another order" */}
   <slot />

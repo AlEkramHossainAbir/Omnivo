@@ -1,0 +1,53 @@
+---
+import SignInBody from '../../components/account/SignInBody.astro';
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
+import { answerSignIn, EMPTY_SIGN_IN, redirectResponse } from '../../server/account';
+import { refusalText } from '../../server/account-words';
+import { accountSession } from '../../server/cookies';
+
+// Step 35a: the sign-in. A GET draws the email box; the form posts to this same page, which draws
+// the code box, and the right code goes on to /account.
+const { source } = Astro.locals;
+const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+// The owner's switch is off (decision A3): the shop has no such page
+if (!shop.accounts) return Astro.rewrite('/404');
+
+let form = EMPTY_SIGN_IN;
+if (Astro.request.method === 'POST') {
+  const answer = await answerSignIn(Astro.request, source, Astro.clientAddress, {
+    secure: import.meta.env.PROD,
+  });
+  if (answer.kind === 'redirect') return redirectResponse(answer);
+  form = answer;
+  if (form.error?.code === 'shop_account_code_limit') {
+    Astro.response.status = 429;
+    Astro.response.statusText = 'Too Many Requests';
+  }
+} else if (accountSession(Astro.request) !== null) {
+  // Signed in already. A session that ended comes back from /account with its cookie gone
+  return Astro.redirect('/account', 303);
+}
+
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+for (const cookie of form.cookies) Astro.response.headers.append('Set-Cookie', cookie);
+---
+
+<ShopLayout
+  shop={shop}
+  locale={locale}
+  title={locale.t('shop.account.signInPageTitle', { shop: shop.name })}
+  categories={categories}
+>
+  <SignInBody
+    shop={shop}
+    locale={locale}
+    step={form.step}
+    email={form.email}
+    error={form.error === null ? null : refusalText(locale, form.error)}
+    testCode={source.accounts.testCode}
+  />
+</ShopLayout>

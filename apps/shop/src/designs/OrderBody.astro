@@ -26,4 +26,6 @@ function bodyFor(id: ShopDesignId) {
 const Body = bodyFor(Astro.props.shop.design.id);
 ---
 
-<Body {...Astro.props} />
+<Body {...Astro.props}>
+  <slot />
+</Body>

@@ -129,12 +129,16 @@ const ORDER_ROUTES = new Set([
   '/api/orders/resend',
   '/api/payments/retry',
   '/api/payments/cod',
+  // Step 35a: an account holds real orders, which are not part of a look
+  '/api/account/reorder',
+  '/api/account/saved',
 ]);
 const ORDER_PAGES = [
   /^\/checkout\/(verify|paid|fake-gateway)$/,
   /^\/order\/[^/]+$/,
   /^\/t\/[^/]+$/,
   /^\/track$/,
+  /^\/account(\/|$)/,
 ];
 
 export type PreviewBlock = 'route' | 'page' | null;

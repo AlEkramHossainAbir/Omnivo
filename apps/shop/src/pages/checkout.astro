@@ -3,9 +3,11 @@ import { designHas } from '@omnivo/contracts';
 
 import CheckoutBody from '../designs/CheckoutBody.astro';
 import ShopLayout from '../layouts/ShopLayout.astro';
+import { checkoutContacts } from '../lib/contact';
 import { zoneOf } from '../lib/delivery-zone';
 import { shopLocale } from '../lib/locale';
 import { pageLanguage } from '../lib/shop-language';
+import { shopperIfAny } from '../server/account';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
@@ -27,6 +29,10 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
   ? (zoneOf(Astro.request.headers.get('Cookie'), settings.zones)?.id ?? null)
   : null;
 const { t } = locale;
+// Step 35a: a signed-in shopper's saved addresses fill the form. Nobody for a guest, in a preview and
+// when the account could not be read: the form is then empty, as it always was
+const account = shop.accounts && !shop.preview ? await shopperIfAny(Astro.request, source) : null;
+const contacts = checkoutContacts(account, settings.zones);
 
 // The page answers per shopper (their cookie may hold an order), so no cache may keep it
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -39,5 +45,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
   categories={categories}
 >
   {/* Step 29c.6: the form in the shop's design (Classic's island, or Bento's sheet) */}
-  <CheckoutBody shop={shop} locale={locale} settings={settings} zoneId={zoneId} />
+  <CheckoutBody
+    shop={shop}
+    locale={locale}
+    settings={settings}
+    zoneId={zoneId}
+    contacts={contacts}
+  />
 </ShopLayout>

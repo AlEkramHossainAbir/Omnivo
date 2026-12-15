@@ -128,6 +128,8 @@ export function createShopApi({
     } catch (error) {
       throw new ShopApiError(0, `${method} ${path} for ${host} got no answer: ${String(error)}`);
     }
+    // Step 35a: 204 has no body, and its routes' schema is z.void(), which takes undefined, not null
+    if (response.status === 204) return { status: 204, body: undefined };
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, body: json };
   }

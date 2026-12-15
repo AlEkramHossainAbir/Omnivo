@@ -1,6 +1,7 @@
 import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 
 import { markArrived } from '../../lib/arrive';
+import { watchAutoLoad } from '../../lib/auto-load';
 import { $cart } from '../../lib/cart';
 import { syncCards } from './card-controls';
 import { forgetList, keepMore, keptList, type NextPage } from './list-memory';
@@ -67,12 +68,26 @@ function pointAt(link: HTMLAnchorElement, next: NextPage | null): void {
   link.dataset.prefetchNear = next.more;
 }
 
-async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void> {
+// 'scroll': the shopper only scrolled (lib/auto-load.ts), so nothing may take them off the page or
+// move the focus
+type Trigger = 'click' | 'scroll';
+
+// True when the cards were added and there are more to come
+async function loadMore(
+  link: HTMLAnchorElement,
+  partial: string,
+  trigger: Trigger,
+): Promise<boolean> {
+  // A click loads the next page itself. A scroll gives the button back, for the shopper to press
+  const giveUp = (): false => {
+    if (trigger === 'click') window.location.assign(link.href);
+    else setLoading(link, false);
+    return false;
+  };
+  // Read now: by the time the cards come, the router may have opened another page
+  const address = addressOf(window.location);
   const grid = document.querySelector<HTMLUListElement>('[data-listing-grid]');
-  if (!grid) {
-    window.location.assign(link.href);
-    return;
-  }
+  if (!grid) return giveUp();
 
   setLoading(link, true);
   let html: string;
@@ -83,19 +98,18 @@ async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void>
   } catch {
     // The page knows what to do: the next cards, or the first page of a list that changed. A full
     // load, not the router: the router would keep this page's scroll place on a page that is new
-    window.location.assign(link.href);
-    return;
+    return link.isConnected ? giveUp() : false;
   }
+  // The shopper opened a product while the cards were on their way: this list is gone, and its
+  // cards must not be kept or announced on the page that took its place
+  if (!link.isConnected) return false;
 
   // A <template> parses the HTML without running it or loading its pictures: the cards' photos
   // start loading (lazily, like the others) when they join the page
   const template = document.createElement('template');
   template.innerHTML = html;
   const cards = template.content.querySelector('[data-listing-grid]');
-  if (!cards) {
-    window.location.assign(link.href);
-    return;
-  }
+  if (!cards) return giveUp();
   const items = [...cards.children];
   grid.append(...items);
   // The new cards were drawn with Add showing; a size already in the basket shows its stepper
@@ -112,7 +126,7 @@ async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void>
   if (store) {
     keepMore(
       store,
-      addressOf(window.location),
+      address,
       items.map((item) => item.outerHTML),
       next,
     );
@@ -120,11 +134,13 @@ async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void>
   // After keepMore: the kept HTML must not carry the marks, or Back would play the fade again
   markArrived(items);
 
+  const hadFocus = trigger === 'click' || document.activeElement === link;
   pointAt(link, next);
   if (next === null) {
     // The last page. The focus was on the button that went away, so it moves to the first new
-    // card's link, where the shopper reads on
-    items[0]?.querySelector<HTMLAnchorElement>('[data-card-link]')?.focus();
+    // card's link, where the shopper reads on. After a scroll the focus was elsewhere and stays
+    // there: moving it would also make the page jump
+    if (hadFocus) items[0]?.querySelector<HTMLAnchorElement>('[data-card-link]')?.focus();
   } else {
     setLoading(link, false);
     // prefetch-intent.ts fetched the old address and stopped watching the button. The button is
@@ -132,6 +148,7 @@ async function loadMore(link: HTMLAnchorElement, partial: string): Promise<void>
     document.dispatchEvent(new Event('bento:list-grew'));
   }
   announce(link, items.length);
+  return next !== null;
 }
 
 // Back to a list (spec § 1.8): the router has fetched the list's first page and is about to swap it
@@ -183,10 +200,28 @@ export function startListControls(): void {
     event.preventDefault();
     // A second click while the cards are on their way would add them twice
     if (link.hasAttribute('data-loading')) return;
-    void loadMore(link, partial);
+    void loadMore(link, partial, 'click');
   });
 
   document.addEventListener('astro:before-swap', restore);
+
+  // On a phone the scroll presses "Load more". Watched again on every page the router swaps in
+  let stopWatching: (() => void)[] = [];
+  document.addEventListener('astro:before-swap', () => {
+    for (const stop of stopWatching) stop();
+    stopWatching = [];
+  });
+  document.addEventListener('astro:page-load', () => {
+    for (const stop of stopWatching) stop();
+    stopWatching = [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[data-bento-more][data-auto-load]'),
+    ].map((link) =>
+      watchAutoLoad(link, async () => {
+        const partial = link.dataset.bentoMore;
+        return partial ? loadMore(link, partial, 'scroll') : false;
+      }),
+    );
+  });
 
   // The router moves the focus to the new page's top. After a filter chip the shopper is still on
   // the same list, at the same row (the link's #bento-filters), so the focus goes back to that chip.

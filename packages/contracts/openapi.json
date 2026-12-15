@@ -261,6 +261,9 @@
       "name": "publicDesignPreview"
     },
     {
+      "name": "publicShopAccount"
+    },
+    {
       "name": "storefrontDomain"
     },
     {
@@ -100901,6 +100904,10 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "accounts": {
+                      "default": false,
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -100916,7 +100923,8 @@
                     "design",
                     "languageSwitch",
                     "preview",
-                    "ownDomain"
+                    "ownDomain",
+                    "accounts"
                   ]
                 }
               }
@@ -101517,6 +101525,18 @@
                     },
                     "hasMoreFeatured": {
                       "type": "boolean"
+                    },
+                    "featuredCursor": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "blocks": {
                       "type": "array",
@@ -102252,6 +102272,7 @@
                     "hero",
                     "featured",
                     "hasMoreFeatured",
+                    "featuredCursor",
                     "blocks",
                     "tiles",
                     "spotlight"
@@ -103347,6 +103368,12 @@
                               },
                               "lineTotal": {
                                 "type": "string"
+                              },
+                              "maxQuantity": {
+                                "default": 99,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 99
                               }
                             },
                             "required": [
@@ -103358,7 +103385,8 @@
                               "status",
                               "quantity",
                               "unitPrice",
-                              "lineTotal"
+                              "lineTotal",
+                              "maxQuantity"
                             ]
                           },
                           {
@@ -103405,6 +103433,12 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 99
+                              },
+                              "maxQuantity": {
+                                "default": 0,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
                               }
                             },
                             "required": [
@@ -103414,7 +103448,8 @@
                               "packSize",
                               "image",
                               "status",
-                              "quantity"
+                              "quantity",
+                              "maxQuantity"
                             ]
                           },
                           {
@@ -104247,6 +104282,10 @@
                   },
                   "expectedTotal": {
                     "type": "string"
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
                   }
                 },
                 "required": [
@@ -106011,6 +106050,10 @@
                               "default": false,
                               "type": "boolean"
                             },
+                            "accountsOn": {
+                              "default": false,
+                              "type": "boolean"
+                            },
                             "launchedAt": {
                               "anyOf": [
                                 {
@@ -106083,6 +106126,7 @@
                             "deliverySlots",
                             "slotDays",
                             "secondLanguageOn",
+                            "accountsOn",
                             "launchedAt",
                             "design",
                             "readiness",
@@ -106441,6 +106485,9 @@
                   },
                   "secondLanguageOn": {
                     "type": "boolean"
+                  },
+                  "accountsOn": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -106677,6 +106724,10 @@
                       "default": false,
                       "type": "boolean"
                     },
+                    "accountsOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -106749,6 +106800,7 @@
                     "deliverySlots",
                     "slotDays",
                     "secondLanguageOn",
+                    "accountsOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -107042,6 +107094,9 @@
                   "secondLanguageOn": {
                     "type": "boolean"
                   },
+                  "accountsOn": {
+                    "type": "boolean"
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -107283,6 +107338,10 @@
                       "default": false,
                       "type": "boolean"
                     },
+                    "accountsOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -107355,6 +107414,7 @@
                     "deliverySlots",
                     "slotDays",
                     "secondLanguageOn",
+                    "accountsOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -107620,6 +107680,10 @@
                       "default": false,
                       "type": "boolean"
                     },
+                    "accountsOn": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "launchedAt": {
                       "anyOf": [
                         {
@@ -107692,6 +107756,7 @@
                     "deliverySlots",
                     "slotDays",
                     "secondLanguageOn",
+                    "accountsOn",
                     "launchedAt",
                     "design",
                     "readiness",
@@ -118102,6 +118167,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -118975,6 +119048,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -119884,6 +119965,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -120696,6 +120785,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -122135,6 +122232,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -123008,6 +123113,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -123917,6 +124030,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -124729,6 +124850,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -126438,6 +126567,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -127311,6 +127448,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -128220,6 +128365,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -129032,6 +129185,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -130471,6 +130632,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -131344,6 +131513,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -132253,6 +132430,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -133065,6 +133250,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -134514,6 +134707,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -135387,6 +135588,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -136296,6 +136505,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -137108,6 +137325,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -138559,6 +138784,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -139432,6 +139665,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -140341,6 +140582,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -141153,6 +141402,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -142602,6 +142859,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -143475,6 +143740,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -144384,6 +144657,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -145196,6 +145477,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -146647,6 +146936,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -147520,6 +147817,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -148429,6 +148734,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -149241,6 +149554,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -150680,6 +151001,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -151553,6 +151882,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -152462,6 +152799,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -153274,6 +153619,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -154719,6 +155072,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -155592,6 +155953,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -156501,6 +156870,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -157313,6 +157690,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -158958,6 +159343,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -159831,6 +160224,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -160740,6 +161141,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -161552,6 +161961,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -163003,6 +163420,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -163876,6 +164301,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -164785,6 +165218,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -165597,6 +166038,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -167046,6 +167495,14 @@
                             "shop_order_no_format",
                             "shop_track_not_found",
                             "shop_track_too_many",
+                            "shop_accounts_off",
+                            "shop_account_signed_out",
+                            "shop_account_code_limit",
+                            "shop_account_code_format",
+                            "shop_account_code_wrong",
+                            "shop_account_code_ended",
+                            "shop_account_addresses_full",
+                            "shop_account_order_taken",
                             "storefront_not_found",
                             "storefront_shop_key_invalid",
                             "storefront_sale_percent",
@@ -167919,6 +168376,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -168828,6 +169293,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -169640,6 +170113,14 @@
                                   "shop_order_no_format",
                                   "shop_track_not_found",
                                   "shop_track_too_many",
+                                  "shop_accounts_off",
+                                  "shop_account_signed_out",
+                                  "shop_account_code_limit",
+                                  "shop_account_code_format",
+                                  "shop_account_code_wrong",
+                                  "shop_account_code_ended",
+                                  "shop_account_addresses_full",
+                                  "shop_account_order_taken",
                                   "storefront_not_found",
                                   "storefront_shop_key_invalid",
                                   "storefront_sale_percent",
@@ -174583,6 +175064,1397 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/code": {
+      "post": {
+        "operationId": "publicShopAccount.requestCode",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Send a sign-in code to an email (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    }
+                  },
+                  "required": [
+                    "token"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/sign-in": {
+      "post": {
+        "operationId": "publicShopAccount.signIn",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Sign in with the code; makes the account the first time (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "orders": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "orderNo": {
+                          "type": "string"
+                        },
+                        "token": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{22}$"
+                        }
+                      },
+                      "required": [
+                        "orderNo",
+                        "token"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "token",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "session": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "linkedOrders": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "session",
+                    "linkedOrders"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/sign-out": {
+      "post": {
+        "operationId": "publicShopAccount.signOut",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "End one browser's sign-in (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/view": {
+      "post": {
+        "operationId": "publicShopAccount.account",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "The signed-in shopper: name, phone, consent and addresses (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "boolean"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "zoneId": {
+                            "type": "string"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "phone",
+                          "address",
+                          "zoneId",
+                          "isDefault"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "phone",
+                    "marketing",
+                    "addresses"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/update": {
+      "post": {
+        "operationId": "publicShopAccount.updateAccount",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Change the shopper's name, phone and email consent (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "phone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "marketing": {
+                    "type": "boolean"
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "marketing",
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "boolean"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "zoneId": {
+                            "type": "string"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "phone",
+                          "address",
+                          "zoneId",
+                          "isDefault"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "phone",
+                    "marketing",
+                    "addresses"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/addresses/save": {
+      "post": {
+        "operationId": "publicShopAccount.saveAddress",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Add or change a saved address (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 300
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "address",
+                  "zoneId",
+                  "session",
+                  "isDefault"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "boolean"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "zoneId": {
+                            "type": "string"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "phone",
+                          "address",
+                          "zoneId",
+                          "isDefault"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "phone",
+                    "marketing",
+                    "addresses"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/addresses/delete": {
+      "post": {
+        "operationId": "publicShopAccount.deleteAddress",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Delete a saved address (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "session",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "boolean"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "zoneId": {
+                            "type": "string"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "phone",
+                          "address",
+                          "zoneId",
+                          "isDefault"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "phone",
+                    "marketing",
+                    "addresses"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/orders": {
+      "post": {
+        "operationId": "publicShopAccount.orders",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "The shopper's orders, newest first (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderNo": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "placedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "confirmed",
+                              "packed",
+                              "shipped",
+                              "delivered",
+                              "cancelled",
+                              "returned"
+                            ]
+                          },
+                          "waitsForCall": {
+                            "type": "boolean"
+                          },
+                          "paymentMethod": {
+                            "type": "string",
+                            "enum": [
+                              "cod",
+                              "online"
+                            ]
+                          },
+                          "itemCount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                              },
+                              "alt": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "alt"
+                            ]
+                          },
+                          "firstItem": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orderNo",
+                          "placedAt",
+                          "status",
+                          "waitsForCall",
+                          "paymentMethod",
+                          "itemCount",
+                          "total",
+                          "image",
+                          "firstItem"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/orders/find": {
+      "post": {
+        "operationId": "publicShopAccount.order",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "One of the shopper's orders, with its parcels (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  },
+                  "orderNo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "session",
+                  "orderNo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderNo": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "packed",
+                        "shipped",
+                        "delivered",
+                        "cancelled",
+                        "returned"
+                      ]
+                    },
+                    "history": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "confirmed",
+                              "packed",
+                              "shipped",
+                              "delivered",
+                              "cancelled",
+                              "returned"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "zoneName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "cod",
+                        "online"
+                      ]
+                    },
+                    "lines": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "listingId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "slug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "packSize": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                              },
+                              "alt": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "alt"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 99
+                          },
+                          "unitPrice": {
+                            "type": "string"
+                          },
+                          "lineTotal": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "listingId",
+                          "slug",
+                          "name",
+                          "packSize",
+                          "image",
+                          "quantity",
+                          "unitPrice",
+                          "lineTotal"
+                        ]
+                      }
+                    },
+                    "subtotal": {
+                      "type": "string"
+                    },
+                    "discount": {
+                      "type": "string"
+                    },
+                    "couponCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9-]{1,20}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deliveryCharge": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "deliverySlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):00$"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waitsForCall": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "pathao",
+                              "steadfast",
+                              "redx",
+                              "ecourier",
+                              "paperfly"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "trackingUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^https:\\/\\/"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "events": {
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "booked",
+                                    "picked_up",
+                                    "in_transit",
+                                    "out_for_delivery",
+                                    "delivered",
+                                    "partly_delivered",
+                                    "on_hold",
+                                    "returning",
+                                    "returned",
+                                    "cancelled"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                },
+                                "note": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "at",
+                                "note"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "courier",
+                          "trackingCode",
+                          "trackingUrl",
+                          "events"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "orderNo",
+                    "placedAt",
+                    "status",
+                    "history",
+                    "name",
+                    "phone",
+                    "address",
+                    "zoneName",
+                    "paymentMethod",
+                    "lines",
+                    "subtotal",
+                    "discount",
+                    "couponCode",
+                    "deliveryCharge",
+                    "total",
+                    "deliverySlot",
+                    "waitsForCall",
+                    "shipments"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/orders/add": {
+      "post": {
+        "operationId": "publicShopAccount.addOrder",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Add an older order by its number and phone (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  },
+                  "orderNo": {
+                    "type": "string"
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "phone",
+                  "orderNo",
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderNo": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "orderNo"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/saved": {
+      "post": {
+        "operationId": "publicShopAccount.saved",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Change and read the shopper's saved items (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "remove": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ids": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "required": [
+                    "ids"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/v1/account/delete": {
+      "post": {
+        "operationId": "publicShopAccount.deleteAccount",
+        "tags": [
+          "publicShopAccount"
+        ],
+        "summary": "Delete the shopper's account; their orders stay with the shop (shop server only)",
+        "security": [
+          {
+            "shopKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{22}$"
+                  }
+                },
+                "required": [
+                  "session"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
           },
           "default": {
             "$ref": "#/components/responses/Problem"

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mockQuoteContext } from '../data/mock/mock-source';
 import { mockCatalog } from '../data/mock/products';
 import { quoteCart } from '../data/mock/quote';
-import { isCartQuote } from './quote';
+import { isCartQuote, lineStock, oneLess } from './quote';
 
 describe('isCartQuote', () => {
   const context = mockQuoteContext(new Date('2026-11-11T10:00:00+06:00'));
@@ -45,6 +45,7 @@ describe('isCartQuote', () => {
       quantity: 1,
       unitPrice: '229.0000',
       lineTotal: '229.0000',
+      maxQuantity: 99,
     };
     const quote = { lines: [line], itemCount: 1, subtotal: '229.0000' };
     expect(isCartQuote(quote)).toBe(true);
@@ -53,6 +54,7 @@ describe('isCartQuote', () => {
     expect(isCartQuote({ type: 'about:blank', status: 500, code: 'internal_error' })).toBe(false);
     expect(isCartQuote({ ...quote, lines: [{ ...line, status: 'reserved' }] })).toBe(false);
     expect(isCartQuote({ ...quote, lines: [{ ...line, lineTotal: undefined }] })).toBe(false);
+    expect(isCartQuote({ ...quote, lines: [{ ...line, maxQuantity: '2' }] })).toBe(false);
     expect(
       isCartQuote({
         ...quote,
@@ -72,6 +74,7 @@ describe('isCartQuote', () => {
       quantity: 1,
       unitPrice: '229.0000',
       lineTotal: '229.0000',
+      maxQuantity: 99,
     };
     const quoteWith = (url: string) => ({
       lines: [{ ...line, image: { url, alt: 'Neem' } }],
@@ -85,5 +88,22 @@ describe('isCartQuote', () => {
     expect(isCartQuote(quoteWith('http://media.omnivo.shop/storefront/a/small.webp'))).toBe(false);
     expect(isCartQuote(quoteWith('http://localhost.evil.com/a.webp'))).toBe(false);
     expect(isCartQuote(quoteWith('//evil.com/a.webp'))).toBe(false);
+  });
+});
+
+describe('a line and its stock', () => {
+  it('tells none, too many, all of it and enough apart', () => {
+    expect(lineStock(0, 1)).toBe('none');
+    expect(lineStock(2, 3)).toBe('over');
+    expect(lineStock(2, 2)).toBe('limit');
+    expect(lineStock(2, 1)).toBe('enough');
+    // 99 is the cart's own limit, not the shop's stock
+    expect(lineStock(99, 99)).toBe('enough');
+  });
+
+  it('takes one away, or comes down to what there is', () => {
+    expect(oneLess(5, 3)).toBe(2);
+    expect(oneLess(2, 3)).toBe(2);
+    expect(oneLess(2, 9)).toBe(2);
   });
 });

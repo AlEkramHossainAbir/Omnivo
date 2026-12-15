@@ -87,6 +87,9 @@ export const publicShopSchema = z.object({
   // has none. The shop's server sends a visit to the omnivosoft.com address on to it with a 301
   // (decision G5). Default null: an API from before 29f has no domains
   ownDomain: z.string().min(1).nullable().default(null),
+  // Step 35a: the shop offers accounts (the owner's switch). Default false: an API from before 35a
+  // has none, and the shop then draws no account button anywhere
+  accounts: z.boolean().default(false),
 });
 
 export const shopCategorySchema = z.object({
@@ -262,6 +265,9 @@ export const shopHomeSchema = z.object({
   // The "All Category" grid; the phone shows its first two as "Featured Products"
   featured: z.array(shopListingSchema),
   hasMoreFeatured: z.boolean(),
+  // Where /c/all goes on after `featured`, for a design whose home grid grows in place (Bento on a
+  // phone). null when there is no more, and in every answer of an API from before 2026-12-15
+  featuredCursor: z.string().min(1).nullable().default(null),
   blocks: z.array(
     z.discriminatedUnion('kind', [
       imageBannerSchema,
@@ -418,16 +424,27 @@ const quoteLineListingSchema = z.object({
 // - out_of_stock: still shown, so the shopper sees what happened, but not counted and not sold
 // - unavailable: the listing is gone (unpublished or deleted). The answer says only its id, and the
 //   browser drops it from the stored cart
+// `maxQuantity`: the most of it one order can take now (what is free to sell, in whole pieces, never
+// above the cart's own 99, so a big stock is not told). The steppers stop there. On an out_of_stock
+// line 0 means none is left, and more than 0 that the cart asks for too many: lowering the count
+// makes it available again. The defaults read an API from before it, whose shop works as it did
 export const shopCartQuoteLineSchema = z.discriminatedUnion('status', [
   quoteLineListingSchema.extend({
     status: z.literal('available'),
     quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
     unitPrice: shopMoneySchema,
     lineTotal: shopMoneySchema,
+    maxQuantity: z
+      .number()
+      .int()
+      .min(1)
+      .max(SHOP_CART_MAX_QUANTITY)
+      .default(SHOP_CART_MAX_QUANTITY),
   }),
   quoteLineListingSchema.extend({
     status: z.literal('out_of_stock'),
     quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
+    maxQuantity: z.number().int().min(0).max(SHOP_CART_MAX_QUANTITY).default(0),
   }),
   z.object({ status: z.literal('unavailable'), listingId: listingIdSchema }),
 ]);
@@ -644,7 +661,7 @@ export const shopCheckoutSettingsSchema = z.object({
 
 const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
 
-function asciiDigits(value: string): string {
+export function asciiDigits(value: string): string {
   return value.replace(/[০-৯]/g, (digit) => String(BANGLA_DIGITS.indexOf(digit)));
 }
 
@@ -1178,6 +1195,11 @@ export function addressKey(address: string): string {
 // tracking link goes by SMS and gets forwarded, so it opens only the page without them
 export const shopOrderTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
 
+// Step 35a: a shopper's sign-in (storefront-account.ts), in the shop's httpOnly cookie. The same
+// shape again: 128 random bits, and the API keeps only the hash. Here, not in storefront-account.ts,
+// because Confirm Order sends it too
+export const shopAccountSessionSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
 // The couriers the system design's adapters cover (§14.6). Their own names are brand names and the
 // same in every language; the shop still writes them through t() (shop.track.couriers)
 export const SHOP_COURIERS = ['pathao', 'steadfast', 'redx', 'ecourier', 'paperfly'] as const;
@@ -1400,6 +1422,15 @@ export const SHOP_CLIENT_ADDRESS_HEADER = 'x-shop-client-address';
 // the same reason)
 const orderTokenBodySchema = z.object({ token: shopOrderTokenSchema });
 
+// Step 35a: what the shop's server sends for Confirm Order: the browser's request, and the signed-in
+// shopper's session from the cookie, so the order joins their account. The browser's own request has
+// no session (shopOrderRequestSchema drops it). One that ended makes a guest's order: an account
+// problem must never stop a sale
+export const publicOrderRequestSchema = shopOrderRequestSchema.extend({
+  session: shopAccountSessionSchema.optional(),
+});
+export type PublicOrderRequest = z.infer<typeof publicOrderRequestSchema>;
+
 // What Confirm Order answers to the shop's server: the shopper's answer, and the token the server
 // puts in the httpOnly cookie. The token is only in this answer, never in the shopper's: the API
 // keeps only its hash, so this is the one moment it exists outside the cookie
@@ -1527,7 +1558,7 @@ export const publicStorefrontRoutes = {
     summary: 'Place an order: price it, hold its stock and send the phone code (shop server only)',
     auth: 'shop',
     status: 201,
-    body: shopOrderRequestSchema,
+    body: publicOrderRequestSchema,
     response: publicOrderPlacedSchema,
   }),
   // The verify page's order, by the cookie's token. 404 shop_code_no_order when none waits

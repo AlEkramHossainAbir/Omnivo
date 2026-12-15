@@ -2,8 +2,8 @@ import { atom, onMount } from 'nanostores';
 
 // Step 29d.7 (wishlist): the listings a shopper saved with a card's heart, kept in this browser like
 // the cart (cart.ts). Only listing ids, newest first: never a name or a price, which would go stale.
-// The saved items page (/saved) asks the server for their cards each time it opens. When the
-// customer account (Pending work) is built, this list is offered to the account at sign-in.
+// The saved items page (/saved) asks the server for their cards each time it opens. Step 35a: a
+// signed-in shopper's list is their account's too (saved-account.ts).
 
 const STORAGE_KEY = 'omnivo.shop.saved';
 
@@ -114,4 +114,14 @@ export function dropMissing(found: ReadonlySet<string>, asked: readonly string[]
 export function savedNow(): readonly string[] {
   load();
   return $saved.get();
+}
+
+// Step 35a: the account's list takes this one's place (saved-account.ts). The same list changes
+// nothing, so two tabs that follow each other come to rest
+export function replaceSaved(ids: readonly string[]): void {
+  update((current) =>
+    ids.length === current.length && ids.every((id, index) => id === current[index])
+      ? current
+      : ids,
+  );
 }

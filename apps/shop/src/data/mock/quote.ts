@@ -2,6 +2,7 @@ import {
   compareMoney,
   judgeShopCoupon,
   multiplyMoney,
+  SHOP_CART_MAX_QUANTITY,
   shopCouponDiscount,
   subtractMoney,
   sumMoney,
@@ -28,6 +29,10 @@ export interface QuoteContext {
   now: Date;
 }
 
+// The mock's one product with a count: two left, so a test can reach the end of the stock. Every
+// other one in stock has more than a cart can hold
+const FEW_LEFT = new Map([['lst-tresemme-hair-fall-defense-1ltr', 2]]);
+
 // Step 26b: the mock's cart prices, worked out the way the real API will (step 26): each line at
 // the listing's price today, summed on the server. Never with JavaScript numbers: 3 × ৳49.90 is
 // 149.70000000000002 in floating point, so the money helpers work in whole ten-thousandths.
@@ -51,12 +56,14 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
       image,
       quantity: line.quantity,
     };
-    if (!listing.inStock) return { ...shown, status: 'out_of_stock' };
+    const maxQuantity = listing.inStock ? (FEW_LEFT.get(listing.id) ?? SHOP_CART_MAX_QUANTITY) : 0;
+    if (line.quantity > maxQuantity) return { ...shown, status: 'out_of_stock', maxQuantity };
     return {
       ...shown,
       status: 'available',
       unitPrice: listing.price,
       lineTotal: multiplyMoney(String(line.quantity), listing.price),
+      maxQuantity,
     };
   });
 

@@ -127,6 +127,8 @@ function settingsFormValues(
       paymentMethods: ['cod'],
       // Step 34a (S5): the staff call, which needs no SMS
       codCheck: 'call',
+      // Step 35a (decision A3): off until the owner ticks it
+      accountsOn: false,
       // Step 27b (decision 4): none picked; the first order with a charge makes "Delivery charge"
       deliveryVariantId: '',
       version: 1,
@@ -152,6 +154,7 @@ function settingsFormValues(
     minimumOrder: plainAmount(shop.minimumOrder ?? ''),
     paymentMethods: shop.paymentMethods,
     codCheck: shop.codCheck,
+    accountsOn: shop.accountsOn,
     // null (none picked yet) is the select's empty choice, ''
     deliveryVariantId: shop.deliveryVariantId ?? '',
     // Step 29d.5: what is saved, whatever the design. Shop settings sends each one back only when
@@ -696,6 +699,31 @@ function SettingsForm({
       {shows.slots && (
         <SlotsCard control={control} register={register} errors={errors} zones={slotZones} />
       )}
+
+      {/* Step 35a: customer accounts. In every design, so never behind `shows` */}
+      <Card>
+        <CardHeader
+          title={t('storefront.settings.accountsTitle')}
+          subtitle={t('storefront.settings.accountsText')}
+        />
+        <div className="grid gap-1.5 p-5">
+          <Controller
+            control={control}
+            name="accountsOn"
+            render={({ field }) => (
+              <Checkbox
+                id="storefront-accounts"
+                label={t('storefront.settings.accountsOn')}
+                checked={field.value === true}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true);
+                }}
+              />
+            )}
+          />
+          <p className="pl-[27px] text-label text-ink-3">{t('storefront.settings.accountsHint')}</p>
+        </div>
+      </Card>
 
       {shop === null ? (
         <div className="flex justify-end">

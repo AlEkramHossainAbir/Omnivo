@@ -95,6 +95,7 @@ import { EventHandlers } from './handlers.js';
 import { JobRunner } from './job-runner.js';
 import { OutboxRelay } from './outbox-relay.js';
 import { Queues } from './queues.js';
+import { ShopperMailRunner } from './shopper-mail-runner.js';
 import { SmsRunner } from './sms-runner.js';
 import { WebsitePurgeRunner } from './website-purge-runner.js';
 
@@ -175,6 +176,8 @@ export class WorkerModule implements OnApplicationShutdown {
             new MailService({ mail: { url: config.sms.mailUrl, from: config.mail.from } }),
         },
         SmsRunner,
+        // Step 35a: the sign-in codes of the shops' accounts, by email
+        ShopperMailRunner,
         // Step 27b: a confirmed order's customer and sales order, made by OrderConfirmedHandler
         // with the services the ERP's screens use, so a shop sale follows the same rules
         ShopSalesOrderMaker,

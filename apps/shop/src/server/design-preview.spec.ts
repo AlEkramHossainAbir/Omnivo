@@ -117,6 +117,8 @@ describe('what a preview may not do', () => {
       '/api/orders/resend',
       '/api/payments/retry',
       '/api/payments/cod',
+      '/api/account/reorder',
+      '/api/account/saved',
     ]) {
       expect(previewBlock(path)).toBe('route');
     }
@@ -130,6 +132,9 @@ describe('what a preview may not do', () => {
       '/order/W-000123',
       '/t/abcdefghijklmnopqrstuv',
       '/track',
+      '/account',
+      '/account/sign-in',
+      '/account/orders/W-000123',
     ]) {
       expect(previewBlock(path)).toBe('page');
     }

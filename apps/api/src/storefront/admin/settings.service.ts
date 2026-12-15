@@ -172,6 +172,8 @@ function columnsOf(
         : slotIds(input.deliverySlots, savedSlots, zones),
     slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
     secondLanguageOn: input.secondLanguageOn ?? before?.secondLanguageOn ?? false,
+    // Step 35a (decision A3): off until the owner turns it on
+    accountsOn: input.accountsOn ?? before?.accountsOn ?? false,
   };
 }
 
@@ -210,6 +212,7 @@ function snapshot(row: SettingsRow) {
     deliverySlots: row.deliverySlots.map(slotText).join('; '),
     slotDays: row.slotDays,
     secondLanguageOn: row.secondLanguageOn,
+    accountsOn: row.accountsOn,
   };
 }
 
@@ -579,6 +582,7 @@ export class StorefrontSettingsService {
       deliverySlots: row.deliverySlots,
       slotDays: row.slotDays,
       secondLanguageOn: row.secondLanguageOn,
+      accountsOn: row.accountsOn,
       launchedAt: row.launchedAt?.toISOString() ?? null,
       // Step 29a: an id this code does not know is Classic (storefront-designs.ts)
       design: shopDesignIdOf(row.design),

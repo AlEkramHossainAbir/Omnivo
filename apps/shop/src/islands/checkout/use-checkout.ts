@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { removeFromCart, type CartLine } from '../../lib/cart';
+import type { CheckoutContact } from '../../lib/contact';
 import { shopMoney } from '../../lib/money';
 import { announceOrderConfirmed } from '../../lib/order-events';
 import { placeOrder } from './api';
@@ -61,10 +62,13 @@ interface CheckoutOptions {
   // Step 29d.7: the delivery area the shopper picked in Bento's header (its cookie, checked against
   // the zones by the page), so the form starts with it. null: nothing picked, as before
   zoneId?: string | null;
+  // Step 35a: a signed-in shopper's saved addresses. The first fills the form when it opens
+  contacts?: readonly CheckoutContact[];
 }
 
 const NO_CHANNELS: readonly ShopOnlineChannel[] = [];
 const NO_SLOTS: readonly ShopSlotChoice[] = [];
+const NO_CONTACTS: readonly CheckoutContact[] = [];
 
 // A page load to another page of the shop: Classic's way, and the default of `go`
 function loadPage(href: string): void {
@@ -87,22 +91,29 @@ export function useCheckout({
   channels = NO_CHANNELS,
   slots = NO_SLOTS,
   zoneId: pickedZone = null,
+  contacts = NO_CONTACTS,
 }: CheckoutOptions) {
   const money = (value: string): string => shopMoney(value, language);
   const numbers = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
   const count = (value: number): string => numbers.format(value);
+
+  // Empty when the shop took that address's area away since
+  const savedZone = contacts[0]?.zoneId ?? '';
 
   const form = useForm<CheckoutFormInput, unknown, CheckoutFormValues>({
     // contractErrorMap: Zod's own issues come out as our codes (`required`), so every message
     // is a code the words have a sentence for
     resolver: zodResolver(checkoutFormSchema, { error: contractErrorMap }),
     defaultValues: {
-      name: '',
-      phone: '',
-      address: '',
+      // Step 35a: empty for a guest
+      name: contacts[0]?.name ?? '',
+      phone: contacts[0]?.phone ?? '',
+      address: contacts[0]?.address ?? '',
       // No zone is picked for the shopper: a wrong guess would show a wrong delivery charge.
       // Step 29d.7: unless the shopper picked one in the header; that is their own choice
-      zoneId: pickedZone ?? '',
+      // Step 35a: a saved address comes with its own area, which wins over the header's: the parcel
+      // goes to the address in the box above
+      zoneId: savedZone === '' ? (pickedZone ?? '') : savedZone,
       // The first method the shop takes; the cards are the same price, so a default costs nothing
       paymentMethod: payments[0]?.id ?? 'cod',
       // Step 29d.6: when that first method is Pay online split into buttons, its first button, so
@@ -202,6 +213,20 @@ export function useCheckout({
     !quote.belowMinimum &&
     termsAccepted &&
     !busy;
+
+  // Step 35a: another saved address. Its four boxes change together; everything else on the form stays
+  const [contactId, setContactId] = useState(contacts[0]?.id ?? '');
+  function chooseContact(id: string): void {
+    const contact = contacts.find((one) => one.id === id);
+    if (contact === undefined) return;
+    setContactId(id);
+    setValue('name', contact.name);
+    setValue('phone', contact.phone);
+    setValue('address', contact.address);
+    setValue('zoneId', contact.zoneId);
+    // The errors were about what the boxes held before
+    clearErrors(['name', 'phone', 'address', 'zoneId']);
+  }
 
   function applyCoupon(): void {
     const parsed = parseCouponCode(couponText);
@@ -345,6 +370,7 @@ export function useCheckout({
     frozen: placed !== null,
     termsAccepted,
     paymentMethod,
+    contact: { id: contactId, choose: chooseContact },
     // Step 29d.6: the payment row that shows picked, and picking one (Bento's rows set both fields)
     payment: {
       choice: choiceOf(paymentMethod, onlineChannel),

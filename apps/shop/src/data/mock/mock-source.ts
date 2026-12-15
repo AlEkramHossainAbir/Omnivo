@@ -10,6 +10,7 @@ import {
 
 import { ShopPreviewEndedError } from '../api/shop-api';
 import type { ShopSource } from '../types';
+import { createMockAccounts } from './accounts';
 import { bentoCategories, bentoHome, bentoListings, bentoProductPage, withAltName } from './bento';
 import { listListings, type BrowseContext } from './browse';
 import {
@@ -71,6 +72,8 @@ export function createMockSource(
   const orders = createOrderBook(now, demo);
   // Step 27c: each quote counts the coupon's orders in this source's own book
   const context = () => mockQuoteContext(now(), orders.couponUses);
+  // Step 35a: the accounts stand on this source's own orders
+  const accounts = createMockAccounts(now, orders, checkout.settings.zones);
   // Step 27a: the /track form's misses, moved here from server/track.ts. The source's own clock, so
   // a test that moves time moves the window too
   const trackLimiter = createRateLimiter({
@@ -99,10 +102,15 @@ export function createMockSource(
     // The order is priced again here from its own lines, zone and coupon, never from anything the
     // browser says it costs (decision 10). The shopper's address is not used: the mock has no order
     // limits (data/mock/orders.ts)
-    placeOrder: (request, _address, origin) =>
-      Promise.resolve(
-        orders.place(request, quoteCart(request, context()), checkout, mockCoupons, origin),
-      ),
+    placeOrder(request, _address, origin) {
+      const quote = quoteCart(request, context());
+      const result = orders.place(request, quote, checkout, mockCoupons, origin);
+      // Step 35a: a signed-in shopper's order is in their account from the start
+      if (result.ok && request.session !== undefined) {
+        accounts.ordered(request.session, result.value.token, request);
+      }
+      return Promise.resolve(result);
+    },
     codeWait: (token) => Promise.resolve(orders.codeWait(token)),
     verifyCode: (token, code) => Promise.resolve(orders.verify(token, code)),
     resendCode: (token) => Promise.resolve(orders.resend(token)),
@@ -152,6 +160,7 @@ export function createMockSource(
           })),
     // Step 29e: the fixed tokens of design-preview.ts, 30 minutes from now
     openPreview: (token) => Promise.resolve(mockOpenPreview(token, now())),
+    accounts: accounts.source,
   };
 }
 
@@ -235,6 +244,13 @@ export function withMockHero(source: ShopSource, layout: string | undefined): Sh
       };
     },
   };
+}
+
+// Step 35a: the same source with the shoppers' accounts on (SHOP_MOCK_ACCOUNTS=on, data/source.ts),
+// as a shop whose owner ticked the box. Off by default, so the other e2e suites see what they saw
+export function withMockAccounts(source: ShopSource, on: boolean): ShopSource {
+  if (!on) return source;
+  return { ...source, shop: async () => ({ ...(await source.shop()), accounts: true }) };
 }
 
 // Step 29e: the mock seen through a design preview cookie (data/source.ts), as the API answers one:

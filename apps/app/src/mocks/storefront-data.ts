@@ -230,6 +230,7 @@ function fieldsOf(input: CreateStorefrontSettingsInput, before: MockShop | null)
     deliveryVariantId: input.deliveryVariantId,
     // Step 34a: checked by checkCodCheck() before it is kept
     codCheck: input.codCheck ?? before?.codCheck ?? 'call',
+    accountsOn: input.accountsOn ?? before?.accountsOn ?? false,
     onlineChannels: input.onlineChannels ?? before?.onlineChannels ?? [],
     deliverySlots: slotsOf(input.deliverySlots, before?.deliverySlots ?? [], zones),
     slotDays: input.slotDays ?? before?.slotDays ?? SHOP_SLOT_DAYS_DEFAULT,
@@ -256,6 +257,7 @@ function settingsSnapshot(shop: MockShop) {
     paymentMethods: shop.paymentMethods.join(', '),
     deliveryVariantId: shop.deliveryVariantId,
     codCheck: shop.codCheck,
+    accountsOn: shop.accountsOn,
     // Step 29d.5: as the API's snapshot() writes them
     onlineChannels: shop.onlineChannels.join(', '),
     deliverySlots: shop.deliverySlots

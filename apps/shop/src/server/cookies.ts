@@ -1,4 +1,8 @@
-import { shopOrderTokenSchema } from '@omnivo/contracts';
+import {
+  SHOP_ACCOUNT_CODE_MINUTES,
+  SHOP_ACCOUNT_SESSION_DAYS,
+  shopOrderTokenSchema,
+} from '@omnivo/contracts';
 
 // Step 26c: the shop's two cookies. Both hold secret tokens and nothing else: no name, no phone, no
 // cart. Both are httpOnly, so no script on the page can read them (an injected script could not
@@ -97,4 +101,40 @@ export function ordersCookie(
   tokens.set(orderNo, token);
   const pairs = [...tokens].slice(-ORDERS_KEPT).map(([no, value]) => `${no}:${value}`);
   return serialize(ORDERS_COOKIE, pairs.join('.'), ORDERS_MAX_AGE, options);
+}
+
+// Step 35a: a shopper's sign-in. shop_account holds the session (90 days, as the API keeps it) and
+// shop_account_code the sign-in that waits for its code (10 minutes). Like the two above: secret
+// tokens and nothing else, httpOnly, so no script on the page can take an account over. The email is
+// in neither: the form carries it
+export const ACCOUNT_COOKIE = 'shop_account';
+export const ACCOUNT_CODE_COOKIE = 'shop_account_code';
+
+function tokenIn(request: Request, name: string): string | null {
+  const value = readCookie(request, name);
+  return value !== null && isToken(value) ? value : null;
+}
+
+export function accountSession(request: Request): string | null {
+  return tokenIn(request, ACCOUNT_COOKIE);
+}
+
+export function accountCodeToken(request: Request): string | null {
+  return tokenIn(request, ACCOUNT_CODE_COOKIE);
+}
+
+export function accountCookie(session: string, options: CookieOptions): string {
+  return serialize(ACCOUNT_COOKIE, session, SHOP_ACCOUNT_SESSION_DAYS * 24 * 60 * 60, options);
+}
+
+export function clearAccountCookie(options: CookieOptions): string {
+  return serialize(ACCOUNT_COOKIE, '', 0, options);
+}
+
+export function accountCodeCookie(token: string, options: CookieOptions): string {
+  return serialize(ACCOUNT_CODE_COOKIE, token, SHOP_ACCOUNT_CODE_MINUTES * 60, options);
+}
+
+export function clearAccountCodeCookie(options: CookieOptions): string {
+  return serialize(ACCOUNT_CODE_COOKIE, '', 0, options);
 }

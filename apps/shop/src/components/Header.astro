@@ -10,6 +10,7 @@ import Logo from './Logo.astro';
 // CLAUDE.md → Storefront → Header: one bar for both sizes. Desktop (Figma 37:3084): menu, logo,
 // the search bar in the middle, cart and account. Phone (Figma 138:774): logo, then search, cart
 // and account as white 40px buttons; the search button opens the search bar over the whole header.
+// Step 35a: the account button shows only in a shop with accounts.
 interface Props {
   shop: PublicShop;
   locale: ShopLocale;
@@ -114,19 +115,22 @@ const { t } = locale;
       <HugeiconsIcon icon={Search01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
     </button>
     <CartButton locale={locale} />
-    {/* Step 26c: the order tracking page. The design's customer name needs a sign-in the shop does not have */}
-    <a
-      href="/track"
-      class="grid size-10 place-items-center rounded-xl bg-card text-brand md:size-[42px] md:border md:border-on-brand-line md:bg-transparent md:text-white md:transition-colors md:duration-150 md:hover:bg-white/10 lg:flex lg:w-auto lg:gap-1 lg:py-2 lg:pr-2.5 lg:pl-2"
-    >
-      <HugeiconsIcon
-        icon={User02Icon}
-        strokeWidth={1.5}
-        className="size-5 md:size-6"
-        aria-hidden="true"
-      />
-      <span class="sr-only font-semibold lg:not-sr-only">{t('shop.header.account')}</span>
-    </a>
+    {/* Step 35a: the shopper's account, only in a shop whose owner turned accounts on. Without it the
+        cart is the last button: the shop has no sign-in, and /track has its own link in the SMS */}
+    {shop.accounts && (
+      <a
+        href="/account"
+        class="grid size-10 place-items-center rounded-xl bg-card text-brand md:size-[42px] md:border md:border-on-brand-line md:bg-transparent md:text-white md:transition-colors md:duration-150 md:hover:bg-white/10 lg:flex lg:w-auto lg:gap-1 lg:py-2 lg:pr-2.5 lg:pl-2"
+      >
+        <HugeiconsIcon
+          icon={User02Icon}
+          strokeWidth={1.5}
+          className="size-5 md:size-6"
+          aria-hidden="true"
+        />
+        <span class="sr-only font-semibold lg:not-sr-only">{t('shop.header.account')}</span>
+      </a>
+    )}
   </div>
 </header>
 

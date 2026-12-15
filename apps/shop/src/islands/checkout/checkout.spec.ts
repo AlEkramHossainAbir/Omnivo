@@ -46,6 +46,7 @@ function available(listingId: string, unitPrice: string, quantity = 1): ShopCart
     quantity,
     unitPrice,
     lineTotal: unitPrice,
+    maxQuantity: 99,
   };
 }
 
@@ -183,6 +184,7 @@ describe('changedPrices', () => {
       packSize: '100g',
       image,
       quantity: 1,
+      maxQuantity: 0,
     };
     const before = quote([available('neem', '229.0000'), outOfStock]);
     const after = quote([

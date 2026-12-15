@@ -1,0 +1,54 @@
+---
+import { shopOrderNoSchema } from '@omnivo/contracts';
+
+import OrderAgain from '../../../components/account/OrderAgain.astro';
+import { ACCOUNT_LOOKS } from '../../../components/account/look';
+import OrderBody from '../../../designs/OrderBody.astro';
+import ShopLayout from '../../../layouts/ShopLayout.astro';
+import { shopLocale } from '../../../lib/locale';
+import { pageLanguage } from '../../../lib/shop-language';
+import { endsSession, redirectResponse, signedOut } from '../../../server/account';
+import { accountSession } from '../../../server/cookies';
+
+// Step 35a: one of the signed-in shopper's orders, with its parcels. The order page's own markup
+// (designs/OrderBody.astro), so an order looks the same here as right after the checkout.
+const { source } = Astro.locals;
+const [shop, categories] = await Promise.all([source.shop(), source.categories()]);
+if (!shop.accounts) return Astro.rewrite('/404');
+
+const options = { secure: import.meta.env.PROD };
+const session = accountSession(Astro.request);
+if (session === null) return redirectResponse(signedOut(options));
+
+// A number that is no order number, and an order that is not this account's, are the same "page not
+// found": the page never says that another shopper's order exists
+const orderNo = shopOrderNoSchema.safeParse(Astro.params.no);
+if (!orderNo.success) return Astro.rewrite('/404');
+const found = await source.accounts.order(session, orderNo.data);
+if (!found.ok) {
+  if (endsSession(found)) return redirectResponse(signedOut(options));
+  return Astro.rewrite('/404');
+}
+const { shipments, ...order } = found.value;
+
+const locale = await shopLocale(pageLanguage(shop, Astro.request));
+const { t } = locale;
+const look = ACCOUNT_LOOKS[shop.design.id];
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+
+<ShopLayout
+  shop={shop}
+  locale={locale}
+  title={t('shop.order.pageTitle', { orderNo: order.orderNo, shop: shop.name })}
+  categories={categories}
+>
+  <OrderBody shop={shop} locale={locale} order={order} shipments={shipments}>
+    {order.name === null && <p class={look.hint}>{t('shop.account.addedOrder')}</p>}
+    <OrderAgain design={shop.design.id} locale={locale} orderNo={order.orderNo} />
+    <a href="/account" class:list={['self-start', look.link]}>
+      {t('shop.account.backToOrders')}
+    </a>
+  </OrderBody>
+</ShopLayout>

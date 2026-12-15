@@ -14,6 +14,7 @@ import type { ShopLocale } from '../../lib/locale';
 // Written out as objects, like the cart drawer's, because the typed t() checks that the options
 // name the word's own placeholders
 const NAME = { name: '{{name}}' };
+const MAX = { max: '{{max}}' };
 const MINIMUM = { minimum: '{{minimum}}' };
 const MINUTES = { minutes: '{{minutes}}' };
 
@@ -31,6 +32,8 @@ export function checkoutWords(
     phone: t('shop.checkout.phone'),
     address: t('shop.checkout.address'),
     zone: t('shop.checkout.zone'),
+    // Step 35a: the select of a signed-in shopper's saved addresses
+    savedAddresses: t('shop.account.savedAddresses'),
     // Known on the server: the settings are part of the page
     freeDeliveryFrom:
       settings.freeDeliveryFrom === null
@@ -78,6 +81,8 @@ export function checkoutWords(
     increase: t('shop.cart.increase', NAME),
     quantity: t('shop.cart.quantity', NAME),
     remove: t('shop.cart.remove', NAME),
+    stockLimit: t('shop.cart.stockLimit', MAX),
+    overStock: t('shop.cart.overStock', MAX),
     removedOne: t('shop.cart.removed', { count: 1, replace: { count: '{{count}}' } }),
     removedOther: t('shop.cart.removed', { count: 2, replace: { count: '{{count}}' } }),
     // The error codes the checkout can show: the form's own checks, the order route's refusals

@@ -1,0 +1,441 @@
+---
+import { ArrowDown01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  SHOP_ACCOUNT_ADDRESSES_MAX,
+  type PublicShop,
+  type ShopAccount,
+  type ShopAccountOrderPage,
+  type ShopDeliveryZone,
+} from '@omnivo/contracts';
+import { formatDateTime, formatNumber } from '@omnivo/i18n';
+
+import type { AccountFormName } from '../../lib/account-forms';
+import type { ShopLocale } from '../../lib/locale';
+import { spacedPhone } from '../../lib/phone';
+import ErrorLine from './ErrorLine.astro';
+import Field from './Field.astro';
+import Frame from './Frame.astro';
+import { ACCOUNT_LOOKS } from './look';
+
+// Step 35a: /account, one page: the orders, the details, the saved addresses,
+// sign out and delete. Every form posts to /account with its name in the hidden `form` box
+// (server/account.ts), so the page works with no script.
+
+// The form that came back with something to fix, with its words worked out by the page
+export interface FormAgain {
+  form: AccountFormName;
+  values: Record<string, string>;
+  // Per box
+  errors: Record<string, string>;
+  // About the whole form
+  refusal: string | null;
+}
+
+interface Props {
+  shop: PublicShop;
+  locale: ShopLocale;
+  account: ShopAccount;
+  orders: ShopAccountOrderPage;
+  // This is not the first page of the orders
+  older: boolean;
+  zones: readonly ShopDeliveryZone[];
+  // "Saved" lines (?done=…, ?joined=…)
+  notice: string | null;
+  // The address form on screen (?address=…): an id, 'new', or null for none
+  editing: string | null;
+  again: FormAgain | null;
+}
+
+const { shop, locale, account, orders, older, zones, notice, editing, again } = Astro.props;
+const { t, money, language } = locale;
+const look = ACCOUNT_LOOKS[shop.design.id];
+
+const when = (iso: string) => formatDateTime(new Date(iso), language, shop.timeZone);
+const orderHref = (orderNo: string) => `/account/orders/${encodeURIComponent(orderNo)}`;
+
+// What a form shows: what was typed when it came back, else what is saved
+const formOf = (name: AccountFormName) => (again?.form === name ? again : null);
+const details = formOf('details');
+const detailValues = details?.values ?? {
+  name: account.name ?? '',
+  phone: account.phone === null ? '' : spacedPhone(account.phone),
+};
+const addOrder = formOf('add-order');
+const addressAgain = formOf('address');
+const editedId = addressAgain ? (addressAgain.values.id ?? '') : editing === 'new' ? '' : editing;
+const edited = account.addresses.find((address) => address.id === editedId);
+// An id that is not there any more (deleted in another tab) opens nothing
+const addressOpen = addressAgain !== null || editing === 'new' || edited !== undefined;
+const isNewAddress = edited === undefined;
+const addressValues = addressAgain?.values ?? {
+  id: edited?.id ?? '',
+  name: edited?.name ?? account.name ?? '',
+  phone: spacedPhone(edited?.phone ?? account.phone ?? ''),
+  address: edited?.address ?? '',
+  zoneId: edited?.zoneId ?? '',
+  // The first address is the one to start with, so its box starts ticked
+  isDefault: (edited?.isDefault ?? account.addresses.length === 0) ? 'yes' : '',
+};
+const zoneKnown = zones.some((zone) => zone.id === addressValues.zoneId);
+const zoneName = (id: string) => zones.find((zone) => zone.id === id)?.name ?? null;
+const zoneError = addressAgain?.errors.zoneId ?? null;
+
+const phoneBox = { type: 'tel', inputmode: 'tel', autocomplete: 'tel' };
+// `appearance-none` would lose the tick, so the box stays the browser's, in the shop's color
+const checkbox = 'mt-0.5 size-5 shrink-0 accent-(--brand)';
+---
+
+<Frame design={shop.design.id} title={t('shop.account.title')} note={account.email}>
+  {notice !== null && (
+    <p role="status" class={look.box}>
+      <HugeiconsIcon
+        icon={CheckmarkCircle02Icon}
+        size={20}
+        strokeWidth={1.5}
+        className="mt-0.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{notice}</span>
+    </p>
+  )}
+
+  <section class="flex flex-col gap-4">
+    <h2 id="account-orders" class={look.heading}>
+      {t('shop.account.orders')}
+    </h2>
+    {orders.items.length === 0 ? (
+      <p class={look.text}>{t('shop.account.noOrders')}</p>
+    ) : (
+      <ul aria-labelledby="account-orders" class={look.list}>
+        {orders.items.map((order) => (
+          <li class={look.row}>
+            <span class:list={['block size-16 shrink-0 overflow-hidden rounded-xl', look.photo]}>
+              <img
+                src={order.image.url}
+                alt=""
+                loading="lazy"
+                class="size-full object-contain p-1 mix-blend-multiply"
+              />
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              {/* The whole row opens the order: the link's ::after covers it */}
+              <a
+                href={orderHref(order.orderNo)}
+                class="w-fit font-semibold whitespace-nowrap tabular-nums after:absolute after:inset-0 hover:underline"
+              >
+                {order.orderNo}
+              </a>
+              <p class="truncate text-sf-small text-body">{order.firstItem}</p>
+              <p class="text-sf-small text-muted tabular-nums">
+                {t('shop.account.orderLine', {
+                  items: t('shop.track.items', {
+                    count: order.itemCount,
+                    replace: { count: formatNumber(order.itemCount, language) },
+                  }),
+                  total: money(order.total),
+                })}
+              </p>
+            </div>
+            <div class="flex shrink-0 flex-col items-end gap-1 text-sf-small">
+              <span class="font-semibold">{t(`shop.order.statuses.${order.status}`)}</span>
+              <span class="text-muted">{when(order.placedAt)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+    {(older || orders.nextCursor !== null) && (
+      <div class="flex flex-wrap gap-3">
+        {older && (
+          <a href="/account" class={look.secondary}>
+            {t('shop.account.newestOrders')}
+          </a>
+        )}
+        {orders.nextCursor !== null && (
+          <a
+            href={`/account?cursor=${encodeURIComponent(orders.nextCursor)}`}
+            class={look.secondary}
+          >
+            {t('shop.account.olderOrders')}
+          </a>
+        )}
+      </div>
+    )}
+
+    <details open={addOrder !== null}>
+      <summary class:list={['w-fit', look.link]}>{t('shop.account.addOrder')}</summary>
+      <form method="post" action="/account" novalidate class="mt-4 flex flex-col gap-5">
+        <input type="hidden" name="form" value="add-order" />
+        <p class={look.text}>{t('shop.account.addOrderIntro')}</p>
+        {addOrder?.refusal != null && <ErrorLine text={addOrder.refusal} look={look.error} focus />}
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+          <Field
+            id="add-order-no"
+            name="orderNo"
+            label={t('shop.track.orderNo')}
+            value={addOrder?.values.orderNo ?? ''}
+            error={addOrder?.errors.orderNo ?? null}
+            look={look}
+            autofocus={addOrder?.errors.orderNo !== undefined}
+            attributes={{
+              type: 'text',
+              autocomplete: 'off',
+              autocapitalize: 'characters',
+              spellcheck: 'false',
+              placeholder: t('shop.track.orderNoPlaceholder'),
+            }}
+          />
+          <Field
+            id="add-order-phone"
+            name="phone"
+            label={t('shop.track.phone')}
+            value={addOrder?.values.phone ?? ''}
+            error={addOrder?.errors.phone ?? null}
+            look={look}
+            attributes={phoneBox}
+          />
+        </div>
+        <button type="submit" class:list={[look.secondary, 'self-start']}>
+          {t('shop.account.addOrderSubmit')}
+        </button>
+      </form>
+    </details>
+  </section>
+
+  <section class="flex flex-col gap-4">
+    <h2 id="account-details" class={look.heading}>
+      {t('shop.account.details')}
+    </h2>
+    <form
+      method="post"
+      action="/account"
+      novalidate
+      aria-labelledby="account-details"
+      class="flex flex-col gap-5"
+    >
+      <input type="hidden" name="form" value="details" />
+      {details?.refusal != null && <ErrorLine text={details.refusal} look={look.error} focus />}
+      <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+        <Field
+          id="details-name"
+          name="name"
+          label={t('shop.account.name')}
+          value={detailValues.name ?? ''}
+          error={details?.errors.name ?? null}
+          look={look}
+          autofocus={details?.errors.name !== undefined}
+          attributes={{ type: 'text', autocomplete: 'name' }}
+        />
+        <Field
+          id="details-phone"
+          name="phone"
+          label={t('shop.account.phone')}
+          value={detailValues.phone ?? ''}
+          error={details?.errors.phone ?? null}
+          look={look}
+          autofocus={details?.errors.name === undefined && details?.errors.phone !== undefined}
+          attributes={phoneBox}
+        />
+      </div>
+      {/* The "Email me about offers" box (name="marketing", never ticked for the shopper, decision A8)
+          is left out until campaigns are built (35c): no email would come. The server, the API and
+          the words (shop.account.marketing) are ready for it */}
+      <button type="submit" class:list={[look.secondary, 'self-start']}>
+        {t('shop.account.save')}
+      </button>
+    </form>
+  </section>
+
+  <section class="flex flex-col gap-4">
+    <h2 id="account-addresses" class={look.heading}>
+      {t('shop.account.addresses')}
+    </h2>
+    {account.addresses.length === 0 && !addressOpen && (
+      <p class={look.text}>{t('shop.account.noAddresses')}</p>
+    )}
+    {account.addresses.length > 0 && (
+      <ul aria-labelledby="account-addresses" class={look.list}>
+        {account.addresses.map((address) => (
+          <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <p class="flex flex-wrap items-center gap-2 font-semibold">
+                <span class="wrap-anywhere">{address.name}</span>
+                {address.isDefault && (
+                  <span
+                    class:list={['rounded-full px-2.5 py-0.5 text-[12px] leading-5', look.badge]}
+                  >
+                    {t('shop.account.defaultBadge')}
+                  </span>
+                )}
+              </p>
+              <p class="text-sf-small wrap-anywhere whitespace-pre-line text-body">
+                {address.address}
+              </p>
+              <p class="text-sf-small text-muted tabular-nums">
+                {[spacedPhone(address.phone), zoneName(address.zoneId)]
+                  .filter((part) => part !== null)
+                  .join(' · ')}
+              </p>
+            </div>
+            <div class="flex shrink-0 items-center gap-5 text-sf-small">
+              <a
+                href={`/account?address=${encodeURIComponent(address.id)}#address`}
+                aria-label={t('shop.account.editNamed', { address: address.address })}
+                class={look.link}
+              >
+                {t('shop.account.edit')}
+              </a>
+              <form method="post" action="/account">
+                <input type="hidden" name="form" value="address-delete" />
+                <input type="hidden" name="id" value={address.id} />
+                <button
+                  type="submit"
+                  aria-label={t('shop.account.deleteNamed', { address: address.address })}
+                  class={look.link}
+                >
+                  {t('shop.account.deleteAddress')}
+                </button>
+              </form>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+
+    {addressOpen ? (
+      <form
+        id="address"
+        method="post"
+        action="/account"
+        novalidate
+        aria-labelledby="address-title"
+        class="flex scroll-mt-28 flex-col gap-5"
+      >
+        <input type="hidden" name="form" value="address" />
+        <input type="hidden" name="id" value={addressValues.id ?? ''} />
+        <h3 id="address-title" class={look.label}>
+          {t(isNewAddress ? 'shop.account.addAddress' : 'shop.account.editAddress')}
+        </h3>
+        {addressAgain?.refusal != null && (
+          <ErrorLine text={addressAgain.refusal} look={look.error} focus />
+        )}
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+          <Field
+            id="address-name"
+            name="name"
+            label={t('shop.account.name')}
+            value={addressValues.name ?? ''}
+            error={addressAgain?.errors.name ?? null}
+            look={look}
+            attributes={{ type: 'text', autocomplete: 'name' }}
+          />
+          <Field
+            id="address-phone"
+            name="phone"
+            label={t('shop.account.phone')}
+            value={addressValues.phone ?? ''}
+            error={addressAgain?.errors.phone ?? null}
+            look={look}
+            attributes={phoneBox}
+          />
+        </div>
+        <Field
+          id="address-address"
+          name="address"
+          label={t('shop.account.address')}
+          value={addressValues.address ?? ''}
+          error={addressAgain?.errors.address ?? null}
+          look={look}
+          attributes={{ type: 'text', autocomplete: 'street-address' }}
+        />
+        <div class="flex flex-col gap-2">
+          <label for="address-zone" class={look.label}>
+            {t('shop.account.zone')}
+          </label>
+          <span class="relative">
+            <select
+              id="address-zone"
+              name="zoneId"
+              aria-invalid={zoneError === null ? undefined : 'true'}
+              aria-describedby={zoneError === null ? undefined : 'address-zone-error'}
+              class:list={[look.input, look.select]}
+            >
+              {/* The area it was saved with may be gone from the shop: then it is asked again */}
+              {!zoneKnown && (
+                <option value="" selected>
+                  {t(addressValues.zoneId ? 'shop.account.zoneGone' : 'shop.account.pickZone')}
+                </option>
+              )}
+              {zones.map((zone) => (
+                <option value={zone.id} selected={zone.id === addressValues.zoneId}>
+                  {zone.name}
+                </option>
+              ))}
+            </select>
+            <HugeiconsIcon
+              icon={ArrowDown01Icon}
+              size={20}
+              strokeWidth={1.5}
+              className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </span>
+          {zoneError !== null && (
+            <ErrorLine id="address-zone-error" text={zoneError} look={look.error} />
+          )}
+        </div>
+        <label class="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            name="isDefault"
+            value="yes"
+            checked={addressValues.isDefault === 'yes'}
+            class={checkbox}
+          />
+          <span class={look.text}>{t('shop.account.isDefault')}</span>
+        </label>
+        <div class="flex flex-wrap gap-3">
+          <button type="submit" class={look.secondary}>
+            {t('shop.account.saveAddress')}
+          </button>
+          <a href="/account" class={look.secondary}>
+            {t('shop.account.cancel')}
+          </a>
+        </div>
+      </form>
+    ) : (
+      account.addresses.length < SHOP_ACCOUNT_ADDRESSES_MAX && (
+        <a href="/account?address=new#address" class:list={[look.secondary, 'self-start']}>
+          {t('shop.account.addAddress')}
+        </a>
+      )
+    )}
+  </section>
+
+  <section class="flex flex-col gap-5 border-t border-rule pt-8">
+    <form method="post" action="/account">
+      <input type="hidden" name="form" value="sign-out" />
+      <button type="submit" class={look.secondary}>
+        {t('shop.account.signOut')}
+      </button>
+    </form>
+    <details>
+      <summary class="w-fit text-sf-small text-muted underline underline-offset-3">
+        {t('shop.account.deleteTitle')}
+      </summary>
+      {/* No novalidate: the browser itself asks for the tick, and the server checks it too */}
+      <form method="post" action="/account" class="mt-4 flex flex-col gap-4">
+        <input type="hidden" name="form" value="delete" />
+        <p class={look.text}>{t('shop.account.deleteText')}</p>
+        <label class="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="sure" value="yes" required class={checkbox} />
+          <span class={look.text}>{t('shop.account.deleteSure')}</span>
+        </label>
+        <button type="submit" class:list={[look.secondary, 'self-start']}>
+          {t('shop.account.deleteSubmit')}
+        </button>
+      </form>
+    </details>
+  </section>
+</Frame>

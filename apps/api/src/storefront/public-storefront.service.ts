@@ -171,6 +171,8 @@ export class PublicStorefrontService {
         // Step 29f: the active own domain. On the subdomain, the shop's server answers 301 to it
         // (G5); on the domain itself, it is the shop's own name
         ownDomain: shop.ownDomain,
+        // Step 35a: the owner's switch (decision A3)
+        accounts: settings.accountsOn,
       };
     });
   }
@@ -234,6 +236,7 @@ export class PublicStorefrontService {
         hero: hero === undefined ? null : this.heroOf(hero),
         featured: featured.items,
         hasMoreFeatured: featured.nextCursor !== null,
+        featuredCursor: featured.nextCursor,
         blocks: await this.blocks(tx, shop, banners, group),
         // Step 29b: never in `blocks` above (which takes only image banners), so Classic's list is
         // the same with or without tiles. A broken row is left out before the cap, so it never

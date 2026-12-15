@@ -78,6 +78,9 @@ describe('ownDomainRedirect', () => {
       '/order/W-000123',
       '/saved',
       '/saved/cards',
+      '/account',
+      '/account/sign-in',
+      '/account/orders/W-000123',
     ]) {
       expect(redirectOf(path), path).toBeNull();
     }

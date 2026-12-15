@@ -1,0 +1,41 @@
+---
+import type { ShopDesignId } from '@omnivo/contracts';
+
+import Sheet from '../../designs/bento/Sheet.astro';
+import PageCard from '../PageCard.astro';
+
+// Step 35a: the card an account page sits in: Classic's card with its title band, or Bento's sheet.
+// The `never` line fails the type check when a design is added without its own
+interface Props {
+  design: ShopDesignId;
+  title: string;
+  note?: string | null;
+  narrow?: boolean;
+}
+
+const { design, title, note = null, narrow = false } = Astro.props;
+switch (design) {
+  case 'classic':
+  case 'bento':
+    break;
+  default: {
+    const missing: never = design;
+    throw new Error(`no account page for the design ${String(missing)}`);
+  }
+}
+---
+
+{design === 'bento' ? (
+  <Sheet title={title} note={note} width={narrow ? 'form' : 'wide'}>
+    <div class="flex flex-col gap-8">
+      <slot />
+    </div>
+  </Sheet>
+) : (
+  <PageCard title={title} note={note} width={narrow ? 'narrow' : 'wide'}>
+    {/* The card's own body padding, as on the checkout */}
+    <div class="flex flex-col gap-8 p-5 md:p-9">
+      <slot />
+    </div>
+  </PageCard>
+)}

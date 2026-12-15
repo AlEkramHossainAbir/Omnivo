@@ -79,8 +79,14 @@ describe('shop imports', () => {
     // Step 29e: the middleware turns a design preview link into its cookie and stops a preview's
     // orders (server/design-preview.ts)
     // Step 29f: the middleware sends a subdomain on to the shop's own domain (server/own-domain.ts)
+    // Step 35a: the account's pages answer their own forms, like /track, and the checkout asks who is
+    // signed in. Bento's layout reads the sign-in's cookie for its saved items: a layout's
+    // frontmatter runs only on the server too
     const pageMay = (path: string, name: string) =>
       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
+      (path === './designs/bento/Layout.astro' && name.endsWith('/server/cookies')) ||
+      (path.startsWith('./pages/account/') && /\/server\/account(-words)?$/.test(name)) ||
+      (path === './pages/checkout.astro' && name.endsWith('/server/account')) ||
       (path === './pages/track.astro' && name.endsWith('/server/track')) ||
       (path === './middleware.ts' && name.endsWith('/server/problem')) ||
       (path === './middleware.ts' && name.endsWith('/server/origin-check')) ||

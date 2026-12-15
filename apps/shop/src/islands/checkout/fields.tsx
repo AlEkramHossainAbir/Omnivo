@@ -1,8 +1,9 @@
-import { Alert02Icon } from '@hugeicons/core-free-icons';
+import { Alert02Icon, ArrowDown01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
+import type { CheckoutContact } from '../../lib/contact';
 import type { CheckoutChoice } from './words';
 
 // Step 26c: the checkout's form parts (CLAUDE.md → Storefront → Checkout card). Labels 16px/600
@@ -97,5 +98,57 @@ export function RadioCards({ legend, choices, field, error, hint }: RadioCardsPr
         </div>
       )}
     </fieldset>
+  );
+}
+
+// Step 35a: which saved address fills the boxes. Both designs draw it, each with its own classes; a
+// native select, so a phone opens its own list
+interface SavedAddressSelectProps {
+  label: string;
+  contacts: readonly CheckoutContact[];
+  value: string;
+  onChoose: (id: string) => void;
+  labelClass: string;
+  selectClass: string;
+}
+
+export function SavedAddressSelect({
+  label,
+  contacts,
+  value,
+  onChoose,
+  labelClass,
+  selectClass,
+}: SavedAddressSelectProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <label htmlFor={id} className={labelClass}>
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => {
+            onChoose(event.target.value);
+          }}
+          className={`w-full min-w-0 appearance-none truncate border pr-11 pl-4 transition-colors duration-150 ${selectClass}`}
+        >
+          {contacts.map((contact) => (
+            <option key={contact.id} value={contact.id}>
+              {contact.label}
+            </option>
+          ))}
+        </select>
+        <HugeiconsIcon
+          icon={ArrowDown01Icon}
+          size={20}
+          strokeWidth={1.5}
+          className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2"
+          aria-hidden="true"
+        />
+      </div>
+    </div>
   );
 }

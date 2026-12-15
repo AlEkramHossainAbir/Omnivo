@@ -214,3 +214,13 @@ test('/saved with nothing saved is the empty state, and its cards route is POST 
   });
   expect(bad.status()).toBe(400);
 });
+
+// Step 35a: accounts are off until the owner turns them on, and then nothing of them is in the shop
+test('a shop without accounts has no account button and no account page', async ({ page }) => {
+  await page.goto('/');
+  await expect(header(page).getByRole('link', { name: 'Account' })).toHaveCount(0);
+  for (const path of ['/account', '/account/sign-in', '/account/orders/W-000123']) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+  }
+});

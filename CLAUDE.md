@@ -446,38 +446,6 @@ Features we agreed to build later. Nothing here is built yet. When I ask what is
 missed, list every item here (and step 28d, Pathao). Before building one, discuss it first (rule 5), then remove
 it from this list once it is done.
 
-- **Hide the shop's account button (added 2026-11-29, agreed, code not written yet):** the shop has no customer
-  sign-in, so the header's account button (`User02`, it only opens `/track`) goes until the customer account below
-  is built. Steps:
-  - Delete the whole `<a href="/track">` block and its comment in `apps/shop/src/components/Header.astro` (the
-    last item of the right-hand `div`). It is one element for desktop and phone, so this removes both buttons, and
-    the cart button becomes the last item on the right. Delete it rather than add `hidden`: a hidden link stays in
-    the HTML, and the `md:`/`lg:` classes on it would show it again.
-  - Remove `User02Icon` from the file's `@hugeicons/core-free-icons` import, or lint fails on an unused import.
-  - Fix the comments that name the account button: the one above `interface Props` ("cart and account") and the
-    one above the search `form` ("the cart and account buttons come later in the markup").
-  - Keep the key `shop.header.account` in `packages/i18n/src/locales/shop/en.ts` and `bn.ts`: nothing checks for
-    unused keys, and the customer account uses it again.
-  - No e2e test clicks the button (they `page.goto('/track')`), so none should break. Run
-    `pnpm --filter @omnivo/shop typecheck`, lint and the shop's e2e tests after.
-  - Point to decide: after this, `/track` (the way back for a lost SMS) is linked only from the SMS and the broken
-    tracking link page (`apps/shop/src/pages/t/[token].astro`). Whether the footer gets a fixed "Track order" link
-    next to the text pages (a change to the footer's design, so decide it first).
-  - Once done, the header text under "Storefront components" already says the button is hidden; remove this item.
-- **Customer account in the shop (added 2026-11-29):** a shopper signs in to the shop and sees their own orders and
-  details. Today the shop has no sign-in: checkout is a guest checkout, `/order/[no]` opens only in the browser that
-  placed the order (a cookie), and `/track` needs the order number and the phone. The header's account button
-  (`User02`, which only opened `/track`) is hidden until this is built (see the item above); it comes back with the
-  shopper's name.
-  Build: a sign-in by mobile number with a code by SMS (the shop takes a phone, not an email; the same `SmsSender`
-  and limits as the checkout's phone code), an account page with the shopper's orders (every order with that
-  phone, newest first, each opening the order details and its parcels' tracking), the name, saved delivery
-  addresses that fill the checkout, and sign-out. Points to decide: an account belongs to one shop (one workspace),
-  never shared between tenants' shops; whether orders placed as a guest before the account show up (by the verified
-  phone); how it links to the ERP's customer found by the phone; how long a sign-in lasts (an httpOnly cookie per
-  shop host); guest checkout stays; the rate limits per phone and per address; the tables and grants for the
-  `omnivo_shop` role; deleting an account; and the screens, which Figma does not have yet (they go into "Storefront
-  screens not in Figma" first).
 - **Delete unused workspaces after 3 months (added 2026-11-29, timing agreed 2026-12-08):** a scheduled worker
   job that finds workspaces nobody has signed in to for 3 months. **Agreed flow (2026-12-08):** after 3 months with
   no sign-in, one warning email goes to every owner: the workspace is deleted in 7 days. A sign-in by any member
@@ -584,6 +552,38 @@ it from this list once it is done.
   over, 20 in a trial), extra credits as an add-on, the bell and an email at 80% and 100%, and a fall back to "Your team
   calls" when they end. Every SMS of the shop uses them, and the owner ticks which go. Waits for Omnivo's own SMS
   provider. Same guide, § 9.
+- **Sign in to a shop by mobile number (agreed 2026-12-15, decision A1 of step 35):** once the SMS reach phones (34b/34c).
+  `storefront_shoppers.email` is required today, so it needs a migration.
+
+## Parked: points and campaigns for shoppers (parked 2026-12-15)
+
+The owner decided on 2026-12-15 that the shoppers' account (35a) is enough for now. Nothing here is built, and it is
+**not** pending work: don't offer it as the next step, and don't list it under "what is left" except as one line,
+"parked". Start only when the owner asks, and discuss it first (rule 5): the decisions below were agreed on 2026-12-15 and
+may be old by then. Both need 35a; points (35b) come before campaigns (35c), each on the demo first. The guide's § 11 and
+§ 12 ([docs/step-35a-shop-accounts.en.md](docs/step-35a-shop-accounts.en.md)) say the same.
+
+- **35b, points:** a signed-in shopper earns points and spends them in the same shop.
+  - **Earning (A5):** at Delivered only, so a cancelled order earns nothing. None for orders from before points were
+    turned on. A return takes them back.
+  - **The numbers (A7):** ৳100 = 1 point, 1 point = ৳1, for 12 months. These are the start values; the owner turns points
+    on in Shop settings and may change all three.
+  - **Spending (A6):** at the checkout, as a discount on the items next to the coupon. The two work together, but never
+    take off more than the items cost, so the total is never below the delivery charge. They go on the invoice as a
+    discount, so the VAT is right.
+  - **Data:** a ledger of rows that are only added, never changed (earned, taken back, spent, ended). The balance is their
+    sum, never a column of its own.
+  - **To decide first:** whether the promised points go into the books as a liability, and what a partly returned order
+    gives back.
+- **35c, campaigns:** the owner writes to the shoppers who said yes.
+  - **What:** a subject, a text, an optional coupon and a date. It also shows in the account page of everyone signed in.
+  - **Who gets the email:** only shoppers with `marketing_consent_at` (the box "Email me about offers", unticked at
+    first, A8). The box is hidden since 2026-12-15, because no email would come. The column, the API and the words
+    (`shop.account.marketing`) are there: 35c puts the box back in `components/account/AccountBody.astro`.
+  - **Unsubscribe:** a link in every email, one click, no sign-in. It clears the same consent.
+  - **Sending:** slowly, in batches, so one shop's campaign never holds up another shop's sign-in codes.
+  - **To decide first:** the limit of campaign emails per plan (A9: the owner gives the numbers, because Omnivo pays for
+    each email), and a sender address of its own, so spam complaints never hurt invoices and sign-in codes.
 
 ## App UI design system (approved 2026-09-24)
 
@@ -2182,7 +2182,7 @@ and `home_page_mobile` (138:234) at 393px. The frames on the `draft` page are ol
 spacing, radius, colors, icons and copy, at 1440px and (for what the mobile frame shows) at 393px. The only
 intended differences are the ones written below: the font, the contrast fixes, the cart icon, the logo, the
 menu button on the phone, the "All Categories" and "Offer" chips without a chevron, the payment section ("Pay
-online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the hidden account button, no emoji, one badge style on every screen size, banners as images,
+online" in place of Figma's "Mobile Banking"), the removed Reviews tab, the account button only in a shop with accounts (step 35a), no emoji, one badge style on every screen size, banners as images,
 the confirmation's SMS wording, the 2026-12-04 polish (shadows, hover motion, the product card's layout, the
 sticky header, tighter spacing; see "Storefront elevation and motion"), and the full-picture hero (step 33).
 
@@ -2379,16 +2379,15 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   Figma's bell); its count badge sits over the top-left corner (10px left, 8px up): `brand` fill, 1px `accent`
   border, 4px padding, radius 999, 12px/600 white, "99+" above 99, hidden from screen readers (the button's
   label says "Cart, 3 items"). The account button has `User02` and the name in 16px/600 white (padding 8px 10px
-  8px 8px, gap 4px); without a name it says "Account". **Hidden for now (agreed 2026-11-29; the code still draws
-  it until the Pending work item "Hide the shop's account button" is done):** the shop has no customer sign-in yet,
-  so neither account button is drawn and the cart button is the last item on the right; it comes back with the
-  customer account (see Pending work). Below `md` (Figma `mobile-header`): a 64px `brand` bar,
+  8px 8px, gap 4px); without a name it says "Account". **Only in a shop whose
+  owner turned accounts on (step 35a)**, always "Account", a link to `/account`; else the cart button is the last item
+  on the right. Below `md` (Figma `mobile-header`): a 64px `brand` bar,
   radius 16, padding 12px. Left a 40px `card` menu button (radius 12, 20px `brand` `Menu01`; not in Figma, it
   reaches the category drawer from every page), 8px later the logo (24px mark, wordmark 20px/700 white, 8px apart;
   a long shop name ends in "…"); right
   three 40px `card` buttons 8px apart, radius 12, with 20px `brand` icons: search (`Search01`, opens a search box
-  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`, hidden for now,
-  like the desktop one).
+  that covers the bar), cart (`ShoppingCart01`, with the same count badge) and account (`User02`, only
+  in a shop with accounts).
 - **Logo:** the Omnivo mark (two offset rounded squares, see the app's Logo) in place of Figma's bag icon. In the
   header: 36px mark in `accent` on `brand` plus the wordmark 24px/600 white, 4px apart. In the footer: 48px mark
   in `brand` plus the wordmark 32px/600 `brand`, 5px apart (phone: 24px mark, 24px/700, 8px apart). When the
@@ -2432,7 +2431,9 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   `rule` border and `brand` 400 text. No "All Filter" or "Sort By" on the phone.
 - **Phone "Featured Products":** below `md` the "All Category" grid becomes this block (Figma
   `featured-products`): a row with "Featured Products" (20px/700 `brand`) and "View All" (14px/600 `brand`, a
-  link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart.
+  link to `/c/all`), then 16px down the grid's first two cards, stacked 16px apart. The phone's home page ends,
+  after the banners and collections, with "All Products" (the same title style, from three listings up): the whole
+  list from its first page, which loads as the shopper scrolls (see Load More). Desktop keeps its Load More link.
 - **Section header:** the title row with 20px under it and a 1px `rule` bottom border (no fixed 86px, no fill),
   the cards 24px below. The title (`sf-display`, `brand`) on the left; on the right two 40px round `card` arrow
   buttons 16px apart (`ArrowLeft01` / `ArrowRight01`, 24px `brand`, 8px padding, 1px `rule` border,
@@ -2466,7 +2467,11 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   motion), 10px apart, and the button is disabled. 20 cards a page. Without JavaScript it is a link to the next
   page (`?cursor=…`). With it, a script fetches the next cards from the list's partial (`/c/<slug>/more`,
   `/search/more`) and adds them under the others; the focus stays on the button and a live region says "20 more
-  products". On the last page the button goes and the focus moves to the first new card.
+  products". On the last page the button goes and the focus moves to the first new card. **On a phone (since
+  2026-12-15, Bento too: `src/lib/auto-load.ts`)** the home page's "All Products", the category pages and the search load by themselves
+  when the button is 600px from the screen, 3 times (so the footer can be reached), then the button waits for a press. A
+  load that fails on scroll keeps the page and gives the button back, and a scroll never moves the focus. The Classic
+  guard takes its pictures without the observer.
 - **Footer:** `card`, radius 16, clipped, 64px top padding, content 440px wide and centered with 48px between the
   logo and the rest. Social links: 40px circles, `cream` fill, 15px `brand` icons (`Facebook01`, `Instagram`,
   `NewTwitter`, `Linkedin01`), 14.6px apart; hover fills `accent`. 24px below: the address, 16px/24px `muted`,
@@ -2744,6 +2749,41 @@ Guide: [docs/step-34-cod-check.en.md](docs/step-34-cod-check.en.md) (decisions S
   spec); shop `e2e/cod-check/` in its own Playwright projects `cod-call` (Classic, port 4334) and `cod-no-check` (Bento,
   4335), by the mock's `SHOP_MOCK_COD_CHECK`; app `e2e/storefront-cod-check.e2e.ts`.
 
+## A shopper's account in the shop (step 35a, 2026-12-15)
+
+Guide: [docs/step-35a-shop-accounts.en.md](docs/step-35a-shop-accounts.en.md) (decisions A1–A10). Optional for the
+shopper, every design; the guest checkout is unchanged.
+
+- **Off until the owner ticks "Let shoppers make an account"** (Shop settings → Customer accounts,
+  `storefront_settings.accounts_on`, `publicShop.accounts`). Off: `/account…` is page not found, no button leads to it.
+- **An account belongs to one shop, never to Omnivo:** `storefront_shoppers` and its sessions, codes, addresses (at most
+  5) and saved items (migrations `0117`–`0118`, RLS), never a row of `users`, never Better Auth. Only `omnivo_shop` writes
+  them; `omnivo_public` sees none, and `omnivo_app` has no grant on the sessions and the codes.
+- **Sign-in by a 6-digit code to the email, no password.** The answer is the same whether the email has an account.
+  Session and code tokens are kept as hashes only, in the httpOnly cookies `shop_account` (90 days) and
+  `shop_account_code` (10 minutes, 5 tries). 5 codes an hour per email, 20 per address (`ShopLimits`). The email goes on
+  its own `shopper-mail` queue, never the outbox, with the shop's name as the sender and no code in the subject.
+- **Routes** `POST /public/v1/account/…` (`packages/contracts/src/storefront-account.ts`, all `auth: 'shop'`, the session
+  in the body), code `apps/api/src/storefront/accounts/`, inside `ShopDb.orders`.
+- **Orders:** this browser's orders (its orders cookie) join at the sign-in, a signed-in order joins as it is placed, and
+  an older one by number and phone (`shopper_added`: it shows no name, phone or address). An order in one account never
+  moves to another. Joining never raises the order's `version`. A dead session at the checkout makes a guest's order,
+  never an error.
+- **Deleting an account** deletes the person and leaves the orders (`ON DELETE SET NULL (shopper_id)`: never a plain
+  `SET NULL`, which would clear `tenant_id`).
+- **Screens** (not in Figma; Classic's checkout card or Bento's sheet, `src/components/account/`, the looks in
+  `look.ts`; plain forms that post to their own page and answer 303): `/account/sign-in` at 560px (the email, then the
+  code, with "You can always order without an account."), `/account` at 848px (Your orders as rows that open the order,
+  "Add an older order", Your details (no consent box until 35c), Saved addresses with a "Used first" pill,
+  Sign out, and "Delete the account" behind a tick), `/account/orders/<no>`. "Order again" (secondary, `Refresh`; here and
+  on `/order/<no>`) puts what is in stock into the cart at today's prices and names the rest. `/order/<no>` offers a guest
+  "Save this order to an account". The checkout starts with the default address, and a "Saved address" select shows with
+  two or more. Bento's saved items live in the account and leave the device at the sign-out (`lib/saved-account.ts`).
+- **Tests:** API `accounts/shop-account.int.spec.ts` and `.tenant-leak.int.spec.ts`; shop `src/server/account.spec.ts` and
+  `e2e/accounts/` in its own Playwright projects `accounts` (Classic, port 4336) and `accounts-bento-phone` (4337), by the
+  mock's `SHOP_MOCK_ACCOUNTS=on` (its code is `654321`); app `e2e/storefront-accounts.e2e.ts`.
+- **Before production:** the codes go through Resend with every other email, and its free plan stops at 100 a day.
+
 ## Storefront designs (agreed 2026-12-04, step 29; 29a–29f built)
 
 One shop app, one data model, many **designs** (looks). A shop picks one; **Classic** (the section above) is the
@@ -2949,8 +2989,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   116% with a small turn; tiles lift 5px and their picture turns; a category chip's icon turns and grows on hover;
   the stepper, the cart count and the confirmed tick pop with a short overshoot; the cart bar slides up. All of it is
   off under `prefers-reduced-motion`.
-- **Layout:** header (logo, search pill, delivery area, language, saved items; no account button until the customer
-  account exists), the category rail (chips with icon and tint, second name after the name), the bento grid (4 × 230px
+- **Layout:** header (logo, search pill, delivery area, language, saved items, and an
+  account button only in a shop with accounts, step 35a), the category rail (chips with icon and tint, second name after the name), the bento grid (4 × 230px
   rows, gap 18px: the hero as a 2 × 2 tile in its panel color with `headline_highlight`, the spotlight 1 × 2, two
   tiles; 2 columns under 1100px, 1 under 640px; a full-picture hero (step 33) is instead a full-width row above the
   grid at its own shape, radius 30px with the tile's 5px lift, and the grid's side then takes the whole width), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
@@ -2982,6 +3022,10 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
   cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
   the background, so "within a minute" still holds.
+- **Load More on a phone (since 2026-12-15):** the list, the search and the home page's "Shop everything" load by
+  themselves by Classic's rule (3 times, then a press). The home grid grows in place from the home answer's
+  `featuredCursor` (no duplicate cards); a computer keeps its link to `/c/all`. The prefetch skips a button the scroll
+  is about to load, and cards that come after the shopper left the list are dropped.
 - **The browser keeps a prefetched page (since 2026-12-08, 29c.8):** Astro's prefetch puts the page in the browser's
   HTTP cache and the router's click fetches it again, so without a `Cache-Control` the click went back to the server
   and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento only) sends `Cache-Control:

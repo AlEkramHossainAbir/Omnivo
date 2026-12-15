@@ -9,12 +9,14 @@ import type {
   ShopOrder,
   ShopPaymentWait,
   ShopProduct,
+  ShopShipment,
   ShopListing,
   ShopTextPage,
   ShopTracking,
 } from '@omnivo/contracts';
 
 import type { ShopTestTracking } from '../data/types';
+import type { CheckoutContact } from '../lib/contact';
 import type { ShopLocale } from '../lib/locale';
 import type { PaymentWaitWordKey } from '../lib/payment-wait-element';
 import type { ProductShare } from '../lib/product-share';
@@ -118,6 +120,8 @@ export interface CheckoutBodyProps {
   // Step 29d.7: the delivery area the header's cookie names among settings.zones, null when none
   // (or the design has no delivery area button). Only a design that draws the button reads it
   zoneId: string | null;
+  // Step 35a: the signed-in shopper's saved addresses, the first one to start with. Empty for a guest
+  contacts: CheckoutContact[];
 }
 
 // Step 29c.7: the flow pages (docs/step-29c-bento-pages.en.md § 4). Each page still finds its order
@@ -144,11 +148,19 @@ export interface PaidBodyProps {
   words: Record<PaymentWaitWordKey, string>;
 }
 
-// /order/<no>: one order of this browser's
+// /order/<no>: one order of this browser's. Step 35a: /account/orders/<no> too, one of the signed-in
+// shopper's. An order they added by its number and phone has no name, phone or address (decision
+// A2), and the body leaves those lines out. The slot is what the page offers under it
 export interface OrderBodyProps {
   shop: PublicShop;
   locale: ShopLocale;
-  order: ShopOrder;
+  order: Omit<ShopOrder, 'name' | 'phone' | 'address'> & {
+    name: string | null;
+    phone: string | null;
+    address: string | null;
+  };
+  // Only the account's page has them; left out, the page draws no parcels, as before
+  shipments?: ShopShipment[];
 }
 
 // /t/<token>: a tracking link, or null for one that does not work (the page answers 404 then)

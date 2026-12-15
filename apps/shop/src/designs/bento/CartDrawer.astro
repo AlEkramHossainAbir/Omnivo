@@ -50,6 +50,9 @@ const stepButton =
   data-label-less={t('shop.bento.card.less', name)}
   data-label-more-one={t('shop.bento.card.more', name)}
   data-label-remove={t('shop.cart.remove', name)}
+  data-label-out-of-stock={t('shop.bento.basket.outOfStock')}
+  data-label-stock-limit={t('shop.cart.stockLimit', { max: '{{max}}' })}
+  data-label-over-stock={t('shop.cart.overStock', { max: '{{max}}' })}
   data-label-removed-one={t('shop.bento.basket.removed', count)}
   data-label-removed-other={t('shop.bento.basket.removed', many)}
 >
@@ -216,8 +219,10 @@ const stepButton =
             class="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sale"
           >
             <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-            {t('shop.bento.basket.outOfStock')}
+            <span data-out-of-stock-text></span>
           </p>
+          {/* Why the plus is faded: the basket has all there is */}
+          <p data-stock-limit hidden class="mt-1 text-[13px] font-medium text-muted"></p>
           <div class="mt-2.5 flex items-center justify-between gap-3">
             {/* The stepper; at a count of 1 the minus is a delete button. aria-disabled, not
                 disabled: a disabled button loses the focus */}
@@ -268,8 +273,16 @@ const stepButton =
   import type { Language } from '@omnivo/i18n';
   import { formatNumber } from '@omnivo/i18n/format';
 
-  import { $cart, MAX_QUANTITY, removeFromCart, stepInCart, type CartLine } from '../../lib/cart';
+  import {
+    $cart,
+    MAX_QUANTITY,
+    removeFromCart,
+    setQuantity,
+    stepInCart,
+    type CartLine,
+  } from '../../lib/cart';
   import { shopMoney } from '../../lib/money';
+  import { lineStock, oneLess } from '../../lib/quote';
   import { freeDeliveryProgress } from './basket';
   import { $basketQuote, askAgain, type BasketQuote } from './basket-quote';
 
@@ -504,7 +517,12 @@ const stepButton =
         (template ?? '').replace('{{name}}', line.name);
       const inStock = line.status === 'available';
       li.dataset.line = line.listingId;
-      li.toggleAttribute('data-out', !inStock);
+      const stock = lineStock(line.maxQuantity, quantity);
+      const max = (template: string | undefined): string =>
+        (template ?? '').replace('{{max}}', formatNumber(line.maxQuantity, this.#language));
+      // For the minus, which knows only the line's element
+      li.dataset.max = String(line.maxQuantity);
+      li.toggleAttribute('data-out', stock === 'none');
 
       const image = part<HTMLImageElement>(li, '[data-image]');
       if (image.getAttribute('src') !== line.image.url) image.src = line.image.url;
@@ -513,16 +531,21 @@ const stepButton =
       name.href = `/p/${encodeURIComponent(line.slug)}`;
       name.textContent = line.name;
       part(li, '[data-pack]').textContent = line.packSize;
-      part<HTMLElement>(li, '[data-out-of-stock]').hidden = inStock;
+      part<HTMLElement>(li, '[data-out-of-stock]').hidden = stock !== 'none' && stock !== 'over';
+      part(li, '[data-out-of-stock-text]').textContent =
+        stock === 'over' ? max(this.dataset.labelOverStock) : (this.dataset.labelOutOfStock ?? '');
+      const limit = part<HTMLElement>(li, '[data-stock-limit]');
+      limit.hidden = stock !== 'limit';
+      limit.textContent = max(this.dataset.labelStockLimit);
 
       const total = part<HTMLElement>(li, '[data-line-total]');
       total.hidden = !inStock;
       total.textContent = inStock ? shopMoney(line.lineTotal, this.#language) : '';
 
-      // An out-of-stock line can only be removed: its count changes nothing
-      part<HTMLElement>(li, '[data-stepper]').hidden = !inStock;
+      // With none left the line can only be removed: its count changes nothing
+      part<HTMLElement>(li, '[data-stepper]').hidden = stock === 'none';
       const remove = part<HTMLButtonElement>(li, '[data-remove]');
-      remove.hidden = inStock;
+      remove.hidden = stock !== 'none';
       remove.setAttribute('aria-label', label(this.dataset.labelRemove));
 
       const decrease = part<HTMLButtonElement>(li, '[data-decrease]');
@@ -535,7 +558,10 @@ const stepButton =
       );
       const increase = part<HTMLButtonElement>(li, '[data-increase]');
       increase.setAttribute('aria-label', label(this.dataset.labelMoreOne));
-      increase.setAttribute('aria-disabled', String(quantity >= MAX_QUANTITY));
+      increase.setAttribute(
+        'aria-disabled',
+        String(quantity >= Math.min(line.maxQuantity, MAX_QUANTITY)),
+      );
       part(li, '[data-quantity]').textContent = formatNumber(quantity, this.#language);
     }
 
@@ -556,7 +582,7 @@ const stepButton =
       } else if (button.hasAttribute('data-decrease')) {
         // At 1 the minus is the delete button: the line goes, and the focus moves on
         if (current <= 1) this.#removeLine(li, id);
-        else stepInCart(id, -1);
+        else setQuantity(id, oneLess(Number(li.dataset.max ?? MAX_QUANTITY), current));
       }
     }
 

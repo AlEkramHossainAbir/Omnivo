@@ -2,6 +2,7 @@ import { shopOrderRequestSchema, shopVerifyCodeRequestSchema } from '@omnivo/con
 
 import type { ShopRefusalCode, ShopSource, SourceResult } from '../data/types';
 import {
+  accountSession,
   checkoutCookie,
   checkoutToken,
   clearCheckoutCookie,
@@ -88,7 +89,14 @@ export async function answerPlaceOrder(
 
   let result;
   try {
-    result = await source.placeOrder(body.data, address, origin);
+    // Step 35a: the signed-in shopper's order goes into their account. The session comes from the
+    // cookie only: the body's schema has no such field, so a script cannot put one there
+    const session = accountSession(request);
+    result = await source.placeOrder(
+      session === null ? body.data : { ...body.data, session },
+      address,
+      origin,
+    );
   } catch (error) {
     return sourceFailed('place order', error);
   }
