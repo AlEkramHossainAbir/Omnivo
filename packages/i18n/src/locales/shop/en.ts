@@ -25,6 +25,11 @@ export const shopEn = {
     searchPlaceholder: 'Search for Cosmetics, Food',
     openSearch: 'Open search',
     closeSearch: 'Close search',
+    // The products the search box shows while the shopper types
+    suggestAll: 'See all results',
+    suggestNone: 'No products match “{{q}}”',
+    suggestCount_one: '{{count}} product shown',
+    suggestCount_other: '{{count}} products shown',
     categories: 'Categories',
     cart_one: 'Cart, {{count}} item',
     cart_other: 'Cart, {{count}} items',

@@ -1,0 +1,31 @@
+---
+import SearchSuggestions from '../../components/SearchSuggestions.astro';
+import { loadListing } from '../../lib/listing-page';
+import { shopLocale } from '../../lib/locale';
+import { pageLanguage } from '../../lib/shop-language';
+
+// The rows the header's search box shows while the shopper types (lib/search-suggest.ts). A
+// partial like Load More's: only HTML, no page
+export const partial = true;
+
+// Few enough to read at a glance; "See all results" leads to the rest
+const SHOWN = 6;
+
+// Only the words: these are the products /search?q=… starts with, so a filter or a cursor in the
+// address means nothing here. loadListing trims and cuts the words as the search page does
+const words = new URLSearchParams({ q: Astro.url.searchParams.get('q') ?? '' });
+const load = await loadListing(null, words, Astro.locals.source);
+
+// No words: nothing to suggest, and the script keeps the panel shut
+if (load.kind !== 'found') return new Response(null, { status: 204 });
+
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+const locale = await shopLocale(pageLanguage(load.shop, Astro.request));
+---
+
+<SearchSuggestions
+  shop={load.shop}
+  locale={locale}
+  query={load.query}
+  listings={load.page.items.slice(0, SHOWN)}
+/>

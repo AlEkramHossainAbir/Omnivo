@@ -2573,6 +2573,13 @@ These follow the same tokens and components. Use them exactly as written here un
   (`FilterRemove`), an empty category (`ShoppingBasket01`), page not found (`FileNotFound`, "Go to the home page")
   and a tracking link that does not work (`Unlink04`, "Track with the number"). There is no closed shop: a shop is
   always open.
+- **Search suggestions (every design, since 2026-12-15):** while the shopper types in the header's search (2 characters
+  or more, 250ms after the last key), a panel under the box shows up to 6 products (photo, name, pack size, "Out of
+  stock", price; the second name with `alt_names`), then "See all results"; with none, "No products match “…”". Links
+  only, no Add to cart. Enter still opens `/search`. The first Escape shuts the panel and keeps the words; the arrows
+  walk the links. The rows are HTML from the partial `/search/suggest`, in the search page's order (newest first, not
+  by relevance). One script, `src/lib/search-suggest.ts`, for both headers; a new design's header must call it too. The
+  box stays a `searchbox` (no combobox role). Tests: `e2e/search-suggest.e2e.ts`, `e2e/bento/search-suggest.e2e.ts`.
 - **Cart drawer:** opens from the cart button, from the right, 420px wide (full width on phones), `card`, with
   `overlay` behind it and no blur. A native `<dialog>` (`showModal()`), so the focus stays inside, Escape and a
   click on the backdrop close it, and the focus goes back to the cart button. It comes 24px in from the right with a fade (see "Entrances"). The header:

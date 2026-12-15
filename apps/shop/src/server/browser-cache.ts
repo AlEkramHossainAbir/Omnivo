@@ -9,13 +9,13 @@ import { designHas, type ShopDesignId } from '@omnivo/contracts';
 // server's answers are at most 60 seconds old, plus these 10).
 export const BROWSER_KEEP_SECONDS = 10;
 
-// The pages a shopper browses, and the partials Load more fetches. Never the checkout, an order, a
+// The pages a shopper browses, and the partials Load more and the search box fetch. Never the checkout, an order, a
 // tracking link or /track: their answers are the shopper's own and must always be new. Page not
 // found is a 404 and is never kept (the status check below).
 const BROWSING = [
   /^\/$/,
   /^\/c\/[^/]+(\/more)?$/,
-  /^\/search(\/more)?$/,
+  /^\/search(\/(more|suggest))?$/,
   /^\/p\/[^/]+$/,
   /^\/pages\/[^/]+$/,
 ];

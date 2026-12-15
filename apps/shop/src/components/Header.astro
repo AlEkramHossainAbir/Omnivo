@@ -63,7 +63,8 @@ const { t } = locale;
     action="/search"
     method="get"
     role="search"
-    class="absolute inset-0 z-10 hidden items-center gap-2 rounded-2xl bg-brand p-3 group-data-[search-open]:flex md:static md:z-auto md:flex md:w-full md:max-w-[420px] md:justify-self-center md:p-0 lg:w-[420px]"
+    data-search-form
+    class="absolute inset-0 z-10 hidden items-center gap-2 rounded-2xl bg-brand p-3 group-data-[search-open]:flex md:relative md:inset-auto md:z-auto md:flex md:w-full md:max-w-[420px] md:justify-self-center md:p-0 lg:w-[420px]"
   >
     <label class="relative block h-10 flex-1">
       <span class="sr-only">{t('shop.header.searchLabel')}</span>
@@ -71,6 +72,7 @@ const { t } = locale;
         type="search"
         name="q"
         required
+        autocomplete="off"
         maxlength={SHOP_SEARCH_MAX_LENGTH}
         value={search}
         placeholder={t('shop.header.searchPlaceholder')}
@@ -92,6 +94,14 @@ const { t } = locale;
     >
       <HugeiconsIcon icon={Cancel01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
     </button>
+    {/* The products found while typing (lib/search-suggest.ts fills it). z-20: over the cart and
+        account buttons, which come later in the markup. The colors are the shared rows' */}
+    <div
+      data-search-panel
+      hidden
+      class="absolute inset-x-0 top-full z-20 mt-2 max-h-[min(60dvh,480px)] overflow-y-auto overscroll-contain rounded-xl border border-rule bg-card p-2 text-brand shadow-float [--suggest-fill:var(--cream)] [--suggest-price:var(--price)]"
+    ></div>
+    <p data-search-status aria-live="polite" class="sr-only"></p>
   </form>
 
   <div class="flex items-center justify-end gap-2">
@@ -121,6 +131,14 @@ const { t } = locale;
 </header>
 
 <script>
+  import { startSearchSuggestions } from '../lib/search-suggest';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>(
+    '[data-shop-header] [data-search-form]',
+  )) {
+    startSearchSuggestions(form);
+  }
+
   // The phone's search button: open the search over the bar and put the cursor in it; the close
   // button or Escape puts the bar back and the focus on the search button
   for (const header of document.querySelectorAll<HTMLElement>('[data-shop-header]')) {

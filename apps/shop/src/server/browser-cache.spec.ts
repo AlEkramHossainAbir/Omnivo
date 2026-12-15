@@ -25,6 +25,7 @@ describe('keepsInBrowser', () => {
       '/c/skin-care/more',
       '/search',
       '/search/more',
+      '/search/suggest',
       '/p/neem-face-wash-150ml',
       '/pages/terms',
     ]) {

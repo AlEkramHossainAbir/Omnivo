@@ -72,7 +72,8 @@ const round =
       action="/search"
       method="get"
       role="search"
-      class="hidden w-full max-w-[520px] justify-self-center md:block"
+      data-search-form
+      class="relative hidden w-full max-w-[520px] justify-self-center md:block"
     >
       <label for="bento-search" class="sr-only">
         {t('shop.header.searchLabel')}
@@ -92,12 +93,20 @@ const round =
           type="search"
           name="q"
           required
+          autocomplete="off"
           maxlength={SHOP_SEARCH_MAX_LENGTH}
           value={search}
           placeholder={t('shop.bento.searchPlaceholder')}
           class="h-full min-w-0 flex-1 bg-transparent pr-5 text-[15px] text-ink outline-none placeholder:text-muted"
         />
       </div>
+      {/* The products found while typing (lib/search-suggest.ts fills it) */}
+      <div
+        data-search-panel
+        hidden
+        class="absolute inset-x-0 mt-2 top-full z-20 max-h-[min(60dvh,480px)] overflow-y-auto overscroll-contain rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento [--suggest-fill:var(--soft)] [--suggest-price:var(--ink)]"
+      ></div>
+      <p data-search-status aria-live="polite" class="sr-only"></p>
     </form>
 
     <div class="flex min-w-0 items-center justify-end gap-2">
@@ -224,7 +233,8 @@ const round =
       action="/search"
       method="get"
       role="search"
-      class="bento-container flex items-center gap-2 py-3"
+      data-search-form
+      class="bento-container relative flex items-center gap-2 py-3"
     >
       <label for="bento-search-phone" class="sr-only">
         {t('shop.header.searchLabel')}
@@ -242,6 +252,7 @@ const round =
           type="search"
           name="q"
           required
+          autocomplete="off"
           maxlength={SHOP_SEARCH_MAX_LENGTH}
           value={search}
           placeholder={t('shop.bento.searchPlaceholder')}
@@ -256,6 +267,12 @@ const round =
       >
         <HugeiconsIcon icon={Cancel01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
+      <div
+        data-search-panel
+        hidden
+        class="absolute inset-x-4 top-full z-20 max-h-[min(60dvh,480px)] overflow-y-auto overscroll-contain rounded-2xl border border-rule bg-card p-2 text-ink shadow-bento [--suggest-fill:var(--soft)] [--suggest-price:var(--ink)]"
+      ></div>
+      <p data-search-status aria-live="polite" class="sr-only"></p>
     </form>
   </div>
 </bento-header>
@@ -265,6 +282,7 @@ const round =
 
   import { $deliveryZone, zoneCookie, zoneCookieValue } from '../../lib/delivery-zone';
   import { $saved } from '../../lib/saved';
+  import { startSearchSuggestions } from '../../lib/search-suggest';
 
   // A custom element, not a loop over the page at load (Classic's way): the router runs this module
   // once per visit, and moves the persisted header from page to page. Each move disconnects and
@@ -326,6 +344,10 @@ const round =
         { signal },
       );
 
+      // Both search boxes, the bar's and the phone's row: only one is on screen at a time
+      for (const form of this.querySelectorAll<HTMLFormElement>('[data-search-form]')) {
+        startSearchSuggestions(form, signal);
+      }
       this.#startArea(signal);
       this.#startSaved();
       this.#startLanguage(signal);
