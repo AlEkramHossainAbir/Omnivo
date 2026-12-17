@@ -480,6 +480,42 @@ export const storefrontListings = pgTable(
   ],
 );
 
+// The photos and the description of a deleted listing, kept with the variant it sold. Adding the
+// variant to the shop again puts them on the new draft and deletes the row, so a variant is in one of the two tables
+export const storefrontKeptListings = pgTable(
+  'storefront_kept_listings',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    productId: uuid('product_id').notNull(),
+    variantId: uuid('variant_id').notNull(),
+    images: jsonb('images').$type<StorefrontImage[]>().notNull(),
+    descriptionSections: jsonb('description_sections').$type<StorefrontSection[]>().notNull(),
+    createdAt: baseColumns().createdAt,
+  },
+  (table) => [
+    primaryKey({
+      name: 'storefront_kept_listings_pkey',
+      columns: [table.tenantId, table.variantId],
+    }),
+    // Cascade, unlike a listing: what is kept never stops a product from being deleted
+    foreignKey({
+      name: 'storefront_kept_listings_variant_fk',
+      columns: [table.tenantId, table.productId, table.variantId],
+      foreignColumns: [productVariants.tenantId, productVariants.productId, productVariants.id],
+    }).onDelete('cascade'),
+    check(
+      'storefront_kept_listings_images_check',
+      sql`jsonb_typeof(${table.images}) = 'array' AND ${arrayLength(table.images)} <= 4`,
+    ),
+    check(
+      'storefront_kept_listings_sections_check',
+      sql`jsonb_typeof(${table.descriptionSections}) = 'array' AND ${arrayLength(table.descriptionSections)} <= 12`,
+    ),
+  ],
+);
+
 // The home page's pictures: the one hero at the top (kind 'hero'), the picture-only banners
 // between the rows (kind 'image') and, from step 29b, the small bento tiles some designs draw beside
 // the hero (kind 'tile'). One table for all three: they share the link, and the words and pictures

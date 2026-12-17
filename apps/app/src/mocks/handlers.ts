@@ -180,6 +180,7 @@ import {
   createListing,
   createListings,
   createShop,
+  followProductInShop,
   launchShop,
   listingOf,
   listingPage,
@@ -2530,6 +2531,7 @@ export const handlers = [
         id,
         diff({ name: target.name }, { name: saved.name }),
       );
+      followProductInShop(data, target, saved);
       await delay();
       return reply(routes.products.update, saved);
     }),

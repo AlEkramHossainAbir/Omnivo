@@ -428,6 +428,8 @@ export function ProductForm({
 
   const refresh = (saved?: Product) => {
     if (saved) queryClient.setQueryData(productQuery(tenantId, saved.id).queryKey, saved);
+    // A new name or price is on the product's shop listings too (followProductInShop)
+    void queryClient.invalidateQueries({ queryKey: ['storefront', tenantId] });
     return queryClient.invalidateQueries({ queryKey: ['products', tenantId, 'list'] });
   };
 

@@ -6,8 +6,13 @@ import {
   type CreateStorefrontSettingsInput,
   type CreateStorefrontUploadInput,
   type ErrorCode,
+  followProduct,
+  listingNameOf,
   listingPricing,
   MAX_BULK_VARIANTS,
+  ownPrice,
+  type Product,
+  sameListing,
   SHOP_SLOT_DAYS_DEFAULT,
   type ShopDeliverySlot,
   type ShopCodCheck,
@@ -959,10 +964,9 @@ function insertDraft(
   { product, variant }: NonNullable<ReturnType<typeof findVariant>>,
   categoryId: string,
 ): MockListing {
-  const name = [product.name, optionsText(variant.optionValues)]
-    .filter(Boolean)
-    .join(' · ')
-    .normalize('NFC');
+  const name = listingNameOf(product.name, variant.optionValues);
+  const kept = data.storefront.keptListings.get(variant.id);
+  data.storefront.keptListings.delete(variant.id);
   const listing: MockListing = {
     id: crypto.randomUUID(),
     productId: product.id,
@@ -975,8 +979,8 @@ function insertDraft(
     priceOverride: null,
     sale: null,
     badges: [],
-    images: [],
-    descriptionSections: [],
+    images: kept?.images ?? [],
+    descriptionSections: kept?.descriptionSections ?? [],
     seoTitle: null,
     seoDescription: null,
     publishedAt: null,
@@ -1223,7 +1227,7 @@ export function updateListing(
     packSize: input.packSize,
     altName: input.altName,
     categoryId: input.categoryId,
-    priceOverride: input.priceOverride === null ? null : money(input.priceOverride),
+    priceOverride: ownPriceOf(data, before, input.priceOverride),
     sale: saleToKeep(input.sale),
     badges: input.badges,
     images: input.images,
@@ -1282,9 +1286,35 @@ export function setPublished(
   return toListing(data, after);
 }
 
+// The API's followProductInShop: a saved product's new name and price on its listings
+export function followProductInShop(data: WorkspaceData, before: Product, after: Product): void {
+  data.storefront.listings = data.storefront.listings.map((listing) => {
+    const was = before.variants.find((variant) => variant.id === listing.variantId);
+    const is = after.variants.find((variant) => variant.id === listing.variantId);
+    if (was === undefined || is === undefined) return listing;
+    const next = followProduct(
+      listing,
+      { productName: before.name, optionValues: was.optionValues, salePrice: was.salePrice },
+      { productName: after.name, optionValues: is.optionValues, salePrice: is.salePrice },
+    );
+    return sameListing(listing, next)
+      ? listing
+      : { ...listing, ...next, version: listing.version + 1, updatedAt: now() };
+  });
+}
+
+function ownPriceOf(data: WorkspaceData, listing: MockListing, typed: string | null) {
+  const own = ownPrice(typed, sold(data, listing).variant.salePrice);
+  return own === null ? null : money(own);
+}
+
 export function removeListing(data: WorkspaceData, id: string, version: number): void {
   const before = findListing(data, id);
   checkVersion(before.version, version);
+  const { images, descriptionSections } = before;
+  if (images.length > 0 || descriptionSections.length > 0) {
+    data.storefront.keptListings.set(before.variantId, { images, descriptionSections });
+  }
   data.storefront.listings = data.storefront.listings.filter((listing) => listing.id !== id);
   // Step 26h: it leaves every collection too (storefront_collection_items' FK cascades). The
   // collection's version stays: the database changes no collection row

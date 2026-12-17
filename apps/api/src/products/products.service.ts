@@ -33,6 +33,7 @@ import { currentActorId, currentPrincipal, getTenantId } from '../common/tenant/
 import type { Transaction, WithTenant } from '../common/tenant/with-tenant.js';
 import { WITH_TENANT } from '../infra/tokens.js';
 import { NumberingService } from '../numbering/numbering.service.js';
+import { followProductInShop } from '../storefront/follow-product.js';
 import { productsOf } from './product-read.js';
 import {
   barcodeRows,
@@ -382,6 +383,7 @@ export class ProductsService {
           entityId: id,
           changes: diff(await this.snapshot(tx, old), await this.snapshot(tx, product)),
         });
+        await followProductInShop(tx, old, product);
         return product;
       });
     } catch (error) {

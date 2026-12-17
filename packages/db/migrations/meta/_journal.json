@@ -834,6 +834,13 @@
       "when": 1797314364594,
       "tag": "0118_storefront-shoppers-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797482202393,
+      "tag": "0119_storefront-kept-listings",
+      "breakpoints": true
     }
   ]
 }

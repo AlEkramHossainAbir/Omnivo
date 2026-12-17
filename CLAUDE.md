@@ -2725,6 +2725,18 @@ was built differently).
   `changed` (its version is not the one the list showed).
 - **Audit:** one row per bulk add (`storefront_listing.bulk_created`, with every draft's id), one per listing shown.
 
+## A listing follows its product (since 2026-12-17)
+
+- **Name and price:** saving a product updates its shop listings in the same transaction (`followProductInShop()`,
+  `apps/api/src/storefront/follow-product.ts`; the rule is `followProduct()` in
+  `packages/contracts/src/storefront-follow.ts`). A listing name equal to the product's old one takes the new one; a
+  name typed for the shop stays. A shop price equal to the product's is saved as no price of its own (`price_override`
+  `NULL`), so it follows. The link (slug) never changes, the listing's `version` goes up, and it is audited as
+  `storefront_listing.updated`. The editor has "Use the product's name / sale price" links for listings that differ.
+- **Photos and description of a deleted listing** are kept with its variant in `storefront_kept_listings` (migration `0119`, RLS, cascades
+  with the variant) and go on the new draft when the variant is added again (`insertDraft()`), which deletes the row.
+  Its other fields are not kept. "Take out of the shop" deletes nothing.
+
 ## Checking Cash on Delivery orders (step 34, 34a built 2026-12-13)
 
 Guide: [docs/step-34-cod-check.en.md](docs/step-34-cod-check.en.md) (decisions S1–S11, and what 34b and 34c are).

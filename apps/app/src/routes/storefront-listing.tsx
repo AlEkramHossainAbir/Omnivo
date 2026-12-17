@@ -15,6 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
   isExtraBadge,
+  listingNameOf,
   routes,
   sectionsSummary,
   SHOP_BADGES,
@@ -210,6 +211,19 @@ function PricePreviewCard({
   );
 }
 
+// Under the name and the price: back to the product's own, which then follows the product again
+function UseProductValue({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-1.5 text-left text-label font-medium text-brand underline-offset-3 hover:underline"
+    >
+      {children}
+    </button>
+  );
+}
+
 function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const { t } = useLocale();
   const tenantId = useTenantId();
@@ -242,6 +256,7 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
     reset,
     setError,
     setFocus,
+    setValue,
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
@@ -311,6 +326,8 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const images = watch('images');
   const saleKind = watch('sale.kind');
   const name = watch('name');
+  const priceOverride = watch('priceOverride') ?? '';
+  const productName = listingNameOf(listing.product.name, [listing.variant.name]);
   const slug = watch('slug');
   const seoTitle = watch('seoTitle') ?? '';
   const seoDescription = watch('seoDescription') ?? '';
@@ -450,6 +467,15 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                   {...register('name')}
                   error={errors.name?.message}
                 />
+                {name !== productName && (
+                  <UseProductValue
+                    onClick={() => {
+                      setValue('name', productName, { shouldDirty: true, shouldValidate: true });
+                    }}
+                  >
+                    {t('storefront.listing.useProductName', { name: productName })}
+                  </UseProductValue>
+                )}
               </div>
               <TextField
                 label={t('storefront.listing.slug')}
@@ -577,6 +603,17 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                     />
                   )}
                 </FormField>
+                {priceOverride !== '' && listing.variant.salePrice !== null && (
+                  <UseProductValue
+                    onClick={() => {
+                      setValue('priceOverride', '', { shouldDirty: true, shouldValidate: true });
+                    }}
+                  >
+                    {t('storefront.listing.useProductPrice', {
+                      price: money(listing.variant.salePrice),
+                    })}
+                  </UseProductValue>
+                )}
               </div>
               <SelectField
                 label={t('storefront.listing.sale')}

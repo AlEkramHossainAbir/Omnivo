@@ -1123,6 +1123,101 @@ describe('the listings', () => {
     expect(res.statusCode, res.body).toBe(204);
   });
 
+  // A product saved in the ERP as its form sends it, with some boxes changed
+  async function saveProduct(id: string, name: string, salePrice: string): Promise<void> {
+    const product = productSchema.parse((await send('GET', `/products/${id}`)).json());
+    const res = await send('PUT', `/products/${id}`, {
+      code: product.code,
+      name,
+      type: product.type,
+      categoryId: '',
+      description: '',
+      baseUnitId: product.baseUnitId,
+      salesUnitId: '',
+      purchaseUnitId: '',
+      tracking: product.tracking,
+      hasExpiry: false,
+      taxRateId: '',
+      options: [],
+      variants: product.variants.map((variant) => ({
+        id: variant.id,
+        sku: variant.sku,
+        optionValues: [],
+        barcode: '',
+        salePrice,
+        archived: false,
+      })),
+      units: [],
+      customFields: {},
+      version: product.version,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
+
+  async function listingNow(id: string): Promise<StorefrontListing> {
+    return storefrontListingSchema.parse((await send('GET', `/storefront/listings/${id}`)).json());
+  }
+
+  it('follows the product’s name and price until the shop has its own', async () => {
+    const product = await createProduct(app, owner, pcs, 'Aloe Gel', '150');
+    let listing = await addListing(product.variants[0]?.id ?? '', face.id);
+    // The product's own price typed in the shop's box is no price of its own
+    listing = await saveListing(listing, {
+      priceOverride: '150',
+      images: [{ id: photo, alt: 'Aloe Gel' }],
+    });
+    expect(listing.priceOverride).toBeNull();
+
+    await saveProduct(product.id, 'Aloe Vera Gel', '180');
+    const renamed = await listingNow(listing.id);
+    expect([renamed.name, renamed.variant.salePrice]).toEqual(['Aloe Vera Gel', '180.0000']);
+    expect(renamed.images.map((image) => image.alt)).toEqual(['Aloe Vera Gel']);
+    // Links already shared go on working, and an editor still open can't put the old name back
+    expect(renamed.slug).toBe(listing.slug);
+    expect(renamed.version).toBeGreaterThan(listing.version);
+
+    const own = await saveListing(renamed, { name: 'Aloe for skin', priceOverride: '170' });
+    await saveProduct(product.id, 'Aloe Gel 2', '200');
+    const kept = await listingNow(own.id);
+    expect([kept.name, kept.priceOverride, kept.version]).toEqual([
+      'Aloe for skin',
+      '170.0000',
+      own.version,
+    ]);
+  });
+
+  it('keeps a deleted listing’s photos and description for the next time the product is added', async () => {
+    const product = await createProduct(app, owner, pcs, 'Rose Water', '90');
+    const variantId = product.variants[0]?.id ?? '';
+    const listing = await saveListing(await addListing(variantId, face.id), {
+      images: [{ id: photo, alt: 'A bottle' }],
+      descriptionSections: [{ heading: 'Use', body: 'After washing.' }],
+    });
+    const res = await send(
+      'DELETE',
+      `/storefront/listings/${listing.id}?version=${String(listing.version)}`,
+    );
+    expect(res.statusCode, res.body).toBe(204);
+
+    const keptRows = () =>
+      sql`SELECT 1 FROM storefront_kept_listings WHERE variant_id = ${variantId}`;
+    const again = await addListing(variantId, face.id);
+    expect(again.id).not.toBe(listing.id);
+    expect(again.images.map(({ id, alt }) => ({ id, alt }))).toEqual([
+      { id: photo, alt: 'A bottle' },
+    ]);
+    expect(again.descriptionSections).toEqual([{ heading: 'Use', body: 'After washing.' }]);
+    expect(await keptRows()).toHaveLength(0);
+
+    // What is kept never holds on to a product, and a description alone is kept too
+    const noPhoto = await saveListing(again, { images: [] });
+    await send('DELETE', `/storefront/listings/${noPhoto.id}?version=${String(noPhoto.version)}`);
+    expect(await keptRows()).toHaveLength(1);
+    const gone = await send('DELETE', `/products/${product.id}?version=${String(product.version)}`);
+    expect(gone.statusCode, gone.body).toBe(204);
+    expect(await keptRows()).toHaveLength(0);
+  });
+
   it('wrote every change to the audit log', async () => {
     const rows = await sql`
       SELECT DISTINCT action FROM audit_logs
