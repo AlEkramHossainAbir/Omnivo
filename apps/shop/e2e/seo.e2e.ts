@@ -26,7 +26,7 @@ test('a page’s canonical is its own address without the query', async ({ page,
 test('a product page describes the product in JSON-LD', async ({ page }) => {
   await page.goto(`${SHAMPOO}?fbclid=abc`);
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
-  const found: unknown[] = blocks.flatMap((text) => {
+  const found = blocks.flatMap((text): unknown[] => {
     const parsed: unknown = JSON.parse(text);
     return Array.isArray(parsed) ? parsed : [parsed];
   });
