@@ -9,6 +9,7 @@ import {
   shopHomeSchema,
   shopListingPageSchema,
   shopProductPageSchema,
+  shopSitemapSchema,
   unitListSchema,
   warehouseListSchema,
 } from '@omnivo/contracts';
@@ -230,6 +231,24 @@ describe('one host, one shop', () => {
     const home = shopHomeSchema.parse((await get(NIRVOR, '/public/v1/home')).json());
     expect(home.blocks).toEqual([]);
     expect(home.featured.map((card) => card.name)).toEqual(['Nirvor Green Tea']);
+  });
+
+  // Step 36: a sitemap is the list of every product of a shop, so a leak here would show a whole
+  // catalog at once. Both shops have a "green-tea": each host lists it once, its own
+  it('lists only its own products in the sitemap', async () => {
+    const [mine, theirs] = await Promise.all(
+      [NIRVOR, ACME].map(async (host) => {
+        const res = await get(host, '/public/v1/sitemap');
+        expect(res.statusCode, res.body).toBe(200);
+        return shopSitemapSchema.parse(res.json()).listings.map((row) => row.slug);
+      }),
+    );
+    expect(mine).toEqual(['green-tea']);
+    // Acme's own: its listing in a category Nirvor does not have, never its draft
+    expect(theirs).toEqual(expect.arrayContaining(['green-tea', 'acme-soap']));
+    expect(theirs).toHaveLength(2);
+    // An unknown host gets no shop at all, not an empty list
+    expect((await get('nobody.localhost', '/public/v1/sitemap')).statusCode).toBe(404);
   });
 
   it('quotes the other shop listings as unavailable', async () => {

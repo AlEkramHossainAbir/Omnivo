@@ -6,6 +6,7 @@ import { homeNeeds } from '../designs/needs';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
 import { shopLocale } from '../lib/locale';
+import { storeJsonLd } from '../lib/structured-data';
 import { pageLanguage } from '../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -33,7 +34,9 @@ const query = readListingQuery(null, new URLSearchParams(), shop.design.id);
   shop={shop}
   locale={locale}
   title={t('shop.home.title', { shop: shop.name })}
+  description={t('shop.home.description', { shop: shop.name, hotline: shop.hotline })}
   categories={categories}
+  jsonLd={storeJsonLd(shop, Astro.url)}
 >
   <HomeBody
     shop={shop}

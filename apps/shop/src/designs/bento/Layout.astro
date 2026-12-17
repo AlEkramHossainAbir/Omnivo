@@ -6,8 +6,10 @@ import { designHas } from '@omnivo/contracts';
 import { ClientRouter } from 'astro:transitions';
 
 import PreviewBar from '../../components/PreviewBar.astro';
+import JsonLd from '../../components/JsonLd.astro';
 import ShareTags from '../../components/ShareTags.astro';
 import { zoneOf } from '../../lib/delivery-zone';
+import { canonicalAddress } from '../../lib/seo';
 import { accountSession } from '../../server/cookies';
 import type { LayoutProps } from '../types';
 import CartBar from './CartBar.astro';
@@ -29,6 +31,7 @@ const {
   description = '',
   canonical,
   share,
+  jsonLd,
   search = null,
   categories,
 } = Astro.props;
@@ -37,6 +40,10 @@ const { t } = locale;
 // The tenant's two colors win over the stylesheet, as in Classic's frame. They are #rrggbb (the
 // contract checks that), so nothing else can be written into this style attribute
 const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+
+// Step 36 (decision O4): every page has a canonical, its own path without the query string, unless
+// the page names another one (a size page of a design with size chips)
+const canonicalHref = canonical ?? canonicalAddress(Astro.url);
 
 // Step 29d.7: the checkout settings for the frame: the header's delivery area menu (the zones and
 // their charges) and the footer's "We take". Asked here, in the frame, so no page has to pass them
@@ -57,8 +64,9 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
     <meta name="theme-color" content={shop.theme.brand} />
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
-    {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    <link rel="canonical" href={canonicalHref} />
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
+    {jsonLd !== undefined && <JsonLd data={jsonLd} />}
     {/* Step 35a: says to lib/saved-account.ts that this browser has a sign-in, which no script can
         see in the httpOnly cookie. Never in a preview: its cookie is not for this shop's account */}
     {shop.accounts && !shop.preview && accountSession(Astro.request) !== null && (

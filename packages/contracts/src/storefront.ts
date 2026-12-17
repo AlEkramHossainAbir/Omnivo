@@ -1292,6 +1292,26 @@ export const shopTextPageSchema = z.object({
   updatedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
+// Step 36 (decision O2): at most this many product addresses in one sitemap answer. Google takes
+// 50,000 addresses in one file; a shop has a few hundred. The cap keeps one answer small, and the
+// API cuts the list (newest change first) instead of failing when a shop grows past it
+export const SHOP_SITEMAP_MAX = 5000;
+
+// Step 36: the products for the shop's /sitemap.xml. Only the products: the shop makes the
+// addresses of the home page, the categories and the text pages from answers it already has
+export const shopSitemapSchema = z.object({
+  listings: z
+    .array(
+      z.object({
+        slug: z.string().min(1),
+        // When the listing last changed, for <lastmod>
+        updatedAt: z.iso.datetime({ offset: true }),
+      }),
+    )
+    .max(SHOP_SITEMAP_MAX),
+});
+export type ShopSitemap = z.infer<typeof shopSitemapSchema>;
+
 export type ShopTrackRequest = z.infer<typeof shopTrackRequestSchema>;
 export type ShopCourier = (typeof SHOP_COURIERS)[number];
 export type ShopShipmentStatus = (typeof SHOP_SHIPMENT_STATUSES)[number];
@@ -1548,6 +1568,16 @@ export const publicStorefrontRoutes = {
     status: 200,
     params: z.object({ slug: z.enum(SHOP_TEXT_PAGES) }),
     response: shopTextPageSchema,
+  }),
+  // Step 36: the shop's /sitemap.xml. A GET with no input, so the shop's answer cache keeps it
+  // 30 seconds per host, like the other reads
+  sitemap: defineRoute({
+    method: 'GET',
+    path: '/public/v1/sitemap',
+    summary: "The shown listings' addresses and when each changed, for the sitemap (no login)",
+    auth: 'public',
+    status: 200,
+    response: shopSitemapSchema,
   }),
 
   // Step 27a. Confirm Order: the API prices the order again, holds its stock and sends the phone

@@ -15,12 +15,18 @@ test('a product with sizes names its first size as the page to keep', async ({ p
     'href',
     `${baseURL ?? ''}/p/sprite-cold-drink-250ml`,
   );
-  // A product with one size has no canonical link
+  // Step 36: a product with one size names its own page (the layout's canonical)
   await page.goto('/p/davidoff-espresso-coffee');
-  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-  // Classic never adds one
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    `${baseURL ?? ''}/p/davidoff-espresso-coffee`,
+  );
+  // Classic has no size chips: each size names its own page
   await page.goto(`${CLASSIC}/p/sprite-cold-drink-1-25ltr`);
-  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    `${CLASSIC}/p/sprite-cold-drink-1-25ltr`,
+  );
 });
 
 test('a list shows one card per product', async ({ page }) => {

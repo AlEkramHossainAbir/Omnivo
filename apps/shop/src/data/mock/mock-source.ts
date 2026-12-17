@@ -6,6 +6,7 @@ import {
   type ShopCodCheck,
   shopDesignIdOf,
   shopDesignOf,
+  type ShopSitemap,
 } from '@omnivo/contracts';
 
 import { ShopPreviewEndedError } from '../api/shop-api';
@@ -56,6 +57,24 @@ export const mockBrowseContext: BrowseContext = {
   // Step 29b.6
   grouping: mockGrouping,
 };
+
+// Step 36: one fixed date for every listing, not now(), so a test can expect the exact <lastmod>
+export const MOCK_SITEMAP_UPDATED_AT = '2026-11-01T00:00:00.000Z';
+
+// Step 36: the sitemap's products, as the API answers them: every listing of the catalog, or, for a
+// design with size chips (`oneSizePerProduct`), only each product's first size, the one the
+// product's page names as its canonical (options[0]). Exported for the tests
+export function mockSitemap(oneSizePerProduct: boolean): ShopSitemap {
+  const listings = oneSizePerProduct
+    ? mockCatalog.filter((listing) => mockGrouping.siblingsOf(listing)[0]?.id === listing.id)
+    : mockCatalog;
+  return {
+    listings: listings.map((listing) => ({
+      slug: listing.slug,
+      updatedAt: MOCK_SITEMAP_UPDATED_AT,
+    })),
+  };
+}
 
 // Step 26c: a mock source with its own order book and clock. The shop uses one (mockSource below);
 // a test makes its own, so its orders and its time are its own and no test sees another's orders.
@@ -148,6 +167,8 @@ export function createMockSource(
       return Promise.resolve({ ok: true, value: tracking });
     },
     textPage: (slug) => Promise.resolve(mockTextPages[slug] ?? null),
+    // Step 36: the mock's own design is Classic, so every listing
+    sitemap: () => Promise.resolve(mockSitemap(false)),
     // What the /track page offers a tester: the demo orders' numbers, phones and links. null
     // without them, so the page does not offer links that lead nowhere
     testTracking:
@@ -200,6 +221,9 @@ export function withMockDesign(source: ShopSource, design: string | undefined): 
       design: shopDesignOf(id, {}),
       languageSwitch: designHas(id, 'language_switch'),
     }),
+    // Step 36: one address per product for a design with size chips, as the API sends it. Asked by
+    // the feature, never by the design's id
+    sitemap: () => Promise.resolve(mockSitemap(designHas(id, 'variant_chips'))),
   };
   if (id !== 'bento') return designed;
   // Step 29c.4: a Bento shop gets the shared data only Bento draws (bento.ts), so its pages show

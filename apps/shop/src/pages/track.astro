@@ -14,6 +14,9 @@ import {
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 26e: the way back for a shopper who lost the SMS (decision 3; CLAUDE.md → Track order). A
 // GET draws the form. The form POSTs to this same page, so the phone stays in the request's body,
 // and the answer is drawn in place: the tracking view, or the form again with what to fix.

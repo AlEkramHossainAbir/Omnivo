@@ -157,6 +157,10 @@ export function createApiSource(api: ShopApi): ShopSource {
       if (!result.ok && result.code === 'not_found') return null;
       return must(result, 'text page');
     },
+    // Step 36: a GET, so the answer cache keeps it 30 seconds per host. Google asks for the sitemap
+    // a few times a day; the cache only matters when several crawlers come at once. No refusal is
+    // normal here (no 404 like an unknown product), so any refusal throws and the page answers 500
+    sitemap: async () => must(await api.get(routes.sitemap), 'sitemap'),
     // A real shop has no demo orders: their numbers and links would lead nowhere
     testTracking: null,
 

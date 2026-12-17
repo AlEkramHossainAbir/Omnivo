@@ -10,6 +10,9 @@ import { accountSession, orderTokens } from '../../server/cookies';
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 26c: one order, from "View Order Details" (CLAUDE.md → Order details, not in Figma). Only
 // the browser that placed it may see it (decision 5): the number must be one of the orders cookie's,
 // and the source checks that its token belongs to it.

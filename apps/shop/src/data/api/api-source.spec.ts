@@ -130,6 +130,8 @@ function fakeApi(shopData: ShopSource = createMockSource()) {
       const page = await data.product(slug);
       return page === null ? problem(404, 'not_found') : Response.json(page);
     }
+    // Step 36
+    if (path === '/sitemap') return Response.json(await data.sitemap());
     if (path.startsWith('/pages/')) {
       // The route's own schema lets only the four slugs in; the test asks for those only
       const page = await data.textPage(slug as ShopTextPageSlug);
@@ -337,6 +339,15 @@ describe('the API source', () => {
     expect(await source.product('Neem Face Wash')).toBeNull();
     expect(api.paths()).not.toContain('/public/v1/products/Neem%20Face%20Wash');
     expect((await source.textPage('terms'))?.slug).toBe('terms');
+  });
+
+  // Step 36: the sitemap's products, as the API answers them
+  it('reads the sitemap’s products', async () => {
+    const { source, api } = setup();
+    const sitemap = await source.sitemap();
+    expect(sitemap).toEqual(await createMockSource().sitemap());
+    expect(sitemap.listings.map((listing) => listing.slug)).toContain(NEEM);
+    expect(api.paths()).toEqual(['/public/v1/sitemap']);
   });
 
   it('throws ShopMissingError for a host that is no launched shop', async () => {

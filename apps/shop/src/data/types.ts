@@ -32,6 +32,7 @@ import type {
   ShopPaymentSettleRequest,
   ShopPaymentWait,
   ShopProductPage,
+  ShopSitemap,
   ShopTextPage,
   ShopTextPageSlug,
   ShopTracking,
@@ -241,6 +242,9 @@ export interface ShopSource {
   ): Promise<SourceResult<ShopTracking, ShopTrackRefusal>>;
   // A footer page. null: the shop has not written it, and the page answers 404
   textPage(slug: ShopTextPageSlug): Promise<ShopTextPage | null>;
+  // Step 36: the products of /sitemap.xml (the API's shown listings, one per product for a design
+  // with size chips). Only asked on the shop's own domain (lib/seo.ts → isListedHost)
+  sitemap(): Promise<ShopSitemap>;
   // A test shop's demo orders (ShopTestTracking); null for a real shop
   readonly testTracking: readonly ShopTestTracking[] | null;
   // Step 29e (11.2): a design preview link's token, checked once when the link is opened. The

@@ -2982,6 +2982,32 @@ Still to check on a live shop: Facebook's Sharing Debugger with our WebP photos,
 bad (then the image job adds a 1200 × 630 `share.jpg`), and that Cloudflare lets `facebookexternalhit` through. A changed
 preview needs "Scrape again" in the Debugger.
 
+## Search engines (step 36a, 2026-12-17)
+
+Every design, Classic too. Guide: [docs/step-36-shop-seo.en.md](docs/step-36-shop-seo.en.md) (decisions O1–O8).
+
+- **Only the shop's active own domain is listed (O1).** `isListedHost()` (`apps/shop/src/lib/seo.ts`): not a preview,
+  and the request's host is `publicShop.ownDomain`. Anywhere else `/robots.txt` is `Disallow: /` and `/sitemap.xml` is
+  404 (the demo, every `*.omnivosoft.com` shop, the mock). A shop on a subdomain is found through an own domain
+  (step 29f), never by opening the subdomain.
+- **`lib/seo.ts` is the one place** for the addresses search engines see: `siteAddress()` (https outside this machine,
+  shared with the share tags), `canonicalAddress()` (the path, no query), `robotsText()` and `sitemapXml()`.
+- **The sitemap** asks the API's `GET /public/v1/sitemap` (`shownListings()`, so a hidden listing is never in it;
+  newest change first, capped at `SHOP_SITEMAP_MAX`): the home page, `/c/all`, the categories, the shown listings
+  (with `variant_chips` one per product, the size every size page names as canonical, by the variants' order) and the
+  written text pages.
+- **Every page has a canonical** from its layout (the path with no query); a page whose canonical is another page
+  passes its own (a Bento size page).
+- **A new private page** sets `X-Robots-Tag: noindex` and its path goes into `DISALLOWED` in `seo.ts`. A new browsing
+  page needs nothing.
+- **Structured data:** every design's layout draws `components/JsonLd.astro` from its `jsonLd` prop (a new design's
+  layout must too). Product and breadcrumb on `/p/…`, breadcrumb on a category (not on a search), `OnlineStore` and
+  `WebSite` on the home page, built in `lib/structured-data.ts`; the text always goes through `jsonLdText()`, which
+  escapes `<`, so a name typed in the ERP never ends the script. No `brand`, no reviews.
+- **Tests:** shop `src/lib/seo.spec.ts`, `src/lib/structured-data.spec.ts`, `e2e/seo.e2e.ts`; API the
+  `GET /public/v1/sitemap` cases in `storefront/public-storefront.int.spec.ts` and one in
+  `storefront/storefront.tenant-leak.int.spec.ts`. The owner's own home description is 36b (not built).
+
 ## Bento design (agreed 2026-12-04, built in step 29c)
 
 A `granted` design (Sunan Mart only, until it is made `public`). The second storefront design, from Option C ("Bento Market") on the design canvas

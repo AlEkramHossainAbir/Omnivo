@@ -95,6 +95,13 @@ export class PublicStorefrontController {
     return this.storefront.textPage(visit, params.slug);
   }
 
+  // Step 36: the shop's sitemap. no-store like the rest: the shop keeps its own cache per host
+  @Endpoint(routes.publicStorefront.sitemap)
+  @Header('Cache-Control', 'no-store')
+  sitemap(@ShopVisit() visit: ShopVisit): Promise<RouteResponse<Routes['sitemap']>> {
+    return this.storefront.sitemap(visit);
+  }
+
   // Step 29e (11.2): the token comes in the body, once, when the link is opened; the header comes
   // on the requests after it. Both reach the same check in ShopDb.read
   @Endpoint(routes.publicDesignPreview.openPreview)
