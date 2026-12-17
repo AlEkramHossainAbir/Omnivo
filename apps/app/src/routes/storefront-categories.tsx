@@ -33,9 +33,11 @@ import {
   EmptyState,
   filterTree,
   FormAlert,
+  FormField,
   IconButton,
   Input,
   PageHeader,
+  SearchSelect,
   SelectField,
   TextField,
   toast,
@@ -56,12 +58,12 @@ import {
 import { ApiRequestError, call } from '../lib/api';
 import { usePlanFeature } from '../lib/plan';
 import { applyApiError } from '../lib/field-errors';
-import { categoryOptions } from '../lib/products';
+import { categoryPickOptions } from '../lib/products';
 import { productCategoriesQuery } from '../lib/queries';
 import {
   siblingPlace,
   storefrontCategoriesQuery,
-  storefrontCategoryOptions,
+  storefrontCategoryPickOptions,
   storefrontCategoryTree,
   storefrontSetupQuery,
 } from '../lib/storefront';
@@ -99,11 +101,12 @@ function CategoryForm({
   const parents = useMemo(
     () => [
       { value: '', label: t('storefront.categories.topLevel') },
-      ...storefrontCategoryOptions(categories, category?.id),
+      ...storefrontCategoryPickOptions(categories, category?.id),
     ],
     [categories, category, t],
   );
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -159,10 +162,10 @@ function CategoryForm({
     link === '' || link === savedLink
       ? undefined
       : categories.find((item) => item.productCategoryId === link);
-  // A native select can't hold a value it has no option for: until the product categories are
-  // here, the saved link is its own option
+  // Until the product categories are here, the saved link is its own option, so the box shows
+  // "…" and not the placeholder (which would read as no link)
   const linkOptions = useMemo(() => {
-    const known = categoryOptions(productCategories ?? []);
+    const known = categoryPickOptions(productCategories ?? []);
     return [
       { value: '', label: t('storefront.categories.fillsFromNone') },
       ...(savedLink !== '' && !known.some((option) => option.value === savedLink)
@@ -227,13 +230,19 @@ function CategoryForm({
         {errors.root?.server?.message !== undefined && (
           <FormAlert message={errors.root.server.message} />
         )}
-        <SelectField
-          label={t('storefront.categories.parent')}
-          icon={FolderLibraryIcon}
-          options={parents}
-          {...register('parentId')}
-          error={errors.parentId?.message}
-        />
+        <FormField control={control} name="parentId" label={t('storefront.categories.parent')}>
+          {(field) => (
+            <SearchSelect
+              {...field}
+              // The schema takes null as top level; the box reads it as ''
+              value={field.value ?? ''}
+              icon={FolderLibraryIcon}
+              options={parents}
+              searchPlaceholder={t('common.searchCategories')}
+              emptyText={t('common.noCategoryMatches')}
+            />
+          )}
+        </FormField>
         <TextField
           label={t('storefront.categories.name')}
           placeholder={t('storefront.categories.namePlaceholder')}
@@ -286,19 +295,29 @@ function CategoryForm({
             />
           </div>
         )}
-        <SelectField
+        <FormField
+          control={control}
+          name="productCategoryId"
           label={t('storefront.categories.fillsFrom')}
           optional
-          icon={FolderLibraryIcon}
-          options={linkOptions}
           hint={
             holder
               ? t('storefront.categories.fillsFromMoves', { name: holder.name })
               : t('storefront.categories.fillsFromHint')
           }
-          {...register('productCategoryId')}
-          error={errors.productCategoryId?.message}
-        />
+        >
+          {(field) => (
+            <SearchSelect
+              {...field}
+              // The schema reads '' as no link; the form starts with '' too
+              value={field.value ?? ''}
+              icon={FolderLibraryIcon}
+              options={linkOptions}
+              searchPlaceholder={t('common.searchCategories')}
+              emptyText={t('common.noCategoryMatches')}
+            />
+          )}
+        </FormField>
       </form>
     </DialogContent>
   );

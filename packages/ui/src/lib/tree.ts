@@ -54,3 +54,41 @@ export function flattenTree<T>(
 ): { node: TreeNode<T>; depth: number }[] {
   return nodes.flatMap((node) => [{ node, depth }, ...flattenTree(node.children, depth + 1)]);
 }
+
+// SearchSelect's option (components/search-select.tsx). It lives here, with treeSelectOptions(), so a
+// page that only builds the options (lib/storefront.ts) never pulls the Combobox and its popover
+// into its chunk
+export interface SearchSelectOption {
+  value: string;
+  label: string;
+  // How deep in a tree the option sits; the list indents it while nothing is typed
+  depth?: number | undefined;
+  // The names above it ("Skin care › Face care"). A search finds them too, and a match shows them
+  // under its name, so two "Others" under different parents can be told apart
+  path?: string | undefined;
+}
+
+export const PATH_SEPARATOR = ' › ';
+
+// The names of a tree as SearchSelect options, in the tree's order: each with its depth and the
+// path of names above it. `name` reads an item's name, so any tree (product categories, the shop's
+// categories, later accounts) can use it.
+export function treeSelectOptions<T>(
+  nodes: readonly TreeNode<T>[],
+  name: (item: T) => string,
+): SearchSelectOption[] {
+  const walk = (list: readonly TreeNode<T>[], above: readonly string[]): SearchSelectOption[] =>
+    list.flatMap((node) => {
+      const label = name(node.item);
+      return [
+        {
+          value: node.id,
+          label,
+          depth: above.length,
+          ...(above.length > 0 && { path: above.join(PATH_SEPARATOR) }),
+        },
+        ...walk(node.children, [...above, label]),
+      ];
+    });
+  return walk(nodes, []);
+}

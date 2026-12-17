@@ -19,7 +19,13 @@ import {
   todayIn,
   updateStorefrontListingInputSchema,
 } from '@omnivo/contracts';
-import { buildTree, flattenTree, type TreeNode } from '@omnivo/ui';
+import {
+  buildTree,
+  flattenTree,
+  type SearchSelectOption,
+  treeSelectOptions,
+  type TreeNode,
+} from '@omnivo/ui';
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
@@ -171,6 +177,21 @@ export function storefrontCategoryOptions(
     value: node.id,
     label: path(node.item),
   }));
+}
+
+// The same list for a SearchSelect: the name alone, with its depth and the path above it (the
+// button and a search result show the path, the open list indents)
+export function storefrontCategoryPickOptions(
+  categories: readonly StorefrontCategory[],
+  moving?: string,
+): SearchSelectOption[] {
+  const without = (
+    nodes: readonly TreeNode<StorefrontCategory>[],
+  ): TreeNode<StorefrontCategory>[] =>
+    nodes.flatMap((node) =>
+      node.id === moving ? [] : [{ ...node, children: without(node.children) }],
+    );
+  return treeSelectOptions(without(storefrontCategoryTree(categories)), (item) => item.name);
 }
 
 // Whether Move up / Move down can do anything: the first and the last of its siblings cannot

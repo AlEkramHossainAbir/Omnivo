@@ -15,6 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
   isExtraBadge,
+  listingNameOf,
   routes,
   sectionsSummary,
   SHOP_BADGES,
@@ -51,6 +52,7 @@ import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-route
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
+import { LazySearchSelect } from '../components/lazy-search-select';
 import { DocumentNotice } from '../components/document-notice';
 import { PhotosCard } from '../components/storefront-photos';
 import { SectionsCard } from '../components/storefront-sections';
@@ -76,7 +78,7 @@ import {
   pricePreview,
   SALE_FORM_KINDS,
   storefrontCategoriesQuery,
-  storefrontCategoryOptions,
+  storefrontCategoryPickOptions,
   storefrontListingQuery,
   storefrontSetupQuery,
 } from '../lib/storefront';
@@ -210,6 +212,19 @@ function PricePreviewCard({
   );
 }
 
+// Under the name and the price: back to the product's own, which then follows the product again
+function UseProductValue({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-1.5 text-left text-label font-medium text-brand underline-offset-3 hover:underline"
+    >
+      {children}
+    </button>
+  );
+}
+
 function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const { t } = useLocale();
   const tenantId = useTenantId();
@@ -221,6 +236,10 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const setup = useQuery(storefrontSetupQuery(tenantId)).data;
   const categories = useQuery(storefrontCategoriesQuery(tenantId)).data;
   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
+  const categoryChoices = useMemo(
+    () => storefrontCategoryPickOptions(categories ?? []),
+    [categories],
+  );
   const [deleting, setDeleting] = useState(false);
   // Step 29b: the boxes only some designs show. Hidden, their saved values still go back with every
   // save (listingFormValues), so a save from a Classic shop never wipes a Bento shop's words
@@ -242,6 +261,7 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
     reset,
     setError,
     setFocus,
+    setValue,
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
@@ -311,6 +331,8 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const images = watch('images');
   const saleKind = watch('sale.kind');
   const name = watch('name');
+  const priceOverride = watch('priceOverride') ?? '';
+  const productName = listingNameOf(listing.product.name, [listing.variant.name]);
   const slug = watch('slug');
   const seoTitle = watch('seoTitle') ?? '';
   const seoDescription = watch('seoDescription') ?? '';
@@ -450,6 +472,15 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                   {...register('name')}
                   error={errors.name?.message}
                 />
+                {name !== productName && (
+                  <UseProductValue
+                    onClick={() => {
+                      setValue('name', productName, { shouldDirty: true, shouldValidate: true });
+                    }}
+                  >
+                    {t('storefront.listing.useProductName', { name: productName })}
+                  </UseProductValue>
+                )}
               </div>
               <TextField
                 label={t('storefront.listing.slug')}
@@ -486,13 +517,22 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                   />
                 </div>
               )}
-              <SelectField
+              <FormField
+                control={control}
+                name="categoryId"
                 label={t('storefront.listing.category')}
-                icon={FolderLibraryIcon}
-                options={storefrontCategoryOptions(categories ?? [])}
-                {...register('categoryId')}
-                error={errors.categoryId?.message}
-              />
+              >
+                {(field) => (
+                  // Lazy: this page's chunk is at its budget
+                  <LazySearchSelect
+                    {...field}
+                    icon={FolderLibraryIcon}
+                    options={categoryChoices}
+                    searchPlaceholder={t('common.searchCategories')}
+                    emptyText={t('common.noCategoryMatches')}
+                  />
+                )}
+              </FormField>
               <Controller
                 control={control}
                 name="badges"
@@ -577,6 +617,17 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                     />
                   )}
                 </FormField>
+                {priceOverride !== '' && listing.variant.salePrice !== null && (
+                  <UseProductValue
+                    onClick={() => {
+                      setValue('priceOverride', '', { shouldDirty: true, shouldValidate: true });
+                    }}
+                  >
+                    {t('storefront.listing.useProductPrice', {
+                      price: money(listing.variant.salePrice),
+                    })}
+                  </UseProductValue>
+                )}
               </div>
               <SelectField
                 label={t('storefront.listing.sale')}

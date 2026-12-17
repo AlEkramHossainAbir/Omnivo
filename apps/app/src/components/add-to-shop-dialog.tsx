@@ -12,15 +12,15 @@ import {
   Checkbox,
   DialogClose,
   DialogContent,
+  Field,
   FormAlert,
+  SearchSelect,
   SegmentedControl,
-  Select,
-  SelectField,
   toast,
 } from '@omnivo/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { ApiRequestError, call } from '../lib/api';
 import {
@@ -31,7 +31,7 @@ import {
   rememberOffers,
   startChoices,
 } from '../lib/bulk-add';
-import { storefrontCategoriesQuery, storefrontCategoryOptions } from '../lib/storefront';
+import { storefrontCategoriesQuery, storefrontCategoryPickOptions } from '../lib/storefront';
 import { useTenantId } from '../lib/workspace';
 import { DocumentNotice } from './document-notice';
 import { useStorefrontRefresh } from './storefront-parts';
@@ -148,10 +148,8 @@ function BulkForm({
   const offers = new Map(
     rememberOffers(items, choices, categories).map((offer) => [offer.productId, offer]),
   );
-  const options = [
-    { value: '', label: t('storefront.add.categoryPlaceholder') },
-    ...storefrontCategoryOptions(categories),
-  ];
+  // No '' option: a product must get a category, so the button says "Pick…" until one is chosen
+  const options = useMemo(() => storefrontCategoryPickOptions(categories), [categories]);
   const counted = (count: number) => ({ count, formatted: format.number(count) });
 
   const add = useMutation({
@@ -234,16 +232,20 @@ function BulkForm({
               }}
             />
             {choices.mode === 'one' ? (
-              <SelectField
-                label={t('storefront.add.category')}
-                icon={FolderLibraryIcon}
-                options={options}
-                value={choices.one}
-                onChange={(event) => {
-                  const one = event.target.value;
-                  setChoices((current) => ({ ...current, one }));
-                }}
-              />
+              <Field id="bulk-one-category" label={t('storefront.add.category')}>
+                <SearchSelect
+                  id="bulk-one-category"
+                  icon={FolderLibraryIcon}
+                  options={options}
+                  value={choices.one}
+                  placeholder={t('storefront.add.categoryPlaceholder')}
+                  searchPlaceholder={t('common.searchCategories')}
+                  emptyText={t('common.noCategoryMatches')}
+                  onChange={(one) => {
+                    setChoices((current) => ({ ...current, one }));
+                  }}
+                />
+              </Field>
             ) : (
               // The list scrolls, not the dialog: the button stays in reach with 100 products
               <ul className="max-h-[46dvh] divide-y divide-line overflow-y-auto rounded-control border border-line">
@@ -268,12 +270,14 @@ function BulkForm({
                         </span>
                       </span>
                       <span className="grid min-w-0 grid-cols-1 gap-1.5">
-                        <Select
+                        <SearchSelect
                           aria-label={t('storefront.bulk.categoryOf', { name: item.name })}
                           options={options}
                           value={choices.picked.get(item.productId) ?? ''}
-                          onChange={(event) => {
-                            const categoryId = event.target.value;
+                          placeholder={t('storefront.add.categoryPlaceholder')}
+                          searchPlaceholder={t('common.searchCategories')}
+                          emptyText={t('common.noCategoryMatches')}
+                          onChange={(categoryId) => {
                             setChoices((current) =>
                               pickCategory(items, current, item.productId, categoryId),
                             );

@@ -41,9 +41,9 @@ import {
   Input,
   PageHeader,
   Pill,
+  SearchSelect,
   SegmentedControl,
   Select,
-  SelectField,
   type SortingState,
   toast,
 } from '@omnivo/ui';
@@ -72,6 +72,7 @@ import {
   storefrontCandidatesQuery,
   storefrontCategoriesQuery,
   storefrontCategoryOptions,
+  storefrontCategoryPickOptions,
   storefrontListingsQuery,
   storefrontSetupQuery,
 } from '../lib/storefront';
@@ -149,7 +150,6 @@ function AddDialog({ onDone }: { onDone: () => void }) {
   const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const {
     control,
-    register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -169,6 +169,10 @@ function AddDialog({ onDone }: { onDone: () => void }) {
             : t('storefront.add.detail', { sku: candidate.sku, price: money(candidate.salePrice) }),
       })),
     [candidates.data, money, t],
+  );
+  const categoryChoices = useMemo(
+    () => storefrontCategoryPickOptions(categories ?? []),
+    [categories],
   );
 
   const onSubmit = handleSubmit(async (values) => {
@@ -245,16 +249,18 @@ function AddDialog({ onDone }: { onDone: () => void }) {
             </Link>
           </p>
         ) : (
-          <SelectField
-            label={t('storefront.add.category')}
-            icon={FolderLibraryIcon}
-            options={[
-              { value: '', label: t('storefront.add.categoryPlaceholder') },
-              ...storefrontCategoryOptions(categories ?? []),
-            ]}
-            {...register('categoryId')}
-            error={errors.categoryId?.message}
-          />
+          <FormField control={control} name="categoryId" label={t('storefront.add.category')}>
+            {(field) => (
+              <SearchSelect
+                {...field}
+                icon={FolderLibraryIcon}
+                options={categoryChoices}
+                placeholder={t('storefront.add.categoryPlaceholder')}
+                searchPlaceholder={t('common.searchCategories')}
+                emptyText={t('common.noCategoryMatches')}
+              />
+            )}
+          </FormField>
         )}
       </form>
     </DialogContent>

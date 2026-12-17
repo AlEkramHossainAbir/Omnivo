@@ -1783,6 +1783,11 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   button row above a 1px `line` rule, destructive or secondary actions pushed left. No animation.
 - **Select:** a native `<select>` inside the input box (same height, border, radius, focus), with an `ArrowDown01`
   icon in `ink-3` on the right. Use it for fixed lists (currency, month, time zone); use a dropdown menu for actions.
+  Its open list (since 2026-12-17) is drawn like the dropdown menu (`surface`, 1px `line`, radius 10px, `shadow-lg`,
+  4px padding, 13.5px `ink-2` rows of radius 8px, `subtle` on hover, the chosen one `ink`/500 with a `brand`
+  `Tick02` at the end) where the browser allows it (`appearance: base-select`, Chrome and Edge 135+) and only with a
+  mouse (`pointer: fine`); other browsers and touch screens keep their own list. The rules are unlayered in
+  `packages/ui/src/styles.css`, on `Select`'s `control-select` class.
 - **Select (bare):** `Select` from `@omnivo/ui` is the select box without its label, for controls labelled by a
   column header (journal lines). `SelectField` is built on it.
 - **Combobox:** `Combobox` from `@omnivo/ui`, for picking one of many rows the server searches (a customer).
@@ -1793,6 +1798,14 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   text, "No active customer matches") are a `role="status"` line. The focus stays in the search box (the ARIA
   combobox pattern). The page owns the search and runs it on the server, or on the device for the customer box
   (step 18a); use a native select for short fixed lists.
+- **Search select:** `SearchSelect` from `@omnivo/ui` (since 2026-12-17), the Combobox's look and keys for a list
+  already in the page but too long to scroll, built by people and growing: categories (the product form, a
+  category's "Inside", the shop listing, "Add to shop", "Fills from"). The search runs in the component (case
+  ignored, the name and the names above it). With nothing typed the list is the tree, each level indented 16px
+  (`depth`); typed, the matches are a flat list with their path ("Skin care › Face care") as the `ink-3` detail line.
+  The button shows the whole path. Options from a tree come from `treeSelectOptions()` (`categoryPickOptions()`,
+  `storefrontCategoryPickOptions()` in the app). A form wires it with `FormField` (not `register`). Filters stay
+  native selects. "Search categories" / "No category matches" (`common.*`).
 - **Line editor (journal lines, opening balances):** a card that is a container (`@container`); each row is a
   `role="group"` labelled "Line 2". On a wide card (`@3xl`) the rows share one grid template with the header and
   the totals row, and each control's label is `sr-only`; on a narrow card the labels show and debit/credit sit
@@ -2724,6 +2737,18 @@ was built differently).
 - **Publish many** shows the ready ones and answers why each other one stayed: `needs_photo`, `needs_price`, `archived`,
   `changed` (its version is not the one the list showed).
 - **Audit:** one row per bulk add (`storefront_listing.bulk_created`, with every draft's id), one per listing shown.
+
+## A listing follows its product (since 2026-12-17)
+
+- **Name and price:** saving a product updates its shop listings in the same transaction (`followProductInShop()`,
+  `apps/api/src/storefront/follow-product.ts`; the rule is `followProduct()` in
+  `packages/contracts/src/storefront-follow.ts`). A listing name equal to the product's old one takes the new one; a
+  name typed for the shop stays. A shop price equal to the product's is saved as no price of its own (`price_override`
+  `NULL`), so it follows. The link (slug) never changes, the listing's `version` goes up, and it is audited as
+  `storefront_listing.updated`. The editor has "Use the product's name / sale price" links for listings that differ.
+- **Photos and description of a deleted listing** are kept with its variant in `storefront_kept_listings` (migration `0119`, RLS, cascades
+  with the variant) and go on the new draft when the variant is added again (`insertDraft()`), which deletes the row.
+  Its other fields are not kept. "Take out of the shop" deletes nothing.
 
 ## Checking Cash on Delivery orders (step 34, 34a built 2026-12-13)
 

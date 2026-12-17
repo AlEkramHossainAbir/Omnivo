@@ -6,6 +6,7 @@ import {
   expectNoSideScroll,
   listItem,
   openFromNav,
+  pickSearchSelect,
   pinAnswered,
   png,
   test,
@@ -85,7 +86,7 @@ test('sets up a shop from nothing, fills it and opens it', async ({ page }) => {
   await addDialog.getByRole('button', { name: 'Product', exact: true }).click();
   await page.getByRole('combobox', { name: 'Search products' }).fill('napa');
   await page.getByRole('option', { name: /Napa 500 mg/ }).click();
-  await addDialog.getByLabel('Shop category').selectOption({ label: 'Pain relief' });
+  await pickSearchSelect(page, addDialog.getByLabel('Shop category'), 'Pain relief');
   await addDialog.getByRole('button', { name: 'Add to shop' }).click();
   await toastShown(page, 'Napa 500 mg added as a draft');
   await expect(page.getByRole('heading', { level: 1, name: 'Napa 500 mg' })).toBeVisible();
@@ -221,6 +222,58 @@ test('prices a listing, checks its sale and publishes only what is saved', async
   ).toBeVisible();
 });
 
+test('follows the product’s name and price, and goes back to them with a click', async ({
+  page,
+}) => {
+  test.slow();
+  await start(page);
+  // The T-shirt sells at its own ৳299 in the shop. Back to the product's price
+  await openListing(page, 'Basic crew-neck T-shirt');
+  await page.getByRole('button', { name: /^Use the product’s sale price/ }).click();
+  await expect(page.getByLabel('Shop price')).toHaveValue('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Changes to Basic crew-neck T-shirt saved');
+
+  await openFromNav(page, 'Products');
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('crew-neck');
+  await listItem(page, /Basic crew-neck T-shirt/).click();
+  await page.getByLabel('Name', { exact: true }).fill('Classic tee');
+  await page.getByRole('button', { name: 'Save product' }).click();
+  await toastShown(page, 'Classic tee saved');
+
+  await openListing(page, 'Classic tee');
+  await expectNoSideScroll(page);
+  // A name typed for the shop stays, and one click takes the product's again
+  await page.getByLabel('Name in the shop').fill('Everyday tee');
+  await page.getByRole('button', { name: 'Use the product’s name: Classic tee' }).click();
+  await expect(page.getByLabel('Name in the shop')).toHaveValue('Classic tee');
+});
+
+test('gives a deleted listing its photos back when the product is added again', async ({
+  page,
+}) => {
+  await start(page);
+  await openListing(page, 'Basic crew-neck T-shirt');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete listing' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete Basic crew-neck T-shirt?' });
+  await expect(dialog.getByText(/Its photos and description are kept/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete listing' }).click();
+  await toastShown(page, 'Basic crew-neck T-shirt deleted');
+
+  await page.getByRole('button', { name: 'Add to shop' }).click();
+  const add = page.getByRole('dialog', { name: 'Add a product to the shop' });
+  await add.getByRole('button', { name: /^Product/ }).click();
+  await page.getByRole('combobox', { name: 'Product' }).fill('crew-neck');
+  await page.getByRole('option', { name: /Basic crew-neck T-shirt/ }).click();
+  await add.getByLabel('Shop category').click();
+  await page.getByRole('listbox').getByRole('option').first().click();
+  await add.getByRole('button', { name: 'Add to shop' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Photo 1' }).getByLabel('What the photo shows'),
+  ).toHaveValue('Grey crew-neck T-shirt');
+});
+
 test('copies a listing’s share link, and gives none for a draft', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await start(page);
@@ -305,7 +358,7 @@ test('keeps the shop categories in order and deletes only empty ones', async ({ 
   // A new one inside Men, last in its list. Every group starts open
   await page.getByRole('button', { name: 'Add a category to Men' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a shop category' });
-  await expect(dialog.getByLabel('Inside')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('Inside')).toHaveText('Men');
   await dialog.getByLabel('Name', { exact: true }).fill('Panjabi');
   await dialog.getByRole('button', { name: 'Add category' }).click();
   await toastShown(page, 'Panjabi added');

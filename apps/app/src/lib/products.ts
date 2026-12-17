@@ -5,7 +5,13 @@ import {
   type ProductVariantInput,
   type SyncCategory,
 } from '@omnivo/contracts';
-import { buildTree, flattenTree, type TreeNode } from '@omnivo/ui';
+import {
+  buildTree,
+  flattenTree,
+  type SearchSelectOption,
+  treeSelectOptions,
+  type TreeNode,
+} from '@omnivo/ui';
 
 // Pure helpers of the product pages, tested on their own (products.spec.ts)
 
@@ -37,6 +43,16 @@ export function categoryOptions(
     value: node.id,
     label: `${' '.repeat(depth)}${node.item.name}`,
   }));
+}
+
+// The categories for a SearchSelect (the product form, a category's "Inside"): tree order, each with
+// its depth and the names above it, so typing "shirt" finds "Finished garments › T-shirts". The
+// filters keep categoryOptions(): a native select can only indent with spaces
+export function categoryPickOptions(
+  categories: readonly SyncCategory[],
+  moving?: string,
+): SearchSelectOption[] {
+  return treeSelectOptions(withoutBranch(categoryTree(categories), moving), (item) => item.name);
 }
 
 // "Finished garments › T-shirts": where a product sits, for its row in the list

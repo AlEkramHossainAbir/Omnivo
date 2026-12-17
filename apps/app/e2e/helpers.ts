@@ -165,6 +165,20 @@ export function listItem(page: Page, name: string | RegExp): Locator {
   return page.getByRole('row', { name }).or(page.getByRole('button', { name }));
 }
 
+// A SearchSelect (the category pickers): open it, type the name like a person would, and pick the
+// option. The popover is in a portal, so the search box and the options are found on the page, not
+// inside the dialog. `name` is the option's own name; a search result also says its path under it
+export async function pickSearchSelect(page: Page, box: Locator, name: string): Promise<void> {
+  await box.click();
+  await page.getByRole('combobox', { name: 'Search categories' }).fill(name);
+  // In its listbox only: a native select's own <option>s have the option role too
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+    .first()
+    .click();
+}
+
 // শুধু-পড়ার তালিকা (audit log): ডেস্কটপে রো, ফোনে কার্ড — কিন্তু কার্ড ক্লিক করা যায় না বলে
 // role="button" নেই, সাধারণ <li>। listitem-এর নাম লেখা থেকে আসে না (ARIA), তাই নাম না, hasText
 export function readOnlyItem(page: Page, text: string | RegExp): Locator {

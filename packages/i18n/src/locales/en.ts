@@ -6,6 +6,9 @@ export const en = {
     signOut: 'Sign out',
     language: 'Language',
     optional: '(optional)',
+    // The category pickers (SearchSelect): the box inside the list, and what it says with no match
+    searchCategories: 'Search categories',
+    noCategoryMatches: 'No category matches',
     retry: 'Retry',
     save: 'Save changes',
     saving: 'Saving…',
@@ -6403,7 +6406,7 @@ export const en = {
       delete: 'Delete listing',
       confirmDelete: 'Delete {{name}}?',
       deleteBody:
-        'It leaves the shop and its photos and description are deleted. The product and its stock stay in Omnivo.',
+        'It leaves the shop. Its photos and description are kept: add the product to the shop again and they are back. The product and its stock stay in Omnivo.',
       deleted: '{{name}} deleted',
       updated: 'Changes to {{name}} saved',
       draftNotice: 'This listing is a draft, so the shop does not show it.',
@@ -6415,7 +6418,10 @@ export const en = {
       noWarehouse: 'The shop has no warehouse yet, so it shows no stock.',
       basicsTitle: 'Basics',
       name: 'Name in the shop',
-      nameHint: 'The product’s name in Omnivo stays as it is.',
+      nameHint:
+        'While it is the same as the product’s name, it changes with the product. A name you type here stays.',
+      // Under the box when the two differ; saving it makes the listing follow the product again
+      useProductName: 'Use the product’s name: {{name}}',
       slug: 'Link name',
       slugHint: 'In the address: /p/{{slug}}. Leave it empty to make it from the name.',
       slugChangeHint: 'Old links to this listing stop working when the link name changes.',
@@ -6456,6 +6462,7 @@ export const en = {
       // price = the variant's sale price in Omnivo
       priceHint: 'Leave it empty to use the product’s sale price, {{price}}.',
       priceHintNone: 'The product has no sale price in Omnivo, so type one here.',
+      useProductPrice: 'Use the product’s sale price: {{price}}',
       sale: 'Sale',
       saleKinds: {
         none: 'No sale',

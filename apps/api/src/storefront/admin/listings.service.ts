@@ -3,7 +3,9 @@ import {
   addMoney,
   type CreateStorefrontListingInput,
   type ErrorCode,
+  listingNameOf,
   listingPricing,
+  ownPrice,
   SHOP_BADGES,
   slugFromName,
   STOREFRONT_LISTING_SORTS,
@@ -23,7 +25,7 @@ import {
   storefrontSectionsSchema,
   type UpdateStorefrontListingInput,
 } from '@omnivo/contracts';
-import { storefrontListings } from '@omnivo/db';
+import { storefrontKeptListings, storefrontListings } from '@omnivo/db';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -434,10 +436,19 @@ export class StorefrontListingsService {
     categoryId: string,
   ): Promise<string | null> {
     // The product's name and the variant's options, in NFC (26f, decision 34)
-    const name = [variant.productName, optionsText(variant.optionValues)]
-      .filter(Boolean)
-      .join(' · ')
-      .normalize('NFC');
+    const name = listingNameOf(variant.productName, variant.optionValues);
+    const keptRow = and(
+      eq(storefrontKeptListings.tenantId, getTenantId()),
+      eq(storefrontKeptListings.variantId, variant.id),
+    );
+    // Its photos and description from the last time it was in the shop (remove() keeps them)
+    const [kept] = await tx
+      .select({
+        images: storefrontKeptListings.images,
+        descriptionSections: storefrontKeptListings.descriptionSections,
+      })
+      .from(storefrontKeptListings)
+      .where(keptRow);
     const [row] = await tx
       .insert(storefrontListings)
       .values({
@@ -447,11 +458,15 @@ export class StorefrontListingsService {
         categoryId,
         slug: await this.freeSlug(tx, name, variant.sku),
         name,
+        images: kept?.images ?? [],
+        descriptionSections: kept?.descriptionSections ?? [],
         updatedBy: currentPrincipal().userId,
       })
       .onConflictDoNothing({ target: [storefrontListings.tenantId, storefrontListings.variantId] })
       .returning({ id: storefrontListings.id });
-    return row?.id ?? null;
+    if (row === undefined) return null;
+    if (kept !== undefined) await tx.delete(storefrontKeptListings).where(keptRow);
+    return row.id;
   }
 
   get(id: string): Promise<StorefrontListing> {
@@ -499,7 +514,8 @@ export class StorefrontListingsService {
             packSize: input.packSize,
             altName: input.altName,
             categoryId: input.categoryId,
-            priceOverride: input.priceOverride,
+            // The product's own price typed here is no price of its own: it follows the product
+            priceOverride: ownPrice(input.priceOverride, before.sale_price),
             saleKind: input.sale?.kind ?? null,
             saleValue: input.sale?.value ?? null,
             saleStartsAt: dateOrNull(input.sale?.startsAt),
@@ -562,6 +578,25 @@ export class StorefrontListingsService {
     return this.withTenant(async (tx) => {
       const before = await this.load(tx, id, null, true);
       if (before.version !== version) throw versionConflict();
+      // Its photos and description stay with the variant, for the next time it is added
+      if (before.images.length > 0 || before.description_sections.length > 0) {
+        const kept = {
+          images: before.images,
+          descriptionSections: before.description_sections,
+        };
+        await tx
+          .insert(storefrontKeptListings)
+          .values({
+            tenantId: getTenantId(),
+            productId: before.product_id,
+            variantId: before.variant_id,
+            ...kept,
+          })
+          .onConflictDoUpdate({
+            target: [storefrontKeptListings.tenantId, storefrontKeptListings.variantId],
+            set: kept,
+          });
+      }
       // Its collection rows go with it (their FK cascades, 26f); the product stays in the ERP
       await tx
         .delete(storefrontListings)

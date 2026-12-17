@@ -6,6 +6,7 @@ import {
   expectNoSideScroll,
   listItem,
   openFromNav,
+  pickSearchSelect,
   png,
   test,
   toastShown,
@@ -55,13 +56,13 @@ test('adds products as drafts, then shows the ones that are ready', async ({ pag
   await products.getByRole('button', { name: 'Add to shop' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add 2 products to the shop' });
   const polo = dialog.getByLabel('Shop category of Kids polo shirt 20019');
-  await expect(polo.locator('option:checked')).toHaveText(/Polo shirts$/);
+  await expect(polo).toHaveText(/Polo shirts$/);
   await expect(dialog.getByText('Matched by name')).toHaveCount(1);
   // The machine has no category, so its place is asked for, and there is nothing to remember
   await expect(dialog.getByText('This product has no category, so pick one here')).toBeVisible();
   const submit = dialog.getByRole('button', { name: 'Add 2 drafts' });
   await expect(submit).toBeDisabled();
-  await dialog.getByLabel(`Shop category of ${JUKI}`).selectOption({ label: 'Women' });
+  await pickSearchSelect(page, dialog.getByLabel(`Shop category of ${JUKI}`), 'Women');
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
   await submit.click();
 
@@ -127,9 +128,11 @@ test('remembers where a product category goes', async ({ page }) => {
     .click();
   const dialog = page.getByRole('dialog', { name: 'Add 1 product to the shop' });
   await expect(dialog.getByText('No shop category matches Packing materials')).toBeVisible();
-  await dialog
-    .getByLabel('Shop category of Poly mailer bag 10x14')
-    .selectOption({ label: 'Women' });
+  await pickSearchSelect(
+    page,
+    dialog.getByLabel('Shop category of Poly mailer bag 10x14'),
+    'Women',
+  );
   await expect(
     dialog.getByRole('checkbox', { name: 'Remember: Packing materials → this category' }),
   ).toBeChecked();
@@ -139,12 +142,7 @@ test('remembers where a product category goes', async ({ page }) => {
   // The same link, on the shop category's own form
   await openFromNav(page, 'Shop categories');
   await page.getByRole('button', { name: 'Women', exact: true }).click();
-  await expect(
-    page
-      .getByRole('dialog')
-      .getByLabel(/^Fills from/)
-      .locator('option:checked'),
-  ).toHaveText(/Packing materials$/);
+  await expect(page.getByRole('dialog').getByLabel(/^Fills from/)).toHaveText(/Packing materials$/);
 });
 
 test('puts every product in one category when asked', async ({ page }) => {
@@ -158,7 +156,7 @@ test('puts every product in one category when asked', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Add 2 products to the shop' });
   await dialog.getByText('One for all', { exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Add 2 drafts' })).toBeDisabled();
-  await dialog.getByRole('combobox', { name: 'Shop category' }).selectOption({ label: 'Kids' });
+  await pickSearchSelect(page, dialog.getByLabel('Shop category'), 'Kids');
   await dialog.getByRole('button', { name: 'Add 2 drafts' }).click();
   await page.getByRole('button', { name: 'Open drafts' }).click();
   await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Kids' });
@@ -191,7 +189,7 @@ test('takes 100 products at a time and keeps the others ticked', async ({ page }
   const dialog = page.getByRole('dialog', { name: 'Add 100 products to the shop' });
   await expect(dialog.getByText(/^Add up to 100 products at a time\./)).toBeVisible();
   await dialog.getByText('One for all', { exact: true }).click();
-  await dialog.getByRole('combobox', { name: 'Shop category' }).selectOption({ label: 'Kids' });
+  await pickSearchSelect(page, dialog.getByLabel('Shop category'), 'Kids');
   await dialog.getByRole('button', { name: /^Add \d+ drafts$/ }).click();
   await expect(page.getByText(/ drafts added\./)).toBeVisible();
   await expect(bar.getByRole('status')).toHaveText(`${String(before - 100)} selected`);

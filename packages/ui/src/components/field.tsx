@@ -160,7 +160,9 @@ export function Select({ options, icon, invalid = false, ...select }: SelectProp
         aria-invalid={invalid || undefined}
         // appearance-none: ব্রাউজারের নিজের তীর মুছে আমাদের আইকন; bg-transparent: dark mode-এ
         // Windows-এর সাদা বাক্স না
-        className="min-w-0 flex-1 appearance-none bg-transparent py-2.5 text-body outline-none"
+        // control-select: styles.css draws its open list like our dropdown menu where the browser
+        // allows it (appearance: base-select); elsewhere the browser's own list
+        className="control-select min-w-0 flex-1 appearance-none bg-transparent py-2.5 text-body outline-none"
         {...select}
       >
         {options.map((option) => (

@@ -326,6 +326,8 @@ export interface MockStorefront {
   shop: MockShop | null;
   categories: MockCategory[];
   listings: MockListing[];
+  // storefront_kept_listings: a deleted listing's photos and description, by variant id
+  keptListings: Map<string, Pick<MockListing, 'images' | 'descriptionSections'>>;
   photos: Map<string, MockPhoto>;
   // Step 26h
   theme: MockTheme;
@@ -359,6 +361,7 @@ export function emptyStorefront(): MockStorefront {
     shop: null,
     categories: [],
     listings: [],
+    keptListings: new Map(),
     photos: new Map(),
     // The table's defaults: the Figma colors and no logo (the Omnivo mark)
     theme: { logoImageId: null, ...STOREFRONT_DEFAULT_THEME },
