@@ -1,0 +1,15 @@
+---
+import { type JsonLd, jsonLdText } from '../lib/structured-data';
+
+// Step 36: a page's schema.org data. One file for every design: a design's layout only puts it in
+// its <head>. Crawlers run no script, so it must be in the server's HTML. is:inline writes the tag
+// as it is (no bundling); it is data no browser runs, so Bento's "no is:inline page logic" rule is
+// not touched
+interface Props {
+  data: JsonLd[];
+}
+
+const { data } = Astro.props;
+---
+
+{data.length > 0 && <script type="application/ld+json" is:inline set:html={jsonLdText(data)} />}

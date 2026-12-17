@@ -9,6 +9,9 @@ import { checkoutToken, clearCheckoutCookie, ordersCookie } from '../../server/c
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 27d: where an online order's payment is, for this browser's checkout cookie, like the
 // verify page. The shopper lands here from the gateway (the return path's 303), from "Try again"
 // when no page opened, and from a reload. The cookie came with this GET even after SSLCommerz's

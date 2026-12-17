@@ -39,6 +39,11 @@ export const shopEn = {
   },
   home: {
     title: '{{shop}}: shop online',
+    // Step 36: the first step of the trail Google shows under a result ("Home › Skin care")
+    breadcrumb: 'Home',
+    // Step 36: the home page's line in search results (meta description). The shop's facts only:
+    // nothing here may promise what a shop does not offer
+    description: 'Shop {{shop}} online and get your order at your door. Call {{hotline}} for help.',
     allCategory: 'All Category',
     allCategories: 'All Categories',
     categoryFilters: 'Filter the products',
@@ -459,6 +464,8 @@ export const shopEn = {
   // Step 26d: the category and search pages (/c/<slug>, /search)
   listing: {
     pageTitle: '{{title}} | {{shop}}',
+    // Step 36: a category page's line in search results (meta description)
+    description: 'Buy {{title}} online from {{shop}}. See prices and order for home delivery.',
     all: 'All Products',
     searchTitle: 'Results for “{{q}}”',
     // The first item of a category chip's menu: the category itself, with what is under it

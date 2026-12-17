@@ -12,6 +12,8 @@ import {
   type ShopListing,
   shopListingPageSchema,
   shopProductPageSchema,
+  type ShopSitemap,
+  shopSitemapSchema,
   shopTextPageSchema,
   unitListSchema,
   warehouseListSchema,
@@ -46,7 +48,7 @@ import {
   tenantIdOf,
   variantOf,
 } from '../testing/storefront.js';
-import { selectListings } from './listing-sql.js';
+import { selectListings, sitemapListings } from './listing-sql.js';
 import { ShopDb } from './shop-db.js';
 
 // Step 26f: the public shop API against a real database, as the shop's server calls it: no
@@ -1248,5 +1250,156 @@ describe('grouped cards (variant_chips)', () => {
       await sql`DELETE FROM storefront_home_blocks WHERE collection_id = ${row}`;
       await sql`DELETE FROM storefront_collections WHERE id = ${row}`;
     }
+  });
+});
+
+// Step 36 (36a.3): the products of the shop's /sitemap.xml. The tests add their own listings with
+// slugs that start with "map-", and check those (and the four of beforeAll): the other tests of
+// this file add listings too, so a whole-list toEqual would break whenever one of them changes
+describe('GET /public/v1/sitemap', () => {
+  async function sitemap(): Promise<ShopSitemap['listings']> {
+    const res = await get('/public/v1/sitemap');
+    expect(res.statusCode, res.body).toBe(200);
+    // Like every answer of this controller: a proxy keys by the address, not by X-Shop-Host
+    expect(res.headers['cache-control']).toBe('no-store');
+    return shopSitemapSchema.parse(res.json()).listings;
+  }
+
+  async function slugs(): Promise<string[]> {
+    return (await sitemap()).map((row) => row.slug);
+  }
+
+  it('lists only what the shop shows', async () => {
+    const category = await addCategory(sql, tenantId, { slug: 'map-shown', name: 'Map shown' });
+    const shown = await product('Map Shown Lotion', '150');
+    const draft = await product('Map Draft Lotion', '150');
+    const archived = await product('Map Archived Lotion', '150');
+    const noPrice = await product('Map Unpriced Lotion', '150');
+    for (const [made, slug, publishedDaysAgo] of [
+      [shown, 'map-shown', 0],
+      [draft, 'map-draft', null],
+      [archived, 'map-archived', 0],
+      [noPrice, 'map-unpriced', 0],
+    ] as const) {
+      await addListing(sql, tenantId, {
+        product: made,
+        categoryId: category,
+        slug,
+        publishedDaysAgo,
+      });
+    }
+    // Archived after it was listed, as in the ERP: the listing stays published, the shop hides it
+    await sql`UPDATE product_variants SET archived_at = now() WHERE id = ${variantOf(archived)}`;
+    await sql`UPDATE products SET archived_at = now() WHERE id = ${archived.id}`;
+    // No price of its own and none on the variant
+    await sql`UPDATE product_variants SET sale_price = NULL WHERE id = ${variantOf(noPrice)}`;
+
+    const listed = await slugs();
+    // The same rule as the cards (shownListings): an out-of-stock listing is still listed
+    // (milk-powder), because its page is still in the shop
+    expect(listed).toEqual(
+      expect.arrayContaining(['map-shown', 'neem-face-wash', 'green-tea', 'milk-powder']),
+    );
+    for (const hidden of ['map-draft', 'map-archived', 'map-unpriced', 'old-soap']) {
+      expect(listed, hidden).not.toContain(hidden);
+    }
+    // One address once: a sitemap with the same page twice is a broken sitemap
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  it('dates each listing by its last change, newest first', async () => {
+    const before = (await sitemap()).find((row) => row.slug === 'neem-face-wash');
+    expect(before).toBeDefined();
+    // An edit in the ERP writes updated_at; the shop's <lastmod> must follow it
+    await sql`
+      UPDATE storefront_listings SET name = 'Neem Face Wash 150 ml', updated_at = now()
+       WHERE id = ${listings.neem}`;
+    try {
+      const after = await sitemap();
+      expect(after[0]?.slug).toBe('neem-face-wash');
+      expect(Date.parse(after[0]?.updatedAt ?? '')).toBeGreaterThan(
+        Date.parse(before?.updatedAt ?? ''),
+      );
+      // Newest change first all the way down, so a shop past the cap keeps its newest changes
+      const times = after.map((row) => Date.parse(row.updatedAt));
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+    } finally {
+      await sql`UPDATE storefront_listings SET name = 'Neem Face Wash' WHERE id = ${listings.neem}`;
+    }
+  });
+
+  it('cuts the list at the cap, keeping the newest changes', async () => {
+    const all = await sitemap();
+    expect(all.length).toBeGreaterThan(2);
+    // The service passes SHOP_SITEMAP_MAX; the SQL takes any cap, so the test can use a small one
+    const cut = await app
+      .get(ShopDb)
+      .read(HOST['x-shop-host'], (tx, shop) => sitemapListings(tx, shop, false, 2));
+    expect(cut).toEqual(all.slice(0, 2));
+  });
+
+  describe('a product sold in sizes', () => {
+    // Two sizes: the small one is the first variant, the large one was listed later (so it is
+    // newer) and is the only one in stock (so it is the grouped card's face). Neither may decide
+    // which address the sitemap keeps: only the variants' order does
+    beforeAll(async () => {
+      const category = await addCategory(sql, tenantId, { slug: 'map-sized', name: 'Map sized' });
+      const honey = await createSizedProduct(app, owner, pcs, 'Map Honey', [
+        { size: 'Small', salePrice: '200' },
+        { size: 'Large', salePrice: '380' },
+      ]);
+      await sql`
+        INSERT INTO stock_balances (tenant_id, warehouse_id, product_id, variant_id, quantity)
+        VALUES (${tenantId}, ${mainWarehouse}, ${honey.id}, ${honey.variants[1]?.id ?? ''}, 3)`;
+      await addListing(sql, tenantId, {
+        product: honey,
+        variantId: honey.variants[0]?.id ?? '',
+        categoryId: category,
+        slug: 'map-honey-small',
+        packSize: '',
+        publishedDaysAgo: 5,
+      });
+      await addListing(sql, tenantId, {
+        product: honey,
+        variantId: honey.variants[1]?.id ?? '',
+        categoryId: category,
+        slug: 'map-honey-large',
+        packSize: '',
+        publishedDaysAgo: 1,
+      });
+      // Listing ids are random, so the large size gets the lower one on purpose: a sitemap that
+      // picks by the id (a tie-break promoted by mistake) must fail here every time, not one run
+      // in two. Nothing points at these two rows yet, so their ids can change
+      await sql`
+        UPDATE storefront_listings SET id = '00000000-0000-4000-8000-000000000001'
+         WHERE tenant_id = ${tenantId} AND slug = 'map-honey-large'`;
+      await sql`
+        UPDATE storefront_listings SET id = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+         WHERE tenant_id = ${tenantId} AND slug = 'map-honey-small'`;
+    });
+
+    it('lists every size on Classic, where each size page is its own canonical', async () => {
+      expect(await slugs()).toEqual(expect.arrayContaining(['map-honey-small', 'map-honey-large']));
+    });
+
+    it('lists one address per product with size chips: the one every size names as canonical', async () => {
+      await sql`UPDATE storefront_settings SET design = 'bento' WHERE tenant_id = ${tenantId}`;
+      try {
+        const listed = await slugs();
+        expect(listed).toContain('map-honey-small');
+        expect(listed).not.toContain('map-honey-large');
+        // The tie to the canonical rule: the large size's page names the small one first
+        // (options[0], what the shop's canonical uses). If siblingsOf() or the sitemap's order
+        // changes alone, this fails
+        const large = shopProductPageSchema.parse(
+          (await get('/public/v1/products/map-honey-large')).json(),
+        );
+        expect(large.product.options[0]?.slug).toBe('map-honey-small');
+        // A product with one listing is listed as it is (the shop's products from beforeAll)
+        expect(listed).toEqual(expect.arrayContaining(['neem-face-wash', 'green-tea']));
+      } finally {
+        await sql`UPDATE storefront_settings SET design = 'classic' WHERE tenant_id = ${tenantId}`;
+      }
+    });
   });
 });

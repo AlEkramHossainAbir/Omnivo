@@ -6,6 +6,7 @@ import {
   renderSections,
   sectionsSummary,
   SHOP_GALLERY_MAX,
+  SHOP_SITEMAP_MAX,
   SHOP_TEXT_PAGES,
   SHOP_TILES_MAX,
   shopCategorySchema,
@@ -34,6 +35,7 @@ import {
   type ShopOnlineChannel,
   type ShopPaymentMethod,
   type ShopProductPage,
+  type ShopSitemap,
   type ShopTextPage,
   type ShopTextPageSlug,
   type ShopTile,
@@ -69,6 +71,7 @@ import {
   optionsFor,
   selectListings,
   siblingsOf,
+  sitemapListings,
 } from './listing-sql.js';
 import { quotedCoupon } from './coupon-sql.js';
 import { previewInvalid } from './design-previews.js';
@@ -367,6 +370,20 @@ export class PublicStorefrontService {
         updatedAt: page.updatedAt.toISOString(),
       };
     });
+  }
+
+  // Step 36: the shop's /sitemap.xml. Through ShopDb.read like every public read, so it runs as
+  // omnivo_public inside this shop's workspace and a host can never list another shop's products.
+  // The feature, never the design's id, decides the grouping ("Features, not ids")
+  sitemap(visit: ShopVisit): Promise<ShopSitemap> {
+    return this.shopDb.read(visit, async (tx, shop) => ({
+      listings: await sitemapListings(
+        tx,
+        shop,
+        designHas(shop.design, 'variant_chips'),
+        SHOP_SITEMAP_MAX,
+      ),
+    }));
   }
 
   // Step 29b (spotlight): the listing the tenant picked, if the shop shows it now. It is read

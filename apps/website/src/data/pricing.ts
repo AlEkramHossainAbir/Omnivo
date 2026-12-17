@@ -51,8 +51,8 @@ export interface PricingView {
   startsFree: boolean;
 }
 
-// PLACEHOLDER address, as before 23c: Enterprise is a conversation until step 24's sign-up
-export const SALES_HREF = 'mailto:sales@omnivo.app';
+// Where "Talk to us" (Enterprise, and any plan with no price) sends the visitor's email
+export const SALES_HREF = 'mailto:alekramhossainabir@gmail.com';
 
 // Paisa only when there is some (৳1,500, ৳1,499.50), like the shop's prices
 function taka(value: Decimal): string {

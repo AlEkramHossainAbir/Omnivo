@@ -5,6 +5,8 @@ import ProductBody from '../../designs/ProductBody.astro';
 import ShopLayout from '../../layouts/ShopLayout.astro';
 import { shopLocale } from '../../lib/locale';
 import { productShare } from '../../lib/product-share';
+import { canonicalAddress } from '../../lib/seo';
+import { breadcrumbJsonLd, productJsonLd } from '../../lib/structured-data';
 import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -35,16 +37,27 @@ const saleUntil = saleEnd !== null && saleEnd.getTime() > Date.now() ? saleEnd :
 
 const category = categories.find((candidate) => candidate.id === product.categoryId);
 
+// Step 36 (decision O6): the product and its trail for Google, in the server's HTML
+const jsonLd = [
+  productJsonLd(product, shop, Astro.url),
+  breadcrumbJsonLd(
+    categories,
+    category ?? null,
+    { name: product.name, path: `/p/${product.slug}` },
+    t('shop.home.breadcrumb'),
+    Astro.url,
+  ),
+];
+
 // Step 29b.6 (decision 2): with size chips, each size keeps its own page, and every one of them
 // names the product's first published listing as the page to keep, so a search engine does not
 // list "250 g" and "1 kg" as two products. options[0] is that listing: the API keeps the variants'
-// order and never drops the first. No options = one listing, no canonical (as before). A whole
-// address from Astro.url: behind Caddy it is the shopper's own https host (astro.config.ts trusts
-// the proxy's X-Forwarded-Host and -Proto)
+// order and never drops the first. No options = one listing: the layout's own canonical (step 36).
+// canonicalAddress() forces https outside this machine, like the sitemap and the share tags
 const first = product.options[0];
 const canonical =
   designHas(shop.design.id, 'variant_chips') && first !== undefined
-    ? new URL(`/p/${first.slug}`, Astro.url).href
+    ? canonicalAddress(Astro.url, `/p/${first.slug}`)
     : undefined;
 ---
 
@@ -55,6 +68,7 @@ const canonical =
   description={product.seo.description}
   canonical={canonical}
   share={productShare(product, Astro.url)}
+  jsonLd={jsonLd}
   categories={categories}
 >
   <ProductBody

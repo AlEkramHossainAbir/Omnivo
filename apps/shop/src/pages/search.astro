@@ -8,6 +8,9 @@ import { pageLanguage } from '../lib/shop-language';
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 26d.3: the header's search (/search?q=neem), across every category (decision 8). The words
 // go to the source; the page draws the answer like a category's
 // Step 29b.6: loadListing reads the shop too (its design decides the badge and the grouping)
