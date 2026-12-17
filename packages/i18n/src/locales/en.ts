@@ -6,6 +6,9 @@ export const en = {
     signOut: 'Sign out',
     language: 'Language',
     optional: '(optional)',
+    // The category pickers (SearchSelect): the box inside the list, and what it says with no match
+    searchCategories: 'Search categories',
+    noCategoryMatches: 'No category matches',
     retry: 'Retry',
     save: 'Save changes',
     saving: 'Saving…',

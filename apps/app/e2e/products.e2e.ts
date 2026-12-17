@@ -116,7 +116,7 @@ test('keeps categories in a tree, and an emptied one only can go', async ({ page
   await openPage(page, 'Categories', 'Product categories');
   await page.getByRole('button', { name: 'Add a category to Fabrics' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add category' });
-  await expect(dialog.getByLabel('Inside')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('Inside')).toHaveText('Fabrics');
   await dialog.getByLabel('Name').fill('knit');
   await dialog.getByRole('button', { name: 'Add category' }).click();
   await expect(dialog.getByText('This place already has a category with this name.')).toBeVisible();

@@ -6,6 +6,8 @@ export const bn: Messages = {
     signOut: 'সাইন আউট',
     language: 'ভাষা',
     optional: '(ঐচ্ছিক)',
+    searchCategories: 'ক্যাটাগরি খুঁজুন',
+    noCategoryMatches: 'কোনো ক্যাটাগরি মেলেনি',
     retry: 'আবার চেষ্টা করুন',
     save: 'পরিবর্তন সেভ করুন',
     saving: 'সেভ হচ্ছে…',

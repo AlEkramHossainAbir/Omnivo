@@ -12,6 +12,9 @@ export interface ComboboxOption {
   label: string;
   // A quieter second line: a customer's code and phone number
   detail?: string | undefined;
+  // How deep in a tree the option sits (a category inside a category): indented 16px a level, like
+  // TreeList. 0 or none = not indented
+  depth?: number | undefined;
 }
 
 interface ComboboxProps {
@@ -196,6 +199,8 @@ export function Combobox({
                   'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-body-sm text-ink-2 select-none',
                   index === active && 'bg-subtle text-ink',
                 )}
+                // 10px is px-2.5's own padding; each level adds 16px
+                style={option.depth ? { paddingInlineStart: 10 + option.depth * 16 } : undefined}
                 onMouseMove={() => {
                   if (index !== active) setActive(index);
                 }}

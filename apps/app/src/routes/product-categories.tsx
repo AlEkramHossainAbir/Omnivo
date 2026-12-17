@@ -24,10 +24,11 @@ import {
   EmptyState,
   filterTree,
   FormAlert,
+  FormField,
   IconButton,
   Input,
   PageHeader,
-  SelectField,
+  SearchSelect,
   TextField,
   toast,
   TreeList,
@@ -39,7 +40,7 @@ import { useForm } from 'react-hook-form';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useCan } from '../lib/permissions';
-import { categoryOptions, categoryTree } from '../lib/products';
+import { categoryPickOptions, categoryTree } from '../lib/products';
 import { productCategoriesQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
 
@@ -70,11 +71,12 @@ function CategoryForm({
   const parents = useMemo(
     () => [
       { value: '', label: t('categories.topLevel') },
-      ...categoryOptions(categories, category?.id),
+      ...categoryPickOptions(categories, category?.id),
     ],
     [categories, category, t],
   );
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -168,12 +170,19 @@ function CategoryForm({
       >
         {failure && <FormAlert message={failure} />}
         {confirming && <p className="text-body-sm text-ink-2">{t('categories.deleteWarning')}</p>}
-        <SelectField
-          label={t('categories.parent')}
-          options={parents}
-          {...register('parentId')}
-          error={errors.parentId?.message}
-        />
+        <FormField control={control} name="parentId" label={t('categories.parent')}>
+          {(field) => (
+            <SearchSelect
+              {...field}
+              // The schema takes null as top level; the box reads it as ''
+              value={field.value ?? ''}
+              icon={FolderTreeIcon}
+              options={parents}
+              searchPlaceholder={t('common.searchCategories')}
+              emptyText={t('common.noCategoryMatches')}
+            />
+          )}
+        </FormField>
         <TextField
           label={t('categories.name')}
           placeholder={t('categories.namePlaceholder')}

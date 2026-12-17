@@ -52,6 +52,7 @@ import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-route
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
+import { LazySearchSelect } from '../components/lazy-search-select';
 import { DocumentNotice } from '../components/document-notice';
 import { PhotosCard } from '../components/storefront-photos';
 import { SectionsCard } from '../components/storefront-sections';
@@ -77,7 +78,7 @@ import {
   pricePreview,
   SALE_FORM_KINDS,
   storefrontCategoriesQuery,
-  storefrontCategoryOptions,
+  storefrontCategoryPickOptions,
   storefrontListingQuery,
   storefrontSetupQuery,
 } from '../lib/storefront';
@@ -235,6 +236,10 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const setup = useQuery(storefrontSetupQuery(tenantId)).data;
   const categories = useQuery(storefrontCategoriesQuery(tenantId)).data;
   const warehouses = useQuery(warehousesQuery(tenantId, 'active')).data;
+  const categoryChoices = useMemo(
+    () => storefrontCategoryPickOptions(categories ?? []),
+    [categories],
+  );
   const [deleting, setDeleting] = useState(false);
   // Step 29b: the boxes only some designs show. Hidden, their saved values still go back with every
   // save (listingFormValues), so a save from a Classic shop never wipes a Bento shop's words
@@ -512,13 +517,22 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
                   />
                 </div>
               )}
-              <SelectField
+              <FormField
+                control={control}
+                name="categoryId"
                 label={t('storefront.listing.category')}
-                icon={FolderLibraryIcon}
-                options={storefrontCategoryOptions(categories ?? [])}
-                {...register('categoryId')}
-                error={errors.categoryId?.message}
-              />
+              >
+                {(field) => (
+                  // Lazy: this page's chunk is at its budget
+                  <LazySearchSelect
+                    {...field}
+                    icon={FolderLibraryIcon}
+                    options={categoryChoices}
+                    searchPlaceholder={t('common.searchCategories')}
+                    emptyText={t('common.noCategoryMatches')}
+                  />
+                )}
+              </FormField>
               <Controller
                 control={control}
                 name="badges"

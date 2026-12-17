@@ -2,7 +2,14 @@ export { cn } from './lib/cn.js';
 export { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
 export { parseIsoDate, toIsoDate } from './lib/iso-date.js';
 export { isMoneyDraft, normalizeMoneyInput } from './lib/money.js';
-export { buildTree, filterTree, flattenTree, type TreeNode } from './lib/tree.js';
+export {
+  buildTree,
+  filterTree,
+  flattenTree,
+  type SearchSelectOption,
+  treeSelectOptions,
+  type TreeNode,
+} from './lib/tree.js';
 
 export {
   AppShell,
@@ -64,6 +71,7 @@ export { Pill, type PillTone } from './components/pill.js';
 export { PlanBanner, type PlanBannerTone } from './components/plan-banner.js';
 export { Popover, PopoverContent, PopoverTrigger } from './components/popover.js';
 export { PrintBlock, PrintSheet, type PrintMeta } from './components/print-sheet.js';
+export { SearchSelect } from './components/search-select.js';
 export { SegmentedControl } from './components/segmented-control.js';
 export { SelectableCardGroup, type SelectableCardOption } from './components/selectable-card.js';
 export { Stepper } from './components/stepper.js';

@@ -6,6 +6,7 @@ import {
   expectNoSideScroll,
   listItem,
   openFromNav,
+  pickSearchSelect,
   pinAnswered,
   png,
   test,
@@ -85,7 +86,7 @@ test('sets up a shop from nothing, fills it and opens it', async ({ page }) => {
   await addDialog.getByRole('button', { name: 'Product', exact: true }).click();
   await page.getByRole('combobox', { name: 'Search products' }).fill('napa');
   await page.getByRole('option', { name: /Napa 500 mg/ }).click();
-  await addDialog.getByLabel('Shop category').selectOption({ label: 'Pain relief' });
+  await pickSearchSelect(page, addDialog.getByLabel('Shop category'), 'Pain relief');
   await addDialog.getByRole('button', { name: 'Add to shop' }).click();
   await toastShown(page, 'Napa 500 mg added as a draft');
   await expect(page.getByRole('heading', { level: 1, name: 'Napa 500 mg' })).toBeVisible();
@@ -265,7 +266,8 @@ test('gives a deleted listing its photos back when the product is added again', 
   await add.getByRole('button', { name: /^Product/ }).click();
   await page.getByRole('combobox', { name: 'Product' }).fill('crew-neck');
   await page.getByRole('option', { name: /Basic crew-neck T-shirt/ }).click();
-  await add.getByLabel('Shop category').selectOption({ index: 1 });
+  await add.getByLabel('Shop category').click();
+  await page.getByRole('listbox').getByRole('option').first().click();
   await add.getByRole('button', { name: 'Add to shop' }).click();
   await expect(
     page.getByRole('group', { name: 'Photo 1' }).getByLabel('What the photo shows'),
@@ -356,7 +358,7 @@ test('keeps the shop categories in order and deletes only empty ones', async ({ 
   // A new one inside Men, last in its list. Every group starts open
   await page.getByRole('button', { name: 'Add a category to Men' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a shop category' });
-  await expect(dialog.getByLabel('Inside')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('Inside')).toHaveText('Men');
   await dialog.getByLabel('Name', { exact: true }).fill('Panjabi');
   await dialog.getByRole('button', { name: 'Add category' }).click();
   await toastShown(page, 'Panjabi added');

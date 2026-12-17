@@ -3,6 +3,7 @@ import {
   Archive02Icon,
   Calendar03Icon,
   Delete02Icon,
+  FolderLibraryIcon,
   GridViewIcon,
   PlusSignIcon,
 } from '@hugeicons/core-free-icons';
@@ -44,6 +45,7 @@ import {
   MoneyInput,
   PageHeader,
   Pill,
+  SearchSelect,
   SegmentedControl,
   Select,
   SelectField,
@@ -67,7 +69,7 @@ import type { z } from 'zod';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import {
-  categoryOptions,
+  categoryPickOptions,
   emptyVariant,
   plainFactor,
   rowPath,
@@ -384,6 +386,14 @@ export function ProductForm({
     resolver: zodResolver(schema, { error: contractErrorMap }),
     defaultValues: valuesOf(product, fields, { ...defaults, baseUnitId: pcs?.id ?? '' }),
   });
+  // '' first: a product may sit in no category
+  const categoryChoices = useMemo(
+    () => [
+      { value: '', label: t('products.fields.noCategory') },
+      ...categoryPickOptions(categories),
+    ],
+    [categories, t],
+  );
   const optionArray = useFieldArray({ control, name: 'options' });
   const variantArray = useFieldArray({ control, name: 'variants' });
   const packArray = useFieldArray({ control, name: 'units' });
@@ -596,15 +606,20 @@ export function ProductForm({
               />
             </div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
-              <SelectField
-                label={t('products.fields.category')}
-                options={[
-                  { value: '', label: t('products.fields.noCategory') },
-                  ...categoryOptions(categories),
-                ]}
-                {...register('categoryId')}
-                error={errors.categoryId?.message}
-              />
+              {/* A workspace may have a hundred categories: a box to type in, not a long select */}
+              <FormField control={control} name="categoryId" label={t('products.fields.category')}>
+                {(field) => (
+                  <SearchSelect
+                    {...field}
+                    // The schema takes null as no category; the box reads it as ''
+                    value={field.value ?? ''}
+                    icon={FolderLibraryIcon}
+                    options={categoryChoices}
+                    searchPlaceholder={t('common.searchCategories')}
+                    emptyText={t('common.noCategoryMatches')}
+                  />
+                )}
+              </FormField>
               {/* Step 15a. The first option follows the workspace default: changing the default
                   later moves every product that kept it, without editing them one by one. */}
               <SelectField

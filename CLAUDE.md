@@ -1783,6 +1783,11 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   button row above a 1px `line` rule, destructive or secondary actions pushed left. No animation.
 - **Select:** a native `<select>` inside the input box (same height, border, radius, focus), with an `ArrowDown01`
   icon in `ink-3` on the right. Use it for fixed lists (currency, month, time zone); use a dropdown menu for actions.
+  Its open list (since 2026-12-17) is drawn like the dropdown menu (`surface`, 1px `line`, radius 10px, `shadow-lg`,
+  4px padding, 13.5px `ink-2` rows of radius 8px, `subtle` on hover, the chosen one `ink`/500 with a `brand`
+  `Tick02` at the end) where the browser allows it (`appearance: base-select`, Chrome and Edge 135+) and only with a
+  mouse (`pointer: fine`); other browsers and touch screens keep their own list. The rules are unlayered in
+  `packages/ui/src/styles.css`, on `Select`'s `control-select` class.
 - **Select (bare):** `Select` from `@omnivo/ui` is the select box without its label, for controls labelled by a
   column header (journal lines). `SelectField` is built on it.
 - **Combobox:** `Combobox` from `@omnivo/ui`, for picking one of many rows the server searches (a customer).
@@ -1793,6 +1798,14 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   text, "No active customer matches") are a `role="status"` line. The focus stays in the search box (the ARIA
   combobox pattern). The page owns the search and runs it on the server, or on the device for the customer box
   (step 18a); use a native select for short fixed lists.
+- **Search select:** `SearchSelect` from `@omnivo/ui` (since 2026-12-17), the Combobox's look and keys for a list
+  already in the page but too long to scroll, built by people and growing: categories (the product form, a
+  category's "Inside", the shop listing, "Add to shop", "Fills from"). The search runs in the component (case
+  ignored, the name and the names above it). With nothing typed the list is the tree, each level indented 16px
+  (`depth`); typed, the matches are a flat list with their path ("Skin care › Face care") as the `ink-3` detail line.
+  The button shows the whole path. Options from a tree come from `treeSelectOptions()` (`categoryPickOptions()`,
+  `storefrontCategoryPickOptions()` in the app). A form wires it with `FormField` (not `register`). Filters stay
+  native selects. "Search categories" / "No category matches" (`common.*`).
 - **Line editor (journal lines, opening balances):** a card that is a container (`@container`); each row is a
   `role="group"` labelled "Line 2". On a wide card (`@3xl`) the rows share one grid template with the header and
   the totals row, and each control's label is `sr-only`; on a narrow card the labels show and debit/credit sit

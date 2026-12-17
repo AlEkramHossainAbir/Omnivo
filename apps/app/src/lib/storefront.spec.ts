@@ -11,6 +11,7 @@ import {
   siblingPlace,
   startOfDayIn,
   storefrontCategoryOptions,
+  storefrontCategoryPickOptions,
 } from './storefront';
 
 const DHAKA = 'Asia/Dhaka';
@@ -188,6 +189,16 @@ describe('categories', () => {
       'Hair',
     ]);
     expect(storefrontCategoryOptions(list, 'a').map((option) => option.value)).toEqual(['b']);
+  });
+
+  it('gives the search box the name alone, with the path above it', () => {
+    expect(storefrontCategoryPickOptions(list)).toEqual([
+      { value: 'a', label: 'Skin', depth: 0 },
+      { value: 'c', label: 'Face wash', depth: 1, path: 'Skin' },
+      { value: 'd', label: 'Sunscreen', depth: 1, path: 'Skin' },
+      { value: 'b', label: 'Hair', depth: 0 },
+    ]);
+    expect(storefrontCategoryPickOptions(list, 'a').map((option) => option.value)).toEqual(['b']);
   });
 
   it('knows the first and the last of the siblings', () => {

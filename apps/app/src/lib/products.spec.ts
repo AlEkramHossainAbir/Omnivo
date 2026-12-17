@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   categoryOptions,
   categoryPath,
+  categoryPickOptions,
   combinations,
   emptyVariant,
   importTemplate,
@@ -31,6 +32,17 @@ describe('categories', () => {
       ' T-shirts',
     ]);
     expect(categoryOptions(categories, 'c1').map((option) => option.value)).toEqual(['c2']);
+  });
+
+  it('gives the search box each name with its depth and the names above it', () => {
+    expect(categoryPickOptions(categories)).toEqual([
+      { value: 'c2', label: 'Fabrics', depth: 0 },
+      { value: 'c1', label: 'Finished garments', depth: 0 },
+      { value: 'c4', label: 'Polo shirts', depth: 1, path: 'Finished garments' },
+      { value: 'c3', label: 'T-shirts', depth: 1, path: 'Finished garments' },
+    ]);
+    // A category can't go inside itself or what is under it
+    expect(categoryPickOptions(categories, 'c1').map((option) => option.value)).toEqual(['c2']);
   });
 
   it('writes where a category sits', () => {
