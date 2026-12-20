@@ -57,6 +57,9 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 24d (D10): a reminder that the days or the grace end soon. Its row in
   // subscription_reminders says it was queued; the worker emails the people who manage the plan
   'billing.reminder_email',
+  // Step 37: a new shop order, to email to the people whose bell rang. The worker reads the order,
+  // the people and their own choice when it sends
+  'storefront.order_email',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

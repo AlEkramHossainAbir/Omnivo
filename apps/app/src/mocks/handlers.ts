@@ -529,6 +529,8 @@ const MOCK_SIGN_UP_KEY = 'omnivo-mock-sign-up';
 let sessionId = crypto.randomUUID();
 let workspace: Workspace = WORKSPACES[0];
 let preferences: Preferences = { language: null, theme: 'system' };
+// Step 37: the signed-in member's own choice of emails for new shop orders, for this session
+let shopOrderEmails = true;
 
 // আপলোড হওয়া ফাইল: storage-এর বদলে ব্রাউজারের blob URL — <img src>-এ সরাসরি বসে
 const uploads = new Map<string, { contentType: string; sizeBytes: number; url?: string }>();
@@ -6539,6 +6541,26 @@ export const handlers = [
     guarded(() => {
       const data = shopOrderData(routes.storefrontOrders.countOrders.permission);
       return reply(routes.storefrontOrders.countOrders, shopOrderCounts(data));
+    }),
+  ),
+
+  // Step 37: the member's own choice; .read like the API
+  mock(
+    routes.storefrontOrderEmails.getOrderEmails,
+    guarded(() => {
+      shopOrderData(routes.storefrontOrderEmails.getOrderEmails.permission);
+      return reply(routes.storefrontOrderEmails.getOrderEmails, { on: shopOrderEmails });
+    }),
+  ),
+
+  mock(
+    routes.storefrontOrderEmails.setOrderEmails,
+    guarded(async ({ request }) => {
+      shopOrderData(routes.storefrontOrderEmails.setOrderEmails.permission);
+      const body = await readBody(routes.storefrontOrderEmails.setOrderEmails.body, request);
+      await delay();
+      shopOrderEmails = body.on;
+      return reply(routes.storefrontOrderEmails.setOrderEmails, { on: shopOrderEmails });
     }),
   ),
 

@@ -1600,7 +1600,9 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   (`PackageRemove`) or "Coming back" (`DeliveryReturn01`); and a `crit` "Needs attention" pill when its sales order,
   its parcel's booking or its COD receipt failed; and a "Call to confirm" pill (`Call02`, `brand`, `warn` once it waited
   24 hours) on a new order whose shopper nobody has called, step 34a). A row click opens the
-  order. On a phone the card leaves out Payment. A pending order (waiting for its phone code) never shows. Empty: "No
+  order. On a phone the card leaves out Payment. A pending order (waiting for its phone code) never shows. Under the
+  search row (step 37), the checkbox "Email me when a new order comes in" with a 13px `ink-3` hint, the member's own
+  choice. Empty: "No
   shop orders yet" on All, the tab's own line on the others, and "No order matches" with "Search every order" (moves
   to All, keeps the search). Online only.
 - **Shop order page (`/storefront/orders/$orderId`):** a "Shop orders" back link (`ArrowLeft01`), the number (`h1`) with
@@ -2981,6 +2983,22 @@ from the address and keeps `history.state` (Bento's router needs it). Tests: `e2
 Still to check on a live shop: Facebook's Sharing Debugger with our WebP photos, whether a square photo cut to 1.91:1 looks
 bad (then the image job adds a 1200 × 630 `share.jpg`), and that Cloudflare lets `facebookexternalhit` through. A changed
 preview needs "Scrape again" in the Debugger.
+
+## New shop order emails (step 37, 2026-12-20)
+
+Guide: [docs/step-37-shop-order-emails.en.md](docs/step-37-shop-order-emails.en.md) (decisions M1–M4).
+
+- **One email per new order** to the people whose bell rings: the owners and every member with `storefront.order.read`
+  (M1), each in their own language. It names no shopper (M4): the number, the total, the items, the zone, the payment
+  and a button to the order page.
+- **Sent once:** `notify()` returns whether it added the bell row, and `ring()` (`order-confirmed.handler.ts`) emits
+  `storefront.order_email` (the `email` queue) only when a row was new. `ShopOrderEmailHandler`
+  (`storefront/orders/order-email.handler.ts`, template `mail/shop-order-email.ts`) reads the order and the people when
+  it sends, and sends nothing once the order is no longer `confirmed`.
+- **Each member's own choice** (M2): `memberships.shop_order_emails` (migration `0120`, on by default), the routes
+  `GET`/`PUT /storefront/order-emails` (`storefrontOrderEmailRoutes`, `storefront.order.read`, the token's own row
+  only), and the checkbox on the Shop orders page. Not in `/me`: the device keeps that answer for opening offline.
+- **Before production:** Resend's free plan stops at 100 emails a day for everything; move it to a paid plan first.
 
 ## Search engines (step 36a, 2026-12-17)
 

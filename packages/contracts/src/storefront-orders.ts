@@ -700,3 +700,34 @@ export const storefrontOrderDeliveryRoutes = {
     response: storefrontOrderSchema,
   }),
 };
+
+// Step 37 (M2): whether the signed-in member gets an email for each new shop order in this
+// workspace. One flag, the same shape both ways: the PUT sends what the GET answers
+export const shopOrderEmailsSchema = z.object({ on: z.boolean() });
+export type ShopOrderEmails = z.infer<typeof shopOrderEmailsSchema>;
+
+// Step 37: a group of their own. Every route in storefrontOrderRoutes changes an order only with
+// storefront.order.manage (its spec checks it), but this PUT changes nothing of an order: it is
+// the member's own choice, so storefront.order.read is enough. Anyone who gets the email may also
+// stop it
+export const storefrontOrderEmailRoutes = {
+  getOrderEmails: defineRoute({
+    method: 'GET',
+    path: '/storefront/order-emails',
+    summary: 'Whether the signed-in member gets an email for each new shop order',
+    auth: 'bearer',
+    permission: 'storefront.order.read',
+    status: 200,
+    response: shopOrderEmailsSchema,
+  }),
+  setOrderEmails: defineRoute({
+    method: 'PUT',
+    path: '/storefront/order-emails',
+    summary: 'Turn the emails for new shop orders on or off, for the signed-in member only',
+    auth: 'bearer',
+    permission: 'storefront.order.read',
+    status: 200,
+    body: shopOrderEmailsSchema,
+    response: shopOrderEmailsSchema,
+  }),
+};

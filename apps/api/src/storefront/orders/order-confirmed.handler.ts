@@ -10,7 +10,7 @@ import {
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/http/app-error.js';
-import type { EventHandler, OutboxEvent } from '../../common/outbox/outbox.js';
+import { emit, type EventHandler, type OutboxEvent } from '../../common/outbox/outbox.js';
 import { getTenantId } from '../../common/tenant/tenant-context.js';
 import type { WithTenant } from '../../common/tenant/with-tenant.js';
 import { WITH_TENANT } from '../../infra/tokens.js';
@@ -137,8 +137,12 @@ export class OrderConfirmedHandler implements EventHandler<'storefront.order_con
             or(eq(roles.kind, 'owner'), eq(permissions.key, 'storefront.order.read')),
           ),
         );
+      // Step 37: the email goes once, with the bell's first ring. A second run of this job finds
+      // every bell row there already, so it rings nobody and emails nobody. In the same
+      // transaction as the bell rows: both are written, or neither
+      let rang = false;
       for (const recipient of recipients) {
-        await notify(tx, {
+        const added = await notify(tx, {
           userId: recipient.userId,
           type: 'storefront.order_confirmed',
           // The amount as it is stored ("578.0000"): the bell writes it as money in the reader's
@@ -146,7 +150,9 @@ export class OrderConfirmedHandler implements EventHandler<'storefront.order_con
           params: { id: order.id, number: order.orderNo, total: order.total },
           eventId: event.id,
         });
+        rang ||= added;
       }
+      if (rang) await emit(tx, 'storefront.order_email', { orderId: order.id });
     });
   }
 }

@@ -246,6 +246,9 @@
       "name": "storefrontOrderDeliveries"
     },
     {
+      "name": "storefrontOrderEmails"
+    },
+    {
       "name": "storefrontCoupons"
     },
     {
@@ -170632,6 +170635,102 @@
                     "phoneHistory",
                     "version",
                     "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/order-emails": {
+      "get": {
+        "operationId": "storefrontOrderEmails.getOrderEmails",
+        "tags": [
+          "storefrontOrderEmails"
+        ],
+        "summary": "Whether the signed-in member gets an email for each new shop order",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.order.read` permission.",
+        "x-permission": "storefront.order.read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "on"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "storefrontOrderEmails.setOrderEmails",
+        "tags": [
+          "storefrontOrderEmails"
+        ],
+        "summary": "Turn the emails for new shop orders on or off, for the signed-in member only",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.order.read` permission.",
+        "x-permission": "storefront.order.read",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "on"
                   ]
                 }
               }

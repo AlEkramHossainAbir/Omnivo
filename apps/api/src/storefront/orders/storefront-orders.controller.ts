@@ -7,6 +7,8 @@ import { StorefrontOrdersService } from './storefront-orders.service.js';
 type Routes = typeof routes.storefrontOrders;
 // Step 28b: Delivered, what came back and the COD receipt, a route group of their own (mine 17)
 type DeliveryRoutes = typeof routes.storefrontOrderDeliveries;
+// Step 37: the member's own choice of emails, a route group of its own
+type EmailRoutes = typeof routes.storefrontOrderEmails;
 
 // Step 27b: Storefront → Shop orders, the ERP's side of the shop's orders. The contract names each
 // route's permission (storefront.order.read or .manage) and the guard checks it; each route hands
@@ -16,6 +18,20 @@ type DeliveryRoutes = typeof routes.storefrontOrderDeliveries;
 @Controller()
 export class StorefrontOrdersController {
   constructor(private readonly orders: StorefrontOrdersService) {}
+
+  @Endpoint(routes.storefrontOrderEmails.getOrderEmails)
+  getOrderEmails(): Promise<RouteResponse<EmailRoutes['getOrderEmails']>> {
+    return this.orders.orderEmails();
+  }
+
+  @Endpoint(routes.storefrontOrderEmails.setOrderEmails)
+  setOrderEmails({
+    body,
+  }: RouteInput<EmailRoutes['setOrderEmails']>): Promise<
+    RouteResponse<EmailRoutes['setOrderEmails']>
+  > {
+    return this.orders.setOrderEmails(body);
+  }
 
   @Endpoint(routes.storefrontOrders.listOrders)
   listOrders({

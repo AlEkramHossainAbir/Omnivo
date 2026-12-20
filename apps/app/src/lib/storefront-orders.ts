@@ -61,6 +61,15 @@ export function storefrontOrderQuery(tenantId: string, orderId: string) {
   });
 }
 
+// Step 37: the member's own choice of emails for new orders. Under the orders' key prefix, so the
+// menu's refresh reaches it too; it is one tiny GET
+export function orderEmailsQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'orders', 'emails'],
+    queryFn: () => call(routes.storefrontOrderEmails.getOrderEmails),
+  });
+}
+
 // What the Packed dialog opens with. Asked each time the dialog opens (staleTime 0, gcTime 0): the
 // batches' stock changes with every sale, and a plan from an hour ago would suggest a batch that
 // is empty now

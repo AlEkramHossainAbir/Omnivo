@@ -13,6 +13,7 @@ import {
   type PartlyDeliverStorefrontOrderInput,
   type ReturnStorefrontOrderInput,
   type ShipmentStatus,
+  type ShopOrderEmails,
   type StorefrontOrder,
   type StorefrontOrderCounts,
   type StorefrontOrderPage,
@@ -32,6 +33,7 @@ import {
   deliveries,
   deliveryLines,
   invoices,
+  memberships,
   parties,
   products,
   productVariants,
@@ -261,6 +263,47 @@ export class StorefrontOrdersService {
     private readonly codReceipts: ShopCodReceipts,
   ) {
     this.mediaUrl = config.storefront.mediaUrl;
+  }
+
+  // Step 37 (M2): the signed-in member's own choice in this workspace. Always the row of the token's
+  // user: the body never names a person, so nobody can turn off a colleague's emails
+  async orderEmails(): Promise<ShopOrderEmails> {
+    const { userId } = currentPrincipal();
+    return this.withTenant(async (tx) => {
+      const [row] = await tx
+        .select({ on: memberships.shopOrderEmails })
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.tenantId, getTenantId()),
+            eq(memberships.userId, userId),
+            isNull(memberships.deletedAt),
+          ),
+        );
+      // The guard let the request in, so the membership is there; a removal in the same second is
+      // the only way to miss it
+      if (row === undefined) throw notFound('Membership');
+      return row;
+    });
+  }
+
+  async setOrderEmails(input: ShopOrderEmails): Promise<ShopOrderEmails> {
+    const { userId } = currentPrincipal();
+    return this.withTenant(async (tx) => {
+      const [row] = await tx
+        .update(memberships)
+        .set({ shopOrderEmails: input.on, updatedBy: userId })
+        .where(
+          and(
+            eq(memberships.tenantId, getTenantId()),
+            eq(memberships.userId, userId),
+            isNull(memberships.deletedAt),
+          ),
+        )
+        .returning({ on: memberships.shopOrderEmails });
+      if (row === undefined) throw notFound('Membership');
+      return row;
+    });
   }
 
   list(q: Query): Promise<StorefrontOrderPage> {

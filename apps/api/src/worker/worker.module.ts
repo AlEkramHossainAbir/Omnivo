@@ -75,6 +75,7 @@ import { SmsQueue } from '../sms/sms-queue.js';
 import { StorefrontImageHandler } from '../storefront/image.handler.js';
 import { GatewayAccounts } from '../storefront/gateway-accounts.js';
 import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
+import { ShopOrderEmailHandler } from '../storefront/orders/order-email.handler.js';
 import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js';
 import { ShopPaymentReceipts } from '../storefront/orders/payment-receipts.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
@@ -165,6 +166,8 @@ export class WorkerModule implements OnApplicationShutdown {
         // never got their code, and the SMS queue's consumer with its sender (Mailpit until the
         // real provider: that one line changes then)
         OrderConfirmedHandler,
+        // Step 37: the email to the team for a new order
+        ShopOrderEmailHandler,
         PendingOrderSweep,
         { provide: SMS_SENDER, useClass: MailSmsSender },
         // The SMS's own mail server (SMS_SMTP_URL, Mailpit), so a phone code never goes to the
