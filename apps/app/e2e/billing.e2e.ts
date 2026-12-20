@@ -230,7 +230,11 @@ test('the plans page prices each choice and opens the test payment page', async 
 
   // The API's fake gateway answers the app's own test page; the mock does the same
   await expect(page).toHaveURL(/\/billing\/test-payment\?tranId=[A-Z0-9]{20}&amount=7500/);
-  await expect(page.getByRole('heading', { name: 'Test payment' })).toBeVisible();
+  // Pay loads the page anew (window.location.assign, as for SSLCommerz), so the app boots again:
+  // the same wait as a test's first load (pinAnswered), not the default 5 seconds
+  await expect(page.getByRole('heading', { name: 'Test payment' })).toBeVisible({
+    timeout: 25_000,
+  });
   const tranId = new URL(page.url()).searchParams.get('tranId') ?? '';
   // One real form to the API's return path, as SSLCommerz's page posts; each button is its answer
   const form = page.locator('form');
