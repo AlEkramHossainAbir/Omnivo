@@ -6897,6 +6897,14 @@ export const en = {
     orders: {
       title: 'Shop orders',
       description: 'Orders from your online shop, from the checkout to the shopper’s door',
+      // Step 37 (M2): the member's own choice, under the search row
+      emails: {
+        label: 'Email me when a new order comes in',
+        hint: 'Only for you, in this workspace. Your team chooses for themselves.',
+        on: 'New orders will be emailed to you',
+        off: 'You will get no more emails for new orders',
+        notSaved: 'Your choice was not saved. Try again.',
+      },
       searchLabel: 'Search the orders',
       searchPlaceholder: 'Order number, name or phone',
       view: 'Show',

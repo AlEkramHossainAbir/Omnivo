@@ -37,7 +37,11 @@ import { storefrontBulkRoutes } from './storefront-bulk.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
 import { storefrontDomainRoutes } from './storefront-domain.js';
-import { storefrontOrderDeliveryRoutes, storefrontOrderRoutes } from './storefront-orders.js';
+import {
+  storefrontOrderDeliveryRoutes,
+  storefrontOrderEmailRoutes,
+  storefrontOrderRoutes,
+} from './storefront-orders.js';
 import { shippingRoutes } from './shipping.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
 import { storefrontPayoutRoutes } from './storefront-payouts.js';
@@ -187,6 +191,7 @@ type Routes = Readonly<{
   storefrontAppearance: typeof storefrontAppearanceRoutes;
   storefrontOrders: typeof storefrontOrderRoutes;
   storefrontOrderDeliveries: typeof storefrontOrderDeliveryRoutes;
+  storefrontOrderEmails: typeof storefrontOrderEmailRoutes;
   storefrontCoupons: typeof storefrontCouponRoutes;
   storefrontPayments: typeof storefrontPaymentRoutes;
   storefrontPayouts: typeof storefrontPayoutRoutes;
@@ -302,6 +307,7 @@ export const routes: Routes = {
   storefrontAppearance: storefrontAppearanceRoutes,
   storefrontOrders: storefrontOrderRoutes,
   storefrontOrderDeliveries: storefrontOrderDeliveryRoutes,
+  storefrontOrderEmails: storefrontOrderEmailRoutes,
   storefrontCoupons: storefrontCouponRoutes,
   storefrontPayments: storefrontPaymentRoutes,
   storefrontPayouts: storefrontPayoutRoutes,

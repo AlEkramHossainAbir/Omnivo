@@ -26,6 +26,7 @@ import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
 import { StorefrontImageHandler } from '../storefront/image.handler.js';
 import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
+import { ShopOrderEmailHandler } from '../storefront/orders/order-email.handler.js';
 import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js';
 import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.js';
 import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
@@ -70,6 +71,7 @@ export class EventHandlers {
     receiptFile: BillingReceiptFileHandler,
     receiptEmail: BillingReceiptEmailHandler,
     reminderEmail: BillingReminderEmailHandler,
+    shopOrderEmail: ShopOrderEmailHandler,
   ) {
     this.byType = {
       'workspace.created': welcome,
@@ -100,6 +102,7 @@ export class EventHandlers {
       'billing.payment_paid': receiptFile,
       'billing.receipt_email': receiptEmail,
       'billing.reminder_email': reminderEmail,
+      'storefront.order_email': shopOrderEmail,
     };
   }
 

@@ -24,6 +24,7 @@ import { ReportScheduleSweep } from '../reports/report-schedule-sweep.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
 import { DomainCheck } from '../storefront/domains/domain-check.js';
+import { LogoIcons } from '../storefront/logo-icons.js';
 import { SyncLogCleanup } from '../sync/sync-log-cleanup.js';
 import { EventHandlers } from './handlers.js';
 import { OutboxRelay } from './outbox-relay.js';
@@ -66,6 +67,7 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     private readonly freePlanSweep: FreePlanSweep,
     private readonly billingSweep: BillingSweep,
     private readonly reminders: SubscriptionReminders,
+    private readonly logoIcons: LogoIcons,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -89,6 +91,16 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     await this.queues.scheduleFreePlanSweep();
     await this.queues.scheduleBillingSweep();
     await this.queues.scheduleSubscriptionReminders();
+    // Shop favicons: the icons of logos uploaded before the image job made them. Not awaited: a
+    // slow storage must not hold up the worker's start, and run() never throws for one shop
+    void this.logoIcons.run().then(
+      (made) => {
+        if (made > 0) this.logger.log(`logo icons: ${String(made)} made`);
+      },
+      (error: unknown) => {
+        this.logger.warn(`logo icons: ${String(error)}`);
+      },
+    );
   }
 
   // close() stops taking new jobs and waits for the running ones, before the database closes

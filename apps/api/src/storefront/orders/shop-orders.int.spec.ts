@@ -544,6 +544,93 @@ describe('the phone code', () => {
     });
   });
 
+  // Step 37: the owner gets one email per new order, with no shopper's details (M4)
+  it('emails the owner about a new order once, without the shopper', async () => {
+    const phone = phoneOf(371);
+    const token = await placeTwo(shopper(371), phone);
+    const { code } = await codeFor(mail.apiUrl, phone);
+    const right = await shopPost(app, '/orders/verify', shopper(371), { token, code });
+    const { orderNo } = shopOrderConfirmedSchema.parse(right.json());
+
+    const subject = `New shop order ${orderNo} · ৳538`;
+    const email = await eventually(() => lastMailTo(mail.apiUrl, 'nusrat@nirvor.com', subject));
+    expect(email.text).toContain(`${orderNo}, 2 items, ৳538, to Inside Dhaka. Cash on Delivery.`);
+    expect(email.text).not.toContain(phone);
+    expect(email.text).toContain('/storefront/orders/');
+
+    // The order is confirmed once, so the bell rings once and the email goes once. Counted in
+    // Mailpit by its subject, after the worker had time for a second one
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const list = z
+      .object({ messages: z.array(z.object({ Subject: z.string() })) })
+      .parse(await (await fetch(`${mail.apiUrl}/api/v1/messages`)).json());
+    expect(list.messages.filter((message) => message.Subject === subject)).toHaveLength(1);
+  });
+
+  // Step 37 (M2): the owner's own choice, through the API
+  it('sends no email to a member who turned the emails off, and the bell still rings', async () => {
+    const off = await app.inject({
+      method: 'PUT',
+      url: '/storefront/order-emails',
+      headers: bearer(owner.accessToken),
+      payload: { on: false },
+    });
+    expect(off.statusCode, off.body).toBe(200);
+    expect(off.json()).toEqual({ on: false });
+    const read = await app.inject({
+      method: 'GET',
+      url: '/storefront/order-emails',
+      headers: bearer(owner.accessToken),
+    });
+    expect(read.json()).toEqual({ on: false });
+
+    try {
+      const phone = phoneOf(372);
+      const token = await placeTwo(shopper(372), phone);
+      const { code } = await codeFor(mail.apiUrl, phone);
+      const right = await shopPost(app, '/orders/verify', shopper(372), { token, code });
+      const { orderNo } = shopOrderConfirmedSchema.parse(right.json());
+
+      // The bell rang: the worker ran
+      await eventually(async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: '/notifications',
+          headers: bearer(owner.accessToken),
+        });
+        const items = notificationPageSchema.parse(res.json()).items;
+        expect(items.some((item) => item.params.number === orderNo)).toBe(true);
+      });
+      // Give the email queue the time it took in the test above, then look
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await expect(
+        lastMailTo(mail.apiUrl, 'nusrat@nirvor.com', `New shop order ${orderNo} · ৳538`),
+      ).rejects.toThrow('no mail');
+    } finally {
+      // The other tests of this file expect the owner's emails on
+      await app.inject({
+        method: 'PUT',
+        url: '/storefront/order-emails',
+        headers: bearer(owner.accessToken),
+        payload: { on: true },
+      });
+    }
+  });
+
+  // Step 37: a pending order (no code yet) emails nobody
+  it('sends no email while the order waits for its code', async () => {
+    const phone = phoneOf(373);
+    await placeTwo(shopper(373), phone);
+    await codeFor(mail.apiUrl, phone);
+    const { id } = await onlyOrderOf(phone);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const rows = await sql`
+      SELECT 1 FROM outbox_events
+      WHERE tenant_id = ${shop.tenantId} AND type = 'storefront.order_email'
+        AND payload->>'orderId' = ${id}`;
+    expect(rows).toHaveLength(0);
+  });
+
   it('counts each wrong code, and drops the order and its hold at the fifth', async () => {
     const phone = phoneOf(302);
     const token = await placeTwo(shopper(302), phone);

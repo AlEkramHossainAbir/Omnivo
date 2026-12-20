@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-import { makeShopImages } from './image-files.js';
+import { makeShopIcon, makeShopImages } from './image-files.js';
 
 // Real pictures made by sharp itself, so the test needs no fixture files
 function photo(width: number, height: number, format: 'jpeg' | 'png' | 'webp' = 'jpeg') {
@@ -28,6 +28,30 @@ describe('makeShopImages', () => {
       ['large', 'webp', 1200, 900],
       ['wide', 'webp', 1600, 1200],
     ]);
+  });
+
+  it('makes a square 192px PNG icon that keeps the whole picture, with a clear background', async () => {
+    // A wide logo: fitted inside the square, never cut and never stretched
+    const made = await makeShopImages(await photo(1200, 400, 'png').toBuffer());
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    const meta = await sharp(made.icon).metadata();
+    expect([meta.format, meta.width, meta.height, meta.hasAlpha]).toEqual(['png', 192, 192, true]);
+    // The top row is above the logo (192 × 64 in the middle), so it is clear
+    const { data } = await sharp(made.icon)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(data[3]).toBe(0);
+  });
+
+  it('makes the icon alone for a picture made before icons, and null for one it can’t read', async () => {
+    const icon = await makeShopIcon(await photo(400, 400).toBuffer());
+    expect(icon).not.toBeNull();
+    if (icon === null) return;
+    const meta = await sharp(icon).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['png', 192, 192]);
+    expect(await makeShopIcon(new Uint8Array([1, 2, 3]))).toBeNull();
   });
 
   it('turns a phone photo upright from its EXIF note, and drops the EXIF', async () => {

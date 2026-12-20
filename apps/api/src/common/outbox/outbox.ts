@@ -89,6 +89,9 @@ export const outboxPayloadSchemas = {
     endsAt: z.iso.datetime(),
     toFree: z.boolean(),
   }),
+  // Step 37: the order only. Never the shopper's name or phone (M4); the worker reads the order and
+  // the people when it sends, so an order cancelled in between sends nothing
+  'storefront.order_email': z.object({ orderId: z.uuid() }),
 } satisfies Record<OutboxEventType, z.ZodObject>;
 
 export type OutboxPayload<T extends OutboxEventType> = z.output<(typeof outboxPayloadSchemas)[T]>;

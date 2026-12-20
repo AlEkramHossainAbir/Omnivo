@@ -28,6 +28,17 @@ export function shopImageKey(id: string, size: StorefrontImageSize): string {
   return `storefront/${id}/${size}.webp`;
 }
 
+// The square icon of a picture: 192 × 192 PNG, the whole picture fitted inside on a clear
+// background. The shop's favicon is its logo's icon (search engines want a square of 48px steps,
+// and PNG works everywhere, WebP not in every crawler). The job makes it for every picture, because
+// a picture becomes the logo only after it is uploaded; it is a few KB. Pictures made before it
+// existed got theirs from migration 0121's storefront.icon_requested
+export const STOREFRONT_ICON_SIZE = 192;
+
+export function shopIconKey(id: string): string {
+  return `storefront/${id}/icon.png`;
+}
+
 // Step 29b: a hero's or an image banner's two pictures, or null. The columns are NULL on a tile
 // (storefront_banners_images_check), so TypeScript sees StorefrontImage | null on every banner row;
 // this narrows both at once, with no `!`. A hero or an image banner always has both, so null there

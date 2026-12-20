@@ -48,6 +48,9 @@ const QUEUE_OF = {
   'billing.receipt_email': 'email',
   // Step 24d: the reminders, emails only
   'billing.reminder_email': 'email',
+  // Step 37: on the email queue, so a slow mail server never holds up the sales orders, which are
+  // made on the jobs queue
+  'storefront.order_email': 'email',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.

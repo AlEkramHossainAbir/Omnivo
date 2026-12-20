@@ -75,6 +75,7 @@ import { SmsQueue } from '../sms/sms-queue.js';
 import { StorefrontImageHandler } from '../storefront/image.handler.js';
 import { GatewayAccounts } from '../storefront/gateway-accounts.js';
 import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
+import { ShopOrderEmailHandler } from '../storefront/orders/order-email.handler.js';
 import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js';
 import { ShopPaymentReceipts } from '../storefront/orders/payment-receipts.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
@@ -85,6 +86,7 @@ import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
 import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
 import { DomainCheck } from '../storefront/domains/domain-check.js';
+import { LogoIcons } from '../storefront/logo-icons.js';
 import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
 import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
 import { DomainWork } from '../storefront/domains/domain-work.js';
@@ -165,6 +167,8 @@ export class WorkerModule implements OnApplicationShutdown {
         // never got their code, and the SMS queue's consumer with its sender (Mailpit until the
         // real provider: that one line changes then)
         OrderConfirmedHandler,
+        // Step 37: the email to the team for a new order
+        ShopOrderEmailHandler,
         PendingOrderSweep,
         { provide: SMS_SENDER, useClass: MailSmsSender },
         // The SMS's own mail server (SMS_SMTP_URL, Mailpit), so a phone code never goes to the
@@ -233,6 +237,8 @@ export class WorkerModule implements OnApplicationShutdown {
         DomainRequestHandler,
         DomainRemoveHandler,
         DomainCheck,
+        // Shop favicons: the logos' square icons, made once at start-up (JobRunner)
+        LogoIcons,
         // Step 23c: after a release, clear the website's pricing page from the CDN. null where
         // .env sets no Cloudflare (development, CI): the runner then only marks the job done
         {

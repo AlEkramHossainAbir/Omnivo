@@ -11,6 +11,7 @@ import {
 import { useLocale } from '@omnivo/i18n';
 import {
   Button,
+  Checkbox,
   DataTable,
   dataTableColumns,
   EmptyState,
@@ -21,7 +22,7 @@ import {
   toast,
   toIsoDate,
 } from '@omnivo/ui';
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -35,7 +36,12 @@ import { StorefrontOffline, useShopMoney, ViewShopLink } from '../components/sto
 import { ApiRequestError, call } from '../lib/api';
 import { useCan } from '../lib/permissions';
 import { storefrontSetupQuery } from '../lib/storefront';
-import { courierCsv, type OrderFilter, storefrontOrdersQuery } from '../lib/storefront-orders';
+import {
+  courierCsv,
+  orderEmailsQuery,
+  type OrderFilter,
+  storefrontOrdersQuery,
+} from '../lib/storefront-orders';
 import { slotText } from '../lib/storefront-slots';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
@@ -119,6 +125,44 @@ function sortOf(state: SortingState): StorefrontOrderSort {
   const first = state[0];
   if (first?.id === 'total') return first.desc ? '-total' : 'total';
   return first?.desc === false ? 'confirmed' : '-confirmed';
+}
+
+// Step 37 (M2): an email for each new order, the member's own choice in this workspace. Online
+// only, like the page. Nothing shows until the choice is read, so the box never shows a wrong tick
+// for a moment
+function OrderEmailsChoice() {
+  const { t } = useLocale();
+  const tenantId = useTenantId();
+  const queryClient = useQueryClient();
+  const choice = useQuery(orderEmailsQuery(tenantId));
+  const save = useMutation({
+    mutationFn: (on: boolean) =>
+      call(routes.storefrontOrderEmails.setOrderEmails, { body: { on } }),
+    onSuccess: (answer) => {
+      queryClient.setQueryData(orderEmailsQuery(tenantId).queryKey, answer);
+      toast(answer.on ? t('storefront.orders.emails.on') : t('storefront.orders.emails.off'));
+    },
+    onError: () => {
+      toast(t('storefront.orders.emails.notSaved'));
+    },
+  });
+  if (choice.data === undefined) return null;
+  // While it saves, the box shows what was clicked; after a refusal it goes back to the saved value
+  const checked = save.isPending ? save.variables : choice.data.on;
+  return (
+    <div className="grid gap-1">
+      <Checkbox
+        id="shop-order-emails"
+        label={t('storefront.orders.emails.label')}
+        checked={checked}
+        disabled={save.isPending}
+        onCheckedChange={(value) => {
+          save.mutate(value === true);
+        }}
+      />
+      <p className="pl-6.75 text-label text-ink-3">{t('storefront.orders.emails.hint')}</p>
+    </div>
+  );
 }
 
 export function StorefrontOrdersPage() {
@@ -326,6 +370,7 @@ export function StorefrontOrdersPage() {
               onChange={setView}
             />
           </div>
+          <OrderEmailsChoice />
           {isError && (
             <p role="alert" className="text-body-sm text-crit">
               {t('storefront.orders.loadFailed')}
