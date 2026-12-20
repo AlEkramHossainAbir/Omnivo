@@ -148,7 +148,7 @@ function OrderEmailsChoice() {
   });
   if (choice.data === undefined) return null;
   // While it saves, the box shows what was clicked; after a refusal it goes back to the saved value
-  const checked = save.isPending ? (save.variables ?? choice.data.on) : choice.data.on;
+  const checked = save.isPending ? save.variables : choice.data.on;
   return (
     <div className="grid gap-1">
       <Checkbox

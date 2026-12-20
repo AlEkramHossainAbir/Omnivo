@@ -1,7 +1,8 @@
 # Step 36: the shop in Google (robots.txt, sitemap, canonical, structured data)
 
 Status: 36a built on 2026-12-17 (36a.1–36a.9, and the checks of 36a.10 on this machine; § 17 says which ran and
-§ 18 what was built differently). Not yet deployed. The decisions in § 1 were agreed on 2026-12-17 (O1–O8, all as
+§ 18 what was built differently). Deployed to production with the merge into `main`; the § 13.3 checks passed on
+2026-12-20 (172 products in the sitemap). Search Console (§ 13.4) is next. The decisions in § 1 were agreed on 2026-12-17 (O1–O8, all as
 recommended). 36b (§ 15) is not built and needs its own discussion.
 
 ## 0. Why this step
