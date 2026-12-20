@@ -3,9 +3,10 @@ import {
   STOREFRONT_IMAGE_MIN_SIDE,
   type STOREFRONT_IMAGE_FAILURES,
 } from '@omnivo/contracts';
-import sharp, { type Metadata } from 'sharp';
+import sharp, { type Metadata, type Sharp } from 'sharp';
 
 import {
+  STOREFRONT_ICON_SIZE,
   STOREFRONT_IMAGE_SIZE_NAMES,
   STOREFRONT_IMAGE_SIZES,
   type StorefrontImageSize,
@@ -23,7 +24,7 @@ export interface ShopImageFile {
 }
 
 export type MadeShopImages =
-  | { ok: true; width: number; height: number; files: ShopImageFile[] }
+  | { ok: true; width: number; height: number; files: ShopImageFile[]; icon: Buffer }
   | { ok: false; code: StorefrontImageFailure };
 
 // The formats the upload allows (ATTACHMENT_RULES.storefront_image). The browser's content type is
@@ -34,6 +35,33 @@ const FORMATS: ReadonlySet<string> = new Set(['jpeg', 'png', 'webp']);
 // WebP at 80 is about a third of a JPEG at the same look; effort 4 (sharp's default) is the
 // balance of time and size, and a photo is made once
 const WEBP = { quality: 80, effort: 4 } as const;
+
+// The square icon (media.ts → shopIconKey). fit 'contain' puts the whole picture inside the square
+// and fills the rest with a clear background: a wide logo with its words is made smaller, never cut,
+// and never stretched. PNG keeps the clear part; palette PNG at 192px is a few KB
+function squareIcon(picture: Sharp): Promise<Buffer> {
+  return picture
+    .resize({
+      width: STOREFRONT_ICON_SIZE,
+      height: STOREFRONT_ICON_SIZE,
+      fit: 'contain',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .png({ palette: true })
+    .toBuffer();
+}
+
+// The icon of a picture made before the icon existed (storefront.icon_requested). The picture was
+// already checked when it was made, so only an unreadable file can fail here, and null says so
+export async function makeShopIcon(original: Uint8Array): Promise<Buffer | null> {
+  try {
+    return await squareIcon(
+      sharp(original, { limitInputPixels: STOREFRONT_IMAGE_MAX_PIXELS }).rotate(),
+    );
+  } catch {
+    return null;
+  }
+}
 
 // The worker runs for days and makes photos now and then: libvips' cache would keep each
 // decoded photo in memory for nothing
@@ -79,7 +107,7 @@ export async function makeShopImages(original: Uint8Array): Promise<MadeShopImag
           .toBuffer(),
       })),
     );
-    return { ok: true, width, height, files };
+    return { ok: true, width, height, files, icon: await squareIcon(upright.clone()) };
   } catch {
     // A header that reads but pixels that do not (a cut-off upload, a broken JPEG)
     return { ok: false, code: 'storefront_image_unreadable' };

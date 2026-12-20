@@ -2984,6 +2984,24 @@ Still to check on a live shop: Facebook's Sharing Debugger with our WebP photos,
 bad (then the image job adds a 1200 × 630 `share.jpg`), and that Cloudflare lets `facebookexternalhit` through. A changed
 preview needs "Scrape again" in the Debugger.
 
+## Shop and website favicons (2026-12-20)
+
+Without a favicon Google shows a grey globe next to a result. Every design, Classic too.
+
+- **The image job makes a square `icon.png`** (192 × 192, the whole picture fitted inside on a clear background,
+  `shopIconKey()` in `apps/api/src/storefront/media.ts`) for every shop picture, beside the three WebP files.
+  `publicShop.icon` is the logo's icon, or `null` without a logo (default `null`).
+- **Logos older than the icons** get theirs when the worker starts (`storefront/logo-icons.ts`, run from `JobRunner`): one
+  HEAD per logo, the icon made as `omnivo_app` when missing. Migration `0121` lets `omnivo_worker` read only
+  `tenant_id` and `logo_image_id` of shops with a logo. Never an outbox event for this: the old worker runs during the
+  migration, and its relay would mark a type it does not know as published without queuing it.
+- **The shop:** each design's layout draws `components/FaviconTags.astro` (a new design's layout must too): the logo's
+  icon, else `/favicon.svg?c=<colors>` (`pages/favicon.svg.ts`, the Omnivo mark on a tile in the shop's own two colors,
+  `lib/favicon.ts`). `/favicon.ico` answers 302 to whichever it is. The no-shop page has none.
+- **The website:** `apps/website/public/` (`favicon.svg`, `favicon-192.png`, `apple-touch-icon.png`, the app's mark),
+  linked from every page's `<head>`; `/favicon.ico` answers 301 to the PNG.
+- Google takes days to weeks to show a new favicon; "Request indexing" of the home page in Search Console speeds it up.
+
 ## New shop order emails (step 37, 2026-12-20)
 
 Guide: [docs/step-37-shop-order-emails.en.md](docs/step-37-shop-order-emails.en.md) (decisions M1–M4).

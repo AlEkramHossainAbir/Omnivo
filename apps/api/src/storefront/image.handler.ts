@@ -9,7 +9,7 @@ import type { WithTenant } from '../common/tenant/with-tenant.js';
 import { WITH_TENANT } from '../infra/tokens.js';
 import { StorageService } from '../storage/storage.service.js';
 import { makeShopImages, type StorefrontImageFailure } from './image-files.js';
-import { shopImageKey } from './media.js';
+import { shopIconKey, shopImageKey } from './media.js';
 
 // A new photo gets a new id, so the file under an address never changes (26f, decision 5)
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -68,6 +68,7 @@ export class StorefrontImageHandler implements EventHandler<'storefront.image_up
     for (const file of made.files) {
       await this.storage.put(shopImageKey(imageId, file.size), file.body, 'image/webp', IMMUTABLE);
     }
+    await this.storage.put(shopIconKey(imageId), made.icon, 'image/png', IMMUTABLE);
     await this.finish(imageId, { status: 'ready', width: made.width, height: made.height });
   }
 

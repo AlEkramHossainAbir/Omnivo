@@ -4,6 +4,7 @@ import '../../styles/shop.css';
 import type { LayoutProps } from '../../designs/types';
 import CartDrawer from '../CartDrawer.astro';
 import CategoryDrawer from '../CategoryDrawer.astro';
+import FaviconTags from '../FaviconTags.astro';
 import Footer from '../Footer.astro';
 import Header from '../Header.astro';
 import JsonLd from '../JsonLd.astro';
@@ -49,6 +50,8 @@ const canonicalHref = canonical ?? canonicalAddress(Astro.url);
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
     <link rel="canonical" href={canonicalHref} />
+    {/* Shop favicons: the logo's icon, or the mark in the shop's colors (lib/favicon.ts) */}
+    <FaviconTags shop={shop} />
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
     {jsonLd !== undefined && <JsonLd data={jsonLd} />}
   </head>

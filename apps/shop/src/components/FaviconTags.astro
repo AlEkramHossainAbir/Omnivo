@@ -1,0 +1,24 @@
+---
+import type { PublicShop } from '@omnivo/contracts';
+
+import { faviconOf } from '../lib/favicon';
+
+// Shop favicons: the icon a browser's tab and a search engine's result show (lib/favicon.ts). One
+// file for every design: a design's layout only puts it in its <head>, like ShareTags and JsonLd.
+// A new design's layout must draw it too, or Google shows a grey globe next to the shop's name
+interface Props {
+  shop: PublicShop;
+}
+
+const { shop } = Astro.props;
+const favicon = faviconOf(shop);
+---
+
+{favicon.kind === 'logo' ? (
+  <>
+    <link rel="icon" type="image/png" sizes="192x192" href={favicon.href} />
+    <link rel="apple-touch-icon" href={favicon.href} />
+  </>
+) : (
+  <link rel="icon" type="image/svg+xml" href={favicon.href} />
+)}

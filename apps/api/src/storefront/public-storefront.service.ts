@@ -75,7 +75,7 @@ import {
 } from './listing-sql.js';
 import { quotedCoupon } from './coupon-sql.js';
 import { previewInvalid } from './design-previews.js';
-import { bannerPictures, shopImage, type StorefrontImageSize } from './media.js';
+import { bannerPictures, shopIconKey, shopImage, type StorefrontImageSize } from './media.js';
 import { onlineReady } from './online-ready.js';
 import { quoteCart, type QuotedListing } from './quote.js';
 import { ShopDb, type ShopScope, storefrontNotFound } from './shop-db.js';
@@ -147,6 +147,12 @@ export class PublicStorefrontService {
           settings.logoImageId === null
             ? null
             : shopImage(this.mediaUrl, { id: settings.logoImageId, alt: settings.name }, 'small'),
+        // Shop favicons: the logo's icon. A logo older than the icons gets its file when the worker
+        // starts (logo-icons.ts); until then the browser finds no file and shows no icon
+        icon:
+          settings.logoImageId === null
+            ? null
+            : `${this.mediaUrl}/${shopIconKey(settings.logoImageId)}`,
         language: settings.language,
         theme: { brand: settings.brandColor, accent: settings.accentColor },
         hotline: settings.hotline,

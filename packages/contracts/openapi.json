@@ -100701,6 +100701,18 @@
                         }
                       ]
                     },
+                    "icon": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(\\/(?!\\/)|https:\\/\\/|http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?\\/)"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "language": {
                       "type": "string",
                       "enum": [
@@ -100916,6 +100928,7 @@
                   "required": [
                     "name",
                     "logo",
+                    "icon",
                     "language",
                     "theme",
                     "hotline",

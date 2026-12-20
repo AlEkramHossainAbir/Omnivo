@@ -6,6 +6,7 @@ import { designHas } from '@omnivo/contracts';
 import { ClientRouter } from 'astro:transitions';
 
 import PreviewBar from '../../components/PreviewBar.astro';
+import FaviconTags from '../../components/FaviconTags.astro';
 import JsonLd from '../../components/JsonLd.astro';
 import ShareTags from '../../components/ShareTags.astro';
 import { zoneOf } from '../../lib/delivery-zone';
@@ -65,6 +66,8 @@ const zoneId = designHas(shop.design.id, 'delivery_area')
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
     <link rel="canonical" href={canonicalHref} />
+    {/* Shop favicons: the logo's icon, or the mark in the shop's colors (lib/favicon.ts) */}
+    <FaviconTags shop={shop} />
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
     {jsonLd !== undefined && <JsonLd data={jsonLd} />}
     {/* Step 35a: says to lib/saved-account.ts that this browser has a sign-in, which no script can

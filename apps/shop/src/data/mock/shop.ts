@@ -10,6 +10,7 @@ import {
 export const mockShop = {
   name: 'Omnivo',
   logo: null,
+  icon: null,
   language: 'en',
   theme: { brand: '#005859', accent: '#b8ef69' },
   hotline: '+880 1786 120356',

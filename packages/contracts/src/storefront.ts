@@ -55,6 +55,11 @@ export const publicShopSchema = z.object({
   name: z.string().min(1),
   // null: the shop has no logo of its own, so the Omnivo mark is drawn next to its name
   logo: shopImageSchema.nullable(),
+  // Shop favicons: the logo's square icon (192 × 192 PNG, the whole logo fitted inside), which the
+  // shop gives browsers and search engines as its favicon. null: no logo, so the shop draws the
+  // Omnivo mark in its own two colors (/favicon.svg). Default null: an API from before it (a deploy
+  // in progress) means the mark
+  icon: imageUrlSchema.nullable().default(null),
   language: z.enum(LANGUAGE_CODES),
   theme: shopThemeSchema,
   hotline: z.string().min(1),

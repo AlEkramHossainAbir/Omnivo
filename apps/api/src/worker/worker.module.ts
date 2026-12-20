@@ -86,6 +86,7 @@ import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
 import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
 import { DomainCheck } from '../storefront/domains/domain-check.js';
+import { LogoIcons } from '../storefront/logo-icons.js';
 import { DomainRemoveHandler } from '../storefront/domains/domain-remove.handler.js';
 import { DomainRequestHandler } from '../storefront/domains/domain-request.handler.js';
 import { DomainWork } from '../storefront/domains/domain-work.js';
@@ -236,6 +237,8 @@ export class WorkerModule implements OnApplicationShutdown {
         DomainRequestHandler,
         DomainRemoveHandler,
         DomainCheck,
+        // Shop favicons: the logos' square icons, made once at start-up (JobRunner)
+        LogoIcons,
         // Step 23c: after a release, clear the website's pricing page from the CDN. null where
         // .env sets no Cloudflare (development, CI): the runner then only marks the job done
         {
