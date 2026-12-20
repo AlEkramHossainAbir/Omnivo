@@ -4,6 +4,7 @@ import ShopLayout from '../../layouts/ShopLayout.astro';
 import { loadListing } from '../../lib/listing-page';
 import { ALL_SLUG } from '../../lib/listing-query';
 import { shopLocale } from '../../lib/locale';
+import { breadcrumbJsonLd } from '../../lib/structured-data';
 import { pageLanguage } from '../../lib/shop-language';
 
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
@@ -21,6 +22,8 @@ if (load.kind === 'missing') return Astro.rewrite('/404');
 if (load.kind === 'restart') return Astro.redirect(load.href);
 
 const { shop, query, page, category, categories } = load;
+// Step 36: /c/skin-care?q=neem is a search, not the category page
+if (query.q !== null) Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const locale = await shopLocale(pageLanguage(shop, Astro.request));
 const { t } = locale;
 
@@ -30,15 +33,36 @@ const title =
   query.q !== null
     ? t('shop.listing.searchTitle', { q: query.q })
     : (category?.name ?? t('shop.listing.all'));
+
+// Step 36 (decision O6): the trail for Google, only on the category page itself: a search is
+// noindex, so it carries no data. On /c/all the trail is "Home › All Products"
+const jsonLd =
+  query.q === null
+    ? [
+        breadcrumbJsonLd(
+          categories,
+          category,
+          category === null ? { name: t('shop.listing.all'), path: `/c/${ALL_SLUG}` } : null,
+          t('shop.home.breadcrumb'),
+          Astro.url,
+        ),
+      ]
+    : undefined;
+
+// Step 36: the line under the result in Google. A search is noindex, so it gets none
+const description =
+  query.q === null ? t('shop.listing.description', { title, shop: shop.name }) : '';
 ---
 
 <ShopLayout
   shop={shop}
   locale={locale}
   title={t('shop.listing.pageTitle', { title, shop: shop.name })}
+  description={description}
   search={query.q}
   categories={categories}
   currentList={query.category ?? ALL_SLUG}
+  jsonLd={jsonLd}
 >
   <ListBody
     shop={shop}

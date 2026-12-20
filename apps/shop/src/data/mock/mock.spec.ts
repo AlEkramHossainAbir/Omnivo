@@ -3,12 +3,13 @@ import {
   shopCategorySchema,
   shopHomeSchema,
   shopProductPageSchema,
+  shopSitemapSchema,
 } from '@omnivo/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { mockProductSizes } from './groups';
 import { mockHome, mockHomeOf } from './home';
-import { mockBrowseContext } from './mock-source';
+import { MOCK_SITEMAP_UPDATED_AT, mockBrowseContext, mockSitemap } from './mock-source';
 import { mockCatalog, mockProductPage } from './products';
 import { mockCategories, mockShop } from './shop';
 
@@ -20,6 +21,9 @@ describe('the mock shop', () => {
     expect(() => publicShopSchema.parse(mockShop)).not.toThrow();
     expect(() => shopCategorySchema.array().parse(mockCategories)).not.toThrow();
     expect(() => shopHomeSchema.parse(mockHome)).not.toThrow();
+    // Step 36
+    expect(() => shopSitemapSchema.parse(mockSitemap(false))).not.toThrow();
+    expect(() => shopSitemapSchema.parse(mockSitemap(true))).not.toThrow();
   });
 
   it('gives every listing a unique id and slug', () => {
@@ -117,5 +121,27 @@ describe('the mock sizes', () => {
       );
       expect(new Set(products).size).toBe(products.length);
     }
+  });
+});
+
+// Step 36: the sitemap's products, as the API answers them (decision O2)
+describe('the mock sitemap', () => {
+  it('lists every listing once, with the fixed date', () => {
+    const { listings } = mockSitemap(false);
+    expect(listings.map((listing) => listing.slug)).toEqual(
+      mockCatalog.map((listing) => listing.slug),
+    );
+    expect(listings.every((listing) => listing.updatedAt === MOCK_SITEMAP_UPDATED_AT)).toBe(true);
+  });
+
+  it('lists only each product’s first size for a design with size chips', () => {
+    const slugs = mockSitemap(true).listings.map((listing) => listing.slug);
+    for (const sizes of mockProductSizes) {
+      // The first size is the product page's canonical (options[0]); the others are not listed
+      expect(slugs).toContain(sizes[0]);
+      for (const other of sizes.slice(1)) expect(slugs).not.toContain(other);
+    }
+    // A one-size product is still there
+    expect(slugs).toContain('davidoff-espresso-coffee');
   });
 });

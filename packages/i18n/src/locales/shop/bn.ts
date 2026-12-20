@@ -33,6 +33,9 @@ export const shopBn: ShopMessages = {
   },
   home: {
     title: '{{shop}}: অনলাইনে কিনুন',
+    breadcrumb: 'হোম',
+    description:
+      '{{shop}} থেকে অনলাইনে কিনুন, অর্ডার পৌঁছে যাবে আপনার দরজায়। দরকারে কল করুন {{hotline}}।',
     allCategory: 'সব ক্যাটাগরি',
     allCategories: 'সব ক্যাটাগরি',
     categoryFilters: 'পণ্য বাছাই করুন',
@@ -381,6 +384,7 @@ export const shopBn: ShopMessages = {
   },
   listing: {
     pageTitle: '{{title}} | {{shop}}',
+    description: '{{shop}} থেকে অনলাইনে {{title}} কিনুন। দাম দেখুন, ঘরে বসে অর্ডার করুন।',
     all: 'সব পণ্য',
     searchTitle: '“{{q}}”-এর ফলাফল',
     allOf: 'সব {{category}}',

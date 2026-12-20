@@ -9,6 +9,9 @@ import { checkoutToken } from '../../server/cookies';
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 26c: the phone code for a Cash on Delivery order (decision 4; CLAUDE.md → Phone
 // verification, not in Figma). The order is found by the token in the httpOnly checkout cookie,
 // so this page can only ever show the order this browser placed.

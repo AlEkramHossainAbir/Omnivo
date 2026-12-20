@@ -1,5 +1,7 @@
 import type { ShopProduct } from '@omnivo/contracts';
 
+import { siteAddress } from './seo';
+
 // What a product page tells Facebook, WhatsApp and the like about itself
 // (components/ShareTags.astro writes the tags). Plain functions, so the tests check the addresses
 // without Astro.
@@ -13,17 +15,6 @@ export interface ProductShare {
   image: { url: string; alt: string } | null;
   // A decimal string, like every amount
   price: string;
-}
-
-const LOCAL_HOST = /^(localhost|.+\.localhost|127\.0\.0\.1)$/;
-
-// The address of this request's own host, always https outside this machine: the shops are served
-// over https only, and a proxy that stops passing X-Forwarded-Proto on must not put http addresses
-// into previews, which Facebook keeps for weeks
-function siteAddress(pageUrl: URL): URL {
-  const site = new URL('/', pageUrl);
-  if (!LOCAL_HOST.test(site.hostname)) site.protocol = 'https:';
-  return site;
 }
 
 export function productShare(

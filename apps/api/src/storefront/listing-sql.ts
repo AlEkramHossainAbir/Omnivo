@@ -41,7 +41,7 @@ function shownListings(shop: ShopScope): SQL {
   const now = sql`${shop.now.toISOString()}::timestamptz`;
   return sql`
     SELECT l.id, l.slug, l.name, l.alt_name, l.pack_size, l.category_id, l.badges, l.images,
-           l.published_at,
+           l.published_at, l.updated_at,
            l.description_sections, l.seo_title, l.seo_description,
            l.sale_kind, l.sale_value, l.sale_starts_at, l.sale_ends_at,
            l.product_id, l.variant_id,
@@ -485,4 +485,39 @@ export async function listingPage(
           )
         : null,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 36: the sitemap
+
+const sitemapRowSchema = z.object({ slug: z.string(), updated_at: isoSchema });
+
+// Every shown listing's slug and its last change, newest change first. `grouped` (a design with
+// variant_chips, decision O3): one row per product, the first variant's, because every size's page
+// names that one as its canonical (siblingsOf keeps the variants' order). A sitemap that listed the
+// other sizes would list pages that say "the real page is another one"
+export async function sitemapListings(
+  tx: Transaction,
+  shop: ShopScope,
+  grouped: boolean,
+  max: number,
+): Promise<{ slug: string; updatedAt: string }[]> {
+  const shown = shownListings(shop);
+  // The same order as siblingsOf(), so the row kept here is the canonical's. Not facesOf(): the
+  // card's face changes with stock during the day, the canonical never does
+  const from = grouped
+    ? sql`(SELECT DISTINCT ON (s.product_id) s.*
+             FROM (${shown}) s
+            ORDER BY s.product_id, s.variant_position, s.id) shown`
+    : sql`(${shown}) shown`;
+  // Newest change first, with the id as a tie-break, so a shop past the cap keeps its newest
+  // changes and two calls give the same answer
+  const rows = z.array(sitemapRowSchema).parse(
+    await tx.execute(sql`
+      SELECT shown.slug, ${isoText(sql`shown.updated_at`)} AS updated_at
+        FROM ${from}
+       ORDER BY shown.updated_at DESC, shown.id
+       LIMIT ${max}`),
+  );
+  return rows.map((row) => ({ slug: row.slug, updatedAt: row.updated_at }));
 }

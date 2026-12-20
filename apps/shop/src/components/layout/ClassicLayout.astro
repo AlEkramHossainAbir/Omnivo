@@ -6,6 +6,8 @@ import CartDrawer from '../CartDrawer.astro';
 import CategoryDrawer from '../CategoryDrawer.astro';
 import Footer from '../Footer.astro';
 import Header from '../Header.astro';
+import JsonLd from '../JsonLd.astro';
+import { canonicalAddress } from '../../lib/seo';
 import PreviewBar from '../PreviewBar.astro';
 import ShareTags from '../ShareTags.astro';
 
@@ -22,6 +24,7 @@ const {
   description = '',
   canonical,
   share,
+  jsonLd,
   search = null,
   categories,
   currentList = null,
@@ -31,6 +34,10 @@ const { t } = locale;
 // The tenant's two theme colors win over the stylesheet's defaults. They are #rrggbb (the contract
 // checks that), so nothing else can be written into this style attribute.
 const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
+
+// Step 36 (decision O4): every page has a canonical, its own path without the query string, unless
+// the page names another one (a size page of a design with size chips)
+const canonicalHref = canonical ?? canonicalAddress(Astro.url);
 ---
 
 <!doctype html>
@@ -41,9 +48,9 @@ const theme = `--brand: ${shop.theme.brand}; --accent: ${shop.theme.accent}`;
     <meta name="theme-color" content={shop.theme.brand} />
     <title>{title}</title>
     {description !== '' && <meta name="description" content={description} />}
-    {/* Step 29b.6: only when the page sends one, so a Classic page's <head> is unchanged */}
-    {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    <link rel="canonical" href={canonicalHref} />
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
+    {jsonLd !== undefined && <JsonLd data={jsonLd} />}
   </head>
   <body>
     <a

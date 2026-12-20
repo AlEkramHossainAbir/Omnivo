@@ -12,6 +12,9 @@ import { shopperIfAny } from '../server/account';
 // Step 26f.5: the data source for the shop this request's host names (src/middleware.ts)
 const { source } = Astro.locals;
 
+// Step 36 (decision O5): not a page for a search engine
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
 // Step 26c: the checkout (Figma checkout_process 37:3765, 1440px). The page draws the frame and
 // the words; the form is a React island (decision 1). The cart is in the shopper's browser, so the
 // server cannot know it: the island is drawn here with "Getting today's prices…" and takes over

@@ -20,6 +20,7 @@ import type { CheckoutContact } from '../lib/contact';
 import type { ShopLocale } from '../lib/locale';
 import type { PaymentWaitWordKey } from '../lib/payment-wait-element';
 import type { ProductShare } from '../lib/product-share';
+import type { JsonLd } from '../lib/structured-data';
 import type { VerifyWordKey } from '../lib/verify-code-element';
 
 // Step 29a: what each part of a page receives, whatever the shop's design
@@ -39,13 +40,17 @@ export interface LayoutProps {
   description?: string;
   // Step 29b.6: the whole address (https://…) search engines should keep for this page. Only the
   // product page of a design with size chips sends one: each size has its own page, and they point
-  // to the product's first one (decision 2). Left out, the page has no canonical link, as before.
+  // to the product's first one (decision 2). Left out, the layout uses the page's own path without
+  // its query string (step 36).
   // `| undefined` because exactOptionalPropertyTypes is on: the product page passes the value it
   // worked out, which is undefined for a Classic shop, rather than leaving the attribute out
   canonical?: string | undefined;
   // What Facebook, WhatsApp and the like draw for a link to this page (components/ShareTags.astro).
   // Only the product page sends it; without it the page's <head> has no share tags
   share?: ProductShare | undefined;
+  // Step 36: the page's schema.org data (lib/structured-data.ts, drawn by components/JsonLd.astro).
+  // Left out: none. `| undefined` for the category page, which sends none on a search
+  jsonLd?: JsonLd[] | undefined;
   // Step 26d.3: the words of the search on screen, which the header's box shows again
   search?: string | null;
   // Step 26d.4: every category, for the category drawer. Required, not fetched here: the layout

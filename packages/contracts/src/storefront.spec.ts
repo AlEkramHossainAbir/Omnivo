@@ -950,6 +950,8 @@ describe("the shop server's order routes (step 27a.1)", () => {
         // Step 29d.4: the saved items page's cards. It only reads published listings, like the
         // category pages, and the ids a shopper saved say nothing about who they are
         'lookup',
+        // Step 36: the sitemap's products. Only what the category pages already show anyone
+        'sitemap',
       ].sort(),
     );
     expect(SHOP_KEY_HEADER).toBe('x-shop-key');
