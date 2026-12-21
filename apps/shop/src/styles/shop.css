@@ -192,11 +192,13 @@
   }
 }
 
-/* A page change cross-fades over 160ms instead of a hard cut. Classic loads a whole new page, so
-   it opts in to the browser's cross-document view transition (Chrome and Safari keep the old page
-   on screen until the new one paints, then fade; other browsers load as before). Bento's router
-   uses the same ::view-transition pseudo-elements, so the duration rule serves both designs.
-   Only without reduced motion: Astro's own CSS also turns the animations off then */
+/* A page change cross-fades over 160ms instead of a hard cut. Since step 38 both designs change
+   pages with Astro's router, which uses the ::view-transition pseudo-elements below, so the
+   duration rule serves both. @view-transition is for the page changes that are still whole page
+   loads (a form with data-astro-reload, like the ones that end at the gateway, or a router that
+   fell back to a full load): there the browser's cross-document view transition keeps the old page
+   on screen until the new one paints, then fades (Chrome and Safari; other browsers load as
+   before). Only without reduced motion: Astro's own CSS also turns the animations off then */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;

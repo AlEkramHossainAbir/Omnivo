@@ -19,79 +19,111 @@ const { t } = locale;
 const headingId = `row-${collection.id}`;
 ---
 
-<section data-product-row aria-labelledby={headingId} class="mt-4 md:mt-12">
-  <div class="flex h-10 items-center justify-between gap-4 md:h-auto md:border-b md:border-rule md:pb-5">
-    <h2
-      id={headingId}
-      class="min-w-0 text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold"
-    >
-      {collection.title}
-      {collection.icon === 'fire' && (
-        <HugeiconsIcon
-          icon={FireIcon}
-          strokeWidth={1.5}
-          className="ml-2 inline-block size-5 align-[-3px] text-promo md:size-8 md:align-[-4px]"
-          aria-hidden="true"
-        />
-      )}
-    </h2>
-    <div class="flex shrink-0 gap-2 md:gap-4">
-      <button
-        type="button"
-        data-row-previous
-        disabled
-        aria-label={t('shop.home.previous')}
-        class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
+{/* Step 38: a custom element, so the arrows work on every page the router swaps in. `contents`:
+    the wrapper takes no box of its own, so the row's margins and the page look exactly as before */}
+<product-row class="contents">
+  <section data-product-row aria-labelledby={headingId} class="mt-4 md:mt-12">
+    <div class="flex h-10 items-center justify-between gap-4 md:h-auto md:border-b md:border-rule md:pb-5">
+      <h2
+        id={headingId}
+        class="min-w-0 text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold"
       >
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        data-row-next
-        aria-label={t('shop.home.next')}
-        class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
-      >
-        <HugeiconsIcon icon={ArrowRight01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+        {collection.title}
+        {collection.icon === 'fire' && (
+          <HugeiconsIcon
+            icon={FireIcon}
+            strokeWidth={1.5}
+            className="ml-2 inline-block size-5 align-[-3px] text-promo md:size-8 md:align-[-4px]"
+            aria-hidden="true"
+          />
+        )}
+      </h2>
+      <div class="flex shrink-0 gap-2 md:gap-4">
+        <button
+          type="button"
+          data-row-previous
+          disabled
+          aria-label={t('shop.home.previous')}
+          class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-row-next
+          aria-label={t('shop.home.next')}
+          class="grid size-10 place-items-center rounded-full border border-rule bg-card text-brand shadow-card transition-[background-color,border-color,box-shadow,scale,opacity] duration-150 ease-shop enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:shadow-lift enabled:active:scale-95 disabled:opacity-40 disabled:shadow-none"
+        >
+          <HugeiconsIcon icon={ArrowRight01Icon} size={24} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
     </div>
-  </div>
 
-  <ul data-row-track class="row-track mt-4 md:mt-6">
-    {collection.listings.map((listing) => (
-      <li class="snap-start">
-        <ProductCard listing={listing} locale={locale} />
-      </li>
-    ))}
-  </ul>
-</section>
+    <ul data-row-track class="row-track mt-4 md:mt-6">
+      {collection.listings.map((listing) => (
+        <li class="snap-start">
+          <ProductCard listing={listing} locale={locale} />
+        </li>
+      ))}
+    </ul>
+  </section>
+</product-row>
 
 <script>
-  // Astro bundles this once for every row on the page. Each row: the arrows scroll by the width
-  // in view, and are disabled at either end, so a shopper never presses a button that does nothing.
-  for (const row of document.querySelectorAll<HTMLElement>('[data-product-row]')) {
-    const track = row.querySelector<HTMLElement>('[data-row-track]');
-    const previous = row.querySelector<HTMLButtonElement>('[data-row-previous]');
-    const next = row.querySelector<HTMLButtonElement>('[data-row-next]');
-    if (!track || !previous || !next) continue;
+  // Step 38: one element per row. The old top-level loop ran once per visit: a row on a page the
+  // router swapped in had dead arrows, and every row's `resize` listener on window stayed after the
+  // row was gone. The browser runs connectedCallback for every <product-row> that joins the page.
+  // Each row: the arrows scroll by the width in view, and are disabled at either end, so a shopper
+  // never presses a button that does nothing.
+  class ProductRow extends HTMLElement {
+    private listeners: AbortController | undefined;
 
-    const update = (): void => {
-      // 1px of slack: a zoomed page can leave the last scroll position a fraction short
-      previous.disabled = track.scrollLeft <= 1;
-      next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
-    };
-    const move = (direction: 1 | -1): void => {
-      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      track.scrollBy({ left: direction * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
-    };
+    connectedCallback(): void {
+      const track = this.querySelector<HTMLElement>('[data-row-track]');
+      const previous = this.querySelector<HTMLButtonElement>('[data-row-previous]');
+      const next = this.querySelector<HTMLButtonElement>('[data-row-next]');
+      if (!track || !previous || !next) return;
+      this.listeners = new AbortController();
+      const { signal } = this.listeners;
 
-    previous.addEventListener('click', () => {
-      move(-1);
-    });
-    next.addEventListener('click', () => {
-      move(1);
-    });
-    track.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
+      const update = (): void => {
+        // 1px of slack: a zoomed page can leave the last scroll position a fraction short
+        previous.disabled = track.scrollLeft <= 1;
+        next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+      };
+      const move = (direction: 1 | -1): void => {
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollBy({
+          left: direction * track.clientWidth,
+          behavior: smooth ? 'smooth' : 'auto',
+        });
+      };
+
+      previous.addEventListener(
+        'click',
+        () => {
+          move(-1);
+        },
+        { signal },
+      );
+      next.addEventListener(
+        'click',
+        () => {
+          move(1);
+        },
+        { signal },
+      );
+      track.addEventListener('scroll', update, { passive: true, signal });
+      // The signal removes this one too when the row leaves the page
+      window.addEventListener('resize', update, { signal });
+      update();
+    }
+
+    disconnectedCallback(): void {
+      this.listeners?.abort();
+      this.listeners = undefined;
+    }
   }
+
+  customElements.define('product-row', ProductRow);
 </script>

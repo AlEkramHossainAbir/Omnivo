@@ -94,11 +94,13 @@ const button =
 </order-confirmed>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
   import { defineOrderConfirmed } from '../lib/order-confirmed-element';
 
   // Step 29c.7: the element's code is shared with Bento's dialog (lib/order-confirmed-element.ts).
-  // Classic's pages have no router, so leaving for the home page is a page load, as before
+  // Step 38: Classic has the router now, so "Continue shopping" swaps the home page in, as on Bento
   defineOrderConfirmed('order-confirmed', (href) => {
-    window.location.assign(href);
+    void navigate(href);
   });
 </script>

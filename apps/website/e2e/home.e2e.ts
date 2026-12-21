@@ -135,3 +135,26 @@ test('/health answers ok without asking the API', async ({ request }) => {
   expect(await response.text()).toBe('ok');
   expect(response.headers()['cache-control']).toBe('no-store');
 });
+
+test('the customers section names the shops and links to them, with no reviews until there are some', async ({
+  page,
+}) => {
+  // Every scenario draws it: it does not depend on the API
+  await page.goto(`${siteUrl('down')}/`);
+  const customers = page.locator('#customers');
+  await expect(customers.getByRole('heading', { name: 'Shops that sell on Omnivo' })).toBeVisible();
+  for (const [name, shop] of [
+    ['Sunan Mart', 'www.sunanshop.com'],
+    ['nirvorshop', 'www.nirvorshopbd.com'],
+  ] as const) {
+    await expect(customers.getByRole('heading', { level: 3, name, exact: true })).toBeVisible();
+    const link = customers.getByRole('link', { name: new RegExp(`Visit ${name}'s shop`) });
+    await expect(link).toHaveAttribute('href', `https://${shop}`);
+    await expect(link).toHaveAttribute('target', '_blank');
+  }
+  // src/data/customers.ts has no review yet, so no heading promises one
+  await expect(customers.getByRole('heading', { name: 'What the owners say' })).toHaveCount(0);
+  await expect(page.locator('header a[href="#customers"]')).toHaveCount(1);
+  await expect(page.locator('footer a[href="#customers"]')).toHaveCount(1);
+  await expectNoSideScroll(page);
+});

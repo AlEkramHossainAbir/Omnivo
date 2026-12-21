@@ -327,6 +327,8 @@ const button =
 </nav>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
   // The filter panel without its empty boxes: a native GET form sends "min=&max=" for two empty
   // boxes, two keys in the address that mean nothing, and one list would get a second address.
   // The script sends the same form without them. Without JavaScript the native form still works:
@@ -340,6 +342,8 @@ const button =
       if (typeof value === 'string' && value.trim() !== '') params.append(key, value.trim());
     }
     const search = params.toString();
-    window.location.assign(`${form.action}${search === '' ? '' : `?${search}`}`);
+    // Step 38: the router swaps the filtered list in, like a click on a chip's link. The listener
+    // is on `document` and finds the form at the event, so it serves every page of the visit
+    void navigate(`${form.action}${search === '' ? '' : `?${search}`}`);
   });
 </script>

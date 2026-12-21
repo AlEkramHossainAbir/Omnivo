@@ -9,6 +9,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopCartQuote, ShopPaymentMethod } from '@omnivo/contracts';
 import type { Language } from '@omnivo/i18n';
+import { navigate } from 'astro:transitions/client';
 
 import { fill, shortBy } from './checkout';
 import type { CheckoutContact } from '../../lib/contact';
@@ -17,6 +18,13 @@ import { FieldError, RadioCards, SavedAddressSelect, TextField } from './fields'
 import { PromoBox } from './PromoBox';
 import { useCheckout } from './use-checkout';
 import type { CheckoutChoice, CheckoutWords } from './words';
+
+// Step 38: the phone code (or /checkout/paid) swaps in with the router, as on Bento. A function at
+// the module's top, not inline: useCheckout gets the same function on every render, so nothing in
+// it runs again for a new function
+function goInShop(href: string): void {
+  void navigate(href);
+}
 
 // Step 26c: /checkout's one React island (decision 1; Figma checkout_process 37:3765). Everything
 // it shows comes as props from the Astro page (the words, the zones, the payment methods), so no
@@ -71,7 +79,7 @@ export default function CheckoutForm({
     busy,
     canOrder,
     removedText,
-  } = useCheckout({ words, payments, language, numberLocale, contacts });
+  } = useCheckout({ words, payments, language, numberLocale, contacts, go: goInShop });
 
   if (empty) {
     return <EmptyCheckout words={words} />;

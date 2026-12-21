@@ -6,6 +6,7 @@
 // into the page before the router restores the scroll place.
 // Pure functions over a storage (sessionStorage in the browser, a Map in the tests), with no browser
 // or Astro import. sessionStorage, not localStorage: it is this tab's, and it ends with the tab.
+// Shared by both designs since step 38 (Classic's lib/classic-list-controls.ts uses it too).
 
 // "Load more"'s two links: the page after these cards (for a shopper without the script) and its
 // partial (what the script fetches)

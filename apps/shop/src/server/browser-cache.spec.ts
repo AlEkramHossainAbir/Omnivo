@@ -48,9 +48,14 @@ describe('keepsInBrowser', () => {
     }
   });
 
-  it('keeps nothing of a post, or of a design without fast navigation', () => {
+  it('keeps nothing of a post', () => {
     expect(keepsInBrowser('bento', 'POST', '/c/all')).toBe(false);
-    expect(keepsInBrowser('classic', 'GET', '/c/all')).toBe(false);
+    expect(keepsInBrowser('classic', 'POST', '/c/all')).toBe(false);
+  });
+
+  // Step 38: Classic has the router too
+  it('keeps a Classic shop’s browsing page too', () => {
+    expect(keepsInBrowser('classic', 'GET', '/c/all')).toBe(true);
   });
 });
 
@@ -85,10 +90,12 @@ describe('addBrowserCache', () => {
     }
   });
 
-  it('changes nothing on a Classic shop', () => {
+  it('keeps a Classic shop’s product page like a Bento shop’s', () => {
     const response = page();
     addBrowserCache('classic', get('/p/neem'), '/p/neem', response);
-    expect(response.headers.get('Cache-Control')).toBeNull();
-    expect(response.headers.get('Vary')).toBeNull();
+    expect(response.headers.get('Cache-Control')).toBe(
+      `private, max-age=${String(BROWSER_KEEP_SECONDS)}`,
+    );
+    expect(response.headers.get('Vary')).toBe('Cookie');
   });
 });

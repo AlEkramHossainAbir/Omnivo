@@ -59,10 +59,13 @@ describe('design registry', () => {
     for (const id of SHOP_DESIGN_IDS) expect(id).toMatch(SHOP_DESIGN_ID_PATTERN);
   });
 
-  it('starts every shop on Classic, which any shop may use and which needs no feature', () => {
+  it('starts every shop on Classic, which any shop may use and which needs no feature but the router', () => {
     expect(SHOP_DESIGN_DEFAULT).toBe('classic');
     expect(SHOP_DESIGNS.classic.availability).toBe('public');
-    for (const feature of SHOP_DESIGN_FEATURES) expect(designHas('classic', feature)).toBe(false);
+    // Step 38: fast navigation changes no data and no screen of the ERP, only how the shop moves
+    for (const feature of SHOP_DESIGN_FEATURES) {
+      expect(designHas('classic', feature)).toBe(feature === 'fast_navigation');
+    }
   });
 
   // A value written by a newer version of the code, then rolled back

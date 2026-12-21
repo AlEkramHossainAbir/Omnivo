@@ -1,6 +1,10 @@
 // Step 29c: which addresses Bento's intent prefetch may ask for (docs/step-29c-bento-pages.en.md
 // § 1.5). Its own file with no browser or Astro import, so the rules run in the unit tests;
-// prefetch-intent.ts does the listening.
+// prefetch-intent.ts does the listening. Shared by both designs since step 38.
+
+// After Load More added cards in place: the page did not change, so astro:page-load does not come.
+// The list's code sends this, and the prefetch watches the new cards and the button's new address
+export const LIST_GREW = 'shop:list-grew';
 
 // Never fetched ahead: the API's routes (a quote, an order), the checkout and its steps, and the
 // order pages. They answer no-store, they belong to one shopper, and a request made only because a

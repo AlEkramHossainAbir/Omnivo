@@ -2,6 +2,7 @@
 import type { ShopProduct } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../lib/locale';
+import { smallPhotoOf } from '../lib/photo';
 import ListingMarks from './ListingMarks.astro';
 
 // CLAUDE.md → Product page, top: the gallery card (Figma 37:3556) and its thumbnails (37:3563 to
@@ -16,6 +17,13 @@ const { product, locale } = Astro.props;
 const { t } = locale;
 const { images } = product;
 const first = images[0];
+// Step 38 (layer D): the small photo the card showed (small.webp, already in the browser's cache)
+// is the main photo's background, under the large one. After a swap the box shows a photo at once,
+// and the sharp one covers it when it arrives. null for a photo that is not the API's large size
+// (the mock's pictures): then there is nothing under it, as before
+const firstSmall = first ? smallPhotoOf(first.url) : null;
+// A URL from the API (imageUrlSchema allows no quote or bracket), quoted anyway
+const under = firstSmall === null ? undefined : `background-image: url("${firstSmall}")`;
 ---
 
 {/* Stacked (below lg) the gallery keeps Figma's 524px at most, centered: at full width a tablet
@@ -30,7 +38,8 @@ const first = images[0];
         src={first.url}
         alt={first.alt}
         fetchpriority="high"
-        class="size-full object-contain p-2.5 mix-blend-multiply transition-transform duration-500 ease-shop group-hover/gallery:scale-[1.04]"
+        style={under}
+        class="size-full bg-contain bg-center bg-no-repeat bg-origin-content bg-clip-content object-contain p-2.5 mix-blend-multiply transition-transform duration-500 ease-shop group-hover/gallery:scale-[1.04]"
       />
     )}
     <ListingMarks listing={product} locale={locale} />
@@ -82,6 +91,9 @@ const first = images[0];
         thumb.addEventListener('click', () => {
           const photo = thumb.querySelector('img');
           if (!photo) return;
+          // Step 38: the small photo under the main one is the first photo's. Another photo with a
+          // see-through part would show it through, so it goes once the shopper picks another
+          main.style.backgroundImage = '';
           main.src = photo.src;
           main.alt = photo.dataset.alt ?? '';
           for (const other of thumbs) {

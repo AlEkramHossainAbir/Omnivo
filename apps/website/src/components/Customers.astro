@@ -1,0 +1,89 @@
+---
+// The businesses that run on Omnivo, and their owners' reviews (src/data/customers.ts). Like the
+// pricing section it is not a step of the book: its opaque background covers the fixed book.
+// The reviews part shows only once a review is in the data, so the page never shows an empty
+// heading or words nobody said.
+import { LinkSquare02Icon, QuoteDownIcon, StoreVerified01Icon } from '@hugeicons/core-free-icons';
+
+import { customers, initials, reviews } from '../data/customers';
+import Icon from './Icon.astro';
+---
+
+<section class="customers" id="customers" aria-labelledby="customers-title">
+  <div class="wrap">
+    <div class="customers-intro">
+      <h2 id="customers-title">Shops that sell on Omnivo</h2>
+      <p class="body">
+        Real businesses run their online shop, orders and stock on Omnivo today, each on its own
+        domain.
+      </p>
+    </div>
+
+    <ul class="customer-list">
+      {customers.map((customer) => (
+        <li class="customer">
+          <div class="customer-top">
+            <span class="avatar" aria-hidden="true">
+              {initials(customer.name)}
+            </span>
+            <div class="customer-name">
+              <h3>{customer.name}</h3>
+              {customer.trade !== null && <p class="trade">{customer.trade}</p>}
+            </div>
+            <span class="pill-good">
+              <Icon icon={StoreVerified01Icon} size={13} />
+              Live
+            </span>
+          </div>
+          <ul class="uses" aria-label={`What ${customer.name} runs on Omnivo`}>
+            {customer.uses.map((use) => (
+              <li class="pill-neutral">{use}</li>
+            ))}
+          </ul>
+          {/* A real link, so the visitor can see the shop for themselves */}
+          <a
+            class="shop-link"
+            href={`https://${customer.shop}`}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Visit ${customer.name}'s shop, ${customer.shop}, in a new tab`}
+          >
+            {customer.shop}
+            <Icon icon={LinkSquare02Icon} size={16} />
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    {reviews.length > 0 && (
+      <div class="reviews">
+        <h3 class="reviews-title">What the owners say</h3>
+        <ul class="review-list">
+          {reviews.map((review) => (
+            <li class="review">
+              <figure>
+                <span class="quote-mark" aria-hidden="true">
+                  <Icon icon={QuoteDownIcon} size={18} />
+                </span>
+                <blockquote lang={review.lang} class:list={{ bn: review.lang === 'bn' }}>
+                  <p>{review.quote}</p>
+                </blockquote>
+                <figcaption>
+                  <span class="avatar avatar-sm" aria-hidden="true">
+                    {initials(review.person)}
+                  </span>
+                  <span>
+                    <b>{review.person}</b>
+                    <span class="who">
+                      {review.role}, {review.customer}
+                    </span>
+                  </span>
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+</section>

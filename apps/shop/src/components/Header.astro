@@ -26,6 +26,7 @@ const { t } = locale;
 <header
   data-on-brand
   data-shop-header
+  transition:persist="classic-header"
   class="group sticky top-2 z-30 mt-4 grid h-16 grid-cols-[1fr_auto] items-center rounded-2xl bg-brand p-3 shadow-float md:top-3 md:mt-5 md:h-18 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:px-6 md:py-0 lg:grid-cols-[1fr_auto_1fr]"
 >
   {/* min-w-0: a long shop name gives way (the wordmark is cut with an ellipsis) instead of
@@ -166,4 +167,14 @@ const { t } = locale;
       if (event.key === 'Escape' && header.hasAttribute('data-search-open')) setOpen(false);
     });
   }
+
+  // Step 38: the phone's search row covers the bar. A search sent from it swaps the results in, and
+  // the header is not drawn again (persisted), so the row would stay open over the new page.
+  // after-swap, not page-load: the row must be gone before the new page paints. Only the attribute:
+  // setOpen(false) would move the focus to the search button, and the router puts it at the top
+  document.addEventListener('astro:after-swap', () => {
+    for (const header of document.querySelectorAll<HTMLElement>('[data-shop-header]')) {
+      header.removeAttribute('data-search-open');
+    }
+  });
 </script>

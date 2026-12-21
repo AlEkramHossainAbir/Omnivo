@@ -4,7 +4,8 @@ import { markArrived } from '../../lib/arrive';
 import { watchAutoLoad } from '../../lib/auto-load';
 import { $cart } from '../../lib/cart';
 import { syncCards } from './card-controls';
-import { forgetList, keepMore, keptList, type NextPage } from './list-memory';
+import { forgetList, keepMore, keptList, type NextPage } from '../../lib/list-memory';
+import { LIST_GREW } from '../../lib/prefetch-target';
 
 // Step 29c.5: what Bento's list page does in the browser (docs/step-29c-bento-pages.en.md § 3.1,
 // § 1.8). Started once per visit by Layout.astro: a module script runs once (spec § 1.4), so
@@ -145,7 +146,7 @@ async function loadMore(
     setLoading(link, false);
     // prefetch-intent.ts fetched the old address and stopped watching the button. The button is
     // still near the screen, so the event makes it watch again and fetch the page after these
-    document.dispatchEvent(new Event('bento:list-grew'));
+    document.dispatchEvent(new Event(LIST_GREW));
   }
   announce(link, items.length);
   return next !== null;

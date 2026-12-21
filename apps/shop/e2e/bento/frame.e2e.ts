@@ -112,14 +112,13 @@ test('the footer lists the top categories, the written pages and the tracking pa
   await expect(madeWith).toHaveAttribute('rel', 'noopener');
 });
 
-test('a Classic shop has no router and loads every page', async ({ page }) => {
+// Classic has the router too since step 38 (e2e/navigation.e2e.ts checks it); here only its frame
+test('a Classic shop draws its own frame, not Bento’s', async ({ page }) => {
   await page.goto(CLASSIC);
-  await expect(page.locator('meta[name="astro-view-transitions-enabled"]')).toHaveCount(0);
   await expect(page.locator('bento-header')).toHaveCount(0);
-  await markWindow(page);
   await firstCardLink(page).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  expect(await windowKept(page)).toBe(false);
+  await expect(page.locator('bento-header')).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {

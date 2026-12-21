@@ -91,9 +91,9 @@ test.describe('the /track form', () => {
       (response) => response.request().method() === 'POST' && response.url().endsWith('/track'),
     );
     await page.getByRole('button', { name: 'Track Order' }).click();
-    const status = (await answer).status();
-    await page.waitForLoadState();
-    return status;
+    // Step 38: the router swaps the answer in, with no page load to wait for. Each caller waits for
+    // what the page shows next instead
+    return (await answer).status();
   }
 
   test('finds an order however its number is typed, and keeps the phone out of the address', async ({

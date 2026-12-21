@@ -76,9 +76,7 @@ test('on a phone the list loads as the shopper scrolls, three times, then waits 
   test.skip(testInfo.project.name !== 'phone', 'phone only');
   // The mock has 62 products, which end with the third load. So every load answers with the list's
   // first page, which always has a next one: a list with no end
-  let asked = 0;
   await page.route('**/c/all/more?*', async (route) => {
-    asked += 1;
     await route.fulfill({
       response: await route.fetch({ url: new URL('/c/all/more', page.url()).href }),
     });
@@ -96,7 +94,9 @@ test('on a phone the list loads as the shopper scrolls, three times, then waits 
   const button = page.getByRole('link', { name: 'Load More' });
   await button.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
-  expect(asked).toBe(3);
+  // Step 38: counted in cards, not requests (as Bento's test does). Once the scroll stops, the
+  // prefetch asks for the fourth page ahead (data-prefetch-near), so the press adds it at once
+  await expect(cards).toHaveCount(80);
   await button.click();
   await expect(cards).toHaveCount(100);
   await expect(page).toHaveURL('/c/all');

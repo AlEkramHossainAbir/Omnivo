@@ -1,7 +1,7 @@
 import { prefetch } from 'astro:prefetch';
 
-import { loadsByScroll } from '../../lib/auto-load';
-import { prefetchTarget } from './prefetch-target';
+import { loadsByScroll } from './auto-load';
+import { LIST_GREW, prefetchTarget } from './prefetch-target';
 
 // Step 29c: layer B of fast navigation (docs/step-29c-bento-pages.en.md § 1.5). Fetches the next
 // page while the pointer or the finger is on its link, so the router's swap (layer A) has the page
@@ -9,6 +9,7 @@ import { prefetchTarget } from './prefetch-target';
 // so nothing is fetched ahead unless this script asks; only Bento's layout runs it.
 // Astro's prefetch() does the fetching: it skips an address it fetched before, and on Save-Data or
 // a 2G connection it fetches nothing unless told to (ignoreSlowConnection).
+// Shared by both designs since step 38 (src/designs/bento/ until then); Classic's layout runs it too.
 
 // The mouse must rest on a link this long. A shopper's mouse reaches a link 200–300ms before the
 // click; a link the mouse only crosses on its way somewhere is left alone
@@ -67,7 +68,8 @@ function watchPage(): () => void {
       // Half the card on the screen counts as "on the screen"
       { threshold: 0.5 },
     );
-    // A Bento card marks its own link (29c.4). An attribute, so a link elsewhere never joins in
+    // A card marks its own link (Bento 29c.4, Classic 38.5). An attribute, so a link elsewhere
+    // never joins in
     for (const card of document.querySelectorAll('a[data-prefetch-visible]')) cards.observe(card);
     observers.push(cards);
   }
@@ -163,7 +165,7 @@ export function startIntentPrefetch(): void {
   // Step 29c.5: "Load more" added cards in place (list-controls.ts) and now points at the next page.
   // The page did not change, so astro:page-load does not come: the watchers are made again here,
   // for the button's new address and the new cards. Astro's prefetch() skips what it fetched before
-  document.addEventListener('bento:list-grew', () => {
+  document.addEventListener(LIST_GREW, () => {
     stop();
     stop = watchPage();
   });
