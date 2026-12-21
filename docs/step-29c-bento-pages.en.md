@@ -209,6 +209,8 @@ nirvorshop must not change in step 29 (CLAUDE.md → "Storefront designs"). So:
   needs Classic's scripts checked against the rules in § 1.4 (the sale countdown's timer, the drawers' document
   listeners, `LoadMore`'s focus).
 
+Done in step 38 ([step-38-classic-fast-nav.en.md](step-38-classic-fast-nav.en.md)).
+
 ### 1.10 Size budget
 
 Astro's router adds about 10–12 KB of script (gzip) to a Bento page, and the prefetch script under 2 KB. Measure it

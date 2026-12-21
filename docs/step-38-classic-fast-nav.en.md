@@ -1,7 +1,7 @@
 # Step 38: fast navigation on Classic
 
-Status: written on 2026-12-20. Nothing is built yet. The decisions in § 1 were agreed on 2026-12-20 (P1–P6, all as
-recommended).
+Status: written on 2026-12-20, built and checked on 2026-12-21 (§ 16). The decisions in § 1 were agreed on
+2026-12-20 (P1–P6, all as recommended).
 
 ## 0. Why this step
 
@@ -1456,7 +1456,7 @@ files were checked byte for byte against their copies at the end. Each e2e run b
 | Break | Result |
 |---|---|
 | `{ signal }` removed from the cart drawer list's `click` listener | Caught. "the cart drawer adds one piece per press…" failed: expected `"2"`, got `"6"` (§ 12 says `3`; the test's own numbers differ, but it fails as it should). |
-| `ProductRow.astro` back to the top-level `for` loop (the file as at commit `c9b95a3`) | **Not caught.** "a product row's arrows work…" still passed. See below. |
+| `ProductRow.astro` back to the top-level `for` loop (the file as at commit `c9b95a3`) | Not caught at first: "a product row's arrows work…" still passed. Caught after the test's fix below: it failed on `desktop` and `phone` (Next was pressed, Previous stayed disabled). |
 | `document.addEventListener('astro:before-swap', restore)` removed | Caught. "Back to a list keeps the cards…" failed: expected 40, got 20. |
 | `features: []` for Classic | Caught by all three: "a page fetched ahead is used…", `storefront-designs.spec.ts` (1 failed) and `browser-cache.spec.ts` (2 failed). |
 | `transition:persist` removed from the `<header>` | Caught. "a shopper's way…" failed on `desktop` and `phone` (the header element was not the same one). |
@@ -1466,12 +1466,11 @@ script has never run when the router swaps the home page in, and the router runs
 old top-level loop therefore runs once, on that home page, and the arrows work. The bug shows only when a page with
 rows comes in a second time: the router does not run the script again, and the old loop leaves the arrows dead.
 
-A test that started on `/` (home, then `/c/all`, then home again, then press Next) failed with the old loop and
-passed with the new element. It ran as a temporary file, deleted after the run.
-
-The fix for the test (not made yet): in `e2e/navigation.e2e.ts`, "a product row's arrows work…" starts with
-`page.goto('/')` and opens `/c/all` through the category drawer (like `openAllProducts()`), before it clicks the home
-link.
+The fix: "a product row's arrows work…" in `e2e/navigation.e2e.ts` now starts on `/`, opens `/c/all` through the
+category drawer (`openAllProducts()`), then clicks the home link, so the home page's rows come in a second time. With
+the old loop (from `c9b95a3`) the new test fails on `desktop` and `phone`; the old test passes with it. With the new
+element the new test passes, and so does the rest of `navigation.e2e.ts` (9 passed, 3 skipped for the other screen
+size).
 
 ### 16.5 Left to CI
 

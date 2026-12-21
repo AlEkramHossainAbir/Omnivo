@@ -113,10 +113,14 @@ test('a product row’s arrows work on a page the router swapped in', async ({ p
   // The mock's rows have 5 cards, which all fit at 1440px (the arrows are disabled there). At 1024px
   // (lg: 4 cards) they do not, so Next has somewhere to go
   if (!isMobile) await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/c/all');
+  // Start on a page with rows, so the row's script has run once before the swap. The router never
+  // runs a script a second time: started on /c/all (no row), the old top-level loop ran for the
+  // first time on the swapped-in home page and this test passed with it (§ 16.4)
+  await page.goto('/');
+  await openAllProducts(page);
   await page.getByRole('link', { name: / home$/ }).click();
   await expect(page).toHaveURL('/');
-  // The first row of the home page. Before § 6.1 its arrows had no listener after a swap
+  // The first row of the home page, on its second visit. Before § 6.1 its arrows had no listener
   const next = page.getByRole('button', { name: 'Next products' }).first();
   const previous = page.getByRole('button', { name: 'Previous products' }).first();
   await expect(previous).toBeDisabled();

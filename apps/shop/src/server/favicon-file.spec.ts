@@ -6,7 +6,7 @@ const URL_OF_ICON = 'https://files.omnivosoft.com/omnivo/storefront/1/icon.png';
 
 // A fetch that always gives this answer
 function answering(response: Response): typeof fetch {
-  return async () => response;
+  return () => Promise.resolve(response);
 }
 
 describe('readFaviconFile', () => {
@@ -47,9 +47,7 @@ describe('readFaviconFile', () => {
   });
 
   it('gives null when the storage does not answer', async () => {
-    const failing: typeof fetch = async () => {
-      throw new TypeError('fetch failed');
-    };
+    const failing: typeof fetch = () => Promise.reject(new TypeError('fetch failed'));
     expect(await readFaviconFile(URL_OF_ICON, failing)).toBeNull();
   });
 });

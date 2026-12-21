@@ -503,17 +503,6 @@ it from this list once it is done.
   stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
   work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
   the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
-- **Fast navigation on Classic (added 2026-12-07, agreed: after Bento's 29c has run on the demo):** nirvorshop's
-  shoppers see a full page load (the browser's loading bar, a blank screen) on every click; 29c fixes it for Bento only
-  ([docs/step-29c-bento-pages.en.md](docs/step-29c-bento-pages.en.md) § 1). The stale-answer cache (layer C) already
-  ships with 29c for every shop. This item gives Classic layers A, B and D: `<ClientRouter fallback="swap" />` in
-  `ClassicLayout.astro`, the header, cart drawer and category drawer persisted, intent prefetch, the gallery's small
-  photo under the large one, and `fast_navigation` in Classic's feature list (so the browser keeps a prefetched page
-  for 10 seconds, 29c.8; it also moves Classic's "within a minute" to about 70 seconds). Before it, check Classic's scripts against the spec's § 1.4 rules: `SaleCountdown`'s
-  `setInterval` cleared in `disconnectedCallback`, `CartDrawer`'s and `CategoryDrawer`'s `document` listeners removed
-  there, `LoadMore`'s focus and Back keeping the loaded cards, Place Order's `window.location.assign`, and
-  `data-astro-reload` on the forms that end at the gateway. The Classic guard and Classic's e2e tests must pass
-  unchanged (the look must not change).
 - **Staff delete a person (step 31b; added 2026-12-08, the rest built in step 31a on 2026-12-11):** the People page
   (see "People" under "Platform routes and plans") finds, confirms, turns off and turns on; deleting is left, together
   with "Delete unused workspaces after 3 months":
@@ -2212,14 +2201,16 @@ sticky header, tighter spacing; see "Storefront elevation and motion"), and the 
 - **Entrances (2026-12-08, both designs, `shop.css`):** a drawer comes 24px in from its edge with a fade
   (`motion-drawer-end` / `motion-drawer-start`), a dialog rises 8px (`motion-dialog`), a chip's menu drops 4px
   (`chip-menu`), 220ms (menus 160ms), and the backdrop fades with them; only `translate` and `opacity`, through
-  `@starting-style`, never a full-width slide. A page change cross-fades over 160ms (Classic by the browser's
-  cross-document `@view-transition`, Bento by its router). Cards Load More adds rise 4px and fade in, 30ms apart
+  `@starting-style`, never a full-width slide. A page change cross-fades over 160ms (by the router in both designs
+  since step 38; a full load, like a form that ends at the gateway, by the browser's cross-document `@view-transition`). Cards Load More adds rise 4px and fade in, 30ms apart
   for the first 8 (`markArrived()`, `src/lib/arrive.ts`). Guide and Mac checks:
   [docs/step-shop-motion.en.md](docs/step-shop-motion.en.md).
 - "Add to cart" answers on the button: for 1.4s it is `brand` with a `Tick02` and "Added to cart"
   (`data-added`, set by `ShopLayout`'s one listener; the accessible name does not change), and the cart badge
   pops once (`cart-bump`, 400ms).
 - Action buttons (add, place order, confirm, checkout, dialogs) are radius 8, not Figma's 4.
+- **A page change (since step 38):** no browser loading bar and no blank screen. The page on screen stays until the next
+  one is in, and only when that takes over 400 ms a 2px `accent` line grows at the very top (`NavProgress.astro`).
 
 What still applies from the rest of this file: HugeIcons Stroke Rounded only, no `any`, every string through
 `t()` (keys under `shop.*`, from `@omnivo/i18n/shop`), money as decimal strings (formatted in browser scripts with `@omnivo/i18n/format`: the
@@ -2971,6 +2962,17 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
     `own-domain.spec.ts`, `cloudflare-saas.spec.ts`, `fake-hostnames.spec.ts`; shop `src/server/own-domain.spec.ts`;
     app `e2e/storefront-domain.e2e.ts` (the mock's `www.nirvorshop.com` is taken). Cloudflare for SaaS
     runs on production: Sunan Mart's shop is on its own domain (the owner, 2026-12-13).
+- **Fast navigation on Classic (step 38, 2026-12-21):** Classic has Bento's router too: `<ClientRouter fallback="swap" />`
+  in `ClassicLayout.astro`, the header and the cart drawer persisted (not the category drawer: it is drawn again with
+  each page, closed, with the list on screen marked), the shared prefetch (`src/lib/prefetch-intent.ts`), the gallery's
+  small photo under the large one, and Back keeps Load More's cards (`src/lib/classic-list-controls.ts`, on
+  `src/lib/list-memory.ts`). `fast_navigation` is in Classic's features, so its browsing pages send `private,
+  max-age=10` too, and an ERP change takes up to about 70 seconds to show on Classic as well. A script that runs once per
+  visit must not hold a page's elements: a per-element script is a custom element that cleans up in
+  `disconnectedCallback` (`<product-row>`, `<payment-wait>`), and a button that needs its script is drawn
+  `aria-disabled="true"` until the script runs (`/checkout/paid`'s buttons). Forms that end on another site keep
+  `data-astro-reload`. Tests: `e2e/navigation.e2e.ts` (`desktop`, `phone`). Guide:
+  [docs/step-38-classic-fast-nav.en.md](docs/step-38-classic-fast-nav.en.md).
 
 ## Sharing a product (since 2026-12-13)
 
@@ -3099,8 +3101,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   online"), promo pill, totals on `soft`, terms, "Place order ৳…" (`accent`). Cash on Delivery keeps the phone code;
   "We'll call to confirm" is not used.
 - **Fast navigation (agreed 2026-12-07, spec § 1):** a click inside a Bento shop never loads a new page. Bento's
-  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's does not); the header, the cart bar and the
-  cart drawer are `transition:persist` (Bento has no category drawer: the rail takes its place). Bento's script `prefetch-intent.ts` prefetches a link
+  `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (Classic's too since step 38); the header, the cart bar and the
+  cart drawer are `transition:persist` (Bento has no category drawer: the rail takes its place). The script `src/lib/prefetch-intent.ts` (shared with Classic since step 38) prefetches a link
   after the mouse rests on it 60 ms, on `touchstart`, a card on a touch screen after 400 ms on screen (at most 6, never
   with Save-Data or 2G), and the next list page when Load More nears the screen; `astro.config.ts` has `prefetch` on
   with `prefetchAll: false`. No spinner for a page change: the old page stays, and only after 400 ms a 2px `accent`
@@ -3110,7 +3112,8 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   site (the gateway, "Try again", the fake gateway) and the language switch (29d). A size chip swaps with
   `data-astro-history="replace"`. The gallery shows the card's cached `small.webp` under `large.webp`, and the photo
   moves from the card to the gallery (`transition:name="photo-<listing id>"`, 250 ms, none under reduced motion). Back
-  to a list keeps its Load More cards (`sessionStorage`, the last 5 lists, 200 cards each). The shop server's answer
+  to a list keeps its Load More cards (`src/lib/list-memory.ts`, shared with Classic since step 38: `sessionStorage`,
+  the last 5 lists, 200 cards each). The shop server's answer
   cache (`answer-cache.ts`, every design) serves a stale answer at once between 30 and 60 seconds and refreshes it in
   the background, so "within a minute" still holds.
 - **Load More on a phone (since 2026-12-15):** the list, the search and the home page's "Shop everything" load by
@@ -3119,11 +3122,11 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   is about to load, and cards that come after the shopper left the list are dropped.
 - **The browser keeps a prefetched page (since 2026-12-08, 29c.8):** Astro's prefetch puts the page in the browser's
   HTTP cache and the router's click fetches it again, so without a `Cache-Control` the click went back to the server
-  and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento only) sends `Cache-Control:
+  and the prefetch saved nothing. A design with the feature `fast_navigation` (Bento, and Classic since step 38) sends `Cache-Control:
   private, max-age=10` and `Vary: Cookie` on the browsing pages only (`/`, `/c/…` and `/more`, `/search` and `/more`,
   `/p/…`, `/pages/…`; never the checkout, an order, a tracking link, `/track` or a 404), from
   `apps/shop/src/server/browser-cache.ts`, called by the middleware. `max-age=0` is not enough. So an ERP change can
-  take up to about 70 seconds to show on a Bento shop. Tests: the `bento-phone` Playwright project (Pixel 7, every
+  take up to about 70 seconds to show on a Bento or Classic shop. Tests: the `bento-phone` Playwright project (Pixel 7, every
   Bento test at 390px) and `e2e/bento/navigation.e2e.ts` (no page load on the way, the click's answer from the
   prefetch cache, the cart bar never redrawn, no view-transition motion under reduced motion).
 - **Pages (spec § 2–5):** the cart bar is the only way to the cart (no header cart button); its amount and its

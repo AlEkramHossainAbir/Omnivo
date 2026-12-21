@@ -16,7 +16,7 @@ test('/favicon.png and /favicon.ico send a shop with no logo to its mark', async
   for (const path of ['/favicon.png?v=1', '/favicon.ico']) {
     const answer = await request.get(path, { maxRedirects: 0 });
     expect(answer.status()).toBe(302);
-    expect(answer.headers()['location']).toMatch(/^\/favicon\.svg\?c=[0-9a-f]{12}$/);
+    expect(answer.headers().location).toMatch(/^\/favicon\.svg\?c=[0-9a-f]{12}$/);
   }
 });
 
