@@ -82,6 +82,8 @@ describe('shop imports', () => {
     // Step 35a: the account's pages answer their own forms, like /track, and the checkout asks who is
     // signed in. Bento's layout reads the sign-in's cookie for its saved items: a layout's
     // frontmatter runs only on the server too
+    // 2026-12-20: /favicon.png reads the logo's icon from the storage (server/favicon-file.ts). It is
+    // a .ts route with no <script>, so it runs only on the server
     const pageMay = (path: string, name: string) =>
       (path.startsWith('./pages/') && name.endsWith('/server/cookies')) ||
       (path === './designs/bento/Layout.astro' && name.endsWith('/server/cookies')) ||
@@ -93,7 +95,8 @@ describe('shop imports', () => {
       (path === './middleware.ts' && name.endsWith('/server/browser-cache')) ||
       (path === './middleware.ts' && name.endsWith('/server/design-preview')) ||
       (path === './middleware.ts' && name.endsWith('/server/own-domain')) ||
-      (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments'));
+      (path === './pages/checkout/pay/return.ts' && name.endsWith('/server/payments')) ||
+      (path === './pages/favicon.png.ts' && name.endsWith('/server/favicon-file'));
     const offenders = Object.entries(files)
       .filter(([path]) => !path.startsWith('./pages/api/') && !path.startsWith('./server/'))
       .filter(([path, source]) =>
