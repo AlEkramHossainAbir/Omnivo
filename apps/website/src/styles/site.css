@@ -18,6 +18,8 @@
   --khata: #a3201c;
   --crit: #b42318;
   --crit-bg: #fef1f0;
+  --good: #0a7a4b;
+  --good-bg: #ecf8f1;
   --elev-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
   --elev: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -6px rgba(16, 24, 40, 0.1);
   --ring: 0 0 0 4px rgb(31 71 181 / 0.14);
@@ -49,6 +51,8 @@
     --khata: #f08a80;
     --crit: #f4837a;
     --crit-bg: #321614;
+    --good: #4cc98f;
+    --good-bg: #0e2a1e;
     --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --elev: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.5);
     --ring: 0 0 0 4px rgb(124 156 242 / 0.2);
@@ -73,6 +77,8 @@
   --khata: #f08a80;
   --crit: #f4837a;
   --crit-bg: #321614;
+  --good: #4cc98f;
+  --good-bg: #0e2a1e;
   --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --elev: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.5);
   --ring: 0 0 0 4px rgb(124 156 242 / 0.2);
@@ -918,6 +924,181 @@ footer nav a:hover {
   }
   .extra-price {
     text-align: left;
+  }
+}
+
+/* customers and their reviews: after the book, on an opaque background that covers the fixed
+   book (components/Customers.astro) */
+.customers {
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-block: 96px;
+}
+.customers-intro {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  margin-bottom: 32px;
+}
+.customers h2 {
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+.customer-list,
+.review-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.customer,
+.review {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--elev-sm);
+}
+.customer-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.customer-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+.customer h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.trade {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+/* the avatar tile: brand-soft with brand initials */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.avatar-sm {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+.pill-good {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--good-bg);
+  color: var(--good);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  color: var(--brand);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.shop-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reviews {
+  margin-top: 48px;
+}
+.reviews-title {
+  margin-bottom: 20px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.review figure {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+.quote-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.review blockquote {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.review blockquote.bn {
+  font-family: var(--font-bn);
+  font-size: 17px;
+  letter-spacing: 0;
+}
+.review figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.review figcaption b {
+  display: block;
+  font-weight: 500;
+  color: var(--ink);
+}
+.review .who {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .customers {
+    padding-block: 56px;
+  }
+  .customer-list,
+  .review-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

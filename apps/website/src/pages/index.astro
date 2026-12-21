@@ -26,6 +26,7 @@ import {
   TShirtIcon,
 } from '@hugeicons/core-free-icons';
 
+import Customers from '../components/Customers.astro';
 import Icon from '../components/Icon.astro';
 import Pricing from '../components/Pricing.astro';
 import { isEmpty, pricingView } from '../data/pricing';
@@ -129,6 +130,7 @@ const pages = [
           {pages.map((p) => (
             <a href={`#${p.id}`}>{p.en}</a>
           ))}
+          <a href="#customers">Customers</a>
           {showPricing && <a href="#pricing">Pricing</a>}
         </nav>
         <div class="top-actions">
@@ -297,6 +299,7 @@ const pages = [
           </div>
         </div>
       </section>
+      <Customers />
       {showPricing && <Pricing view={pricing} />}
     </main>
 
@@ -307,6 +310,7 @@ const pages = [
         </a>
         <nav aria-label="Footer">
           <a href="#p1">Product</a>
+          <a href="#customers">Customers</a>
           {showPricing && <a href="#pricing">Pricing</a>}
           <a href="#start">Contact</a>
         </nav>
@@ -356,11 +360,15 @@ const pages = [
       }
 
       // ---------- the page counter ----------
-      // The pricing section covers the book, so the book's folio would only sit on top of the
-      // pricing cards and the footer. It steps aside while pricing or the footer is on screen.
-      // Without a release there is no #pricing, and the footer alone moves it
+      // The customers and pricing sections cover the book, so the book's folio would only sit on
+      // top of their cards and the footer. It steps aside while one of them or the footer is on
+      // screen. Without a release there is no #pricing, and the others alone move it
       const counter = document.querySelector<HTMLElement>('.counter');
-      const after = [document.getElementById('pricing'), document.querySelector('footer')];
+      const after = [
+        document.getElementById('customers'),
+        document.getElementById('pricing'),
+        document.querySelector('footer'),
+      ];
       if (counter) {
         const showing = new Set<Element>();
         const observer = new IntersectionObserver((entries) => {
