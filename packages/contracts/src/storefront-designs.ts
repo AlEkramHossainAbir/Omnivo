@@ -154,7 +154,9 @@ export interface ShopDesignDef {
 export const SHOP_DESIGNS = {
   classic: {
     availability: 'public',
-    features: [],
+    // Step 38: Classic has the router and the prefetch too, so its browsing pages may be kept in
+    // the browser for a few seconds (apps/shop/src/server/browser-cache.ts)
+    features: ['fast_navigation'],
     settings: classicSettingsSchema,
     limits: { tiles: 0 },
     // Figma's Dark Teal and Lime Green: the database's defaults, so a new shop has them already

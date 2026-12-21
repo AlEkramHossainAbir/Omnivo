@@ -83,11 +83,20 @@ const canonical =
 </ShopLayout>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
   import { startAddFromLink } from '../../lib/add-from-link';
   import { ensureInCart } from '../../lib/cart';
 
-  // A shared link with ?add=1 puts the product in the cart once, when the page opens
+  // A shared link with ?add=1 puts the product in the cart once, when the page opens. Step 38: the
+  // router may open a product page without loading it, and this module runs only once per visit,
+  // so it also runs after every swap. It does nothing on a page without ?add=1, and it drops `add`
+  // from the address the first time, so running it twice never adds twice. The path check keeps a
+  // stray ?add=1 on another page (an old link to /c/all) from adding anything
   startAddFromLink();
+  document.addEventListener('astro:page-load', () => {
+    if (window.location.pathname.startsWith('/p/')) startAddFromLink();
+  });
 
   // "Place Order": the product goes into the cart (once), then checkout (26c) opens with the cart
   document.addEventListener('click', (event) => {
@@ -95,7 +104,9 @@ const canonical =
     const button = event.target.closest<HTMLButtonElement>('[data-place-order]');
     const listingId = button?.dataset.placeOrder;
     if (!listingId) return;
+    // The checkout reads the cart when it opens, so the line goes in first (localStorage, at once)
     ensureInCart(listingId);
-    window.location.assign('/checkout');
+    // Step 38: the checkout swaps in with the router
+    void navigate('/checkout');
   });
 </script>

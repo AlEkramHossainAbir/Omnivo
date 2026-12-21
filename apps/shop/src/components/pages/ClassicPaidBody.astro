@@ -114,7 +114,7 @@ const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-acc
               {/* aria-disabled while a press waits, not disabled: a disabled button loses the
                   focus. The first button the shopper can press is the one to press: a new try */}
               {wait.triesLeft > 0 && (
-                <button type="button" data-retry class={primary}>
+                <button type="button" data-retry aria-disabled="true" class={primary}>
                   {words.tryAgain}
                 </button>
               )}
@@ -123,6 +123,7 @@ const secondary = `${button} h-11 w-full bg-cream not-aria-disabled:hover:bg-acc
                   <button
                     type="button"
                     data-cod
+                    aria-disabled="true"
                     aria-describedby="paid-cod-hint"
                     class={wait.triesLeft > 0 ? secondary : primary}
                   >

@@ -5,6 +5,7 @@ import { faviconOf } from '../lib/favicon';
 
 // Shop favicons: the icon a browser's tab and a search engine's result show (lib/favicon.ts). One
 // file for every design: a design's layout only puts it in its <head>, like ShareTags and JsonLd.
+// Both hrefs are on the shop's own host (/favicon.png or /favicon.svg), never the file storage's.
 // A new design's layout must draw it too, or Google shows a grey globe next to the shop's name
 interface Props {
   shop: PublicShop;

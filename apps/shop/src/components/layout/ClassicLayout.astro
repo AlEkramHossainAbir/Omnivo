@@ -1,6 +1,8 @@
 ---
 import '../../styles/shop.css';
 
+import { ClientRouter } from 'astro:transitions';
+
 import type { LayoutProps } from '../../designs/types';
 import CartDrawer from '../CartDrawer.astro';
 import CategoryDrawer from '../CategoryDrawer.astro';
@@ -9,6 +11,7 @@ import Footer from '../Footer.astro';
 import Header from '../Header.astro';
 import JsonLd from '../JsonLd.astro';
 import { canonicalAddress } from '../../lib/seo';
+import NavProgress from '../NavProgress.astro';
 import PreviewBar from '../PreviewBar.astro';
 import ShareTags from '../ShareTags.astro';
 
@@ -54,6 +57,10 @@ const canonicalHref = canonical ?? canonicalAddress(Astro.url);
     <FaviconTags shop={shop} />
     {share !== undefined && <ShareTags share={share} siteName={shop.name} />}
     {jsonLd !== undefined && <JsonLd data={jsonLd} />}
+    {/* Step 38: fast navigation, layer A. A click swaps the page instead of loading a new one.
+        fallback="swap": a browser without view transitions (an older Safari) still swaps, with no
+        animation. The default ("animate") would fake one there */}
+    <ClientRouter fallback="swap" />
   </head>
   <body>
     <a
@@ -76,9 +83,22 @@ const canonicalHref = canonical ?? canonicalAddress(Astro.url);
     <CartDrawer locale={locale} />
     {/* Step 26d.4: the same for the category drawer and the header's menu button */}
     <CategoryDrawer categories={categories} locale={locale} current={currentList} />
+    {/* Step 38: the 2px line at the top when a page change takes over 400 ms */}
+    <NavProgress />
 
     <script>
       import { addToCart } from '../../lib/cart';
+      import { startClassicListControls } from '../../lib/classic-list-controls';
+      import { startIntentPrefetch } from '../../lib/prefetch-intent';
+      import { startSwapAutofocus } from '../../lib/swap-autofocus';
+
+      // Step 38: a module script runs once per visit, not once per page: the router never loads it
+      // again. So everything started here listens on `document` and serves every page
+      startIntentPrefetch();
+      // Step 38: Load More, the phone's auto-load and Back to a list with its kept cards
+      startClassicListControls();
+      // Step 38: `autofocus` on a page the router swapped in (a form's error line)
+      startSwapAutofocus();
 
       // How long a button shows "Added to cart" after a click
       const ADDED_FOR = 1400;

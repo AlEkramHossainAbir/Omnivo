@@ -36,6 +36,7 @@ const stepper =
 ---
 
 <cart-drawer
+  transition:persist="classic-cart-drawer"
   class="group/cart"
   data-language={locale.language}
   data-number-locale={numberLocale(locale.language)}
@@ -265,6 +266,8 @@ const stepper =
     private unsubscribe: (() => void) | undefined;
     private language: Language = 'en';
     private number = new Intl.NumberFormat('en-IN');
+    // Step 38: every listener of one connection (see connectedCallback)
+    private listeners: AbortController | undefined;
 
     // Any [data-open-cart] on the page opens the drawer: the header's cart button today. One
     // listener on the document, like "Add to cart" in ShopLayout
@@ -285,39 +288,80 @@ const stepper =
       this.language = this.dataset.language === 'bn' ? 'bn' : 'en';
       this.number = new Intl.NumberFormat(this.dataset.numberLocale ?? 'en-IN');
       const dialog = this.dialog;
+      // Step 38: a persisted drawer is moved on each page change, which runs connectedCallback
+      // again. Every listener goes with this signal, and disconnectedCallback aborts it, so there
+      // is always one of each (else one press on "+" adds two pieces after one page change)
+      this.listeners = new AbortController();
+      const { signal } = this.listeners;
 
-      document.addEventListener('click', this.onDocumentClick);
+      document.addEventListener('click', this.onDocumentClick, { signal });
       for (const button of this.querySelectorAll('[data-close]')) {
-        button.addEventListener('click', () => {
-          dialog.close();
-        });
+        button.addEventListener(
+          'click',
+          () => {
+            dialog.close();
+          },
+          { signal },
+        );
       }
       // A click on the dim backdrop lands on the <dialog> itself; a click inside lands on its
       // content, which fills the whole dialog
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) dialog.close();
-      });
+      dialog.addEventListener(
+        'click',
+        (event) => {
+          if (event.target === dialog) dialog.close();
+        },
+        { signal },
+      );
       // Escape, the close button, the backdrop: every way out ends here. The browser puts the
       // focus back on the cart button by itself
-      dialog.addEventListener('close', () => {
-        this.stop();
-      });
-      part(this, '[data-retry]').addEventListener('click', () => {
-        this.show('loading');
-        this.requestQuote(0);
-      });
+      dialog.addEventListener(
+        'close',
+        () => {
+          this.stop();
+        },
+        { signal },
+      );
+      part(this, '[data-retry]').addEventListener(
+        'click',
+        () => {
+          this.show('loading');
+          this.requestQuote(0);
+        },
+        { signal },
+      );
 
       const list = this.list;
-      list.addEventListener('click', (event) => {
-        this.onLineClick(event);
-      });
-      list.addEventListener('change', (event) => {
-        this.onQuantityTyped(event);
-      });
+      list.addEventListener(
+        'click',
+        (event) => {
+          this.onLineClick(event);
+        },
+        { signal },
+      );
+      list.addEventListener(
+        'change',
+        (event) => {
+          this.onQuantityTyped(event);
+        },
+        { signal },
+      );
+
+      // Step 38: a link inside the drawer (Checkout, a product's name) swaps the next page in
+      // behind it. The drawer is persisted, so it would stay open over the new page; a full load
+      // used to close it
+      document.addEventListener(
+        'astro:after-swap',
+        () => {
+          if (dialog.open) dialog.close();
+        },
+        { signal },
+      );
     }
 
     disconnectedCallback(): void {
-      document.removeEventListener('click', this.onDocumentClick);
+      this.listeners?.abort();
+      this.listeners = undefined;
       this.stop();
     }
 

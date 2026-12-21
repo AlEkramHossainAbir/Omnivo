@@ -2996,8 +2996,12 @@ Without a favicon Google shows a grey globe next to a result. Every design, Clas
   `tenant_id` and `logo_image_id` of shops with a logo. Never an outbox event for this: the old worker runs during the
   migration, and its relay would mark a type it does not know as published without queuing it.
 - **The shop:** each design's layout draws `components/FaviconTags.astro` (a new design's layout must too): the logo's
-  icon, else `/favicon.svg?c=<colors>` (`pages/favicon.svg.ts`, the Omnivo mark on a tile in the shop's own two colors,
-  `lib/favicon.ts`). `/favicon.ico` answers 302 to whichever it is. The no-shop page has none.
+  icon as `/favicon.png?v=<picture id>`, else `/favicon.svg?c=<colors>` (`pages/favicon.svg.ts`, the Omnivo mark on a
+  tile in the shop's own two colors, `lib/favicon.ts`). Both are on the shop's own host, never the file storage's
+  (since 2026-12-21: that host answers `noindex` and a missing file there was Google's globe). `pages/favicon.png.ts`
+  reads the icon (`server/favicon-file.ts`: 3 s, `image/png` only, at most 100 KB) and sends it (200, a day of cache,
+  no `X-Robots-Tag`), or answers 302 to the mark for 5 minutes. `/favicon.ico` answers 302 to whichever it is. The
+  no-shop page has none.
 - **The website:** `apps/website/public/` (`favicon.svg`, `favicon-192.png`, `apple-touch-icon.png`, the app's mark),
   linked from every page's `<head>`; `/favicon.ico` answers 301 to the PNG.
 - Google takes days to weeks to show a new favicon; "Request indexing" of the home page in Search Console speeds it up.

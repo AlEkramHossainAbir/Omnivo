@@ -51,9 +51,10 @@ interface CheckoutOptions {
   language: Language;
   numberLocale: string;
   // Step 29c.7: how the browser moves to another page of this shop once the order is placed (the
-  // phone code, or /checkout/paid when no payment page opened). Classic's pages have no router, so
-  // the default is a page load; Bento's island passes the router's navigate(), so the phone code
-  // swaps in. The gateway's own page is always a page load: the router cannot follow another site
+  // phone code, or /checkout/paid when no payment page opened). Both designs pass the router's
+  // navigate() (Classic since step 38), so the phone code swaps in; the default, a page load, is for
+  // a page with no router. The gateway's own page is always a page load: the router cannot follow
+  // another site
   go?: (href: string) => void;
   // Step 29d.6: the shop's Pay online buttons and its open times (the checkout settings answer).
   // Empty for a design without them, so Classic's form, which passes neither, works as before

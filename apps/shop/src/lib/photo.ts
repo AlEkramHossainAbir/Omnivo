@@ -1,6 +1,7 @@
 // Step 29c.5: two small rules about a product photo on Bento's pages (docs/step-29c-bento-pages.en.md
 // § 1.7, layer D). Their own file with no browser or Astro import, so the unit tests run them and
 // both the server (the gallery) and the browser (card-controls.ts) use the same ones.
+// Shared by both designs since step 38 (Classic's gallery uses smallPhotoOf()).
 
 // The API writes every photo at three sizes under one folder (apps/api/src/storefront/media.ts:
 // storefront/<id>/small.webp, large.webp, wide.webp). A card shows small.webp; the product page

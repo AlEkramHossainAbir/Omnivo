@@ -2,7 +2,7 @@ import { formatNumber } from '@omnivo/i18n/format';
 import { navigate } from 'astro:transitions/client';
 
 import { $cart, ensureInCart, stepInCart, type CartLine } from '../../lib/cart';
-import { photoTransitionName } from './photo';
+import { photoTransitionName } from '../../lib/photo';
 
 // Step 29c.4: what makes Bento's cards work (designs/bento/ProductCard.astro): the size chips, Add
 // and the stepper. Started once per visit by Layout.astro. A module script runs once (the router

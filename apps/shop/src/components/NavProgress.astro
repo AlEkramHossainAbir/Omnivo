@@ -1,0 +1,33 @@
+---
+// Step 38: fast navigation's "no spinner" rule (docs/step-29c-bento-pages.en.md § 1.2) for Classic.
+// The page on screen stays until the next one is in. Only when that takes over 400 ms (a prefetch
+// missed on a slow network) does a 2px accent line grow at the very top. Persisted, so the script
+// below keeps the same element across swaps.
+// Bento has the same line in its own Layout.astro; it may use this component later
+---
+
+<div
+  data-nav-progress
+  transition:persist="nav-progress"
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-accent opacity-0 transition-[scale,opacity] duration-[2s] ease-shop data-[active]:scale-x-85 data-[active]:opacity-100"
+></div>
+
+<script>
+  // Once per visit (a module script). astro:before-preparation starts a page change and
+  // astro:after-swap ends it. A change that fails falls back to a full load, which ends it too
+  const SLOW_MS = 400;
+  let slowTimer = 0;
+  const progress = (): HTMLElement | null => document.querySelector('[data-nav-progress]');
+
+  document.addEventListener('astro:before-preparation', () => {
+    window.clearTimeout(slowTimer);
+    slowTimer = window.setTimeout(() => {
+      progress()?.setAttribute('data-active', '');
+    }, SLOW_MS);
+  });
+  document.addEventListener('astro:after-swap', () => {
+    window.clearTimeout(slowTimer);
+    progress()?.removeAttribute('data-active');
+  });
+</script>

@@ -5,9 +5,21 @@ import { faviconOf, markSvg } from './favicon';
 const theme = { brand: '#005859', accent: '#b8ef69' };
 
 describe('faviconOf', () => {
-  it('gives the logo’s icon when the shop has a logo', () => {
-    const icon = 'https://files.omnivosoft.com/storefront/1/icon.png';
-    expect(faviconOf({ icon, theme })).toEqual({ kind: 'logo', href: icon });
+  it('gives the logo’s icon on the shop’s own host when the shop has a logo', () => {
+    const icon = 'https://files.omnivosoft.com/omnivo/storefront/01a296ab/icon.png';
+    expect(faviconOf({ icon, theme })).toEqual({ kind: 'logo', href: '/favicon.png?v=01a296ab' });
+  });
+
+  it('gives another address for another logo, so a browser asks again', () => {
+    const one = faviconOf({ icon: 'https://files.example/storefront/a/icon.png', theme });
+    const two = faviconOf({ icon: 'https://files.example/storefront/b/icon.png', theme });
+    expect(one.href).not.toBe(two.href);
+  });
+
+  it('reads the picture id from a path too', () => {
+    expect(faviconOf({ icon: '/media/storefront/7/icon.png', theme }).href).toBe(
+      '/favicon.png?v=7',
+    );
   });
 
   it('gives the mark with the colors in the address when it has none', () => {

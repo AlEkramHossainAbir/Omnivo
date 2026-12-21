@@ -7,9 +7,9 @@ import { spacedPhone } from './phone';
 // (step 26c) so Classic's dialog and Bento's (designs/bento/OrderConfirmedDialog.astro) share it.
 // Each design draws its own markup with the same data-* hooks (a <dialog>, [data-close], [data-text],
 // [data-details], [data-continue]) and defines its own tag with this function. Only one thing
-// differs: how the dialog leaves for the home page. Classic loads it (no router on its pages); Bento
-// swaps it in with the router's navigate(). Passed in, so Classic's pages never carry the router's
-// code for a call they would not use.
+// differs: how the dialog leaves for the home page. Each design passes the router's navigate()
+// (Classic since step 38). Passed in, so the element's code imports nothing from Astro and runs in
+// the unit tests.
 
 // The markup is in the same file as the tag's definition: a missing part is a bug to see at once
 // Step 29c.7: the element's type is passed and checked, so a part is never assumed to be what it is

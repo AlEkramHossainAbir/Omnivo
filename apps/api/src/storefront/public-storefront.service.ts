@@ -148,7 +148,8 @@ export class PublicStorefrontService {
             ? null
             : shopImage(this.mediaUrl, { id: settings.logoImageId, alt: settings.name }, 'small'),
         // Shop favicons: the logo's icon. A logo older than the icons gets its file when the worker
-        // starts (logo-icons.ts); until then the browser finds no file and shows no icon
+        // starts (logo-icons.ts). The shop never links this address: its /favicon.png reads the
+        // file and sends it from the shop's own host, or sends the mark while there is none
         icon:
           settings.logoImageId === null
             ? null

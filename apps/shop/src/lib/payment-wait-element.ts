@@ -53,6 +53,10 @@ class PaymentWait extends HTMLElement {
     this.querySelector('[data-cod]')?.addEventListener('click', () => {
       void this.payOnDelivery();
     });
+    // The buttons are drawn aria-disabled, so a press before this script runs (a slow phone,
+    // or the router's scripts loading first since step 38) is never lost in silence. Now that
+    // both listeners are in place, they can be pressed
+    this.setBusy(null, null);
   }
 
   disconnectedCallback(): void {
