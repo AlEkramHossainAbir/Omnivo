@@ -151,6 +151,33 @@ export function phoneHistoryOf(
   );
 }
 
+// Step 39: what Steadfast's panel said about the order's phone, kept 24 hours by the API. Under
+// the order's own key, so the order's refresh reaches it; it never refetches by itself, because it
+// changes only when someone presses the button (whose answer goes into this key)
+export function courierHistoryQuery(tenantId: string, orderId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'orders', 'one', orderId, 'courier-history'],
+    queryFn: () => call(routes.courierHistory.getCourierHistory, { params: { id: orderId } }),
+    staleTime: Infinity,
+  });
+}
+
+// Step 39: under this share delivered, the phone "often cancels" (a warn pill). Information only:
+// nothing is refused for it
+export const RISKY_DELIVERY_RATE = 0.5;
+
+// The pill for Steadfast's numbers: none with no parcel yet, warn under the rate, else good with the
+// whole percent delivered (rounded down, so 49.9% never reads as 50%)
+export function courierHistoryTone(history: {
+  delivered: number;
+  total: number;
+}): { tone: 'none' } | { tone: 'warn' } | { tone: 'good'; percent: number } {
+  if (history.total === 0) return { tone: 'none' };
+  const rate = history.delivered / history.total;
+  if (rate < RISKY_DELIVERY_RATE) return { tone: 'warn' };
+  return { tone: 'good', percent: Math.floor(rate * 100) };
+}
+
 // Decision 8: a new or packed order can be cancelled. A shipped one is with the courier, and its
 // coming back is step 28's "returned"
 export function canCancel(order: StorefrontOrder): boolean {

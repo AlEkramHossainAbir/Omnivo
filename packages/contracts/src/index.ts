@@ -80,6 +80,7 @@ export * from './storefront-coupons.js';
 export * from './storefront-admin.js';
 export * from './storefront-appearance.js';
 export * from './storefront-bulk.js';
+export * from './storefront-courier-history.js';
 export * from './storefront-follow.js';
 export * from './storefront-orders.js';
 export * from './storefront-payments.js';

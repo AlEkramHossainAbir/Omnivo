@@ -37,6 +37,8 @@ import { ShopLimits } from './orders/shop-limits.js';
 import { ShopOrdersController } from './orders/shop-orders.controller.js';
 import { ShopOrdersService } from './orders/shop-orders.service.js';
 import { ShopSalesOrderMaker } from './orders/sales-order-maker.js';
+import { CourierHistoryController } from './orders/courier-history.controller.js';
+import { CourierHistoryService } from './orders/courier-history.service.js';
 import { StorefrontOrdersController } from './orders/storefront-orders.controller.js';
 import { StorefrontOrdersService } from './orders/storefront-orders.service.js';
 import { PublicStorefrontController } from './public-storefront.controller.js';
@@ -88,6 +90,8 @@ import { ShopDb } from './shop-db.js';
     StorefrontDesignController,
     StorefrontDomainsController,
     StorefrontOrdersController,
+    // Step 39: the Steadfast phone check on a shop order
+    CourierHistoryController,
     StorefrontCouponsController,
     StorefrontPaymentsController,
     CourierAccountsController,
@@ -119,6 +123,7 @@ import { ShopDb } from './shop-db.js';
     StorefrontPagesService,
     ShopSalesOrderMaker,
     StorefrontOrdersService,
+    CourierHistoryService,
     StorefrontCouponsService,
     GatewayAccounts,
     PaymentPages,

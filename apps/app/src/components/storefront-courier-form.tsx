@@ -3,6 +3,7 @@ import {
   Edit02Icon,
   Key01Icon,
   LockKeyholeIcon,
+  Mail01Icon,
   Plug01Icon,
   ShippingTruck01Icon,
   Tag01Icon,
@@ -22,6 +23,7 @@ import {
 import { useLocale } from '@omnivo/i18n';
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
@@ -53,6 +55,11 @@ interface AccountForm {
   // Step 28b (decisions 2 and 3): '' = none, a real choice whose option says what it means
   codAccountId: string;
   chargeAccountId: string;
+  // Step 39 (P3): the Steadfast panel's sign-in for the phone check. Write-only like the keys: both
+  // boxes start empty, and an empty pair keeps what is saved. panelRemove clears a saved one
+  panelEmail: string;
+  panelPassword: string;
+  panelRemove: boolean;
   version: number;
 }
 
@@ -64,6 +71,8 @@ const FIELDS = [
   'courier',
   'codAccountId',
   'chargeAccountId',
+  'panelEmail',
+  'panelPassword',
 ] as const;
 
 // The union's body for the provider picked. unknown: the schema below checks it (an empty courier
@@ -79,6 +88,12 @@ function bodyOf(values: AccountForm, isNew: boolean): unknown {
         name: values.name,
         apiKey: values.apiKey,
         secretKey: values.secretKey,
+        // Step 39: a removal sends empty boxes, so nothing typed before the tick is sealed
+        panelEmail: values.panelRemove ? '' : values.panelEmail,
+        panelPassword: values.panelRemove ? '' : values.panelPassword,
+        // Only the update knows panelRemove: the create's schema would refuse nothing, but a new
+        // account has nothing to remove
+        ...(isNew ? {} : { panelRemove: values.panelRemove }),
         ...money,
         ...version,
       };
@@ -145,10 +160,15 @@ function AccountForm({
       courier: account?.provider === 'manual' ? account.courier : '',
       codAccountId: choiceOrEmpty(account?.codAccountId ?? null, codAccounts),
       chargeAccountId: choiceOrEmpty(account?.chargeAccountId ?? null, chargeAccounts),
+      panelEmail: '',
+      panelPassword: '',
+      panelRemove: false,
       version: account?.version ?? 0,
     },
   });
   const provider = useWatch({ control, name: 'provider' });
+  const panelRemove = useWatch({ control, name: 'panelRemove' });
+  const panelSaved = account?.hasPanelLogin === true;
 
   // The saved account that started empty above: its error under the box at once, in the words the
   // API would answer on the save. Once, on open (the dialog is keyed by the account)
@@ -329,6 +349,64 @@ function AccountForm({
               {...register('secretKey')}
               error={errors.secretKey?.message}
             />
+            {/* Step 39 (P3): optional, for the phone check on a shop order. A group of its own,
+                so it reads as apart from the API keys the booking needs */}
+            <div
+              role="group"
+              aria-labelledby="courier-panel-title"
+              className="grid gap-[18px] border-t border-line pt-[18px]"
+            >
+              <div className="grid gap-0.5">
+                <h3 id="courier-panel-title" className="text-h3 font-semibold text-ink">
+                  {t('storefront.couriers.form.panelTitle')}
+                </h3>
+                <p className="text-label text-ink-3">{t('storefront.couriers.form.panelHint')}</p>
+              </div>
+              {!panelRemove && (
+                <>
+                  {/* off: the browser must not fill in the member's own Omnivo email */}
+                  <TextField
+                    label={t('storefront.couriers.form.panelEmail')}
+                    icon={Mail01Icon}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={200}
+                    placeholder={
+                      panelSaved ? t('storefront.couriers.form.keySavedPlaceholder') : undefined
+                    }
+                    {...register('panelEmail')}
+                    error={errors.panelEmail?.message}
+                  />
+                  <TextField
+                    label={t('storefront.couriers.form.panelPassword')}
+                    icon={LockKeyholeIcon}
+                    type="password"
+                    autoComplete="new-password"
+                    maxLength={200}
+                    placeholder={
+                      panelSaved ? t('storefront.couriers.form.keySavedPlaceholder') : undefined
+                    }
+                    hint={
+                      panelSaved
+                        ? t('storefront.couriers.form.panelSavedHint')
+                        : t('storefront.couriers.form.panelWarning')
+                    }
+                    {...register('panelPassword')}
+                    error={errors.panelPassword?.message}
+                  />
+                </>
+              )}
+              {panelSaved && (
+                <Checkbox
+                  id="courier-panel-remove"
+                  label={t('storefront.couriers.form.panelRemove')}
+                  checked={panelRemove}
+                  onCheckedChange={(checked) => {
+                    setValue('panelRemove', checked === true);
+                  }}
+                />
+              )}
+            </div>
           </>
         )}
         {/* Step 28b (approved with the mockup): after the keys or the courier, for both

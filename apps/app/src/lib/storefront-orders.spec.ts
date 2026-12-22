@@ -14,6 +14,7 @@ import {
   canCancel,
   collectedStart,
   courierCsv,
+  courierHistoryTone,
   decimalsOf,
   doorParcel,
   nextStep,
@@ -371,5 +372,23 @@ describe('the courier export file', () => {
     const file = courierCsv([{ ...row, name: '=HYPERLINK("x")', address: '+8801' }], note);
     const cells = file.slice(1).split('\r\n')[1];
     expect(cells).toBe(`W-000123,"'=HYPERLINK(""x"")",'+8801,01786120356,538.00,3 items`);
+  });
+});
+
+// Step 39: the pill under Steadfast's numbers
+describe('courierHistoryTone', () => {
+  it('says nothing with no parcel, warns under half delivered, else gives the percent', () => {
+    expect(courierHistoryTone({ delivered: 0, total: 0 })).toEqual({ tone: 'none' });
+    expect(courierHistoryTone({ delivered: 49, total: 100 })).toEqual({ tone: 'warn' });
+    expect(courierHistoryTone({ delivered: 50, total: 100 })).toEqual({
+      tone: 'good',
+      percent: 50,
+    });
+    // Rounded down: 83.3% reads 83%, and 99.9% never reads 100%
+    expect(courierHistoryTone({ delivered: 10, total: 12 })).toEqual({ tone: 'good', percent: 83 });
+    expect(courierHistoryTone({ delivered: 999, total: 1000 })).toEqual({
+      tone: 'good',
+      percent: 99,
+    });
   });
 });

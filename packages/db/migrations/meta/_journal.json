@@ -855,6 +855,13 @@
       "when": 1797759525520,
       "tag": "0121_shop-logo-icons",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797850624220,
+      "tag": "0122_courier-panel-login",
+      "breakpoints": true
     }
   ]
 }

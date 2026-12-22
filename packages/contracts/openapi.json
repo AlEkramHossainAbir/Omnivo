@@ -249,6 +249,9 @@
       "name": "storefrontOrderEmails"
     },
     {
+      "name": "courierHistory"
+    },
+    {
       "name": "storefrontCoupons"
     },
     {
@@ -118361,6 +118364,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -119242,6 +119250,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -120159,6 +120172,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -120979,6 +120997,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -122426,6 +122449,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -123307,6 +123335,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -124224,6 +124257,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -125044,6 +125082,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -126761,6 +126804,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -127642,6 +127690,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -128559,6 +128612,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -129379,6 +129437,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -130826,6 +130889,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -131707,6 +131775,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -132624,6 +132697,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -133444,6 +133522,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -134901,6 +134984,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -135782,6 +135870,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -136699,6 +136792,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -137519,6 +137617,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -138978,6 +139081,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -139859,6 +139967,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -140776,6 +140889,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -141596,6 +141714,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -143053,6 +143176,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -143934,6 +144062,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -144851,6 +144984,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -145671,6 +145809,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -147130,6 +147273,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -148011,6 +148159,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -148928,6 +149081,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -149748,6 +149906,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -151195,6 +151358,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -152076,6 +152244,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -152993,6 +153166,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -153813,6 +153991,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -155266,6 +155449,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -156147,6 +156335,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -157064,6 +157257,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -157884,6 +158082,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -159537,6 +159740,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -160418,6 +160626,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -161335,6 +161548,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -162155,6 +162373,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -163614,6 +163837,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -164495,6 +164723,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -165412,6 +165645,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -166232,6 +166470,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -167689,6 +167932,11 @@
                             "storefront_order_return_nothing",
                             "storefront_order_return_everything",
                             "storefront_cod_receipt_not_failed",
+                            "courier_panel_login_half",
+                            "courier_panel_login_failed",
+                            "courier_panel_unreadable",
+                            "courier_panel_unreachable",
+                            "courier_history_limit",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
                             "payout_lines_required",
@@ -168570,6 +168818,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -169487,6 +169740,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -170307,6 +170565,11 @@
                                   "storefront_order_return_nothing",
                                   "storefront_order_return_everything",
                                   "storefront_cod_receipt_not_failed",
+                                  "courier_panel_login_half",
+                                  "courier_panel_login_failed",
+                                  "courier_panel_unreadable",
+                                  "courier_panel_unreachable",
+                                  "courier_history_limit",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
                                   "payout_lines_required",
@@ -170744,6 +171007,238 @@
                   },
                   "required": [
                     "on"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/orders/{id}/courier-history": {
+      "get": {
+        "operationId": "courierHistory.getCourierHistory",
+        "tags": [
+          "courierHistory"
+        ],
+        "summary": "What Steadfast said about this order's phone, if it was asked in the last 24 hours",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.order.read` permission.",
+        "x-permission": "storefront.order.read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "history"
+                        },
+                        "courier": {
+                          "type": "string",
+                          "const": "steadfast"
+                        },
+                        "history": {
+                          "type": "object",
+                          "properties": {
+                            "delivered": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cancelled": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "delivered",
+                            "cancelled",
+                            "total"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "courier",
+                        "history",
+                        "checkedAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "unavailable"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "courierHistory.checkCourierHistory",
+        "tags": [
+          "courierHistory"
+        ],
+        "summary": "Ask Steadfast's panel about this order's phone",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.order.manage` permission.",
+        "x-permission": "storefront.order.manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "history"
+                        },
+                        "courier": {
+                          "type": "string",
+                          "const": "steadfast"
+                        },
+                        "history": {
+                          "type": "object",
+                          "properties": {
+                            "delivered": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cancelled": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "delivered",
+                            "cancelled",
+                            "total"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "courier",
+                        "history",
+                        "checkedAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "unavailable"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
                   ]
                 }
               }
@@ -177293,6 +177788,10 @@
                           "hasWebhookToken": {
                             "type": "boolean"
                           },
+                          "hasPanelLogin": {
+                            "default": false,
+                            "type": "boolean"
+                          },
                           "lastWebhookAt": {
                             "anyOf": [
                               {
@@ -177400,6 +177899,7 @@
                           "status",
                           "webhookUrl",
                           "hasWebhookToken",
+                          "hasPanelLogin",
                           "lastWebhookAt",
                           "lastTest",
                           "codAccountId",
@@ -177570,6 +178070,16 @@
                         "minLength": 1,
                         "maxLength": 200,
                         "pattern": "^[A-Za-z0-9_-]*$"
+                      },
+                      "panelEmail": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "panelPassword": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 200
                       }
                     },
                     "required": [
@@ -177714,6 +178224,10 @@
                         "hasWebhookToken": {
                           "type": "boolean"
                         },
+                        "hasPanelLogin": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "lastWebhookAt": {
                           "anyOf": [
                             {
@@ -177821,6 +178335,7 @@
                         "status",
                         "webhookUrl",
                         "hasWebhookToken",
+                        "hasPanelLogin",
                         "lastWebhookAt",
                         "lastTest",
                         "codAccountId",
@@ -177958,6 +178473,10 @@
                           "hasWebhookToken": {
                             "type": "boolean"
                           },
+                          "hasPanelLogin": {
+                            "default": false,
+                            "type": "boolean"
+                          },
                           "lastWebhookAt": {
                             "anyOf": [
                               {
@@ -178065,6 +178584,7 @@
                           "status",
                           "webhookUrl",
                           "hasWebhookToken",
+                          "hasPanelLogin",
                           "lastWebhookAt",
                           "lastTest",
                           "codAccountId",
@@ -178246,6 +178766,20 @@
                         "maxLength": 200,
                         "pattern": "^[A-Za-z0-9_-]*$"
                       },
+                      "panelEmail": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "panelPassword": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "panelRemove": {
+                        "default": false,
+                        "type": "boolean"
+                      },
                       "version": {
                         "type": "integer",
                         "minimum": 1,
@@ -178398,209 +178932,8 @@
                     "hasWebhookToken": {
                       "type": "boolean"
                     },
-                    "lastWebhookAt": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "lastTest": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "at": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            },
-                            "problem": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "enum": [
-                                    "rejected",
-                                    "unreachable"
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "at",
-                            "problem"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "codAccountId": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "chargeAccountId": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "holds": {
-                      "type": "object",
-                      "properties": {
-                        "amount": {
-                          "type": "string"
-                        },
-                        "parcels": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "amount",
-                        "parcels"
-                      ]
-                    },
-                    "version": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "provider",
-                    "name",
-                    "courier",
-                    "status",
-                    "webhookUrl",
-                    "hasWebhookToken",
-                    "lastWebhookAt",
-                    "lastTest",
-                    "codAccountId",
-                    "chargeAccountId",
-                    "holds",
-                    "version",
-                    "updatedAt"
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/storefront/couriers/{id}/test": {
-      "post": {
-        "operationId": "shipping.testCourier",
-        "tags": [
-          "shipping"
-        ],
-        "summary": "Ask the courier whether it accepts the saved keys",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "description": "Requires the `storefront.manage` permission.",
-        "x-permission": "storefront.manage",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "provider": {
-                      "type": "string",
-                      "enum": [
-                        "steadfast",
-                        "manual"
-                      ]
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "courier": {
-                      "type": "string",
-                      "enum": [
-                        "pathao",
-                        "steadfast",
-                        "redx",
-                        "ecourier",
-                        "paperfly"
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "active",
-                        "archived"
-                      ]
-                    },
-                    "webhookUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "hasWebhookToken": {
+                    "hasPanelLogin": {
+                      "default": false,
                       "type": "boolean"
                     },
                     "lastWebhookAt": {
@@ -178710,6 +179043,217 @@
                     "status",
                     "webhookUrl",
                     "hasWebhookToken",
+                    "hasPanelLogin",
+                    "lastWebhookAt",
+                    "lastTest",
+                    "codAccountId",
+                    "chargeAccountId",
+                    "holds",
+                    "version",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/couriers/{id}/test": {
+      "post": {
+        "operationId": "shipping.testCourier",
+        "tags": [
+          "shipping"
+        ],
+        "summary": "Ask the courier whether it accepts the saved keys",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "steadfast",
+                        "manual"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "courier": {
+                      "type": "string",
+                      "enum": [
+                        "pathao",
+                        "steadfast",
+                        "redx",
+                        "ecourier",
+                        "paperfly"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "archived"
+                      ]
+                    },
+                    "webhookUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasWebhookToken": {
+                      "type": "boolean"
+                    },
+                    "hasPanelLogin": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "lastWebhookAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastTest": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "problem": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "rejected",
+                                    "unreachable"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "problem"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "codAccountId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chargeAccountId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "holds": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "parcels": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "parcels"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "provider",
+                    "name",
+                    "courier",
+                    "status",
+                    "webhookUrl",
+                    "hasWebhookToken",
+                    "hasPanelLogin",
                     "lastWebhookAt",
                     "lastTest",
                     "codAccountId",
@@ -178831,6 +179375,10 @@
                         "hasWebhookToken": {
                           "type": "boolean"
                         },
+                        "hasPanelLogin": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "lastWebhookAt": {
                           "anyOf": [
                             {
@@ -178938,6 +179486,7 @@
                         "status",
                         "webhookUrl",
                         "hasWebhookToken",
+                        "hasPanelLogin",
                         "lastWebhookAt",
                         "lastTest",
                         "codAccountId",
@@ -179068,6 +179617,10 @@
                     "hasWebhookToken": {
                       "type": "boolean"
                     },
+                    "hasPanelLogin": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "lastWebhookAt": {
                       "anyOf": [
                         {
@@ -179175,6 +179728,7 @@
                     "status",
                     "webhookUrl",
                     "hasWebhookToken",
+                    "hasPanelLogin",
                     "lastWebhookAt",
                     "lastTest",
                     "codAccountId",
@@ -179294,6 +179848,10 @@
                     "hasWebhookToken": {
                       "type": "boolean"
                     },
+                    "hasPanelLogin": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "lastWebhookAt": {
                       "anyOf": [
                         {
@@ -179401,6 +179959,7 @@
                     "status",
                     "webhookUrl",
                     "hasWebhookToken",
+                    "hasPanelLogin",
                     "lastWebhookAt",
                     "lastTest",
                     "codAccountId",

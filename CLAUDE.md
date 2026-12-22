@@ -2974,6 +2974,23 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   `data-astro-reload`. Tests: `e2e/navigation.e2e.ts` (`desktop`, `phone`). Guide:
   [docs/step-38-classic-fast-nav.en.md](docs/step-38-classic-fast-nav.en.md).
 
+## Steadfast phone check (step 39, 2026-12-21)
+
+Guide: [docs/step-39-steadfast-phone-check.en.md](docs/step-39-steadfast-phone-check.en.md) (decisions P1–P9).
+
+- **A shop order's page shows what Steadfast says about the phone** ("Steadfast: 12 parcels · 10 delivered · 2
+  cancelled", a `warn` "Often cancelled" pill under 50% delivered, else `good` "83% delivered"), only after someone
+  with `storefront.order.manage` presses "Check with Steadfast". Information only: nothing is refused for it.
+- **Steadfast has no API for this:** the API signs in to the merchant panel (`steadfast.com.bd`) with the shop's own
+  panel email and password (`apps/api/src/shipping/steadfast-panel.ts`), apart from the booking adapter so a panel
+  change never breaks booking. Not checked against a real account yet.
+- **The sign-in** is optional on a Steadfast courier account, sealed in its own box (`courier_accounts.panel_sealed`,
+  migration `0122`, seal context `courier_accounts.panel`), write-only like the keys (`panelRemove` clears it).
+- **Routes** `GET`/`POST /storefront/orders/:id/courier-history` (`packages/contracts/src/storefront-courier-history.ts`;
+  the GET only reads, `storefront.order.read`). The check runs inside the request like "Test connection", the answer is
+  kept 24 hours in Redis (the phone hashed in the key), 30 checks an hour per workspace. No phone, password or number
+  in a log or the audit row. `COURIER_MODE=fake` uses `FakePhoneHistory` (by the phone's last three digits).
+
 ## Sharing a product (since 2026-12-13)
 
 Every design, Classic too. The product page gives its layout `share` (`productShare()` in

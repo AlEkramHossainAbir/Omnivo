@@ -107,6 +107,12 @@ const PackDialog = lazy(() =>
 
 // Step 28b.6: "Record what came back" too: a list with its own read, and most shipped orders are
 // delivered whole
+// Step 39: the Steadfast phone check, its own chunk
+const CourierHistory = lazy(() =>
+  import('../components/storefront-courier-history').then((module) => ({
+    default: module.CourierHistory,
+  })),
+);
 const CameBackDialog = lazy(() =>
   import('../components/storefront-came-back').then((module) => ({
     default: module.CameBackDialog,
@@ -338,6 +344,10 @@ function ShopperCard({ order }: { order: StorefrontOrder }) {
                     .join(', '),
                 })}
           </span>
+          {/* Step 39: what Steadfast's panel says about this phone, for the caller and the packer */}
+          <Suspense fallback={null}>
+            <CourierHistory orderId={order.id} />
+          </Suspense>
         </Fact>
         <Fact label={t('storefront.order.address')}>
           <span className="whitespace-pre-line">{order.address}</span>

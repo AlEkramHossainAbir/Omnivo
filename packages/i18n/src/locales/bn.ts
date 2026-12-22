@@ -5462,6 +5462,16 @@ export const bn: Messages = {
         save: 'বদল সেভ করুন',
         created: 'কুরিয়ার অ্যাকাউন্ট {{name}} যোগ হয়েছে',
         updated: 'কুরিয়ার অ্যাকাউন্ট সেভ হয়েছে',
+        panelTitle: 'Steadfast panel-এ সাইন ইন (ঐচ্ছিক)',
+        panelHint:
+          'শুধু শপ অর্ডারের ফোন চেকের জন্য: Omnivo আপনার Steadfast panel-এ সাইন ইন করে দেখে একটা নম্বর কতগুলো পার্সেল নিয়েছে বা বাতিল করেছে।',
+        panelEmail: 'Panel-এর ইমেইল',
+        panelPassword: 'Panel-এর পাসওয়ার্ড',
+        panelWarning:
+          'যে ইমেইল আর পাসওয়ার্ড দিয়ে steadfast.com.bd-তে সাইন ইন করেন। এই পাসওয়ার্ড যার কাছে থাকে সে আপনার পুরো Steadfast অ্যাকাউন্ট ব্যবহার করতে পারে, payout-ও।',
+        panelSavedHint:
+          'সাইন ইন সেভ করা আছে, কখনো দেখানো হয় না। রেখে দিতে দুটো বক্সই খালি রাখুন, বদলাতে দুটোই আবার লিখুন।',
+        panelRemove: 'সেভ করা panel সাইন ইন সরিয়ে দিন',
       },
       webhook: {
         title: 'Steadfast-এ webhook পেস্ট করুন',
@@ -6486,6 +6496,21 @@ export const bn: Messages = {
         delivered: '{{formatted}}টা পৌঁছেছে',
         cancelled: '{{formatted}}টা বাতিল',
         returned: '{{formatted}}টা ফেরত',
+      },
+      courierHistory: {
+        check: 'Steadfast-এ চেক করুন',
+        checking: 'চেক হচ্ছে…',
+        again: 'আবার চেক করুন',
+        line: 'Steadfast: {{total}}টা পার্সেল · {{delivered}}টা পৌঁছেছে · {{cancelled}}টা বাতিল',
+        noParcels: 'Steadfast-এ এখনো কোনো পার্সেল নেই',
+        good: '{{percent}} পৌঁছেছে',
+        risky: 'প্রায়ই বাতিল করে',
+        checkedAt: 'চেক করা হয়েছে {{date}}',
+        unavailable: 'এই নম্বর চেক করতে Shop couriers-এ Steadfast panel-এর সাইন ইন যোগ করুন।',
+        unavailableLink: 'Shop couriers',
+        unavailableNoLink:
+          'Shop couriers-এ Steadfast panel-এর সাইন ইন থাকলে এই নম্বর চেক করা যায়।',
+        failedToLoad: 'Steadfast চেক লোড হয়নি।',
       },
       linesTitle: 'পণ্য',
       lineSubline: '{{sku}} · {{packSize}}',
@@ -7830,6 +7855,7 @@ export const bn: Messages = {
         returned: 'শপের ফেরত আসা অর্ডার বুঝে নিয়েছেন',
         cod_receipt_made: 'শপের পৌঁছানো অর্ডারের COD রিসিট আবার বানিয়েছেন',
         called: 'শপের অর্ডার ফোনে নিশ্চিত করেছেন',
+        courier_history_checked: 'শপের অর্ডারের ফোন Steadfast-এ চেক করেছেন',
       },
       // Step 27c
       storefront_coupon: {
@@ -9365,6 +9391,13 @@ export const bn: Messages = {
     courier_rejected_parcel:
       'কুরিয়ার পার্সেলটা নেয়নি। কুরিয়ার যা বলেছে তা ঠিক করে আবার বুক করুন।',
     courier_unreachable: 'কুরিয়ার উত্তর দেয়নি। কয়েক মিনিট পরে আবার বুক করুন।',
+    courier_panel_login_half: 'Panel-এর ইমেইল আর পাসওয়ার্ড দুটোই লিখুন।',
+    courier_panel_login_failed:
+      'Steadfast panel-এর সাইন ইন নেয়নি। Shop couriers-এ দেখে আবার চেষ্টা করুন।',
+    courier_panel_unreadable:
+      'Steadfast panel এমনভাবে উত্তর দিয়েছে যা Omnivo পড়তে পারে না। পরে আবার চেষ্টা করুন।',
+    courier_panel_unreachable: 'Steadfast উত্তর দেয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
+    courier_history_limit: 'এই ঘণ্টায় অনেকবার ফোন চেক হয়েছে। পরে আবার চেষ্টা করুন।',
     courier_invoice_taken:
       'এই অর্ডারের নম্বরে কুরিয়ারের কাছে আগেই একটা পার্সেল আছে। কুরিয়ারের প্যানেলে সেটা খুঁজে বাতিল করুন, তারপর আবার বুক করুন।',
     courier_webhook_token_invalid:
