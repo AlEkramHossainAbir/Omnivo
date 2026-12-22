@@ -383,8 +383,27 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   password, so a wrong password stays `invalid_credentials`), refresh, invitation accept, the email link and the
   password reset (a turned-off person gets no reset email); the access token's last minutes run out (at most 15). No
   email is sent when an account goes off or on. The team's own accounts are never turned off here (409
-  `console_person_is_staff`, and a trigger). `users.last_signed_in_at` is written only by a sign-in. Deleting a person
-  is step 31b. Guide: [docs/step-31a-people.en.md](docs/step-31a-people.en.md).
+  `console_person_is_staff`, and a trigger). `users.last_signed_in_at` is written only by a sign-in. Guide:
+  [docs/step-31a-people.en.md](docs/step-31a-people.en.md).
+- **Deleting a person (since 2026-12-22, step 31b):** "Delete account" on a person's page and "Delete workspace" on a
+  workspace's page (only with one owner whose email is not confirmed) open one dialog (`person-delete-dialog.tsx`):
+  what goes, then the email typed again and a reason. Super admins only (`platform.accounts.manage`); routes `GET
+  /admin/people/:userId/deletion` and `POST …/delete` (204). Only a person who never confirmed the email, is in no
+  other workspace and is not on the team, with the workspace their open email link names (none: only the account
+  goes), and only while nobody else is in it (members or open invitations) and it has no journal entry, POS sale,
+  shop order, plan payment of any status, granted design, launched shop or own domain. The API asks the database
+  again inside the delete's transaction. The delete is migration `0123`'s `SECURITY DEFINER` functions (owned by the
+  migrator, `EXECUTE` only for `omnivo_platform`): `platform_person_delete_blockers()`,
+  `platform_workspace_delete_blockers()`, `platform_workspace_contents()` (the dry run), `platform_delete_workspace()`
+  and `platform_delete_user()`, called through `apps/api/src/platform/workspace-delete.ts`. It finds the tables in
+  the catalog (every foreign key to `tenants` that is not `SET NULL`, and every `tenant_id` column) and deletes in
+  passes until nothing is left, through a `workspace_purge` policy keyed on `app.purge_tenant`. **A new table with
+  `tenant_id` and RLS gets that policy in its migration**, or `console-people-delete.int.spec.ts` names it. Audit:
+  `workspace.deleted` and `user.deleted` in `platformAudit()` (they keep the email, name, subdomain and reason, since
+  nothing else is left). After the commit the cached plan is cleared and the files go on the API's own BullMQ queue
+  `storage` (`StoragePurgeQueue`, never the outbox: the workspace's outbox is gone), deleted by the worker's
+  `StoragePurgeRunner`. The email and the subdomain can be used again at once. Guide:
+  [docs/step-31b-delete-person.en.md](docs/step-31b-delete-person.en.md).
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
   kept on the device, a sidebar with no module rail: Workspaces, People, Payments, Coupons, Plans, Publish, Releases, Team,
@@ -458,8 +477,10 @@ it from this list once it is done.
   legal keep period, and whether an account that never confirmed its email goes sooner (for example 7 days after
   sign-up, with no warning, since the address may not be real). It runs on production's real data, so it needs a
   dry-run mode (a list of what would go, in the console), an audit record per deletion (`platformAudit()`) and a
-  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff delete a
-  person").
+  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Deleting a
+  person" under "Platform routes and plans"): step 31b's `platform_delete_workspace()` (migration `0123`) through
+  `apps/api/src/platform/workspace-delete.ts`, with `platform_workspace_contents()` as its dry run; this job's own
+  rules decide whether a workspace with records may go (then `platform_workspace_delete_blockers()` changes).
   **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
   `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
   side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace once, 7 days before the
@@ -503,20 +524,6 @@ it from this list once it is done.
   stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
   work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
   the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
-- **Staff delete a person (step 31b; added 2026-12-08, the rest built in step 31a on 2026-12-11):** the People page
-  (see "People" under "Platform routes and plans") finds, confirms, turns off and turns on; deleting is left, together
-  with "Delete unused workspaces after 3 months":
-  - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
-    only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
-    deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
-    not built in step 24d). **Agreed 2026-12-08: from now on fake accounts are removed here, not with SQL on the
-    server** (on 2026-12-08 `xyz@gmail.com` and its workspace `xyz` were deleted by hand with SQL). The button is on
-    the workspace's page and the person's page; the dialog first shows what goes (the person, the workspace, row
-    counts), asks for the email typed again and a reason, and the API checks every rule again inside the delete's
-    transaction. One delete function for this and the 3-month job, never two.
-  - It goes to `platformAudit()` with its reason, super admins only (`platform.accounts.manage`). Never on a person
-    who is on the Omnivo team (`platform_staff`). The last owner of a workspace with data can be turned off, but not
-    deleted.
 - **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
   different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
   to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
@@ -1031,6 +1038,11 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   minutes, nothing is deleted, no email), Why (a text area, required, "Only the team reads this…"), and for Turn off a
   `warn` notice (`Alert02`) per workspace where they are the only owner ("… will have no owner who can sign in."). The
   submit says the action; the toast names the person.
+- **Person delete dialog (step 31b):** "Delete Karim Hossain’s account?", what goes (a 1px `line` box: the person, the
+  workspace with its subdomain in `Geist Mono`, "214 rows in 12 tables · 0 files" and a `<details>` of the tables), the
+  email typed again (`Mail01`) and Why; "Delete for good" (primary) only when the email matches. A blocker is a `warn`
+  notice (`Alert02`) with what to do instead, and then there is no form. Opened by "Delete account" on a person's page
+  and "Delete workspace" on a workspace's page (secondary, `Delete02`).
 - **Console person pills:** email Confirmed (`good`, `CheckmarkCircle02`) or Not confirmed (`warn`, `Alert02`: nobody
   gets in until someone acts); account Active (`good`, `CheckmarkCircle02`) or Turned off (`crit`, `UserBlock01`);
   Omnivo team (`brand`, `UserShield01`).

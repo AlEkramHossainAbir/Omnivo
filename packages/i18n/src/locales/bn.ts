@@ -9564,6 +9564,8 @@ export const bn: Messages = {
     console_no_email_link:
       'ইনি invitation দিয়ে যোগ দিয়েছেন, তাই পাঠানোর মতো কোনো confirmation link নেই।',
     console_link_limit: 'একটু আগেই একটা link গেছে। এক মিনিট পর আবার পাঠান।',
+    console_person_not_deletable: 'এই মানুষটাকে এখন মোছা যাবে না। কেন, দেখতে delete আবার খুলুন।',
+    console_delete_email_mismatch: 'মানুষটার email ঠিক যেমন দেখানো আছে তেমন লিখুন।',
     plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
     plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
     plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',

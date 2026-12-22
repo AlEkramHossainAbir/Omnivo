@@ -10408,6 +10408,9 @@ export const en = {
     console_no_email_link:
       'This person joined by an invitation, so there is no confirmation link to send.',
     console_link_limit: 'A link was sent a moment ago. Wait a minute, then send it again.',
+    console_person_not_deletable:
+      'This person can’t be deleted now. Open the delete again to see why.',
+    console_delete_email_mismatch: 'Type the person’s email exactly as it is shown.',
     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
     plan_coupon_months: 'Type a number of months from 1 to 36.',

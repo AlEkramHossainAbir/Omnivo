@@ -156,6 +156,8 @@ export async function readConsoleWorkspace(
       userId: platformWorkspaceOwners.userId,
       fullName: users.fullName,
       email: users.email,
+      // Step 31b: the workspace page's delete button (0113 granted this column to the console)
+      emailConfirmed: users.emailVerified,
     })
     .from(platformWorkspaceOwners)
     .innerJoin(users, eq(users.id, platformWorkspaceOwners.userId))

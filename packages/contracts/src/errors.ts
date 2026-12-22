@@ -1043,6 +1043,10 @@ export const ERROR_CODES = [
   'console_email_confirmed',
   'console_no_email_link',
   'console_link_limit',
+  // Step 31b: the person or the workspace can't be deleted now (409; the dialog reads the blockers
+  // again from GET …/deletion), and the email typed in the dialog is not theirs (422, under the box)
+  'console_person_not_deletable',
+  'console_delete_email_mismatch',
   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
   // a number of uses that is not 1 to 1,000,000

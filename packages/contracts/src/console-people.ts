@@ -103,6 +103,46 @@ export type ConsolePersonActionFormValues = z.input<typeof consolePersonActionIn
 export const consolePersonVersionInputSchema = z.object({ version: versionSchema });
 export type ConsolePersonVersionInput = z.output<typeof consolePersonVersionInputSchema>;
 
+// Step 31b: what stops a delete (R3), in the order the dialog lists them and the database
+// (platform_person_delete_blockers, migration 0123) gives them
+export const CONSOLE_PERSON_DELETE_BLOCKERS = [
+  'staff',
+  'email_confirmed',
+  'other_workspaces',
+  'workspace_has_members',
+  'workspace_has_records',
+  'shop_launched',
+  'own_domain',
+] as const;
+export type ConsolePersonDeleteBlocker = (typeof CONSOLE_PERSON_DELETE_BLOCKERS)[number];
+
+// The dialog's first answer: who goes, which workspace goes with them, what stops it, and how much
+// goes. It carries the person's version, so the dialog works from the workspace page too, where the
+// person was never read. The enum is strict: the console and the API ship in the same deploy
+export const consolePersonDeletionSchema = z.object({
+  person: z.object({
+    id: z.uuid(),
+    fullName: z.string(),
+    email: z.string(),
+    version: versionSchema,
+  }),
+  // NULL: the person has no workspace of their own (R4)
+  workspace: z.object({ id: z.uuid(), name: z.string(), subdomain: z.string() }).nullable(),
+  blockers: z.array(z.enum(CONSOLE_PERSON_DELETE_BLOCKERS)),
+  // The tables that have rows, most rows first. Only the team sees them
+  tables: z.array(z.object({ name: z.string(), rows: z.number().int().min(1) })),
+  files: z.number().int().min(0),
+});
+export type ConsolePersonDeletion = z.output<typeof consolePersonDeletionSchema>;
+
+// The reason and the version like every action (P8, P15), and the email typed again (R7). The API
+// compares it with the person's own, case ignored. 320: the longest legal address
+export const consolePersonDeleteInputSchema = consolePersonActionInputSchema.extend({
+  email: z.string().trim().min(1, errorCode('console_delete_email_mismatch')).max(320),
+});
+export type ConsolePersonDeleteInput = z.output<typeof consolePersonDeleteInputSchema>;
+export type ConsolePersonDeleteFormValues = z.input<typeof consolePersonDeleteInputSchema>;
+
 // z.uuid(): /admin/people/abc is a 400 before the service runs, never a Postgres cast error
 const personParamsSchema = z.object({ userId: z.uuid() });
 
@@ -183,5 +223,29 @@ export const consolePeopleRoutes = {
     params: personParamsSchema,
     body: consolePersonActionInputSchema,
     response: consolePersonSchema,
+  }),
+  // Step 31b. .manage, not .read: only someone who may delete needs to know what a delete takes
+  deletion: defineRoute({
+    method: 'GET',
+    path: '/admin/people/:userId/deletion',
+    summary: 'What deleting a person would take with them, and what stops it',
+    auth: 'staff',
+    staffPermission: 'platform.accounts.manage',
+    status: 200,
+    params: personParamsSchema,
+    response: consolePersonDeletionSchema,
+  }),
+  // POST, not DELETE: the request has a body (reason, email, version), which some proxies and
+  // clients drop on a DELETE. 204: after the delete there is no person to answer with
+  remove: defineRoute({
+    method: 'POST',
+    path: '/admin/people/:userId/delete',
+    summary: 'Delete a person who never confirmed their email, and the workspace they made',
+    auth: 'staff',
+    staffPermission: 'platform.accounts.manage',
+    status: 204,
+    params: personParamsSchema,
+    body: consolePersonDeleteInputSchema,
+    response: z.void(),
   }),
 };

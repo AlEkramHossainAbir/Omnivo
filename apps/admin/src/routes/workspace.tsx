@@ -7,6 +7,7 @@ import {
   CalendarAdd01Icon,
   CheckmarkCircle02Icon,
   CreditCardIcon,
+  Delete02Icon,
   MinusSignCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -36,6 +37,7 @@ import { WorkspaceStatePill } from '../components/console-pills';
 import { ExtendDaysDialog, type ExtendKind } from '../components/extend-days-dialog';
 import { HistoryCard } from '../components/history-card';
 import { PaymentsTable } from '../components/payments-table';
+import { PersonDeleteDialog } from '../components/person-delete-dialog';
 import { ShopDesignsCard } from '../components/shop-designs-card';
 import { ApiRequestError } from '../lib/api';
 import { endWordsOf, workspaceHistoryQuery, workspaceQuery } from '../lib/console';
@@ -54,7 +56,12 @@ import { initials, localTimeZone, useCan } from '../lib/staff';
 
 const linkClass = 'font-medium text-brand underline-offset-3 hover:underline';
 
-type Acting = { kind: 'extend'; extend: ExtendKind } | { kind: 'transfer' } | null;
+type Acting =
+  | { kind: 'extend'; extend: ExtendKind }
+  | { kind: 'transfer' }
+  // Step 31b: the delete of the one owner who never confirmed, with this workspace
+  | { kind: 'delete'; userId: string }
+  | null;
 
 function BackToList() {
   const { t } = useLocale();
@@ -74,8 +81,18 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
   const canExtend = useCan('platform.workspaces.extend');
   const canRecord = useCan('platform.payments.record');
   const canSeePayments = useCan('platform.payments.read');
+  const canManagePeople = useCan('platform.accounts.manage');
+  const navigate = useNavigate();
   const [acting, setActing] = useState<Acting>(null);
   const { subscription } = workspace;
+  // Step 31b (R2): only a workspace whose one owner never confirmed the email can go with them.
+  // The API checks every other rule; the dialog shows what stops it
+  const [owner] = workspace.owners;
+  const deletable =
+    canManagePeople &&
+    workspace.owners.length === 1 &&
+    owner !== undefined &&
+    !owner.emailConfirmed;
 
   const close = () => {
     setActing(null);
@@ -113,6 +130,17 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
         >
           <HugeiconsIcon icon={BankIcon} size={17} strokeWidth={1.5} />
           {t('admin.workspace.recordTransfer')}
+        </Button>
+      )}
+      {deletable && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setActing({ kind: 'delete', userId: owner.userId });
+          }}
+        >
+          <HugeiconsIcon icon={Delete02Icon} size={17} strokeWidth={1.5} />
+          {t('admin.workspace.deleteWorkspace')}
         </Button>
       )}
     </>
@@ -179,6 +207,16 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
           />
         )}
         {acting?.kind === 'transfer' && <BankTransferDialog workspace={workspace} onDone={close} />}
+        {acting?.kind === 'delete' && (
+          <PersonDeleteDialog
+            userId={acting.userId}
+            onDeleted={() => {
+              close();
+              // replace: Back must not open the deleted workspace's 404
+              void navigate({ to: '/workspaces', replace: true });
+            }}
+          />
+        )}
       </Dialog>
     </div>
   );

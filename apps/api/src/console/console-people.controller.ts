@@ -58,4 +58,15 @@ export class ConsolePeopleController {
   enable({ params, body }: RouteInput<Routes['enable']>): Promise<RouteResponse<Routes['enable']>> {
     return this.people.enable(params.userId, body);
   }
+
+  // Step 31b: what a delete would take, then the delete (platform.accounts.manage)
+  @Endpoint(routes.consolePeople.deletion)
+  deletion({ params }: RouteInput<Routes['deletion']>): Promise<RouteResponse<Routes['deletion']>> {
+    return this.people.deletion(params.userId);
+  }
+
+  @Endpoint(routes.consolePeople.remove)
+  remove({ params, body }: RouteInput<Routes['remove']>): Promise<RouteResponse<Routes['remove']>> {
+    return this.people.remove(params.userId, body);
+  }
 }

@@ -158,6 +158,10 @@ export const PLATFORM_AUDIT_ACTIONS = [
   'user.email_confirmed',
   'user.disabled',
   'user.enabled',
+  // Step 31b: a person and the workspace they made, deleted for good (R6). Their email, name, the
+  // subdomain and the reason are in the changes, because nothing else is left
+  'user.deleted',
+  'workspace.deleted',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
 

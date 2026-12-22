@@ -38,8 +38,10 @@ import { MOCK_SIGNED_IN_KEY, readMockKey } from './fixtures';
 import { mock, MockProblem, problem, readBody, readQuery, reply } from './mock';
 import {
   confirmEmail,
+  deletePerson,
   getPerson,
   listPeople,
+  personDeletion,
   personHistory,
   sendLink,
   setDisabled,
@@ -322,6 +324,16 @@ export const handlers: HttpHandler[] = [
     const { userId } = consolePeopleRoutes.enable.params.parse(params);
     const body = await readBody(consolePeopleRoutes.enable.body, request);
     return reply(consolePeopleRoutes.enable, setDisabled(userId, false, body, actor));
+  }),
+  staffRoute(consolePeopleRoutes.deletion, ({ params }) => {
+    const { userId } = consolePeopleRoutes.deletion.params.parse(params);
+    return reply(consolePeopleRoutes.deletion, personDeletion(userId));
+  }),
+  staffRoute(consolePeopleRoutes.remove, async ({ request, params, actor }) => {
+    const { userId } = consolePeopleRoutes.remove.params.parse(params);
+    const body = await readBody(consolePeopleRoutes.remove.body, request);
+    deletePerson(userId, body, actor);
+    return reply(consolePeopleRoutes.remove, undefined);
   }),
 
   staffRoute(consoleWorkspaceRoutes.bankTransferQuote, async ({ request, params }) => {

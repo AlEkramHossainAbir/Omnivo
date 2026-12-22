@@ -118452,6 +118452,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -119338,6 +119340,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -120260,6 +120264,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -121085,6 +121091,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -122537,6 +122545,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -123423,6 +123433,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -124345,6 +124357,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -125170,6 +125184,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -126892,6 +126908,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -127778,6 +127796,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -128700,6 +128720,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -129525,6 +129547,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -130977,6 +131001,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -131863,6 +131889,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -132785,6 +132813,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -133610,6 +133640,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -135072,6 +135104,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -135958,6 +135992,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -136880,6 +136916,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -137705,6 +137743,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -139169,6 +139209,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -140055,6 +140097,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -140977,6 +141021,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -141802,6 +141848,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -143264,6 +143312,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -144150,6 +144200,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -145072,6 +145124,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -145897,6 +145951,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -147361,6 +147417,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -148247,6 +148305,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -149169,6 +149229,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -149994,6 +150056,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -151446,6 +151510,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -152332,6 +152398,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -153254,6 +153322,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -154079,6 +154149,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -155537,6 +155609,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -156423,6 +156497,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -157345,6 +157421,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -158170,6 +158248,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -159828,6 +159908,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -160714,6 +160796,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -161636,6 +161720,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -162461,6 +162547,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -163925,6 +164013,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -164811,6 +164901,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -165733,6 +165825,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -166558,6 +166652,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -168020,6 +168116,8 @@
                             "console_email_confirmed",
                             "console_no_email_link",
                             "console_link_limit",
+                            "console_person_not_deletable",
+                            "console_delete_email_mismatch",
                             "plan_coupon_percent",
                             "plan_coupon_amount",
                             "plan_coupon_months",
@@ -168906,6 +169004,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -169828,6 +169928,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -170653,6 +170755,8 @@
                                   "console_email_confirmed",
                                   "console_no_email_link",
                                   "console_link_limit",
+                                  "console_person_not_deletable",
+                                  "console_delete_email_mismatch",
                                   "plan_coupon_percent",
                                   "plan_coupon_amount",
                                   "plan_coupon_months",
@@ -187975,12 +188079,17 @@
                           },
                           "email": {
                             "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "userId",
                           "fullName",
-                          "email"
+                          "email",
+                          "emailConfirmed"
                         ]
                       }
                     },
@@ -188751,12 +188860,17 @@
                           },
                           "email": {
                             "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "userId",
                           "fullName",
-                          "email"
+                          "email",
+                          "emailConfirmed"
                         ]
                       }
                     },
@@ -189338,12 +189452,17 @@
                           },
                           "email": {
                             "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "userId",
                           "fullName",
-                          "email"
+                          "email",
+                          "emailConfirmed"
                         ]
                       }
                     },
@@ -193913,12 +194032,17 @@
                           },
                           "email": {
                             "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "userId",
                           "fullName",
-                          "email"
+                          "email",
+                          "emailConfirmed"
                         ]
                       }
                     },
@@ -194492,12 +194616,17 @@
                           },
                           "email": {
                             "type": "string"
+                          },
+                          "emailConfirmed": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "userId",
                           "fullName",
-                          "email"
+                          "email",
+                          "emailConfirmed"
                         ]
                       }
                     },
@@ -196693,6 +196822,221 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/deletion": {
+      "get": {
+        "operationId": "consolePeople.deletion",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "What deleting a person would take with them, and what stops it",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "email",
+                        "version"
+                      ]
+                    },
+                    "workspace": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "subdomain": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "subdomain"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "email_confirmed",
+                          "other_workspaces",
+                          "workspace_has_members",
+                          "workspace_has_records",
+                          "shop_launched",
+                          "own_domain"
+                        ]
+                      }
+                    },
+                    "tables": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "rows"
+                        ]
+                      }
+                    },
+                    "files": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "workspace",
+                    "blockers",
+                    "tables",
+                    "files"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/people/{userId}/delete": {
+      "post": {
+        "operationId": "consolePeople.remove",
+        "tags": [
+          "consolePeople"
+        ],
+        "summary": "Delete a person who never confirmed their email, and the workspace they made",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires a staff role with `platform.accounts.manage`.",
+        "x-staff-permission": "platform.accounts.manage",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 320
+                  }
+                },
+                "required": [
+                  "reason",
+                  "version",
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
           },
           "default": {
             "$ref": "#/components/responses/Problem"

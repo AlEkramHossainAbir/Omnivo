@@ -862,6 +862,13 @@
       "when": 1797850624220,
       "tag": "0122_courier-panel-login",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797918809203,
+      "tag": "0123_platform-delete",
+      "breakpoints": true
     }
   ]
 }

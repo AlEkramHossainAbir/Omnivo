@@ -446,6 +446,9 @@ export const adminEn = {
       emailConfirmed: 'Marked an email as confirmed',
       accountDisabled: 'Turned an account off',
       accountEnabled: 'Turned an account on',
+      // Step 31b
+      accountDeleted: 'Deleted an account',
+      workspaceDeleted: 'Deleted a workspace',
     },
     release: 'Release {{number}}',
     // Step 24d.5: the link under a workspace's or a payment's entry. The log keeps no names
@@ -595,6 +598,7 @@ export const adminEn = {
     joined: 'Joined {{date}}',
     turnOff: 'Turn off account',
     turnOn: 'Turn on account',
+    deleteAccount: 'Delete account',
     disabledNotice: 'Turned off on {{date}} by {{name}}. They can’t sign in.',
     disabledNoticeNoName: 'Turned off on {{date}}. They can’t sign in.',
     teamNotice: 'This person is on the Omnivo team. Change their account on the Team page.',
@@ -664,6 +668,38 @@ export const adminEn = {
       done: '{{name}}’s account is turned on',
     },
   },
+  // Step 31b: the delete dialog (R7), from a person's page or a workspace's
+  personDelete: {
+    title: 'Delete {{name}}’s account?',
+    description:
+      'This deletes the account and {{workspace}} with everything in it. It can’t be undone. Their email and the address {{subdomain}} can be used again.',
+    descriptionNoWorkspace:
+      'This deletes the account. It can’t be undone. Their email can be used again.',
+    checking: 'Checking what goes…',
+    loadFailed: 'Could not check what goes.',
+    whatGoes: 'What goes',
+    rows_one: '{{count}} row in {{tables}} tables · {{files}} files',
+    rows_other: '{{count}} rows in {{tables}} tables · {{files}} files',
+    showTables: 'Show the tables',
+    email: 'Type their email to confirm',
+    emailHint: 'Their email is {{email}}.',
+    reasonPlaceholder: 'A fake sign-up: the company and the email do not exist',
+    submit: 'Delete for good',
+    deleting: 'Deleting…',
+    done: '{{name}} deleted',
+    doneWithWorkspace: '{{name}} and {{workspace}} deleted',
+    blockers: {
+      staff: 'They are on the Omnivo team. Remove them on the Team page first.',
+      email_confirmed:
+        'Their email is confirmed, so they may have used Omnivo. Turn the account off instead.',
+      other_workspaces: 'They are in another workspace too. Turn the account off instead.',
+      workspace_has_members: 'Someone else is in their workspace, or an invitation is open.',
+      workspace_has_records:
+        'Their workspace has records: posted documents, sales, orders or payments.',
+      shop_launched: 'Their workspace’s shop is open.',
+      own_domain: 'Their workspace’s shop has its own domain. Remove it first.',
+    },
+  },
   // Step 24d.5: one workspace (/workspaces/$tenantId)
   workspace: {
     back: 'Workspaces',
@@ -671,6 +707,7 @@ export const adminEn = {
     extendTrial: 'More trial days',
     extendGrace: 'More grace days',
     recordTransfer: 'Record bank transfer',
+    deleteWorkspace: 'Delete workspace',
     plan: 'Plan',
     intervalRelease: '{{interval}}, at the prices of release {{number}}',
     freeNoEnd: 'The Free plan never ends.',
