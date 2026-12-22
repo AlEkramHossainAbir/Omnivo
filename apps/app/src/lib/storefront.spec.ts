@@ -13,6 +13,7 @@ import {
   storefrontCategoryOptions,
   storefrontCategoryPickOptions,
 } from './storefront';
+import { listingProfit, salePriceOf } from './storefront-profit';
 
 const DHAKA = 'Asia/Dhaka';
 const NO_SALE: SaleForm = { kind: 'none', value: '', startsAt: '', endsAt: '' };
@@ -107,6 +108,64 @@ describe('pricePreview', () => {
       now,
     );
     expect(typing.kind === 'priced' && typing.sale).toBe('none');
+  });
+});
+
+describe('salePriceOf', () => {
+  it('is the price on sale, whatever its days', () => {
+    expect(salePriceOf('250', { ...NO_SALE, kind: 'percent', value: '10' }, DHAKA)).toBe(
+      '225.0000',
+    );
+    expect(salePriceOf('250', { ...NO_SALE, kind: 'amount', value: '30' }, DHAKA)).toBe('220.0000');
+    // Starts later and ended: the card still says what it earns
+    expect(
+      salePriceOf(
+        '250',
+        { kind: 'price', value: '199', startsAt: '2099-01-01', endsAt: '' },
+        DHAKA,
+      ),
+    ).toBe('199.0000');
+    expect(
+      salePriceOf(
+        '250',
+        { kind: 'price', value: '199', startsAt: '', endsAt: '2020-01-01' },
+        DHAKA,
+      ),
+    ).toBe('199.0000');
+  });
+
+  it('is null with no sale, a half-typed one, or one that takes nothing off', () => {
+    expect(salePriceOf('250', NO_SALE, DHAKA)).toBeNull();
+    expect(salePriceOf('250', { ...NO_SALE, kind: 'percent', value: '' }, DHAKA)).toBeNull();
+    expect(salePriceOf('250', { ...NO_SALE, kind: 'price', value: '250' }, DHAKA)).toBeNull();
+  });
+});
+
+describe('listingProfit', () => {
+  it('takes the VAT out of the shop price before the cost', () => {
+    // ৳229 at 15% holds ৳29.87 of VAT
+    expect(listingProfit('229', '15.00', '180.0000')).toEqual({
+      net: '199.1300',
+      profit: '19.1300',
+      percent: '9.6',
+    });
+  });
+
+  it('says a loss with a minus sign', () => {
+    expect(listingProfit('199', '15.00', '180.0000')).toEqual({
+      net: '173.0400',
+      profit: '-6.9600',
+      percent: '-4.0',
+    });
+  });
+
+  it('counts the whole price with no VAT, and has no percent on a zero price', () => {
+    expect(listingProfit('100', '0.00', '100.0000')).toEqual({
+      net: '100.0000',
+      profit: '0.0000',
+      percent: '0.0',
+    });
+    expect(listingProfit('0', '15.00', '10.0000').percent).toBeNull();
   });
 });
 

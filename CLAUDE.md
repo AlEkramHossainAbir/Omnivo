@@ -383,8 +383,27 @@ The Omnivo team's own data (the plans the website sells, the team's people) belo
   password, so a wrong password stays `invalid_credentials`), refresh, invitation accept, the email link and the
   password reset (a turned-off person gets no reset email); the access token's last minutes run out (at most 15). No
   email is sent when an account goes off or on. The team's own accounts are never turned off here (409
-  `console_person_is_staff`, and a trigger). `users.last_signed_in_at` is written only by a sign-in. Deleting a person
-  is step 31b. Guide: [docs/step-31a-people.en.md](docs/step-31a-people.en.md).
+  `console_person_is_staff`, and a trigger). `users.last_signed_in_at` is written only by a sign-in. Guide:
+  [docs/step-31a-people.en.md](docs/step-31a-people.en.md).
+- **Deleting a person (since 2026-12-22, step 31b):** "Delete account" on a person's page and "Delete workspace" on a
+  workspace's page (only with one owner whose email is not confirmed) open one dialog (`person-delete-dialog.tsx`):
+  what goes, then the email typed again and a reason. Super admins only (`platform.accounts.manage`); routes `GET
+  /admin/people/:userId/deletion` and `POST …/delete` (204). Only a person who never confirmed the email, is in no
+  other workspace and is not on the team, with the workspace their open email link names (none: only the account
+  goes), and only while nobody else is in it (members or open invitations) and it has no journal entry, POS sale,
+  shop order, plan payment of any status, granted design, launched shop or own domain. The API asks the database
+  again inside the delete's transaction. The delete is migration `0123`'s `SECURITY DEFINER` functions (owned by the
+  migrator, `EXECUTE` only for `omnivo_platform`): `platform_person_delete_blockers()`,
+  `platform_workspace_delete_blockers()`, `platform_workspace_contents()` (the dry run), `platform_delete_workspace()`
+  and `platform_delete_user()`, called through `apps/api/src/platform/workspace-delete.ts`. It finds the tables in
+  the catalog (every foreign key to `tenants` that is not `SET NULL`, and every `tenant_id` column) and deletes in
+  passes until nothing is left, through a `workspace_purge` policy keyed on `app.purge_tenant`. **A new table with
+  `tenant_id` and RLS gets that policy in its migration**, or `console-people-delete.int.spec.ts` names it. Audit:
+  `workspace.deleted` and `user.deleted` in `platformAudit()` (they keep the email, name, subdomain and reason, since
+  nothing else is left). After the commit the cached plan is cleared and the files go on the API's own BullMQ queue
+  `storage` (`StoragePurgeQueue`, never the outbox: the workspace's outbox is gone), deleted by the worker's
+  `StoragePurgeRunner`. The email and the subdomain can be used again at once. Guide:
+  [docs/step-31b-delete-person.en.md](docs/step-31b-delete-person.en.md).
 - **The Admin console (`apps/admin`):** its own app on the App UI design system (port 5174, `dev:mock` for MSW,
   Playwright on 4174 in its own CI step), English only through `@omnivo/i18n/admin`, no service worker and nothing
   kept on the device, a sidebar with no module rail: Workspaces, People, Payments, Coupons, Plans, Publish, Releases, Team,
@@ -458,8 +477,10 @@ it from this list once it is done.
   legal keep period, and whether an account that never confirmed its email goes sooner (for example 7 days after
   sign-up, with no warning, since the address may not be real). It runs on production's real data, so it needs a
   dry-run mode (a list of what would go, in the console), an audit record per deletion (`platformAudit()`) and a
-  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Staff delete a
-  person").
+  backup before the first real run. It uses the same delete code as the console's "Delete" (see "Deleting a
+  person" under "Platform routes and plans"): step 31b's `platform_delete_workspace()` (migration `0123`) through
+  `apps/api/src/platform/workspace-delete.ts`, with `platform_workspace_contents()` as its dry run; this job's own
+  rules decide whether a workspace with records may go (then `platform_workspace_delete_blockers()` changes).
   **Warning email (draft, agreed 2026-11-29):** `apps/api/src/mail/workspace-deletion-email.ts`, built like
   `verification-email.ts`: one language per email (the owner's `users.language`, English when empty), not both
   side by side, and the shared `layout.ts` frame. It goes to every owner of the workspace once, 7 days before the
@@ -503,20 +524,6 @@ it from this list once it is done.
   stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
   work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
   the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
-- **Staff delete a person (step 31b; added 2026-12-08, the rest built in step 31a on 2026-12-11):** the People page
-  (see "People" under "Platform routes and plans") finds, confirms, turns off and turns on; deleting is left, together
-  with "Delete unused workspaces after 3 months":
-  - **Delete a person** who is in no other workspace and never confirmed the email, with the workspace they made,
-    only while it has no posted document, no paid plan payment and no launched shop. Anything more is a workspace
-    deletion (see "Delete unused workspaces after 3 months"; "suspending or deleting a workspace" is also listed as
-    not built in step 24d). **Agreed 2026-12-08: from now on fake accounts are removed here, not with SQL on the
-    server** (on 2026-12-08 `xyz@gmail.com` and its workspace `xyz` were deleted by hand with SQL). The button is on
-    the workspace's page and the person's page; the dialog first shows what goes (the person, the workspace, row
-    counts), asks for the email typed again and a reason, and the API checks every rule again inside the delete's
-    transaction. One delete function for this and the 3-month job, never two.
-  - It goes to `platformAudit()` with its reason, super admins only (`platform.accounts.manage`). Never on a person
-    who is on the Omnivo team (`platform_staff`). The last owner of a workspace with data can be turned off, but not
-    deleted.
 - **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
   different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
   to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
@@ -1031,6 +1038,11 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   minutes, nothing is deleted, no email), Why (a text area, required, "Only the team reads this…"), and for Turn off a
   `warn` notice (`Alert02`) per workspace where they are the only owner ("… will have no owner who can sign in."). The
   submit says the action; the toast names the person.
+- **Person delete dialog (step 31b):** "Delete Karim Hossain’s account?", what goes (a 1px `line` box: the person, the
+  workspace with its subdomain in `Geist Mono`, "214 rows in 12 tables · 0 files" and a `<details>` of the tables), the
+  email typed again (`Mail01`) and Why; "Delete for good" (primary) only when the email matches. A blocker is a `warn`
+  notice (`Alert02`) with what to do instead, and then there is no form. Opened by "Delete account" on a person's page
+  and "Delete workspace" on a workspace's page (secondary, `Delete02`).
 - **Console person pills:** email Confirmed (`good`, `CheckmarkCircle02`) or Not confirmed (`warn`, `Alert02`: nobody
   gets in until someone acts); account Active (`good`, `CheckmarkCircle02`) or Turned off (`crit`, `UserBlock01`);
   Omnivo team (`brand`, `UserShield01`).
@@ -1930,6 +1942,19 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   list's "Buying price" column (the average cost per base unit, 2 decimals, a range when the variants differ) is
   asked from the server for the rows shown (`GET /product-costs`, which needs the permission), like the customer
   balances: online only, a dash offline with "Buying prices need a connection." above the table.
+- **Buying price card (product page, since 2026-12-22):** `ProductCostCard`
+  (`apps/app/src/components/product-cost-card.tsx`), a card above the product form, only with `inventory.stock.value`
+  and never for a service: "Buying price", the average cost per base unit at the KPI size with paisa ("৳185.00 per
+  pcs"), a range when the variants differ, "Not bought yet…" when it has none, the offline line, and links to each
+  variant's stock card. Never a box: the cost comes from the books (`GET /product-costs`) and changes by itself after a
+  goods receipt, an adjustment with a cost or a revaluation (all refresh `['stock', tenantId]`).
+- **Profit card (shop listing editor, since 2026-12-22):** `ListingProfitCard`
+  (`components/storefront-listing-profit.tsx`, its own lazy chunk), under "In the shop now", only with
+  `inventory.stock.value`: "Buying price and profit", the variant's average cost, then a `subtle` row for the shop price
+  and one for the sale price (shown whether the sale is on, later or ended): a `good` Profit (`CheckmarkCircle02`),
+  `crit` Loss (`Alert02`) or neutral Break even (`MinusSignCircle`) pill, "৳75.00 profit · 28.8%" and "৳260.00 without
+  VAT". A shop price holds the VAT (shop sales orders use `pricesIncludeVat`), so the VAT of the product's rate (else
+  the default) comes out first; coupons and delivery are not counted. Rules in `apps/app/src/lib/storefront-profit.ts`.
 - **Serial number box:** the text area's look, `Geist Mono`, one serial number per line.
 - **Expiry pill:** expired = `crit`, 30 days or less = `warn` ("12 days left"), later = the date alone.
 - **Text area:** the input box, three rows tall, resizes vertically only.
@@ -2974,6 +2999,23 @@ default everywhere, so a shop that does nothing keeps today's look. Guide:
   `data-astro-reload`. Tests: `e2e/navigation.e2e.ts` (`desktop`, `phone`). Guide:
   [docs/step-38-classic-fast-nav.en.md](docs/step-38-classic-fast-nav.en.md).
 
+## Steadfast phone check (step 39, 2026-12-21)
+
+Guide: [docs/step-39-steadfast-phone-check.en.md](docs/step-39-steadfast-phone-check.en.md) (decisions P1–P9).
+
+- **A shop order's page shows what Steadfast says about the phone** ("Steadfast: 12 parcels · 10 delivered · 2
+  cancelled", a `warn` "Often cancelled" pill under 50% delivered, else `good` "83% delivered"), only after someone
+  with `storefront.order.manage` presses "Check with Steadfast". Information only: nothing is refused for it.
+- **Steadfast has no API for this:** the API signs in to the merchant panel (`steadfast.com.bd`) with the shop's own
+  panel email and password (`apps/api/src/shipping/steadfast-panel.ts`), apart from the booking adapter so a panel
+  change never breaks booking. Not checked against a real account yet.
+- **The sign-in** is optional on a Steadfast courier account, sealed in its own box (`courier_accounts.panel_sealed`,
+  migration `0122`, seal context `courier_accounts.panel`), write-only like the keys (`panelRemove` clears it).
+- **Routes** `GET`/`POST /storefront/orders/:id/courier-history` (`packages/contracts/src/storefront-courier-history.ts`;
+  the GET only reads, `storefront.order.read`). The check runs inside the request like "Test connection", the answer is
+  kept 24 hours in Redis (the phone hashed in the key), 30 checks an hour per workspace. No phone, password or number
+  in a log or the audit row. `COURIER_MODE=fake` uses `FakePhoneHistory` (by the phone's last three digits).
+
 ## Sharing a product (since 2026-12-13)
 
 Every design, Classic too. The product page gives its layout `share` (`productShare()` in
@@ -3049,6 +3091,26 @@ Every design, Classic too. Guide: [docs/step-36-shop-seo.en.md](docs/step-36-sho
 - **Tests:** shop `src/lib/seo.spec.ts`, `src/lib/structured-data.spec.ts`, `e2e/seo.e2e.ts`; API the
   `GET /public/v1/sitemap` cases in `storefront/public-storefront.int.spec.ts` and one in
   `storefront/storefront.tenant-leak.int.spec.ts`. The owner's own home description is 36b (not built).
+
+## Shop search by sound and close words (step 40, 2026-12-22)
+
+Every design, Classic too. Guide: [docs/step-40-shop-fuzzy-search.en.md](docs/step-40-shop-fuzzy-search.en.md)
+(decisions Q1–Q9; § 11 is what was built).
+
+- **Two passes.** Pass 1 always runs: the plain text anywhere (as before), or the word's **search key** (a short Latin
+  spelling of the sound: `pushti`, `pusti` and `পুষ্টি` are all `pusti`) at the start of a word of the name's key (a key
+  under 3 letters only as a whole word). Pass 2 (close words, `levenshtein_less_equal` of `fuzzystrmatch`) runs only
+  when pass 1 found nothing, for at most 5 words: none under 4 letters, 1 edit up to 6, 2 from 7. The page answers
+  `match: 'exact' | 'similar'`, and a pass 2 cursor carries `'similar'`. The shop then says "Nothing has “dalo”. These
+  are close to it." and the suggestions "Close to “dalo”".
+- **The key has two twins that must agree:** `shop_search_key()` (migration `0124`, `IMMUTABLE`) fills the stored
+  generated column `storefront_listings.search_key` (name and second name; not in the Drizzle schema, like the trigram
+  indexes), and `shopSearchKey()` in `packages/contracts/src/shop-search-key.ts` makes the shopper's words, the
+  categories' keys and the mock's. `shop-search-key.int.spec.ts` checks every letter of both. **A change to the rules
+  is a change to both**, and its migration runs `UPDATE storefront_listings SET name = name` so every stored key is
+  made again.
+- The ERP's product search and the POS are not changed (Q9). A Banglish word finds a Bangla name, but an English
+  name ("Lentil") needs the listing's second name for "ডাল" (its box is Bento only; Q8, not built).
 
 ## Bento design (agreed 2026-12-04, built in step 29c)
 

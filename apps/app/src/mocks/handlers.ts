@@ -257,6 +257,7 @@ import {
   shopOrderPage,
   toShopOrder,
 } from './storefront-order-data';
+import { checkCourierHistory, keptCourierHistory } from './courier-history-data';
 import {
   createGateway,
   gatewaySetup,
@@ -6590,6 +6591,34 @@ export const handlers = [
       const { id } = routes.storefrontOrders.getOrder.params.parse(params);
       await delay();
       return reply(routes.storefrontOrders.getOrder, toShopOrder(data, findShopOrder(data, id)));
+    }),
+  ),
+
+  // Step 39: the Steadfast phone check (courier-history-data.ts has the fake's rule)
+  mock(
+    routes.courierHistory.getCourierHistory,
+    guarded(async ({ params }) => {
+      const data = shopOrderData(routes.courierHistory.getCourierHistory.permission);
+      const { id } = routes.courierHistory.getCourierHistory.params.parse(params);
+      await delay();
+      return reply(
+        routes.courierHistory.getCourierHistory,
+        keptCourierHistory(workspace.tenantId, data.storefront.couriers, findShopOrder(data, id)),
+      );
+    }),
+  ),
+
+  mock(
+    routes.courierHistory.checkCourierHistory,
+    guarded(async ({ params }) => {
+      const data = shopOrderData(routes.courierHistory.checkCourierHistory.permission);
+      const { id } = routes.courierHistory.checkCourierHistory.params.parse(params);
+      // A real check signs in to Steadfast's panel: a few seconds
+      await delay(1200);
+      return reply(
+        routes.courierHistory.checkCourierHistory,
+        checkCourierHistory(workspace.tenantId, data.storefront.couriers, findShopOrder(data, id)),
+      );
     }),
   ),
 

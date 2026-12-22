@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module.js';
 import { PlatformModule } from '../platform/platform.module.js';
+import { StoragePurgeQueue } from '../storage/storage-purge-queue.js';
 import { ConsoleBankTransfersService } from './console-bank-transfers.service.js';
 import { ConsoleCouponsController } from './console-coupons.controller.js';
 import { ConsoleCouponsService } from './console-coupons.service.js';
@@ -37,6 +38,8 @@ import { ConsoleWorkspacesService } from './console-workspaces.service.js';
     ConsoleCouponsService,
     ConsoleDesignsService,
     ConsolePeopleService,
+    // Step 31b (R5): the deleted workspace's files go to the worker after the commit
+    StoragePurgeQueue,
   ],
 })
 export class ConsoleModule {}

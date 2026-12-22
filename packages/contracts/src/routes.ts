@@ -34,6 +34,7 @@ import { publicShopAccountRoutes } from './storefront-account.js';
 import { storefrontRoutes } from './storefront-admin.js';
 import { storefrontAppearanceRoutes } from './storefront-appearance.js';
 import { storefrontBulkRoutes } from './storefront-bulk.js';
+import { courierHistoryRoutes } from './storefront-courier-history.js';
 import { storefrontCouponRoutes } from './storefront-coupons.js';
 import { publicDesignPreviewRoutes, storefrontDesignRoutes } from './storefront-design-choice.js';
 import { storefrontDomainRoutes } from './storefront-domain.js';
@@ -192,6 +193,8 @@ type Routes = Readonly<{
   storefrontOrders: typeof storefrontOrderRoutes;
   storefrontOrderDeliveries: typeof storefrontOrderDeliveryRoutes;
   storefrontOrderEmails: typeof storefrontOrderEmailRoutes;
+  // Step 39: the Steadfast phone check on a shop order
+  courierHistory: typeof courierHistoryRoutes;
   storefrontCoupons: typeof storefrontCouponRoutes;
   storefrontPayments: typeof storefrontPaymentRoutes;
   storefrontPayouts: typeof storefrontPayoutRoutes;
@@ -308,6 +311,7 @@ export const routes: Routes = {
   storefrontOrders: storefrontOrderRoutes,
   storefrontOrderDeliveries: storefrontOrderDeliveryRoutes,
   storefrontOrderEmails: storefrontOrderEmailRoutes,
+  courierHistory: courierHistoryRoutes,
   storefrontCoupons: storefrontCouponRoutes,
   storefrontPayments: storefrontPaymentRoutes,
   storefrontPayouts: storefrontPayoutRoutes,

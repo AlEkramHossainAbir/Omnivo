@@ -28,4 +28,5 @@ const locale = await shopLocale(pageLanguage(load.shop, Astro.request));
   locale={locale}
   query={load.query}
   listings={load.page.items.slice(0, SHOWN)}
+  match={load.page.match}
 />

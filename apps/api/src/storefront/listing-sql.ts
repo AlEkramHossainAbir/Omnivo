@@ -3,8 +3,10 @@ import {
   listingPricing,
   SHOP_BADGES,
   SHOP_LISTING_OPTIONS_MAX,
+  SHOP_KEY_WORD_START_FROM,
   SHOP_PAGE_SIZE,
   SHOP_SORTS,
+  shopSearchMaySimilar,
   STOREFRONT_SALE_KINDS,
   storefrontImagesSchema,
   storefrontSectionsSchema,
@@ -14,6 +16,8 @@ import {
   type ShopListingOption,
   type ShopListingPage,
   type ShopListingQuery,
+  type ShopSearchMatch,
+  type ShopSearchWord,
   type ShopSort,
   type StorefrontSale,
 } from '@omnivo/contracts';
@@ -40,7 +44,7 @@ import type { ShopScope } from './shop-db.js';
 function shownListings(shop: ShopScope): SQL {
   const now = sql`${shop.now.toISOString()}::timestamptz`;
   return sql`
-    SELECT l.id, l.slug, l.name, l.alt_name, l.pack_size, l.category_id, l.badges, l.images,
+    SELECT l.id, l.slug, l.name, l.alt_name, l.search_key, l.pack_size, l.category_id, l.badges, l.images,
            l.published_at, l.updated_at,
            l.description_sections, l.seo_title, l.seo_description,
            l.sale_kind, l.sale_value, l.sale_starts_at, l.sale_ends_at,
@@ -360,9 +364,20 @@ function sortKeyText(sort: ShopSort): SQL {
 // plain list (the plain list has the product's other sizes before and after it), so each kind of
 // cursor is refused by the other kind of page. The plain cursor keeps its three items: a shop's
 // cached "Load More" link from before 29b.4 still works
+// Step 40: a last 'similar' marks a cursor of the search's pass 2, so Load More stays in pass 2 even
+// when a product that matches exactly is added in between, and never asks pass 1 again. The three
+// and four item cursors stay valid, so a cached "Load More" link from before step 40 still works
 const cursorSchema = z.union([
   z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid()]),
   z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid(), z.literal('product')]),
+  z.tuple([z.enum(SHOP_SORTS), z.string().max(300), z.uuid(), z.literal('similar')]),
+  z.tuple([
+    z.enum(SHOP_SORTS),
+    z.string().max(300),
+    z.uuid(),
+    z.literal('product'),
+    z.literal('similar'),
+  ]),
 ]);
 
 const pageRowSchema = z.object({ sort_key: z.string() });
@@ -371,20 +386,24 @@ function invalidCursor(): AppError {
   return new AppError(400, 'invalid_cursor', 'The cursor is not valid for this list.');
 }
 
-function readCursor(
-  cursor: string | null,
-  sort: ShopSort,
-  group: boolean,
-): [string, string] | null {
+interface Cursor {
+  key: string;
+  id: string;
+  similar: boolean;
+}
+
+function readCursor(cursor: string | null, sort: ShopSort, group: boolean): Cursor | null {
   const decoded = decodeCursor(cursor ?? undefined, cursorSchema);
   if (decoded === undefined) return null;
   const [cursorSort, key, id] = decoded;
-  if (cursorSort !== sort || (decoded.length === 4) !== group) throw invalidCursor();
+  // Widened to string[], so includes() takes both marks without a cast
+  const marks: readonly string[] = decoded.slice(3);
+  if (cursorSort !== sort || marks.includes('product') !== group) throw invalidCursor();
   // The key goes into SQL with a cast: a bad one would be Postgres's cast error, a 500
   const valid =
     sort === 'newest' ? isoSchema.safeParse(key).success : sort === 'name' || isMoneyAmount(key);
   if (!valid) throw invalidCursor();
-  return [key, id];
+  return { key, id, similar: marks.includes('similar') };
 }
 
 // `id IN (…)`, or false for an empty list (Postgres has no empty IN ()). Each id is cast, so a
@@ -397,13 +416,64 @@ export function idIn(column: SQL, ids: readonly string[]): SQL {
   )})`;
 }
 
+// A LIKE pattern of text typed by nobody: a search key holds only a-z, 0-9 and spaces, but the
+// escape keeps it right if a rule ever lets % or _ through
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+// shopKeyFinds() in SQL: a key of 3 letters or more starts one of the key's words, a shorter one is
+// a whole word. The two LIKEs of the first form both use the key's trigram index (0124); a key of
+// one or two letters has no trigram, so the second form gives up nothing
+function keyCondition(key: string): SQL {
+  const escaped = escapeLike(key);
+  return key.length < SHOP_KEY_WORD_START_FROM
+    ? sql`(' ' || shown.search_key || ' ') LIKE ${`% ${escaped} %`}`
+    : sql`(shown.search_key LIKE ${`${escaped}%`} OR shown.search_key LIKE ${`% ${escaped}%`})`;
+}
+
+// One search word, in one pass of the search (step 40). Pass 1 ('exact'): the name, the second
+// name, the SKU and the category trail as before step 40, plus the search key ("pusti" finds
+// "Pushti"). Pass 2 ('similar') also: one of the key's words is at most `edits` letters away
+// ("dalo" finds "Dano"). Pass 2 keeps every part of pass 1, so a search of two words may find one
+// exactly and the other by a close word ("neem fase")
+function wordCondition(
+  word: ShopSearchWord,
+  categories: readonly ShopCategory[],
+  match: ShopSearchMatch,
+): SQL {
+  const pattern = containsPattern(word.text);
+  // lower(name) LIKE: the trigram index of 0064. A SKU is looked for anywhere in it, like the
+  // ERP's product search. Step 29b: the second name too ("মধু" finds the honey), written as
+  // lower(alt_name) to match 0102's index. No coalesce: a NULL second name makes its LIKE NULL,
+  // and NULL OR true is true, NULL OR false is not true, so the other fields decide alone
+  const parts: SQL[] = [
+    sql`lower(shown.name) LIKE ${pattern}`,
+    sql`lower(shown.alt_name) LIKE ${pattern}`,
+    sql`lower(coalesce(shown.sku, '')) LIKE ${pattern}`,
+    idIn(sql`shown.category_id`, categoriesMatching(word, categories, match)),
+  ];
+  if (word.key !== '') parts.push(keyCondition(word.key));
+  // levenshtein_less_equal() (fuzzystrmatch, 0124) stops counting past the limit, so a long name
+  // costs little. ::text and ::int: Postgres can't tell a parameter's type in a call by itself
+  if (match === 'similar' && word.edits > 0) {
+    parts.push(sql`EXISTS (
+      SELECT 1 FROM unnest(string_to_array(shown.search_key, ' ')) AS t(token)
+       WHERE levenshtein_less_equal(t.token, ${word.key}::text, ${word.edits}::int)
+             <= ${word.edits}::int)`);
+  }
+  return sql`(${sql.join(parts, sql` OR `)})`;
+}
+
 // One page of cards: the shop's category and search pages, and the home page's grid (its first
 // page). The same filters as the shop's mock (browse.ts), so its pages need no change:
 // - a category and every category under it; an unknown slug finds nothing
 // - every search word in the name, the SKU or the category trail
 // - the price the shopper pays, in stock, on sale
 // Step 29b adds the second names to the search and a badge. The mock learns both in 29b.6, with
-// the shop's badge= query; until then no mock listing has a second name, and nothing sends a badge
+// the shop's badge= query; until then no mock listing has a second name, and nothing sends a badge.
+// Step 40: a search runs in two passes (wordCondition), the second only when the first found
+// nothing (decision Q2), and the page says which one found it (`match`)
 export async function listingPage(
   tx: Transaction,
   shop: ShopScope,
@@ -413,48 +483,41 @@ export async function listingPage(
 ): Promise<ShopListingPage> {
   const order = ORDERS[query.sort];
   const after = readCursor(query.cursor, query.sort, query.group);
-  const conditions: SQL[] = [sql`true`];
+  const words = searchWords(query.q);
+  const base: SQL[] = [sql`true`];
 
   if (query.category !== null) {
-    conditions.push(idIn(sql`shown.category_id`, subtreeIds(query.category, categories)));
+    base.push(idIn(sql`shown.category_id`, subtreeIds(query.category, categories)));
   }
-  for (const word of searchWords(query.q)) {
-    const pattern = containsPattern(word);
-    // lower(name) LIKE: the trigram index of 0064. A SKU is looked for anywhere in it, like the
-    // ERP's product search. Step 29b: the second name too ("মধু" finds the honey), written as
-    // lower(alt_name) to match 0102's index. No coalesce: a NULL second name makes its LIKE NULL,
-    // and NULL OR true is true, NULL OR false is not true, so the other fields decide alone
-    conditions.push(sql`(lower(shown.name) LIKE ${pattern}
-      OR lower(shown.alt_name) LIKE ${pattern}
-      OR lower(coalesce(shown.sku, '')) LIKE ${pattern}
-      OR ${idIn(sql`shown.category_id`, categoriesMatching(word, categories))})`);
-  }
-  if (query.minPrice !== null) conditions.push(sql`shown.price >= ${query.minPrice}::numeric`);
-  if (query.maxPrice !== null) conditions.push(sql`shown.price <= ${query.maxPrice}::numeric`);
-  if (query.inStock) conditions.push(sql`shown.in_stock`);
+  if (query.minPrice !== null) base.push(sql`shown.price >= ${query.minPrice}::numeric`);
+  if (query.maxPrice !== null) base.push(sql`shown.price <= ${query.maxPrice}::numeric`);
+  if (query.inStock) base.push(sql`shown.in_stock`);
   // On sale: a ribbon or a struck-out price, which listingPricing gives exactly when on_sale
-  if (query.offer) conditions.push(sql`shown.on_sale`);
+  if (query.offer) base.push(sql`shown.on_sale`);
   // Step 29b (extra_badges): a design's "Organic" chip. The value comes parsed (z.enum(SHOP_BADGES))
   // and goes in as a parameter; ::text because Postgres cannot tell the type of a parameter on the
   // left of = ANY by itself
-  if (query.badge !== null) conditions.push(sql`${query.badge}::text = ANY(shown.badges)`);
+  if (query.badge !== null) base.push(sql`${query.badge}::text = ANY(shown.badges)`);
   // Step 29b.4: the cursor compares with what the page is sorted by. On a grouped page that is the
   // faces, so it goes outside facesOf with the ORDER BY, never in with the filters: inside, it
   // would drop the earlier sizes of a product and make a later size its face on the next page
   const cursorCondition =
     after === null
       ? sql`true`
-      : sql`(${order.key}, shown.id) ${order.desc ? sql`<` : sql`>`} (${after[0]}::${order.cast}, ${after[1]}::uuid)`;
-  const filters = sql.join(conditions, sql` AND `);
+      : sql`(${order.key}, shown.id) ${order.desc ? sql`<` : sql`>`} (${after.key}::${order.cast}, ${after.id}::uuid)`;
 
   const direction = order.desc ? sql`DESC` : sql`ASC`;
   const orderAndLimit = sql`ORDER BY ${order.key} ${direction}, shown.id ${direction}
             LIMIT ${SHOP_PAGE_SIZE + 1}`;
   const sortKey = sql`, ${sortKeyText(query.sort)} AS sort_key`;
+  const rowsSchema = z.array(listingRowSchema.extend(pageRowSchema.shape));
   // One more than a page: if it comes, there is a next page (toPage in pagination/cursor.ts)
-  const rows = z
-    .array(listingRowSchema.extend(pageRowSchema.shape))
-    .parse(
+  const run = async (match: ShopSearchMatch) => {
+    const filters = sql.join(
+      [...base, ...words.map((word) => wordCondition(word, categories, match))],
+      sql` AND `,
+    );
+    return rowsSchema.parse(
       await tx.execute(
         query.group
           ? listingsSql(
@@ -470,20 +533,34 @@ export async function listingPage(
             ),
       ),
     );
+  };
+
+  // Q2: a pass 2 cursor stays in pass 2. Otherwise pass 1; and only when its first page is empty
+  // (no cursor, so it starts at the beginning: it found nothing at all), the search is short
+  // enough and one word may change, pass 2. Without words (the home grid, a category) this is
+  // always pass 1 alone, the answer of before step 40
+  let match: ShopSearchMatch = after?.similar === true ? 'similar' : 'exact';
+  let rows = await run(match);
+  if (match === 'exact' && after === null && rows.length === 0 && shopSearchMaySimilar(words)) {
+    match = 'similar';
+    rows = await run(match);
+  }
+
   const items = rows.slice(0, SHOP_PAGE_SIZE);
   const last = items.at(-1);
   const cardOf = (row: ListingRow) => listingOf(row, shop, mediaUrl);
+  const marks = [
+    ...(query.group ? ['product' as const] : []),
+    ...(match === 'similar' ? ['similar' as const] : []),
+  ];
   return {
     // Not grouped: no chips, and no second query, so a Classic shop's page costs what it did
     items: query.group ? await cardsWithOptions(tx, shop, items, cardOf) : items.map(cardOf),
     nextCursor:
       rows.length > SHOP_PAGE_SIZE && last !== undefined
-        ? encodeCursor(
-            query.group
-              ? [query.sort, last.sort_key, last.id, 'product']
-              : [query.sort, last.sort_key, last.id],
-          )
+        ? encodeCursor([query.sort, last.sort_key, last.id, ...marks])
         : null,
+    match,
   };
 }
 

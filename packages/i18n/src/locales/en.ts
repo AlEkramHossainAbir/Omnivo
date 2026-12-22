@@ -1839,6 +1839,19 @@ export const en = {
     loadFailed: "Couldn't load the products. Refresh the page to try again.",
     costsOffline: 'Buying prices need a connection.',
     costsFailed: "Couldn't load the buying prices. Refresh the page to try again.",
+    // The product page's buying price card: the average cost from the stock's books, never typed
+    cost: {
+      title: 'Buying price',
+      subtitle:
+        'The average cost of one {{unit}}, from what was bought. It changes by itself after a goods receipt, a stock adjustment with a cost or a revaluation.',
+      per: 'per {{unit}}',
+      range: '{{min}} – {{max}}',
+      rangeHint: 'The variants cost different amounts. Each one’s cost is on its stock card.',
+      notBought:
+        'Not bought yet. The buying price shows after the first goods receipt or a stock adjustment with a cost.',
+      stockCard: 'Stock card',
+      stockCards: 'Stock cards',
+    },
     readOnly:
       'You can see the products. To change them, ask for the inventory.product.manage permission.',
     back: 'Products',
@@ -5922,6 +5935,17 @@ export const en = {
         save: 'Save changes',
         created: 'Courier account {{name}} added',
         updated: 'Courier account saved',
+        // Step 39 (P3): the Steadfast panel's sign-in, for the phone check on a shop order
+        panelTitle: 'Steadfast panel sign-in (optional)',
+        panelHint:
+          'Used only for the phone check on shop orders: Omnivo signs in to your Steadfast panel and reads how many parcels a phone took or cancelled.',
+        panelEmail: 'Panel email',
+        panelPassword: 'Panel password',
+        panelWarning:
+          'The email and password you sign in to steadfast.com.bd with. Anyone with this password can use your whole Steadfast account, payouts too.',
+        panelSavedHint:
+          'The sign-in is saved and never shown. Leave both boxes empty to keep it, or type both again to change it.',
+        panelRemove: 'Remove the saved panel sign-in',
       },
       // After an API account is added, and after New webhook token. The token is in the answer
       // once (courierAccountSavedSchema), so the dialog says so
@@ -6490,6 +6514,26 @@ export const en = {
       previewUntil: 'The sale ends after {{date}}.',
       previewLater: 'The sale starts on {{date}}.',
       previewEnded: 'The sale ended on {{date}}.',
+      // The profit card beside the price: the average cost against the shop price and the sale
+      profit: {
+        title: 'Buying price and profit',
+        subtitle:
+          'For one unit, without VAT, before coupons and the delivery charge. Only people who see stock values see this.',
+        cost: 'Average buying price',
+        stockCard: 'Stock card',
+        atShopPrice: 'At the shop price {{price}}',
+        atSalePrice: 'At the sale price {{price}}',
+        saleOn: 'The sale is on now.',
+        profit: '{{amount}} profit · {{percent}}%',
+        loss: '{{amount}} loss · {{percent}}%',
+        even: 'No profit and no loss',
+        net: '{{amount}} without VAT',
+        pills: { profit: 'Profit', loss: 'Loss', even: 'Break even' },
+        notBought:
+          'Not bought yet, so the profit is not known. It shows after the first goods receipt.',
+        noPrice: 'Type a shop price to see the profit.',
+        failed: "Couldn't load the buying price. Refresh the page to try again.",
+      },
       share: {
         title: 'Share link',
         description:
@@ -7098,6 +7142,22 @@ export const en = {
         delivered: '{{formatted}} delivered',
         cancelled: '{{formatted}} cancelled',
         returned: '{{formatted}} returned',
+      },
+      // Step 39: what Steadfast's panel says about this phone, under the line above
+      courierHistory: {
+        check: 'Check with Steadfast',
+        checking: 'Checking…',
+        again: 'Check again',
+        // total, delivered and cancelled are formatted numbers
+        line: 'Steadfast: {{total}} parcels · {{delivered}} delivered · {{cancelled}} cancelled',
+        noParcels: 'No Steadfast parcels yet',
+        good: '{{percent}} delivered',
+        risky: 'Often cancelled',
+        checkedAt: 'Checked {{date}}',
+        unavailable: 'Add a Steadfast panel sign-in in Shop couriers to check this phone.',
+        unavailableLink: 'Shop couriers',
+        unavailableNoLink: 'A Steadfast panel sign-in in Shop couriers lets you check this phone.',
+        failedToLoad: 'The Steadfast check did not load.',
       },
       // The lines card
       linesTitle: 'Items',
@@ -8562,6 +8622,8 @@ export const en = {
         cod_receipt_made: 'Made a delivered shop order’s COD receipt again',
         // Step 34a
         called: 'Confirmed a shop order by phone',
+        // Step 39
+        courier_history_checked: 'Checked a shop order’s phone with Steadfast',
       },
       // Step 27c
       storefront_coupon: {
@@ -10197,6 +10259,13 @@ export const en = {
       'The courier refused the account’s keys. Check them in Shop couriers, then book again.',
     courier_rejected_parcel: 'The courier refused the parcel. Fix what it says, then book again.',
     courier_unreachable: 'The courier did not answer. Book again in a few minutes.',
+    courier_panel_login_half: 'Type both the panel email and the password.',
+    courier_panel_login_failed:
+      'Steadfast refused the panel sign-in. Check it in Shop couriers, then try again.',
+    courier_panel_unreadable:
+      'Steadfast’s panel answered in a way Omnivo can’t read. Try again later.',
+    courier_panel_unreachable: 'Steadfast did not answer. Try again in a minute.',
+    courier_history_limit: 'Too many phone checks this hour. Try again later.',
     courier_invoice_taken:
       'The courier already has a parcel with this order’s number. Find it on the courier’s panel and cancel it there, then book again.',
     courier_webhook_token_invalid:
@@ -10339,6 +10408,9 @@ export const en = {
     console_no_email_link:
       'This person joined by an invitation, so there is no confirmation link to send.',
     console_link_limit: 'A link was sent a moment ago. Wait a minute, then send it again.',
+    console_person_not_deletable:
+      'This person can’t be deleted now. Open the delete again to see why.',
+    console_delete_email_mismatch: 'Type the person’s email exactly as it is shown.',
     plan_coupon_percent: 'Type a whole percent from 1 to 100.',
     plan_coupon_amount: 'Type an amount in taka above 0, with at most 2 decimals.',
     plan_coupon_months: 'Type a number of months from 1 to 36.',

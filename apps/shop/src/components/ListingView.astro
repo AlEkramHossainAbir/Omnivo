@@ -1,5 +1,11 @@
 ---
-import { FilterRemoveIcon, Search01Icon, ShoppingBasket01Icon } from '@hugeicons/core-free-icons';
+import {
+  FilterRemoveIcon,
+  InformationCircleIcon,
+  Search01Icon,
+  ShoppingBasket01Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopCategory, ShopListingPage, ShopListingQuery } from '@omnivo/contracts';
 
 import { ALL_SLUG, hasPanelFilters, listingHref } from '../lib/listing-query';
@@ -62,6 +68,20 @@ function emptyState() {
   <h1 class="text-sf-subtitle leading-[23px] font-bold md:trim-text md:text-sf-display md:font-semibold">
     {title}
   </h1>
+  {/* Step 40: the search found nothing exactly, so these are close words (pass 2). A plain
+      sentence, not role="status": it is there when the page loads, it is no change on the page */}
+  {page.match === 'similar' && query.q !== null && (
+    <p class="mt-2 flex items-start gap-2 text-sf-body leading-6 wrap-anywhere text-muted md:mt-3">
+      <HugeiconsIcon
+        icon={InformationCircleIcon}
+        size={16}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        className="mt-1 shrink-0"
+      />
+      {t('shop.listing.similarNote', { q: query.q })}
+    </p>
+  )}
   <div class="mt-3 md:mt-5">
     <CategoryFilters categories={categories} query={query} locale={locale} />
   </div>

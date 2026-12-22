@@ -28,3 +28,23 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
 export function isForeignKeyViolation(error: unknown, constraint: string): boolean {
   return hasPgError(error, '23503', constraint);
 }
+
+// 23503 with any constraint. Step 31b: deleting a user fails on whichever row in another workspace
+// still names them, and every one of those means the same thing: not deletable now
+export function isAnyForeignKeyViolation(error: unknown): boolean {
+  return hasPgCode(error, '23503');
+}
+
+// P0002 = no_data_found: the delete functions (migration 0123) raise it for a workspace or a person
+// that is already gone (a second super admin deleted it a moment ago)
+export function isNoDataFound(error: unknown): boolean {
+  return hasPgCode(error, 'P0002');
+}
+
+// The same walk over .cause as hasPgError, without a constraint name
+function hasPgCode(error: unknown, code: string): boolean {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if ('code' in current && current.code === code) return true;
+  }
+  return false;
+}

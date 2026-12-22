@@ -92,6 +92,12 @@ export const courierAccounts = pgTable(
     // The two keys, sealed by the API with CREDENTIALS_KEY (27d's way), and the key's number
     keysSealed: bytea('keys_sealed'),
     keyVersion: smallint('key_version'),
+    // Step 39 (P3): the Steadfast merchant panel's sign-in for the phone check, sealed with
+    // CREDENTIALS_KEY in a box of its own ({"email":"…","password":"…"}). Its own box, not a field
+    // of the keys' box: it is optional and changes alone, and saving it must never need the keys
+    // opened again. NULL: no panel sign-in, so the check is off for this account
+    panelSealed: bytea('panel_sealed'),
+    panelKeyVersion: smallint('panel_key_version'),
     // The webhook's bearer token, only its SHA-256 (decision 8): shown once, never kept
     webhookTokenHash: text('webhook_token_hash'),
     // When the courier's webhook last came with the right token (mine 16)
@@ -163,6 +169,18 @@ export const courierAccounts = pgTable(
             AND ${table.keyVersion} >= 1
             AND ${table.webhookTokenHash} ~ '${sql.raw(HASH_PATTERN)}'
         END`,
+    ),
+    // Step 39: the panel sign-in, both columns or neither, only on an API account, and a box of a
+    // sane size (an email and a password of up to 200 characters each, as JSON, fit in 512
+    // bytes). A check of its own: the secrets check above does not name these columns, and
+    // changing it would mean dropping it and reading every row again
+    check(
+      'courier_accounts_panel_check',
+      sql`num_nonnulls(${table.panelSealed}, ${table.panelKeyVersion}) = 0
+        OR (${table.provider} <> 'manual'
+          AND num_nonnulls(${table.panelSealed}, ${table.panelKeyVersion}) = 2
+          AND octet_length(${table.panelSealed}) BETWEEN ${sql.raw(String(SEALED_MIN_BYTES))} AND ${sql.raw(String(SEALED_MAX_BYTES))}
+          AND ${table.panelKeyVersion} >= 1)`,
     ),
     // An object of four short names at most (the map's own limits are 100 characters a name). The
     // size cap keeps a bug from storing a whole file here

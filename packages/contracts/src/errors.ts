@@ -882,6 +882,15 @@ export const ERROR_CODES = [
   'storefront_order_return_everything',
   // "Make the receipt" on a parcel whose COD receipt did not fail
   'storefront_cod_receipt_not_failed',
+  // Step 39: the Steadfast phone check. On the courier account: a panel email with no password or
+  // the other way round. On the order page: the panel refused the saved sign-in (or this server
+  // cannot open it), the panel answered in a shape we can't read (its page changed), the panel did
+  // not answer, and the workspace's hourly limit of checks (P6)
+  'courier_panel_login_half',
+  'courier_panel_login_failed',
+  'courier_panel_unreadable',
+  'courier_panel_unreachable',
+  'courier_history_limit',
   // Step 28c: the courier's payout. No courier account picked; a bank account that is not an
   // active account holding money (or is a group, or is the courier's own COD account); no line, or
   // more than MAX_PAYOUT_LINES; one parcel on two lines
@@ -1034,6 +1043,10 @@ export const ERROR_CODES = [
   'console_email_confirmed',
   'console_no_email_link',
   'console_link_limit',
+  // Step 31b: the person or the workspace can't be deleted now (409; the dialog reads the blockers
+  // again from GET …/deletion), and the email typed in the dialog is not theirs (422, under the box)
+  'console_person_not_deletable',
+  'console_delete_email_mismatch',
   // The platform's coupons in the console: a percent that is not a whole 1 to 100, an amount that
   // is not taka above 0, months that are not 1 to 36, a plan twice, the last day before the first,
   // a number of uses that is not 1 to 1,000,000

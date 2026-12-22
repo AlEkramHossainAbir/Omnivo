@@ -44,6 +44,36 @@ const STEADFAST = {
 } as const;
 
 describe('the courier account form', () => {
+  // Step 39: the panel sign-in is optional, both boxes or neither
+  it('takes no panel sign-in, or both its boxes, but never one', () => {
+    expect(createCourierAccountInputSchema.parse(STEADFAST)).toMatchObject({
+      panelEmail: '',
+      panelPassword: '',
+    });
+    expect(
+      createCourierAccountInputSchema.parse({
+        ...STEADFAST,
+        panelEmail: ' orders@shop.com.bd ',
+        panelPassword: ' p w ',
+      }),
+    ).toMatchObject({ panelEmail: 'orders@shop.com.bd', panelPassword: ' p w ' });
+    expect(
+      errorsOf(createCourierAccountInputSchema.safeParse({ ...STEADFAST, panelEmail: 'a@b.cd' })),
+    ).toEqual({ panelPassword: ['courier_panel_login_half'] });
+    expect(
+      errorsOf(
+        updateCourierAccountInputSchema.safeParse({
+          ...STEADFAST,
+          panelPassword: 'secret',
+          version: 2,
+        }),
+      ),
+    ).toEqual({ panelEmail: ['courier_panel_login_half'] });
+    expect(
+      updateCourierAccountInputSchema.parse({ ...STEADFAST, panelRemove: true, version: 2 }),
+    ).toMatchObject({ panelRemove: true });
+  });
+
   it('needs both keys the first time, and keeps a saved one when its box is empty later', () => {
     expect(
       errorsOf(createCourierAccountInputSchema.safeParse({ ...STEADFAST, apiKey: '' })),

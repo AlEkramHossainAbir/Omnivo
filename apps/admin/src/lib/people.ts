@@ -75,3 +75,14 @@ export function personHistoryQuery(userId: string) {
     getNextPageParam: (page) => page.nextCursor,
   });
 }
+
+// Step 31b: the delete dialog's preview. Always fresh: the dialog decides from it, and a blocker
+// may have gone a minute ago. Under PEOPLE_KEY, so every action that invalidates the People
+// queries also refreshes an open preview
+export function personDeletionQuery(userId: string) {
+  return queryOptions({
+    queryKey: [...PEOPLE_KEY, 'deletion', userId],
+    queryFn: () => call(consolePeopleRoutes.deletion, { params: { userId } }),
+    staleTime: 0,
+  });
+}

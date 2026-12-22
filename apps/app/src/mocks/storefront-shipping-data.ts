@@ -151,6 +151,7 @@ export function toCourierAccount(data: WorkspaceData, account: MockCourierAccoun
         ? null
         : `${API_URL}${routes.shipping.steadfastWebhook.path.replace(':id', account.id)}`,
     hasWebhookToken: account.webhookToken !== null,
+    hasPanelLogin: account.panelLogin !== null,
     lastWebhookAt: account.lastWebhookAt,
     lastTest: account.lastTest,
     codAccountId: account.codAccountId,
@@ -240,6 +241,10 @@ export function createCourier(
     courier: input.provider === 'manual' ? input.courier : COURIER_OF_PROVIDER[input.provider],
     keys: input.provider === 'manual' ? null : { apiKey: input.apiKey, secretKey: input.secretKey },
     webhookToken: token,
+    panelLogin:
+      input.provider === 'manual' || input.panelEmail === ''
+        ? null
+        : { email: input.panelEmail, password: input.panelPassword },
     codAccountId: input.codAccountId,
     chargeAccountId: input.chargeAccountId,
     isDefault: false,
@@ -271,6 +276,11 @@ export function updateCourier(
     const secretKey = input.secretKey !== '' ? input.secretKey : (account.keys?.secretKey ?? '');
     keysChanged = account.keys?.apiKey !== apiKey || account.keys.secretKey !== secretKey;
     if (keysChanged) Object.assign(account, { keys: { apiKey, secretKey }, lastTest: null });
+    // Step 39: removed on request, else a filled pair replaces it, else it is kept
+    if (input.panelRemove) account.panelLogin = null;
+    else if (input.panelEmail !== '') {
+      account.panelLogin = { email: input.panelEmail, password: input.panelPassword };
+    }
   } else {
     account.courier = input.courier;
   }
@@ -783,6 +793,7 @@ export function seedCouriers(data: WorkspaceData, at: string): MockCourierAccoun
     const item: MockCourierAccount = {
       id: crypto.randomUUID(),
       webhookToken: fields.provider === 'manual' ? null : newToken(),
+      panelLogin: null,
       codAccountId: null,
       chargeAccountId: null,
       isDefault: false,
@@ -803,6 +814,8 @@ export function seedCouriers(data: WorkspaceData, at: string): MockCourierAccoun
       name: 'Steadfast Dhaka',
       courier: 'steadfast',
       keys: { apiKey: 'sf7k2qd9xw', secretKey: 'sfs81mzp0c' },
+      // Step 39: the default has a panel sign-in, so the phone check works on the mock
+      panelLogin: { email: 'orders@rahmanfashion.com.bd', password: 'demo-panel' },
       ...money,
       isDefault: true,
       lastWebhookAt: later(now(), -25 * 60_000),

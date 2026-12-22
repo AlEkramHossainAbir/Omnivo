@@ -14,7 +14,7 @@ import { createWithUser } from '../common/tenant/with-user.js';
 import type { Config } from '../config.js';
 import { StorageService } from '../storage/storage.service.js';
 import { createGateway } from '../payments/create-gateway.js';
-import { createCouriers } from '../shipping/create-couriers.js';
+import { createCouriers, createPhoneHistory } from '../shipping/create-couriers.js';
 import {
   AUTH,
   CONFIG,
@@ -22,6 +22,7 @@ import {
   DB,
   PAYMENT_GATEWAY,
   PAYMENTS_CONFIG,
+  PHONE_HISTORY,
   REDIS,
   SHIPPING_CONFIG,
   STORAGE_CONFIG,
@@ -72,6 +73,8 @@ export class InfraModule implements OnApplicationShutdown {
         // Step 28a: the couriers, for a webhook and "Test connection" (the worker books and polls)
         { provide: SHIPPING_CONFIG, useValue: config.shipping },
         { provide: COURIERS, useFactory: () => createCouriers(config.shipping) },
+        // Step 39: the panel reader for the phone check on a shop order
+        { provide: PHONE_HISTORY, useFactory: () => createPhoneHistory(config.shipping) },
       ],
       exports: [
         CONFIG,
@@ -85,6 +88,7 @@ export class InfraModule implements OnApplicationShutdown {
         PAYMENT_GATEWAY,
         SHIPPING_CONFIG,
         COURIERS,
+        PHONE_HISTORY,
       ],
     };
   }

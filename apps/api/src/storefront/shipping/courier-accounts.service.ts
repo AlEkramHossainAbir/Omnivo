@@ -28,7 +28,7 @@ import {
 } from '../../shipping/courier.js';
 import { chartOf } from '../admin/payment-gateway.service.js';
 import { newToken, tokenHash } from '../orders/order-secrets.js';
-import { openKeys, sealKeys } from './courier-keys.js';
+import { openKeys, sealKeys, sealPanel } from './courier-keys.js';
 
 type AccountRow = typeof courierAccounts.$inferSelect;
 
@@ -114,6 +114,13 @@ export class CourierAccountsService {
               name: input.name,
               courier: COURIER_OF_PROVIDER[input.provider],
               ...this.sealed(this.key(), tenantId, input),
+              // Step 39: the panel sign-in when both boxes were filled (the contract refuses one)
+              ...(input.panelEmail === ''
+                ? {}
+                : this.sealedPanel(this.key(), tenantId, {
+                    email: input.panelEmail,
+                    password: input.panelPassword,
+                  })),
               webhookTokenHash: token === null ? null : tokenHash(token),
             };
       const [row] = await tx
@@ -135,6 +142,7 @@ export class CourierAccountsService {
         changes: created({
           ...snapshot(row, codes),
           ...(row.provider === 'manual' ? {} : { keys: 'changed', webhookToken: 'changed' }),
+          ...(row.panelSealed === null ? {} : { panelLogin: 'changed' }),
         }),
       });
       // A new account holds nothing yet
@@ -145,7 +153,9 @@ export class CourierAccountsService {
   update(id: string, input: UpdateCourierAccountInput): Promise<CourierAccount> {
     // An empty box keeps the saved key, so only a new key needs CREDENTIALS_KEY
     const typed = input.provider !== 'manual' && (input.apiKey !== '' || input.secretKey !== '');
-    const key = typed ? this.key() : null;
+    // Step 39: a new panel sign-in needs the key too. A removal does not (nothing is sealed)
+    const panelTyped = input.provider !== 'manual' && !input.panelRemove && input.panelEmail !== '';
+    const key = typed || panelTyped ? this.key() : null;
     return this.withTenant(async (tx) => {
       const before = await this.lock(tx, id, input.version);
       if (before.archivedAt !== null) throw archived();
@@ -159,7 +169,9 @@ export class CourierAccountsService {
       }
       const codes = await this.checkAccounts(tx, input);
       let keys: { keysSealed: Buffer; keyVersion: number } | null = null;
-      if (input.provider !== 'manual' && key !== null) {
+      // Only when a key was typed: a save that types only the panel sign-in must not open (and
+      // maybe fail on) the keys' box
+      if (input.provider !== 'manual' && typed && key !== null) {
         // One box for both keys: a box with one new key needs the other one from the saved box
         const saved = openKeys(key, before);
         const apiKey = input.apiKey !== '' ? input.apiKey : saved?.apiKey;
@@ -176,11 +188,25 @@ export class CourierAccountsService {
           keys = this.sealed(key, getTenantId(), { apiKey, secretKey });
         }
       }
+      // Step 39: the panel sign-in. Removed on request (and only when one is saved, so a second
+      // removal writes no audit line); sealed anew when both boxes were filled; else kept
+      let panel: { panelSealed: Buffer | null; panelKeyVersion: number | null } | null = null;
+      if (input.provider !== 'manual') {
+        if (input.panelRemove) {
+          if (before.panelSealed !== null) panel = { panelSealed: null, panelKeyVersion: null };
+        } else if (panelTyped && key !== null) {
+          panel = this.sealedPanel(key, getTenantId(), {
+            email: input.panelEmail,
+            password: input.panelPassword,
+          });
+        }
+      }
       const [after] = await tx
         .update(courierAccounts)
         .set({
           name: input.name,
           ...(input.provider === 'manual' ? { courier: input.courier } : {}),
+          ...(panel ?? {}),
           codAccountId: input.codAccountId,
           chargeAccountId: input.chargeAccountId,
           // The last test said something about the old keys only
@@ -198,6 +224,12 @@ export class CourierAccountsService {
         changes: {
           ...diff(snapshot(before, codes), snapshot(after, codes)),
           ...(keys === null ? {} : { keys: { from: null, to: 'changed' } }),
+          // Never the values, like the keys
+          ...(panel === null
+            ? {}
+            : {
+                panelLogin: { from: null, to: panel.panelSealed === null ? 'removed' : 'changed' },
+              }),
         },
       });
       return this.toAccount(after, await holdsOf(tx, [id]));
@@ -408,6 +440,15 @@ export class CourierAccountsService {
     return { keysSealed: sealed, keyVersion };
   }
 
+  private sealedPanel(
+    key: CredentialsKey,
+    tenantId: string,
+    login: { email: string; password: string },
+  ): { panelSealed: Buffer; panelKeyVersion: number } {
+    const { sealed, keyVersion } = sealPanel(key, tenantId, login);
+    return { panelSealed: sealed, panelKeyVersion: keyVersion };
+  }
+
   private key(): CredentialsKey {
     const key = this.shipping.credentialsKey;
     if (key === null) {
@@ -455,6 +496,7 @@ export class CourierAccountsService {
         ? `${base}${WEBHOOK_PATH[row.provider].replace(':id', row.id)}`
         : null,
       hasWebhookToken: row.webhookTokenHash !== null,
+      hasPanelLogin: row.panelSealed !== null,
       lastWebhookAt: row.lastWebhookAt?.toISOString() ?? null,
       lastTest:
         row.lastTestedAt === null

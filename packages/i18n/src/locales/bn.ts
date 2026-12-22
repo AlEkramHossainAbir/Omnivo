@@ -1653,6 +1653,18 @@ export const bn: Messages = {
     archivedOfflineBody: 'আর্কাইভ করা প্রোডাক্ট এই ডিভাইসে রাখা হয় না। দেখতে ইন্টারনেটে যুক্ত হন।',
     costsOffline: 'ক্রয়মূল্য দেখতে ইন্টারনেট লাগে।',
     costsFailed: 'ক্রয়মূল্য লোড হয়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+    cost: {
+      title: 'ক্রয়মূল্য',
+      subtitle:
+        'যা কেনা হয়েছে তা থেকে এক {{unit}}-এর গড় খরচ। গুডস রিসিট, খরচসহ স্টক অ্যাডজাস্টমেন্ট বা রিভ্যালুয়েশনের পর এটা নিজে থেকেই বদলায়।',
+      per: 'প্রতি {{unit}}',
+      range: '{{min}} – {{max}}',
+      rangeHint: 'ভ্যারিয়েন্টগুলোর খরচ আলাদা। প্রতিটার খরচ তার স্টক কার্ডে আছে।',
+      notBought:
+        'এখনো কেনা হয়নি। প্রথম গুডস রিসিট বা খরচসহ স্টক অ্যাডজাস্টমেন্টের পর ক্রয়মূল্য দেখাবে।',
+      stockCard: 'স্টক কার্ড',
+      stockCards: 'স্টক কার্ড',
+    },
     loadFailed: 'প্রোডাক্টের তালিকা আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
     readOnly: 'আপনি প্রোডাক্ট দেখতে পারেন। বদলাতে inventory.product.manage অনুমতি চান।',
     back: 'প্রোডাক্ট',
@@ -5462,6 +5474,16 @@ export const bn: Messages = {
         save: 'বদল সেভ করুন',
         created: 'কুরিয়ার অ্যাকাউন্ট {{name}} যোগ হয়েছে',
         updated: 'কুরিয়ার অ্যাকাউন্ট সেভ হয়েছে',
+        panelTitle: 'Steadfast panel-এ সাইন ইন (ঐচ্ছিক)',
+        panelHint:
+          'শুধু শপ অর্ডারের ফোন চেকের জন্য: Omnivo আপনার Steadfast panel-এ সাইন ইন করে দেখে একটা নম্বর কতগুলো পার্সেল নিয়েছে বা বাতিল করেছে।',
+        panelEmail: 'Panel-এর ইমেইল',
+        panelPassword: 'Panel-এর পাসওয়ার্ড',
+        panelWarning:
+          'যে ইমেইল আর পাসওয়ার্ড দিয়ে steadfast.com.bd-তে সাইন ইন করেন। এই পাসওয়ার্ড যার কাছে থাকে সে আপনার পুরো Steadfast অ্যাকাউন্ট ব্যবহার করতে পারে, payout-ও।',
+        panelSavedHint:
+          'সাইন ইন সেভ করা আছে, কখনো দেখানো হয় না। রেখে দিতে দুটো বক্সই খালি রাখুন, বদলাতে দুটোই আবার লিখুন।',
+        panelRemove: 'সেভ করা panel সাইন ইন সরিয়ে দিন',
       },
       webhook: {
         title: 'Steadfast-এ webhook পেস্ট করুন',
@@ -5962,6 +5984,24 @@ export const bn: Messages = {
       previewUntil: 'অফার {{date}} পর্যন্ত।',
       previewLater: 'অফার {{date}} থেকে শুরু।',
       previewEnded: 'অফার {{date}}-এ শেষ হয়েছে।',
+      profit: {
+        title: 'ক্রয়মূল্য আর লাভ',
+        subtitle:
+          'এক ইউনিটের হিসাব, VAT ছাড়া, কুপন আর ডেলিভারি চার্জের আগে। শুধু যারা স্টকের মূল্য দেখতে পারেন তারাই এটা দেখেন।',
+        cost: 'গড় ক্রয়মূল্য',
+        stockCard: 'স্টক কার্ড',
+        atShopPrice: 'শপের দাম {{price}}-এ',
+        atSalePrice: 'অফারের দাম {{price}}-এ',
+        saleOn: 'অফার এখন চলছে।',
+        profit: '{{amount}} লাভ · {{percent}}%',
+        loss: '{{amount}} লস · {{percent}}%',
+        even: 'লাভও নেই, লসও নেই',
+        net: 'VAT ছাড়া {{amount}}',
+        pills: { profit: 'লাভ', loss: 'লস', even: 'সমান সমান' },
+        notBought: 'এখনো কেনা হয়নি, তাই লাভ জানা নেই। প্রথম গুডস রিসিটের পর দেখাবে।',
+        noPrice: 'লাভ দেখতে শপের দাম লিখুন।',
+        failed: 'ক্রয়মূল্য লোড হয়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
+      },
       share: {
         title: 'শেয়ার লিংক',
         description: 'Facebook পোস্ট বা WhatsApp মেসেজের জন্য। সাথে ছবি, নাম আর দাম দেখায়।',
@@ -6486,6 +6526,21 @@ export const bn: Messages = {
         delivered: '{{formatted}}টা পৌঁছেছে',
         cancelled: '{{formatted}}টা বাতিল',
         returned: '{{formatted}}টা ফেরত',
+      },
+      courierHistory: {
+        check: 'Steadfast-এ চেক করুন',
+        checking: 'চেক হচ্ছে…',
+        again: 'আবার চেক করুন',
+        line: 'Steadfast: {{total}}টা পার্সেল · {{delivered}}টা পৌঁছেছে · {{cancelled}}টা বাতিল',
+        noParcels: 'Steadfast-এ এখনো কোনো পার্সেল নেই',
+        good: '{{percent}} পৌঁছেছে',
+        risky: 'প্রায়ই বাতিল করে',
+        checkedAt: 'চেক করা হয়েছে {{date}}',
+        unavailable: 'এই নম্বর চেক করতে Shop couriers-এ Steadfast panel-এর সাইন ইন যোগ করুন।',
+        unavailableLink: 'Shop couriers',
+        unavailableNoLink:
+          'Shop couriers-এ Steadfast panel-এর সাইন ইন থাকলে এই নম্বর চেক করা যায়।',
+        failedToLoad: 'Steadfast চেক লোড হয়নি।',
       },
       linesTitle: 'পণ্য',
       lineSubline: '{{sku}} · {{packSize}}',
@@ -7830,6 +7885,7 @@ export const bn: Messages = {
         returned: 'শপের ফেরত আসা অর্ডার বুঝে নিয়েছেন',
         cod_receipt_made: 'শপের পৌঁছানো অর্ডারের COD রিসিট আবার বানিয়েছেন',
         called: 'শপের অর্ডার ফোনে নিশ্চিত করেছেন',
+        courier_history_checked: 'শপের অর্ডারের ফোন Steadfast-এ চেক করেছেন',
       },
       // Step 27c
       storefront_coupon: {
@@ -9365,6 +9421,13 @@ export const bn: Messages = {
     courier_rejected_parcel:
       'কুরিয়ার পার্সেলটা নেয়নি। কুরিয়ার যা বলেছে তা ঠিক করে আবার বুক করুন।',
     courier_unreachable: 'কুরিয়ার উত্তর দেয়নি। কয়েক মিনিট পরে আবার বুক করুন।',
+    courier_panel_login_half: 'Panel-এর ইমেইল আর পাসওয়ার্ড দুটোই লিখুন।',
+    courier_panel_login_failed:
+      'Steadfast panel-এর সাইন ইন নেয়নি। Shop couriers-এ দেখে আবার চেষ্টা করুন।',
+    courier_panel_unreadable:
+      'Steadfast panel এমনভাবে উত্তর দিয়েছে যা Omnivo পড়তে পারে না। পরে আবার চেষ্টা করুন।',
+    courier_panel_unreachable: 'Steadfast উত্তর দেয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
+    courier_history_limit: 'এই ঘণ্টায় অনেকবার ফোন চেক হয়েছে। পরে আবার চেষ্টা করুন।',
     courier_invoice_taken:
       'এই অর্ডারের নম্বরে কুরিয়ারের কাছে আগেই একটা পার্সেল আছে। কুরিয়ারের প্যানেলে সেটা খুঁজে বাতিল করুন, তারপর আবার বুক করুন।',
     courier_webhook_token_invalid:
@@ -9501,6 +9564,8 @@ export const bn: Messages = {
     console_no_email_link:
       'ইনি invitation দিয়ে যোগ দিয়েছেন, তাই পাঠানোর মতো কোনো confirmation link নেই।',
     console_link_limit: 'একটু আগেই একটা link গেছে। এক মিনিট পর আবার পাঠান।',
+    console_person_not_deletable: 'এই মানুষটাকে এখন মোছা যাবে না। কেন, দেখতে delete আবার খুলুন।',
+    console_delete_email_mismatch: 'মানুষটার email ঠিক যেমন দেখানো আছে তেমন লিখুন।',
     plan_coupon_percent: '১ থেকে ১০০-এর মধ্যে পূর্ণ সংখ্যায় শতাংশ লিখুন।',
     plan_coupon_amount: 'টাকার অঙ্ক ০-এর বেশি লিখুন, দশমিকের পরে সর্বোচ্চ ২ ঘর।',
     plan_coupon_months: '১ থেকে ৩৬-এর মধ্যে মাসের সংখ্যা লিখুন।',

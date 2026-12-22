@@ -65,6 +65,7 @@ import {
   unusedCredit,
   type UpdatePlanCouponInput,
   type WorkspaceEntitlements,
+  type ConsolePersonDeleteBlocker,
 } from '@omnivo/contracts';
 import type { z } from 'zod';
 
@@ -109,6 +110,8 @@ interface MockOwner {
   userId: string;
   fullName: string;
   email: string;
+  // Step 31b: false only for an owner who never opened the link (the delete button)
+  emailConfirmed?: boolean;
 }
 
 // One workspace's subscription row (tenant_subscriptions) with the workspace's own facts. The
@@ -335,7 +338,10 @@ function workspaceOf(workspace: MockWorkspace, now: Date): ConsoleWorkspace {
     ...refOf(workspace),
     createdAt: workspace.createdAt.toISOString(),
     timeZone: workspace.timeZone,
-    owners: workspace.owners,
+    owners: workspace.owners.map((owner) => ({
+      ...owner,
+      emailConfirmed: owner.emailConfirmed ?? true,
+    })),
     subscription: {
       periodKind: workspace.periodKind,
       status: subscriptionStatus(workspace, now),
@@ -1168,6 +1174,7 @@ const WORKSPACE_IDS = {
   nirvor: '1a3c5e7a-9b2d-4f6a-8c1e-3d5f7a9b2c4d',
   dhaka: '7f9e8d6c-5b4a-4392-8170-6e5d4c3b2a1f',
   karim: 'a4b6c8d0-e2f4-4a6b-9c8d-0e2f4a6b8c0d',
+  bogura: 'd6e8f0a2-b4c6-4d8e-9f0a-2b4c6d8e0f1a',
 } as const;
 
 const PAYMENT_IDS = {
@@ -1388,10 +1395,29 @@ workspaces.push(
         userId: '3e5a7c9e-1b3d-4f5a-8c9e-1b3d5f7a9c1e',
         fullName: 'Abdul Karim',
         email: 'karim@karimelectronics.com.bd',
+        emailConfirmed: false,
       },
     ],
     chosenPlanCode: 'growth',
     used: used(6, 2, 2, 58),
+  }),
+  // Step 31b: a sign-up from two days ago whose owner never opened the link, with nothing in it:
+  // the one the delete dialog lets go
+  trialWorkspace({
+    id: WORKSPACE_IDS.bogura,
+    name: 'Bogura Mart',
+    subdomain: 'boguramart',
+    madeDaysAgo: 2,
+    owners: [
+      {
+        userId: '4f6a8c0e-2b4d-4f6a-8c0e-2b4d6f8a0c2e',
+        fullName: 'Rafiq Uddin',
+        email: 'rafiq@boguramart.com',
+        emailConfirmed: false,
+      },
+    ],
+    chosenPlanCode: null,
+    used: used(1, 1, 0, 0),
   }),
 );
 
@@ -1854,4 +1880,19 @@ for (const made of [...payments]
   .sort((a, b) => (a.payment.paidAt ?? '').localeCompare(b.payment.paidAt ?? ''))) {
   const { paidAt } = made.payment;
   if (paidAt !== null) made.payment.receipt = receiptOf(receiptNumber(new Date(paidAt)));
+}
+
+// Step 31b: what stops the delete of a workspace (the API's platform_workspace_delete_blockers):
+// in the mock, a payment of any status or a granted design stands for "records"
+export function workspaceDeleteBlockers(tenantId: string): ConsolePersonDeleteBlocker[] {
+  const workspace = mustWorkspace(tenantId);
+  const records =
+    payments.some((made) => made.tenantId === tenantId) || workspace.designGrants.length > 0;
+  return records ? ['workspace_has_records'] : [];
+}
+
+// Step 31b: the workspace goes with the person who made it
+export function removeWorkspace(tenantId: string): void {
+  const index = workspaces.findIndex((workspace) => workspace.id === tenantId);
+  if (index >= 0) workspaces.splice(index, 1);
 }

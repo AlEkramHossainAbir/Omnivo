@@ -99,6 +99,7 @@ import { OutboxRelay } from './outbox-relay.js';
 import { Queues } from './queues.js';
 import { ShopperMailRunner } from './shopper-mail-runner.js';
 import { SmsRunner } from './sms-runner.js';
+import { StoragePurgeRunner } from './storage-purge-runner.js';
 import { WebsitePurgeRunner } from './website-purge-runner.js';
 
 // The worker process: no HTTP server, no controllers — the relay and the queue workers. It does
@@ -247,6 +248,8 @@ export class WorkerModule implements OnApplicationShutdown {
             config.websitePurge === null ? null : new CloudflarePurger(config.websitePurge),
         },
         WebsitePurgeRunner,
+        // Step 31b (R5): the files of a workspace the console deleted
+        StoragePurgeRunner,
         // Step 24a: the hourly trial-to-Free sweep. It writes as omnivo_platform (PlatformDb, on
         // the jobs' pool, which may become that role) and clears the moved workspaces' cached plan
         // (EntitlementService, on the Redis client above)

@@ -21,6 +21,8 @@ export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');
 // one per provider that books by API
 export const SHIPPING_CONFIG = Symbol('SHIPPING_CONFIG');
 export const COURIERS = Symbol('COURIERS');
+// Step 39: the Steadfast panel reader for the phone check (shipping/phone-history.ts). API only
+export const PHONE_HISTORY = Symbol('PHONE_HISTORY');
 
 // Step 23c: the worker's Cloudflare purge for the website, or null where none is set up
 // (website/cloudflare-purge.ts)

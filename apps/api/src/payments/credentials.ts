@@ -18,7 +18,10 @@ const TAG_BYTES = 16;
 // account's keys. The key is the same; the table is part of each seal's context. Step 23b: a staff
 // member's authenticator secret (platform_staff, and platform_staff_challenges while it is set up:
 // sealed once with platform_staff's context, so its bytes move from the challenge as they are)
-export type SealedTable = 'storefront_payment_gateways' | 'courier_accounts' | 'platform_staff';
+// Step 39: a courier account's panel sign-in is sealed with a context of its own
+// ('courier_accounts.panel'), so its box and the keys' box can't be swapped in the row and opened
+export type SealedTable =
+  'storefront_payment_gateways' | 'courier_accounts' | 'courier_accounts.panel' | 'platform_staff';
 
 // What the seal is tied to, besides the key: the table and the workspace. GCM checks this
 // "additional data" on opening without storing it, so a sealed password copied into another

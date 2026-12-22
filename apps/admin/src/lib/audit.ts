@@ -109,6 +109,8 @@ export const ACTION_NAMES = {
   'user.email_confirmed': 'emailConfirmed',
   'user.disabled': 'accountDisabled',
   'user.enabled': 'accountEnabled',
+  'user.deleted': 'accountDeleted',
+  'workspace.deleted': 'workspaceDeleted',
 } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
 
 // The entry's action is a plain string (contracts: a newer API's action must not break an older

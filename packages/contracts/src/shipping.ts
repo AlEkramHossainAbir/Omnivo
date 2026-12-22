@@ -73,6 +73,33 @@ const courierMoneyFieldsSchema = z.object({
   chargeAccountId: optionalIdSchema,
 });
 
+// Step 39 (P3): the Steadfast merchant panel's sign-in, for the phone check on a shop order.
+// Optional, and write-only like the keys: the form starts both boxes empty, and an empty pair
+// keeps what is saved. No email format check: only Steadfast knows what its panel takes as a
+// sign-in name, and a wrong one shows up as courier_panel_login_failed. The password is not
+// trimmed: a space may be part of it
+const panelLoginFieldsSchema = z.object({
+  panelEmail: z.string().trim().max(200, errorCode('too_long')).default(''),
+  panelPassword: z.string().max(200, errorCode('too_long')).default(''),
+});
+
+// Both or neither. On the union, not on the branch: a Zod 4 object with a refinement can't be
+// extended, and the update's branch extends the create's
+function panelPairCheck(
+  value: { provider: string } & Partial<z.output<typeof panelLoginFieldsSchema>>,
+  ctx: z.RefinementCtx,
+): void {
+  if (value.provider === 'manual') return;
+  const email = value.panelEmail ?? '';
+  const password = value.panelPassword ?? '';
+  if ((email === '') === (password === '')) return;
+  ctx.addIssue({
+    code: 'custom',
+    message: errorCode('courier_panel_login_half'),
+    path: [email === '' ? 'panelEmail' : 'panelPassword'],
+  });
+}
+
 // The first save needs both keys; a later one keeps a saved key when its box is empty. The form
 // of a manual account has no keys at all: there is nothing to call
 const steadfastCreateSchema = courierMoneyFieldsSchema.extend({
@@ -80,6 +107,7 @@ const steadfastCreateSchema = courierMoneyFieldsSchema.extend({
   name: accountNameSchema,
   apiKey: courierKeySchema.min(1, errorCode('courier_key_required')),
   secretKey: courierKeySchema.min(1, errorCode('courier_key_required')),
+  ...panelLoginFieldsSchema.shape,
 });
 const manualCreateSchema = courierMoneyFieldsSchema.extend({
   provider: z.literal('manual'),
@@ -91,18 +119,22 @@ const manualCreateSchema = courierMoneyFieldsSchema.extend({
 // One schema per provider, told apart by `provider`, so the form and the API both know which
 // fields to ask for. The provider never changes once saved (the update below has no `provider`
 // to change it with, only to say which form it is)
-export const createCourierAccountInputSchema = z.discriminatedUnion('provider', [
-  steadfastCreateSchema,
-  manualCreateSchema,
-]);
-export const updateCourierAccountInputSchema = z.discriminatedUnion('provider', [
-  steadfastCreateSchema.extend({
-    apiKey: courierKeySchema,
-    secretKey: courierKeySchema,
-    version: versionSchema,
-  }),
-  manualCreateSchema.extend({ version: versionSchema }),
-]);
+export const createCourierAccountInputSchema = z
+  .discriminatedUnion('provider', [steadfastCreateSchema, manualCreateSchema])
+  .superRefine(panelPairCheck);
+export const updateCourierAccountInputSchema = z
+  .discriminatedUnion('provider', [
+    steadfastCreateSchema.extend({
+      apiKey: courierKeySchema,
+      secretKey: courierKeySchema,
+      // Step 39: clears the saved panel sign-in. Its own flag, because an empty pair means "keep"
+      // (the boxes always start empty)
+      panelRemove: z.boolean().default(false),
+      version: versionSchema,
+    }),
+    manualCreateSchema.extend({ version: versionSchema }),
+  ])
+  .superRefine(panelPairCheck);
 export type CreateCourierAccountInput = z.infer<typeof createCourierAccountInputSchema>;
 export type UpdateCourierAccountInput = z.infer<typeof updateCourierAccountInputSchema>;
 export type CourierAccountFormValues = z.input<typeof updateCourierAccountInputSchema>;
@@ -124,6 +156,9 @@ export const courierAccountSchema = z.object({
   // Whether a webhook token is saved. It is shown once, when it is made (courierAccountSavedSchema),
   // and only its hash is kept, like a tracking link's token
   hasWebhookToken: z.boolean(),
+  // Step 39: whether a Steadfast panel sign-in is saved, for the phone check. The email and the
+  // password are never answered, like the keys. Defaults so an older answer still parses
+  hasPanelLogin: z.boolean().default(false),
   // When the courier's webhook last reached us with the right token: the page says "Steadfast's
   // news arrive" or that none came yet, so a tenant who forgot to paste the URL finds out. null:
   // never

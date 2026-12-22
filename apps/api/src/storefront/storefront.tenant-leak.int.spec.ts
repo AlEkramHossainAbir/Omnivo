@@ -212,6 +212,17 @@ describe('one host, one shop', () => {
       (await get(NIRVOR, '/public/v1/listings?q=acme')).json(),
     );
     expect(search.items).toEqual([]);
+    // Step 40: pass 2 (close words) neither. "acne" is one letter from "Acme" (keys "acni" and
+    // "acmi"): Acme's own shop finds its cards by it, Nirvor's finds nothing
+    const close = (host: string) =>
+      get(host, '/public/v1/listings?q=acne').then((res) =>
+        shopListingPageSchema.parse(res.json()),
+      );
+    const [nirvorClose, acmeClose] = await Promise.all([close(NIRVOR), close(ACME)]);
+    // Pass 2 ran in Nirvor's shop (nothing matched exactly) and still found nothing
+    expect(nirvorClose).toMatchObject({ items: [], match: 'similar' });
+    expect(acmeClose.match).toBe('similar');
+    expect(acmeClose.items.length).toBeGreaterThan(0);
     // Acme's category slug is an unknown category here: an empty page, not Acme's cards
     const category = shopListingPageSchema.parse(
       (await get(NIRVOR, '/public/v1/listings?category=acme-only')).json(),

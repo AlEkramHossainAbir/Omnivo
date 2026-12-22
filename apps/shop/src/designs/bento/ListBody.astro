@@ -1,5 +1,11 @@
 ---
-import { FilterRemoveIcon, Search01Icon, ShoppingBasket01Icon } from '@hugeicons/core-free-icons';
+import {
+  FilterRemoveIcon,
+  InformationCircleIcon,
+  Search01Icon,
+  ShoppingBasket01Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 
 import { categoryPath } from '../../lib/category-tree';
 import { ALL_SLUG, hasPanelFilters, listingHref } from '../../lib/listing-query';
@@ -102,6 +108,20 @@ function emptyState() {
       </span>
     )}
   </h1>
+
+  {/* Step 40: the search found nothing exactly, so these are close words (pass 2) */}
+  {page.match === 'similar' && query.q !== null && (
+    <p class="mt-2 flex items-start gap-2 text-[15px] leading-6 font-medium wrap-anywhere text-muted">
+      <HugeiconsIcon
+        icon={InformationCircleIcon}
+        size={16}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        className="mt-1 shrink-0"
+      />
+      {t('shop.listing.similarNote', { q: query.q })}
+    </p>
+  )}
 
   {category !== null && trail.length > 0 && (
     <nav aria-label={t('shop.bento.list.trail')} class="mt-2">

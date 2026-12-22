@@ -5,7 +5,13 @@ import {
   type ShopListing,
   type ShopListingPage,
   type ShopListingQuery,
+  type ShopSearchMatch,
+  type ShopSearchWord,
   type ShopSort,
+  shopSearchMaySimilar,
+  shopSearchText,
+  shopSearchWord,
+  shopWordFinds,
 } from '@omnivo/contracts';
 
 import { facesOf, withOptions, type Grouping } from './groups';
@@ -97,21 +103,23 @@ function categoryTrails(categories: ShopCategory[]): Map<string, string[]> {
 }
 
 // A search's words, folded. Every word must be found, in any field and any order: "face neem"
-// finds "Neem Face Wash". null: no search
-function searchWords(q: string | null): string[] | null {
+// finds "Neem Face Wash". null: no search. Step 40: each word carries its search key, as the API's
+function searchWords(q: string | null): ShopSearchWord[] | null {
   return q === null
     ? null
     : fold(q)
         .split(/\s+/u)
-        .filter((word) => word !== '');
+        .filter((word) => word !== '')
+        .map(shopSearchWord);
 }
 
 function matches(
   listing: ShopListing,
   query: ShopListingQuery,
-  words: string[] | null,
+  words: ShopSearchWord[] | null,
   trails: Map<string, string[]>,
   skus: ReadonlyMap<string, string>,
+  match: ShopSearchMatch,
 ): boolean {
   if (query.inStock && !listing.inStock) return false;
   // On sale: a ribbon, or a struck-out price. Either one is what the shopper sees as an offer
@@ -124,8 +132,9 @@ function matches(
   if (words !== null) {
     // The name, the second name (step 29b.6: the API searches it since 29b.3), the category trail
     // and the SKU, joined with a line break: no word holds one after the split, so a word never
-    // matches across two fields
-    const text = fold(
+    // matches across two fields. Step 40: the line break is a space in the key, so a key never
+    // runs across two fields either; shopWordFinds() is the API's pass 1 and pass 2
+    const text = shopSearchText(
       [
         listing.name,
         listing.altName ?? '',
@@ -133,7 +142,7 @@ function matches(
         skus.get(listing.id) ?? '',
       ].join('\n'),
     );
-    if (!words.every((word) => text.includes(word))) return false;
+    if (!words.every((word) => shopWordFinds(word, text, match))) return false;
   }
   return true;
 }
@@ -165,9 +174,19 @@ export function listListings(
   const words = searchWords(query.q);
   const trails = categoryTrails(context.categories);
   // filter() makes a new array, so sort() never reorders the catalog itself
-  const matching = context.catalog
-    .filter((listing) => ids === null || ids.has(listing.categoryId))
-    .filter((listing) => matches(listing, query, words, trails, context.skus));
+  const inCategory = context.catalog.filter(
+    (listing) => ids === null || ids.has(listing.categoryId),
+  );
+  const matchingIn = (match: ShopSearchMatch) =>
+    inCategory.filter((listing) => matches(listing, query, words, trails, context.skus, match));
+  // Step 40 (Q2): pass 2 only when pass 1 found nothing, as in the API. No mark in the cursor: the
+  // mock's catalog never changes while it runs, so pass 1 finds nothing again on every page
+  let match: ShopSearchMatch = 'exact';
+  let matching = matchingIn(match);
+  if (matching.length === 0 && words !== null && shopSearchMaySimilar(words)) {
+    match = 'similar';
+    matching = matchingIn(match);
+  }
   // Step 29b.6: grouped, the faces first (filters on the sizes, then one card per product), and
   // then the sort, so "Price: low to high" sorts by the price the card shows, as in the API. The
   // faces keep catalog order, so "Newest" still needs no work. The cursor stays an offset into
@@ -184,5 +203,6 @@ export function listListings(
     // catalog's `options: []`, so Classic's cards are the objects they always were
     items: query.group ? items.map((card) => withOptions(card, context.grouping)) : items,
     nextCursor: end < found.length ? encodeCursor(end) : null,
+    match,
   };
 }

@@ -28,6 +28,8 @@ export const shopEn = {
     // The products the search box shows while the shopper types
     suggestAll: 'See all results',
     suggestNone: 'No products match “{{q}}”',
+    // Step 40: the search found nothing exactly; these are close words
+    suggestSimilar: 'Close to “{{q}}”',
     suggestCount_one: '{{count}} product shown',
     suggestCount_other: '{{count}} products shown',
     categories: 'Categories',
@@ -494,6 +496,8 @@ export const shopEn = {
     loaded_other: '{{count}} more products',
     noResultsTitle: 'Nothing matches “{{q}}”',
     noResultsText: 'Check the spelling, or try a shorter word, like “neem”.',
+    // Step 40: above a search's cards when they are close words, not exact matches
+    similarNote: 'Nothing has “{{q}}”. These are close to it.',
     noMatchTitle: 'No products match these filters',
     noMatchText: 'Clear the filters to see every product here.',
     clearFilters: 'Clear filters',

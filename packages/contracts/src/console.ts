@@ -308,7 +308,16 @@ export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
   timeZone: z.string(),
   // Every owner, oldest first. Users sign up with an email and have no phone of their own; the
   // company's phone is the workspace's data, which the console does not read
-  owners: z.array(z.object({ userId: z.uuid(), fullName: z.string(), email: z.string() })),
+  owners: z.array(
+    z.object({
+      userId: z.uuid(),
+      fullName: z.string(),
+      email: z.string(),
+      // Step 31b: the delete button shows only for a workspace whose one owner never confirmed the
+      // email (R2). true when an older API leaves it out: then no button the API would refuse
+      emailConfirmed: z.boolean().default(true),
+    }),
+  ),
   subscription: z.object({
     periodKind: z.enum(SUBSCRIPTION_PERIOD_KINDS),
     status: z.enum(SUBSCRIPTION_STATUSES),

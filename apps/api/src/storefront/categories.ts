@@ -1,4 +1,11 @@
-import type { ShopCategory } from '@omnivo/contracts';
+import {
+  type ShopCategory,
+  type ShopSearchMatch,
+  type ShopSearchWord,
+  shopSearchText,
+  shopSearchWord,
+  shopWordFinds,
+} from '@omnivo/contracts';
 
 // Step 26f: the two things the listing search needs from the shop's category tree. A shop has tens
 // of categories, not thousands, so the API reads them all once per request and works these out
@@ -33,27 +40,37 @@ export function fold(text: string): string {
   return text.normalize('NFC').toLocaleLowerCase('en');
 }
 
-// A search's words: every one must be found, in any field and in any order. Empty: no search
-export function searchWords(q: string | null): string[] {
+// A search's words: every one must be found, in any field and in any order. Empty: no search.
+// Step 40: each word also carries its search key and how many letters pass 2 may change
+export function searchWords(q: string | null): ShopSearchWord[] {
   return q === null
     ? []
     : fold(q)
         .split(/\s+/u)
-        .filter((word) => word !== '');
+        .filter((word) => word !== '')
+        .map(shopSearchWord);
 }
 
 // The categories a word finds: those whose name, or the name of a category above them, has the
 // word in it. A search for "beverages" then finds the teas under "Beverages > Tea". `seen` stops a
-// loop in the data. Step 29b: the second name counts like the name ("পানীয়" finds the teas too)
-export function categoriesMatching(word: string, categories: readonly ShopCategory[]): string[] {
+// loop in the data. Step 29b: the second name counts like the name ("পানীয়" finds the teas too).
+// Step 40: by the search key too ("cha" finds "চা"), and in pass 2 by a close word. The keys are
+// worked out on every call, never kept between requests, so a renamed category matches at once; a
+// shop has tens of categories, so it is a few hundred short string operations
+export function categoriesMatching(
+  word: ShopSearchWord,
+  categories: readonly ShopCategory[],
+  match: ShopSearchMatch,
+): string[] {
   const byId = new Map(categories.map((category) => [category.id, category]));
+  const finds = (name: string) => shopWordFinds(word, shopSearchText(name), match);
   return categories
     .filter((category) => {
       const seen = new Set<string>();
       let current: ShopCategory | undefined = category;
       while (current !== undefined && !seen.has(current.id)) {
-        if (fold(current.name).includes(word)) return true;
-        if (current.altName !== null && fold(current.altName).includes(word)) return true;
+        if (finds(current.name)) return true;
+        if (current.altName !== null && finds(current.altName)) return true;
         seen.add(current.id);
         current = current.parentId === null ? undefined : byId.get(current.parentId);
       }

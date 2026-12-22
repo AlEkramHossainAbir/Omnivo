@@ -1,6 +1,9 @@
 import type {
   ConsolePerson,
   ConsolePersonActionInput,
+  ConsolePersonDeleteBlocker,
+  ConsolePersonDeleteInput,
+  ConsolePersonDeletion,
   ConsolePersonPage,
   ConsolePersonQuery,
   ConsolePersonVersionInput,
@@ -8,6 +11,7 @@ import type {
 } from '@omnivo/contracts';
 
 import { listAudit, recordAudit } from './audit-data';
+import { removeWorkspace, workspaceDeleteBlockers } from './console-data';
 import { type MockStaff, STAFF } from './fixtures';
 import { MockProblem } from './mock';
 
@@ -32,6 +36,12 @@ const KARIM = {
   id: 'a4b6c8d0-e2f4-4a6b-9c8d-0e2f4a6b8c0d',
   name: 'Karim Electronics',
   subdomain: 'karimelectronics',
+};
+// Step 31b: a sign-up with nothing in it, the one the delete dialog lets go
+const BOGURA = {
+  id: 'd6e8f0a2-b4c6-4d8e-9f0a-2b4c6d8e0f1a',
+  name: 'Bogura Mart',
+  subdomain: 'boguramart',
 };
 
 const [nusrat] = STAFF;
@@ -113,6 +123,36 @@ const people: ConsolePerson[] = [
         owner: true,
         onlyOwner: true,
         joinedAt: ago(DAY_MS),
+        activeDevices: 0,
+        lastSyncAt: null,
+      },
+    ],
+  },
+  {
+    id: '4f6a8c0e-2b4d-4f6a-8c0e-2b4d6f8a0c2e',
+    fullName: 'Rafiq Uddin',
+    email: 'rafiq@boguramart.com',
+    emailConfirmed: false,
+    disabledAt: null,
+    isStaff: false,
+    workspaceCount: 1,
+    lastSignedInAt: null,
+    createdAt: ago(2 * DAY_MS),
+    version: 1,
+    disabledBy: null,
+    openSignIns: 0,
+    emailLink: {
+      workspaceId: BOGURA.id,
+      sentAt: ago(2 * DAY_MS),
+      expiresAt: ago(DAY_MS),
+      confirmedAt: null,
+    },
+    workspaces: [
+      {
+        ...BOGURA,
+        owner: true,
+        onlyOwner: true,
+        joinedAt: ago(2 * DAY_MS),
         activeDevices: 0,
         lastSyncAt: null,
       },
@@ -344,4 +384,89 @@ export function setDisabled(
     },
   });
   return person;
+}
+
+// Step 31b: the delete. The rules are the API's (platform_person_delete_blockers), in its order;
+// a person's own workspace is the one they own alone. The mock's counts are what a fresh sign-up
+// has
+const FRESH_WORKSPACE_TABLES = [
+  { name: 'ledger_accounts', rows: 66 },
+  { name: 'stock_accounts', rows: 11 },
+  { name: 'units', rows: 9 },
+  { name: 'roles', rows: 6 },
+  { name: 'email_verifications', rows: 1 },
+  { name: 'memberships', rows: 1 },
+  { name: 'tenant_settings', rows: 1 },
+  { name: 'tenant_subscriptions', rows: 1 },
+];
+
+function deletionOf(person: ConsolePerson): ConsolePersonDeletion {
+  const own = person.workspaces.find((workspace) => workspace.onlyOwner);
+  const blockers: ConsolePersonDeleteBlocker[] = [];
+  if (person.isStaff) blockers.push('staff');
+  if (person.emailConfirmed) blockers.push('email_confirmed');
+  if (person.workspaces.some((workspace) => workspace.id !== own?.id)) {
+    blockers.push('other_workspaces');
+  }
+  if (own !== undefined) blockers.push(...workspaceDeleteBlockers(own.id));
+  return {
+    person: {
+      id: person.id,
+      fullName: person.fullName,
+      email: person.email,
+      version: person.version,
+    },
+    workspace: own === undefined ? null : { id: own.id, name: own.name, subdomain: own.subdomain },
+    blockers,
+    tables: own === undefined ? [] : FRESH_WORKSPACE_TABLES,
+    files: 0,
+  };
+}
+
+export function personDeletion(userId: string): ConsolePersonDeletion {
+  return deletionOf(find(userId));
+}
+
+export function deletePerson(
+  userId: string,
+  { email, reason, version }: ConsolePersonDeleteInput,
+  actor: MockStaff,
+): void {
+  const person = checked(userId, version);
+  if (email.trim().toLowerCase() !== person.email.toLowerCase()) {
+    throw new MockProblem(422, 'console_delete_email_mismatch', {
+      email: ['console_delete_email_mismatch'],
+    });
+  }
+  const deletion = deletionOf(person);
+  if (deletion.blockers.length > 0) throw new MockProblem(409, 'console_person_not_deletable');
+  const { workspace } = deletion;
+  if (workspace !== null) {
+    removeWorkspace(workspace.id);
+    recordAudit({
+      action: 'workspace.deleted',
+      entityType: 'workspace',
+      entityId: workspace.id,
+      workspaceId: workspace.id,
+      actor,
+      changes: {
+        reason: { from: null, to: reason },
+        name: { from: workspace.name, to: null },
+        subdomain: { from: workspace.subdomain, to: null },
+      },
+    });
+  }
+  people.splice(people.indexOf(person), 1);
+  recordAudit({
+    action: 'user.deleted',
+    entityType: 'user',
+    entityId: userId,
+    ...(workspace !== null && { workspaceId: workspace.id }),
+    actor,
+    changes: {
+      reason: { from: null, to: reason },
+      email: { from: person.email, to: null },
+      fullName: { from: person.fullName, to: null },
+    },
+  });
 }

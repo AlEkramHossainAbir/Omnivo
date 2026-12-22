@@ -768,6 +768,111 @@ describe('paging', () => {
   });
 });
 
+// Step 40: the search by sound (pass 1) and by close words (pass 2), docs/step-40-shop-fuzzy-search.en.md.
+// Each test searches inside a category of its own, so the other tests' listings never match
+describe('search by sound and by close words', () => {
+  async function search(query: string) {
+    const res = await get(`/public/v1/listings?${query}`);
+    expect(res.statusCode, res.body).toBe(200);
+    return shopListingPageSchema.parse(res.json());
+  }
+  const slugsOf = (answer: { items: ShopListing[] }) =>
+    answer.items.map((card) => card.slug).sort();
+
+  let sound: string;
+  beforeAll(async () => {
+    sound = await addCategory(sql, tenantId, { slug: 'sound', name: 'Sound' });
+    for (const [name, slug] of [
+      ['Dano Daily Pushti Milk', 'dano-daily'],
+      ['Pusti Plus Powder', 'pusti-plus'],
+      ['Dabo Spice Mix', 'dabo-spice'],
+    ] as const) {
+      await addListing(sql, tenantId, {
+        product: await product(name, '100'),
+        categoryId: sound,
+        slug,
+      });
+    }
+  });
+
+  it('finds another spelling and Bangla by the sound, in pass 1', async () => {
+    const pusti = await search('category=sound&q=pusti');
+    expect(pusti.match).toBe('exact');
+    // "Pusti" by the text, "Pushti" by the key
+    expect(slugsOf(pusti)).toEqual(['dano-daily', 'pusti-plus']);
+    expect(slugsOf(await search(`category=sound&q=${encodeURIComponent('পুষ্টি')}`))).toEqual([
+      'dano-daily',
+      'pusti-plus',
+    ]);
+  });
+
+  it('finds close words only when nothing matches exactly', async () => {
+    const dalo = await search('category=sound&q=dalo');
+    expect(dalo.match).toBe('similar');
+    expect(slugsOf(dalo)).toEqual(['dabo-spice', 'dano-daily']);
+    // Grouped (a design with variant_chips) the same
+    expect((await search('category=sound&q=dalo&group=product')).match).toBe('similar');
+    // One exact match: only that one, never the close ones beside it (decision Q2)
+    const dabo = await search('category=sound&q=dabo');
+    expect(dabo).toMatchObject({ match: 'exact' });
+    expect(slugsOf(dabo)).toEqual(['dabo-spice']);
+    // Three letters: no close words (decision Q4)
+    expect(await search('category=sound&q=dal')).toMatchObject({ items: [], match: 'exact' });
+    // Two words: one exact, one close (pass 2 keeps pass 1's parts)
+    expect(slugsOf(await search('category=sound&q=pushti%20mulk'))).toEqual(['dano-daily']);
+  });
+
+  it('keeps Load More in pass 2, even when an exact match comes in between', async () => {
+    const category = await addCategory(sql, tenantId, {
+      slug: 'close-paging',
+      name: 'Close paging',
+    });
+    for (let n = 0; n < 21; n += 1) {
+      await addListing(sql, tenantId, {
+        product: await product(`Dano Close ${String(n)}`, '100'),
+        categoryId: category,
+        slug: `dano-close-${String(n)}`,
+        publishedDaysAgo: 2,
+      });
+    }
+    const first = await search('category=close-paging&q=dalo');
+    expect(first.match).toBe('similar');
+    expect(first.items).toHaveLength(20);
+    // An exact "dalo" now: pass 1 would find it, but the cursor stays in pass 2
+    await addListing(sql, tenantId, {
+      product: await product('Dalo Exact', '100'),
+      categoryId: category,
+      slug: 'dalo-exact',
+      publishedDaysAgo: 3,
+    });
+    const second = await search(`category=close-paging&q=dalo&cursor=${first.nextCursor ?? ''}`);
+    expect(second.match).toBe('similar');
+    expect(second.items.map((card) => card.slug)).toEqual(expect.arrayContaining(['dalo-exact']));
+    expect(second.items).toHaveLength(2);
+    // A pass 2 cursor is refused on a grouped page, like any other cursor of the other kind
+    const mixed = await get(
+      `/public/v1/listings?category=close-paging&q=dalo&group=product&cursor=${first.nextCursor ?? ''}`,
+    );
+    expect(mixed.statusCode).toBe(400);
+  });
+
+  it('makes the key again when a listing is renamed, and finds a Bangla category by Banglish', async () => {
+    const spices = await addCategory(sql, tenantId, { slug: 'spices', name: 'Spices' });
+    const turmeric = await addListing(sql, tenantId, {
+      product: await product('Turmeric Powder', '90'),
+      categoryId: spices,
+      slug: 'turmeric-powder',
+    });
+    expect((await search('category=spices&q=holud')).items).toEqual([]);
+    // The generated column: no code writes the key, Postgres does on every update
+    await sql`UPDATE storefront_listings SET name = 'হলুদ গুঁড়া' WHERE id = ${turmeric}`;
+    expect(slugsOf(await search('category=spices&q=holud'))).toEqual(['turmeric-powder']);
+    // A category's second name, by its sound
+    await sql`UPDATE storefront_categories SET alt_name = 'মশলা' WHERE id = ${spices}`;
+    expect(slugsOf(await search('q=moshla'))).toEqual(['turmeric-powder']);
+  });
+});
+
 // Step 29b: the shared data some designs draw (guide section 8). A Classic shop gets every field
 // too, empty unless the tenant filled it, and the tests above show its answers did not change
 describe('shared data for the designs', () => {

@@ -297,3 +297,32 @@ describe('the console’s own tables (0100)', () => {
     expect(await failureOf((tx) => tx`SELECT * FROM platform_person_workspaces`)).toBe(DENIED);
   });
 });
+
+describe('the delete functions (0123)', () => {
+  it('are closed to the workspaces’ role and the shop’s roles, and the workspace stays', async () => {
+    const [owner] = z
+      .array(z.object({ id: z.string() }))
+      .parse(
+        await superuser`SELECT user_id::text AS id FROM memberships WHERE tenant_id = ${tenantId} LIMIT 1`,
+      );
+    const userId = owner?.id ?? '';
+    for (const role of [undefined, 'omnivo_public', 'omnivo_shop'] as const) {
+      const label = role ?? 'omnivo_app';
+      for (const call of [
+        (tx: postgres.TransactionSql) => tx`SELECT platform_delete_workspace(${tenantId}::uuid)`,
+        (tx: postgres.TransactionSql) => tx`SELECT platform_delete_user(${userId}::uuid)`,
+        (tx: postgres.TransactionSql) => tx`SELECT platform_workspace_contents(${tenantId}::uuid)`,
+        (tx: postgres.TransactionSql) =>
+          tx`SELECT platform_person_delete_blockers(${userId}::uuid, ${tenantId}::uuid)`,
+        (tx: postgres.TransactionSql) =>
+          tx`SELECT platform_workspace_delete_blockers(${tenantId}::uuid)`,
+      ]) {
+        expect(await failureOf(call, role), label).toBe(DENIED);
+      }
+    }
+    const [left] = z
+      .array(z.object({ n: z.number() }))
+      .parse(await superuser`SELECT count(*)::int AS n FROM tenants WHERE id = ${tenantId}`);
+    expect(left?.n).toBe(1);
+  });
+});

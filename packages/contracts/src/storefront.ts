@@ -5,6 +5,7 @@ import { defineRoute } from './http.js';
 import { isMoneyAmount } from './money.js';
 import { pageOf } from './pagination.js';
 import { LANGUAGE_CODES } from './preferences.js';
+import { SHOP_SEARCH_MATCHES } from './shop-search-key.js';
 import { isTimeZone } from './settings.js';
 import { SHOP_CATEGORY_ICONS, SHOP_TINTS, shopDesignSchema } from './storefront-designs.js';
 
@@ -1126,6 +1127,10 @@ export const shopListingQuerySchema = z
 // on the last page. No total on purpose, as in the ERP: the pages never show a count
 export const shopListingPageSchema = pageOf(shopListingSchema).extend({
   items: z.array(shopListingSchema).max(SHOP_PAGE_SIZE),
+  // Step 40: 'similar' when the exact search found nothing and these are close words (pass 2).
+  // .catch: a shop server newer or older than its API reads a missing or unknown value as 'exact',
+  // never as a failed answer (step 29's tolerant enums)
+  match: z.enum(SHOP_SEARCH_MATCHES).catch('exact'),
 });
 
 export type ShopSort = (typeof SHOP_SORTS)[number];

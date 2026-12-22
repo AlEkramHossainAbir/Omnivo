@@ -264,6 +264,8 @@ export interface MockCourierAccount {
   keys: { apiKey: string; secretKey: string } | null;
   // null for a manual account
   webhookToken: string | null;
+  // Step 39: the Steadfast panel's sign-in for the phone check (null = none). Never answered
+  panelLogin: { email: string; password: string } | null;
   // Step 28b: where the rider's cash goes, and where the courier's charges will (null = none)
   codAccountId: string | null;
   chargeAccountId: string | null;

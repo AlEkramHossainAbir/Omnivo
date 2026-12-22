@@ -2,6 +2,7 @@ import {
   ArrowLeft01Icon,
   Building06Icon,
   CrownIcon,
+  Delete02Icon,
   MailSend01Icon,
   MailValidation01Icon,
   UserBlock01Icon,
@@ -20,6 +21,7 @@ import { AccountStatusPill, EmailPill, TeamPill } from '../components/console-pi
 import { HistoryCard } from '../components/history-card';
 import { Notice } from '../components/notice';
 import { type PersonAction, PersonActionDialog } from '../components/person-action-dialog';
+import { PersonDeleteDialog } from '../components/person-delete-dialog';
 import { ApiRequestError, call } from '../lib/api';
 import { problemText } from '../lib/form-errors';
 import { personHistoryKey, personHistoryQuery, personQuery } from '../lib/people';
@@ -48,24 +50,38 @@ function BackToList() {
 function PersonView({ person }: { person: ConsolePerson }) {
   const { t, format } = useLocale();
   const canManage = useCan('platform.accounts.manage') && !person.isStaff;
+  const navigate = useNavigate();
   const [action, setAction] = useState<PersonAction | null>(null);
+  // Step 31b: the delete has a dialog of its own (a preview, then the email typed again)
+  const [deleting, setDeleting] = useState(false);
   const disabled = person.disabledAt !== null;
   const history = useInfiniteQuery(personHistoryQuery(person.id));
 
   const actions = canManage && (
-    <Button
-      variant="secondary"
-      onClick={() => {
-        setAction(disabled ? 'enable' : 'disable');
-      }}
-    >
-      <HugeiconsIcon
-        icon={disabled ? UserCheck01Icon : UserBlock01Icon}
-        size={17}
-        strokeWidth={1.5}
-      />
-      {t(disabled ? 'admin.person.turnOn' : 'admin.person.turnOff')}
-    </Button>
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setAction(disabled ? 'enable' : 'disable');
+        }}
+      >
+        <HugeiconsIcon
+          icon={disabled ? UserCheck01Icon : UserBlock01Icon}
+          size={17}
+          strokeWidth={1.5}
+        />
+        {t(disabled ? 'admin.person.turnOn' : 'admin.person.turnOff')}
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setDeleting(true);
+        }}
+      >
+        <HugeiconsIcon icon={Delete02Icon} size={17} strokeWidth={1.5} />
+        {t('admin.person.deleteAccount')}
+      </Button>
+    </>
   );
 
   return (
@@ -146,6 +162,18 @@ function PersonView({ person }: { person: ConsolePerson }) {
             person={person}
             onDone={() => {
               setAction(null);
+            }}
+          />
+        )}
+      </Dialog>
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        {deleting && (
+          <PersonDeleteDialog
+            userId={person.id}
+            onDeleted={() => {
+              setDeleting(false);
+              // replace: Back must not open the deleted person's 404
+              void navigate({ to: '/people', replace: true });
             }}
           />
         )}

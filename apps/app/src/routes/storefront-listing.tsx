@@ -49,7 +49,7 @@ import {
 } from '@omnivo/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, type Path, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import { LazySearchSelect } from '../components/lazy-search-select';
@@ -85,6 +85,12 @@ import {
 import { useDesignHas } from '../lib/storefront-design';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
+
+// The buying price and profit card: its own chunk, because this page is at its size budget, and only
+// people with inventory.stock.value ever draw it
+const ListingProfitCard = lazy(async () => ({
+  default: (await import('../components/storefront-listing-profit')).ListingProfitCard,
+}));
 
 // Step 26g: one listing's editor (decision 1): Basics, Photos, Price and sale, Description and
 // Search engines in one form that saves with one PUT, and beside it what the shop shows for the
@@ -754,6 +760,14 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
         </form>
         <div className="grid gap-5 lg:sticky lg:top-5">
           <PricePreviewCard listing={listing} control={control} timeZone={timeZone} />
+          <Suspense fallback={null}>
+            <ListingProfitCard
+              tenantId={tenantId}
+              listing={listing}
+              control={control}
+              timeZone={timeZone}
+            />
+          </Suspense>
           {setup !== undefined && (
             <ShareLinkCard listing={listing} shopOpen={setup.shop?.launchedAt != null} />
           )}

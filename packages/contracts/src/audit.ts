@@ -315,6 +315,9 @@ export const AUDIT_ACTIONS = [
   'storefront_order.shipped',
   'storefront_order.delivered',
   'storefront_order.cancelled',
+  // Step 39: someone asked Steadfast's panel about the order's phone. The changes name the courier
+  // only, never the phone or the numbers (P9)
+  'storefront_order.courier_history_checked',
   // Step 27c: the shop's coupons (entity = storefront_coupon). An order that uses one writes
   // nothing here: the order itself keeps the code and the discount
   'storefront_coupon.created',

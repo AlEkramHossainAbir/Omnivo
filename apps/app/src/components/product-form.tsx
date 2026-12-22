@@ -80,6 +80,7 @@ import { productQuery } from '../lib/queries';
 import { useSession } from '../lib/session-store';
 import { taxRateOptions, useRateText } from '../lib/tax-rates';
 import { LineError } from './journal-parts';
+import { ProductCostCard } from './product-cost-card';
 
 // Loaded the first time a date custom field shows (date-input.tsx says why)
 const DatePicker = lazy(async () => ({ default: (await import('./date-input')).DatePicker }));
@@ -566,6 +567,8 @@ export function ProductForm({
           {t('products.archivedNotice')}
         </p>
       )}
+      {/* Outside the form: what the product cost is read from the books, never typed here */}
+      {product && <ProductCostCard tenantId={tenantId} product={product} units={units} />}
       <form id="product-form" noValidate onSubmit={(event) => void onSubmit(event)}>
         {/* Without the permission the same page reads, every control disabled at once */}
         <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-5">
