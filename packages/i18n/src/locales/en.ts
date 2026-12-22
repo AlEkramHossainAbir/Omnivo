@@ -1839,6 +1839,19 @@ export const en = {
     loadFailed: "Couldn't load the products. Refresh the page to try again.",
     costsOffline: 'Buying prices need a connection.',
     costsFailed: "Couldn't load the buying prices. Refresh the page to try again.",
+    // The product page's buying price card: the average cost from the stock's books, never typed
+    cost: {
+      title: 'Buying price',
+      subtitle:
+        'The average cost of one {{unit}}, from what was bought. It changes by itself after a goods receipt, a stock adjustment with a cost or a revaluation.',
+      per: 'per {{unit}}',
+      range: '{{min}} – {{max}}',
+      rangeHint: 'The variants cost different amounts. Each one’s cost is on its stock card.',
+      notBought:
+        'Not bought yet. The buying price shows after the first goods receipt or a stock adjustment with a cost.',
+      stockCard: 'Stock card',
+      stockCards: 'Stock cards',
+    },
     readOnly:
       'You can see the products. To change them, ask for the inventory.product.manage permission.',
     back: 'Products',
@@ -6501,6 +6514,26 @@ export const en = {
       previewUntil: 'The sale ends after {{date}}.',
       previewLater: 'The sale starts on {{date}}.',
       previewEnded: 'The sale ended on {{date}}.',
+      // The profit card beside the price: the average cost against the shop price and the sale
+      profit: {
+        title: 'Buying price and profit',
+        subtitle:
+          'For one unit, without VAT, before coupons and the delivery charge. Only people who see stock values see this.',
+        cost: 'Average buying price',
+        stockCard: 'Stock card',
+        atShopPrice: 'At the shop price {{price}}',
+        atSalePrice: 'At the sale price {{price}}',
+        saleOn: 'The sale is on now.',
+        profit: '{{amount}} profit · {{percent}}%',
+        loss: '{{amount}} loss · {{percent}}%',
+        even: 'No profit and no loss',
+        net: '{{amount}} without VAT',
+        pills: { profit: 'Profit', loss: 'Loss', even: 'Break even' },
+        notBought:
+          'Not bought yet, so the profit is not known. It shows after the first goods receipt.',
+        noPrice: 'Type a shop price to see the profit.',
+        failed: "Couldn't load the buying price. Refresh the page to try again.",
+      },
       share: {
         title: 'Share link',
         description:

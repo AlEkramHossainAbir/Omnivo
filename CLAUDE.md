@@ -1930,6 +1930,19 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   list's "Buying price" column (the average cost per base unit, 2 decimals, a range when the variants differ) is
   asked from the server for the rows shown (`GET /product-costs`, which needs the permission), like the customer
   balances: online only, a dash offline with "Buying prices need a connection." above the table.
+- **Buying price card (product page, since 2026-12-22):** `ProductCostCard`
+  (`apps/app/src/components/product-cost-card.tsx`), a card above the product form, only with `inventory.stock.value`
+  and never for a service: "Buying price", the average cost per base unit at the KPI size with paisa ("৳185.00 per
+  pcs"), a range when the variants differ, "Not bought yet…" when it has none, the offline line, and links to each
+  variant's stock card. Never a box: the cost comes from the books (`GET /product-costs`) and changes by itself after a
+  goods receipt, an adjustment with a cost or a revaluation (all refresh `['stock', tenantId]`).
+- **Profit card (shop listing editor, since 2026-12-22):** `ListingProfitCard`
+  (`components/storefront-listing-profit.tsx`, its own lazy chunk), under "In the shop now", only with
+  `inventory.stock.value`: "Buying price and profit", the variant's average cost, then a `subtle` row for the shop price
+  and one for the sale price (shown whether the sale is on, later or ended): a `good` Profit (`CheckmarkCircle02`),
+  `crit` Loss (`Alert02`) or neutral Break even (`MinusSignCircle`) pill, "৳75.00 profit · 28.8%" and "৳260.00 without
+  VAT". A shop price holds the VAT (shop sales orders use `pricesIncludeVat`), so the VAT of the product's rate (else
+  the default) comes out first; coupons and delivery are not counted. Rules in `apps/app/src/lib/storefront-profit.ts`.
 - **Serial number box:** the text area's look, `Geist Mono`, one serial number per line.
 - **Expiry pill:** expired = `crit`, 30 days or less = `warn` ("12 days left"), later = the date alone.
 - **Text area:** the input box, three rows tall, resizes vertically only.
