@@ -102679,11 +102679,20 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "match": {
+                      "default": "exact",
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "similar"
+                      ]
                     }
                   },
                   "required": [
                     "items",
-                    "nextCursor"
+                    "nextCursor",
+                    "match"
                   ]
                 }
               }

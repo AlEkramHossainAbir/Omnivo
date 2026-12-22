@@ -4,6 +4,7 @@ import {
   type PublicShop,
   type ShopListing,
   type ShopListingQuery,
+  type ShopSearchMatch,
 } from '@omnivo/contracts';
 
 import { listingHref } from '../lib/listing-query';
@@ -18,9 +19,11 @@ interface Props {
   locale: ShopLocale;
   query: ShopListingQuery;
   listings: readonly ShopListing[];
+  // Step 40: 'similar' when these are close words, not exact matches
+  match: ShopSearchMatch;
 }
 
-const { shop, locale, query, listings } = Astro.props;
+const { shop, locale, query, listings, match } = Astro.props;
 const { t } = locale;
 const q = query.q ?? '';
 const secondNames = designHas(shop.design.id, 'alt_names');
@@ -44,6 +47,11 @@ const row =
     </p>
   ) : (
     <>
+      {match === 'similar' && (
+        <p class="px-3 pt-2 pb-1 text-[14px] leading-5 wrap-anywhere text-muted">
+          {t('shop.header.suggestSimilar', { q })}
+        </p>
+      )}
       <ul>
         {listings.map((listing) => (
           <li>

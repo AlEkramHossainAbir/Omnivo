@@ -74,16 +74,22 @@ describe('the mock shelves', () => {
   });
 
   it('shows nothing for a slug no category has', () => {
-    expect(page({ category: 'no-such-category' })).toEqual({ items: [], nextCursor: null });
+    expect(page({ category: 'no-such-category' })).toEqual({
+      items: [],
+      nextCursor: null,
+      match: 'exact',
+    });
   });
 });
 
 describe('the mock search', () => {
   it('finds a word in any case, in the name, the category or the SKU', () => {
+    // Step 40: the 200ml too, whose name is in Bangla (নিম has the same sound, "nim")
     expect(slugs(everything({ q: 'NEEM' }))).toEqual([
       'himalaya-purifying-neem-face-wash-150ml',
       'himalaya-purifying-neem-face-wash-50ml',
       'himalaya-purifying-neem-face-wash-100ml',
+      'himalaya-purifying-neem-face-wash-200ml',
     ]);
     // A category above the listing's own: the teas are beverages
     expect(slugs(everything({ q: 'beverages' }))).toContain('ispahani-mirzapore-bestleaf-400gm');
@@ -96,10 +102,36 @@ describe('the mock search', () => {
   });
 
   it('finds Bangla, however য় was typed', () => {
-    expect(slugs(everything({ q: 'নিম' }))).toEqual(['himalaya-purifying-neem-face-wash-200ml']);
+    // Step 40: the English "Neem" names too, by the sound
+    expect(slugs(everything({ q: 'নিম' }))).toEqual(slugs(everything({ q: 'neem' })));
     const found = slugs(everything({ q: 'ফেসওয়াশ' }));
     expect(slugs(everything({ q: 'ফেসওয়াশ' }))).toEqual(found);
     expect(found).toEqual(['himalaya-purifying-neem-face-wash-200ml']);
+  });
+});
+
+// Step 40: the two passes, as the API's (docs/step-40-shop-fuzzy-search.en.md)
+describe('the mock search by sound and by close words', () => {
+  it('finds another spelling and Banglish in pass 1', () => {
+    const pusti = page({ q: 'pusti' });
+    expect(pusti.match).toBe('exact');
+    // "Pusti Plus" by the text, "Dano Daily Pushti" by the sound
+    const names = pusti.items.map((listing) => listing.name);
+    expect(names.some((name) => name.startsWith('Pusti'))).toBe(true);
+    expect(names.some((name) => name.includes('Pushti'))).toBe(true);
+    // v and b are one sound: "dab" starts "Davidoff" (key "dabiduf")
+    expect(everything({ q: 'dab' }).every((listing) => listing.name.startsWith('Davidoff'))).toBe(
+      true,
+    );
+  });
+
+  it('finds close words only when nothing matches exactly', () => {
+    const dalo = page({ q: 'dalo' });
+    expect(dalo.match).toBe('similar');
+    expect(dalo.items.every((listing) => listing.name.startsWith('Dano'))).toBe(true);
+    expect(dalo.items.length).toBeGreaterThan(0);
+    // 3 letters: no close words at all ("dal" is one letter from "dab…", which pass 2 never asks)
+    expect(page({ q: 'dal' })).toMatchObject({ items: [], match: 'exact' });
   });
 });
 
@@ -176,7 +208,11 @@ describe('the mock cursor', () => {
 
   it('answers null for a cursor it did not make, and an empty page past the end', () => {
     expect(listListings({ ...ALL, cursor: 'not-ours' }, mockBrowseContext)).toBeNull();
-    expect(page({ cursor: encodeCursor(1000) })).toEqual({ items: [], nextCursor: null });
+    expect(page({ cursor: encodeCursor(1000) })).toEqual({
+      items: [],
+      nextCursor: null,
+      match: 'exact',
+    });
   });
 });
 
@@ -196,8 +232,9 @@ describe('the mock badge filter and second names', () => {
     const named = mockCatalog.map((card) =>
       card.slug === 'aci-pure-turmeric-200gm' ? { ...card, altName: 'হলুদ গুঁড়া' } : card,
     );
-    const answer = listListings({ ...ALL, q: 'হলুদ' }, { ...mockBrowseContext, catalog: named });
-    // The 50gm has হলুদ in its own name; the 200gm only in its second name
+    // গুঁড়া, not হলুদ: since step 40 হলুদ also finds every "Turmeric (Holud)" by the sound
+    const answer = listListings({ ...ALL, q: 'গুঁড়া' }, { ...mockBrowseContext, catalog: named });
+    // The 50gm has গুঁড়া in its own name; the 200gm only in its second name
     expect(slugs(answer?.items ?? [])).toEqual([
       'aci-pure-turmeric-200gm',
       'aci-pure-holud-gura-50gm',

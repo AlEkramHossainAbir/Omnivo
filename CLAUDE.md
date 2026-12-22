@@ -3092,6 +3092,26 @@ Every design, Classic too. Guide: [docs/step-36-shop-seo.en.md](docs/step-36-sho
   `GET /public/v1/sitemap` cases in `storefront/public-storefront.int.spec.ts` and one in
   `storefront/storefront.tenant-leak.int.spec.ts`. The owner's own home description is 36b (not built).
 
+## Shop search by sound and close words (step 40, 2026-12-22)
+
+Every design, Classic too. Guide: [docs/step-40-shop-fuzzy-search.en.md](docs/step-40-shop-fuzzy-search.en.md)
+(decisions Q1–Q9; § 11 is what was built).
+
+- **Two passes.** Pass 1 always runs: the plain text anywhere (as before), or the word's **search key** (a short Latin
+  spelling of the sound: `pushti`, `pusti` and `পুষ্টি` are all `pusti`) at the start of a word of the name's key (a key
+  under 3 letters only as a whole word). Pass 2 (close words, `levenshtein_less_equal` of `fuzzystrmatch`) runs only
+  when pass 1 found nothing, for at most 5 words: none under 4 letters, 1 edit up to 6, 2 from 7. The page answers
+  `match: 'exact' | 'similar'`, and a pass 2 cursor carries `'similar'`. The shop then says "Nothing has “dalo”. These
+  are close to it." and the suggestions "Close to “dalo”".
+- **The key has two twins that must agree:** `shop_search_key()` (migration `0124`, `IMMUTABLE`) fills the stored
+  generated column `storefront_listings.search_key` (name and second name; not in the Drizzle schema, like the trigram
+  indexes), and `shopSearchKey()` in `packages/contracts/src/shop-search-key.ts` makes the shopper's words, the
+  categories' keys and the mock's. `shop-search-key.int.spec.ts` checks every letter of both. **A change to the rules
+  is a change to both**, and its migration runs `UPDATE storefront_listings SET name = name` so every stored key is
+  made again.
+- The ERP's product search and the POS are not changed (Q9). A Banglish word finds a Bangla name, but an English
+  name ("Lentil") needs the listing's second name for "ডাল" (its box is Bento only; Q8, not built).
+
 ## Bento design (agreed 2026-12-04, built in step 29c)
 
 A `granted` design (Sunan Mart only, until it is made `public`). The second storefront design, from Option C ("Bento Market") on the design canvas

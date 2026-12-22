@@ -21,12 +21,12 @@ const KEPT_SECONDS = 24 * 60 * 60;
 // in to the shop's Steadfast panel 200 times
 export const MAX_CHECKS_PER_HOUR = 30;
 
-type PanelAccount = {
+interface PanelAccount {
   id: string;
   tenantId: string;
   panelSealed: Buffer | null;
   panelKeyVersion: number | null;
-};
+}
 
 function loginFailed(): AppError {
   return new AppError(

@@ -64,6 +64,7 @@ export * from './sales-orders.js';
 export * from './sales-returns.js';
 export * from './settings.js';
 export * from './setup.js';
+export * from './shop-search-key.js';
 export * from './stock-movement-report.js';
 export * from './stock.js';
 export * from './stock-accounts.js';

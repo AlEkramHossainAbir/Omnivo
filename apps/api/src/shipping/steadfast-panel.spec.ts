@@ -9,7 +9,11 @@ const PHONE = '01786120356';
 const LOGIN_PAGE = '<form><input type="hidden" name="_token" value="csrf-123"></form>';
 
 // One answer for each call, in order, and what each call asked
-type Step = { status: number; body?: string; headers?: Record<string, string> };
+interface Step {
+  status: number;
+  body?: string;
+  headers?: Record<string, string>;
+}
 
 function panel(steps: Step[]) {
   const calls: { url: string; method: string; headers: Headers; body: string }[] = [];
