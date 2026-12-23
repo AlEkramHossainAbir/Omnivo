@@ -19,7 +19,11 @@ function card(page: Page, title: string) {
 async function openProduct(page: Page): Promise<void> {
   await openFromNav(page, 'Products');
   await page.getByRole('searchbox', { name: 'Search products' }).fill('crew-neck');
-  await listItem(page, /Basic crew-neck T-shirt/).click();
+  // On the name, not the middle of the row: with storefront.manage the Shop column's pill sits
+  // beside the name and is a link to the listing, and the middle of a narrow row can land on it
+  await listItem(page, /Basic crew-neck T-shirt/)
+    .getByText('Basic crew-neck T-shirt', { exact: true })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: /^Edit / })).toBeVisible();
 }
 
