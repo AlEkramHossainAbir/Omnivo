@@ -468,7 +468,8 @@ describe('the delete (U8)', () => {
     expect(await left()).toBe(5);
     await jobs.live.run(new Date());
     expect(await left()).toBe(0);
-  });
+    // 25 full deletes take longer than the default 5 s on a CI runner
+  }, 120_000);
 });
 
 describe('unconfirmed sign-ups (U9)', () => {

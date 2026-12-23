@@ -164,6 +164,8 @@ describe('the console’s routes', () => {
     expect(keysOf(body)).toEqual(keysOf(consoleWorkspaceSchema.parse(body)));
     expect(keysOf(body)).toEqual([
       'createdAt',
+      // Step 41 (41.5): the cleanup's open warning, its three dates only
+      'deletionNotice',
       // Step 29e (F1): the shop's design and the designs granted, nothing else of the shop
       'designs',
       'id',
