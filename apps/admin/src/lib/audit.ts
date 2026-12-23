@@ -111,6 +111,9 @@ export const ACTION_NAMES = {
   'user.enabled': 'accountEnabled',
   'user.deleted': 'accountDeleted',
   'workspace.deleted': 'workspaceDeleted',
+  // Step 41: the cleanup job
+  'workspace.deletion_warned': 'deletionWarned',
+  'workspace.deletion_kept': 'deletionKept',
 } as const satisfies Record<PlatformAuditAction, keyof AdminMessages['audit']['actions']>;
 
 // The entry's action is a plain string (contracts: a newer API's action must not break an older

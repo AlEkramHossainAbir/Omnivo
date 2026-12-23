@@ -8,6 +8,7 @@ import {
   CheckmarkCircle02Icon,
   CreditCardIcon,
   Delete02Icon,
+  HourglassIcon,
   MinusSignCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -36,6 +37,7 @@ import { BankTransferDialog } from '../components/bank-transfer-dialog';
 import { WorkspaceStatePill } from '../components/console-pills';
 import { ExtendDaysDialog, type ExtendKind } from '../components/extend-days-dialog';
 import { HistoryCard } from '../components/history-card';
+import { Notice } from '../components/notice';
 import { PaymentsTable } from '../components/payments-table';
 import { PersonDeleteDialog } from '../components/person-delete-dialog';
 import { ShopDesignsCard } from '../components/shop-designs-card';
@@ -162,6 +164,17 @@ function WorkspaceView({ workspace }: { workspace: ConsoleWorkspace }) {
           actions={actions}
         />
       </div>
+
+      {/* Step 41 (41.5): the cleanup warned its owners. warn: someone must sign in, or it goes */}
+      {workspace.deletionNotice !== null && (
+        <Notice tone="warn" icon={HourglassIcon}>
+          {t('admin.workspace.deletionNotice', {
+            used: format.date(new Date(workspace.deletionNotice.lastActiveAt)),
+            warned: format.date(new Date(workspace.deletionNotice.warnedAt)),
+            deletes: format.date(new Date(workspace.deletionNotice.deletesAt)),
+          })}
+        </Notice>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <PlanCard workspace={workspace} />

@@ -357,6 +357,16 @@ export const consoleWorkspaceSchema = consoleWorkspaceRefSchema.extend({
   usage: billingUsageSchema,
   // Step 29e (F1): the "Shop designs" card
   designs: consoleWorkspaceDesignsSchema,
+  // Step 41 (41.5): the open warning of the unused-workspace cleanup, or null. A default, so an
+  // older API's answer still parses
+  deletionNotice: z
+    .object({
+      warnedAt: z.iso.datetime(),
+      deletesAt: z.iso.datetime(),
+      lastActiveAt: z.iso.datetime(),
+    })
+    .nullable()
+    .default(null),
   serverTime: z.iso.datetime(),
 });
 export type ConsoleWorkspace = z.infer<typeof consoleWorkspaceSchema>;

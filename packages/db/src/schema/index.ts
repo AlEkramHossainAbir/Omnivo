@@ -66,3 +66,4 @@ export * from './platform.js';
 export * from './plans.js';
 export * from './subscription-payments.js';
 export * from './subscriptions.js';
+export * from './workspace-cleanup.js';

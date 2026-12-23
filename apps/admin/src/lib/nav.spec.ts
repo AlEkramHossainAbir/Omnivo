@@ -13,6 +13,8 @@ describe('visibleLinks', () => {
       '/workspaces',
       // Step 31a (P1): People is the super admin's alone; the other lists stay as they were
       '/people',
+      // Step 41 (41.5): the cleanup, with the workspaces' key
+      '/cleanup',
       '/payments',
       '/coupons',
       '/plans',
@@ -34,6 +36,7 @@ describe('visibleLinks', () => {
     // payments, to answer "did my payment go through?" (D2), but not the coupons
     expect(linksOf('support')).toEqual([
       '/workspaces',
+      '/cleanup',
       '/payments',
       '/plans',
       '/publish',
@@ -42,6 +45,7 @@ describe('visibleLinks', () => {
     ]);
     expect(linksOf('finance')).toEqual([
       '/workspaces',
+      '/cleanup',
       '/payments',
       '/coupons',
       '/plans',

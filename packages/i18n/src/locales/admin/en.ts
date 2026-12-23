@@ -68,6 +68,8 @@ export const adminEn = {
     workspaces: 'Workspaces',
     // Step 31a
     people: 'People',
+    // Step 41 (41.5)
+    cleanup: 'Cleanup',
     payments: 'Payments',
     coupons: 'Coupons',
     plans: 'Plans',
@@ -449,6 +451,9 @@ export const adminEn = {
       // Step 31b
       accountDeleted: 'Deleted an account',
       workspaceDeleted: 'Deleted a workspace',
+      // Step 41: the cleanup job (the server, no person)
+      deletionWarned: 'Warned that an unused workspace will be deleted',
+      deletionKept: 'Kept a workspace that was warned',
     },
     release: 'Release {{number}}',
     // Step 24d.5: the link under a workspace's or a payment's entry. The log keeps no names
@@ -555,6 +560,46 @@ export const adminEn = {
     emptyFiltered: 'Check the spelling, or show every workspace.',
     showAll: 'Show every workspace',
     loadFailed: 'The workspaces did not load.',
+  },
+  // Step 41 (41.5): the unused-workspace cleanup (/cleanup), read only
+  cleanup: {
+    title: 'Cleanup',
+    description:
+      'Workspaces nobody has used for 90 days, and sign-ups that never confirmed their email. Nothing with books, payments or an open shop is ever here.',
+    modes: {
+      off: 'The cleanup is off. Nothing is warned or deleted.',
+      dry_run: 'Dry run. This is what would happen; nothing is sent or deleted.',
+      live: 'Live. Warnings are emailed and workspaces are deleted on their date.',
+    },
+    workspacesTitle: 'Unused workspaces',
+    workspacesSubtitle:
+      'The owners get one email 7 days before the delete. A sign-in by any member keeps the workspace.',
+    signupsTitle: 'Sign-ups not confirmed',
+    signupsSubtitle: 'Accounts older than 7 days whose email was never confirmed.',
+    columns: {
+      workspace: 'Workspace',
+      lastUsed: 'Last used',
+      state: 'State',
+      deletesOn: 'Deletes on',
+      person: 'Person',
+      signedUp: 'Signed up',
+    },
+    daysAgo_one: '{{count}} day ago',
+    daysAgo_other: '{{count}} days ago',
+    states: {
+      due: 'Warning goes next',
+      warned: 'Warned',
+    },
+    afterWarning: '7 days after the warning',
+    noWorkspace: 'None',
+    noWorkspacesTitle: 'No unused workspace',
+    noWorkspacesBody: 'Every workspace was used in the last 90 days, or has records that keep it.',
+    noSignupsTitle: 'No unconfirmed sign-up',
+    noSignupsBody: 'Everyone who signed up more than 7 days ago confirmed their email.',
+    signupsNote:
+      'Deleted on the next run. Someone who was invited or invited others stays until they are removed.',
+    firstOnly: 'Showing the first 200.',
+    loadFailed: 'The cleanup list did not load.',
   },
   // Step 31a: People (/people), super admins only
   people: {
@@ -704,6 +749,9 @@ export const adminEn = {
   workspace: {
     back: 'Workspaces',
     made: 'Made {{date}}',
+    // Step 41 (41.5)
+    deletionNotice:
+      'Not used since {{used}}. Its owners were warned on {{warned}}; it is deleted on {{deletes}} unless someone signs in.',
     extendTrial: 'More trial days',
     extendGrace: 'More grace days',
     recordTransfer: 'Record bank transfer',

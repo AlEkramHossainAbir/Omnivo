@@ -2,6 +2,7 @@ import {
   adminPlanReleaseRoutes,
   adminPlanRoutes,
   consoleCouponRoutes,
+  consoleCleanupRoutes,
   consoleDesignRoutes,
   consolePaymentRoutes,
   consolePeopleRoutes,
@@ -22,6 +23,7 @@ import {
   createCoupon,
   extendDays,
   getPayment,
+  cleanupOf,
   getWorkspace,
   grantDesign,
   listCoupons,
@@ -292,6 +294,8 @@ export const handlers: HttpHandler[] = [
   // -------------------------------------------------------------------------------------------
   // Step 31a: People, super admins only (platform.accounts.read and .manage, from the contract)
 
+  // Step 41 (41.5)
+  staffRoute(consoleCleanupRoutes.read, () => reply(consoleCleanupRoutes.read, cleanupOf())),
   staffRoute(consolePeopleRoutes.list, ({ request }) => {
     const query = readQuery(consolePeopleRoutes.list.query, request);
     return reply(consolePeopleRoutes.list, listPeople(query));

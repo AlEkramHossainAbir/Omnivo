@@ -1,5 +1,6 @@
 import {
   Building06Icon,
+  Delete02Icon,
   CouponPercentIcon,
   CreditCardIcon,
   Layers01Icon,
@@ -23,6 +24,7 @@ import type { AdminMessages } from '@omnivo/i18n/admin';
 export type LinkTo =
   | '/workspaces'
   | '/people'
+  | '/cleanup'
   | '/payments'
   | '/coupons'
   | '/plans'
@@ -58,6 +60,14 @@ export const NAV_LINKS: readonly NavLinkDef[] = [
     label: 'people',
     icon: UserSearch01Icon,
     permission: 'platform.accounts.read',
+  },
+  // Step 41 (41.5): what the unused-workspace cleanup will warn about and delete. With the
+  // workspaces' own key: Support answers "where did my workspace go"
+  {
+    to: '/cleanup',
+    label: 'cleanup',
+    icon: Delete02Icon,
+    permission: 'platform.workspaces.read',
   },
   {
     to: '/payments',

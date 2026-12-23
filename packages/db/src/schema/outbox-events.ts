@@ -60,6 +60,9 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 37: a new shop order, to email to the people whose bell rang. The worker reads the order,
   // the people and their own choice when it sends
   'storefront.order_email',
+  // Step 41 (U6): an unused workspace was warned that it will be deleted in 7 days. The worker
+  // emails its owners, each in their own language, unless the warning was closed meanwhile
+  'workspace.deletion_warning',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

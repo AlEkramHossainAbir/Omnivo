@@ -162,6 +162,10 @@ export const PLATFORM_AUDIT_ACTIONS = [
   // subdomain and the reason are in the changes, because nothing else is left
   'user.deleted',
   'workspace.deleted',
+  // Step 41 (U11): the cleanup job, the server as the actor. Its deletes use 'workspace.deleted'
+  // and 'user.deleted' above, with the reason in the changes saying it was the job
+  'workspace.deletion_warned',
+  'workspace.deletion_kept',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
 import {
   type Auth,
@@ -47,6 +47,7 @@ import {
 } from '../common/tenant/with-tenant.js';
 import type { WithUser } from '../common/tenant/with-user.js';
 import { AUTH, DB, WITH_TENANT, WITH_USER } from '../infra/tokens.js';
+import { touchWorkspace } from '../platform/workspace-activity.js';
 import { PermissionService } from '../rbac/permission.service.js';
 import { restartVerificationLink } from './account-links.js';
 import { AccountMailQueue } from './account-mail-queue.js';
@@ -106,6 +107,8 @@ function linkExpiresAt(): Date {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DB) private readonly db: Db,
@@ -418,7 +421,7 @@ export class AuthService {
     });
     await this.rememberWorkspace(identity.userId, workspace.tenantId, new Date());
 
-    return this.auth.issueTokens({
+    return this.issueTokens({
       sessionId: identity.sessionId,
       sessionExpiresAt: identity.sessionExpiresAt,
       claims: { userId: identity.userId, tenantId: workspace.tenantId, ...membership },
@@ -475,7 +478,7 @@ export class AuthService {
     }
     // Step 3b: someone who accepts an invitation wants to work there; the next sign-in goes there
     await this.rememberWorkspace(identity.userId, tenantId, new Date());
-    return this.auth.issueTokens({
+    return this.issueTokens({
       sessionId: identity.sessionId,
       sessionExpiresAt: identity.sessionExpiresAt,
       claims: { userId: identity.userId, tenantId, ...membership },
@@ -652,14 +655,36 @@ export class AuthService {
   // rotate-এর পরে টোকেন বসানোর আগেই session মুছে যেতে পারে (একই টোকেনে সমান্তরাল refresh-এ
   // অন্যটা reuse ধরে session মোছে) — তখন AuthError('SESSION_ENDED'), সেটাও 401
   private async reissue(input: Parameters<Auth['issueTokens']>[0]): Promise<IssuedTokens> {
+    let issued: IssuedTokens;
     try {
-      return await this.auth.issueTokens(input);
+      issued = await this.auth.issueTokens(input);
     } catch (error) {
       if (error instanceof AuthError) {
         throw sessionEnded();
       }
       throw error;
     }
+    await this.markUsed(input.claims.tenantId);
+    return issued;
+  }
+
+  // The sign-in and an invitation's first session: their own errors stay as they are (reissue's
+  // SESSION_ENDED is about a refresh), and the workspace is marked like reissue's
+  private async issueTokens(input: Parameters<Auth['issueTokens']>[0]): Promise<IssuedTokens> {
+    const issued = await this.auth.issueTokens(input);
+    await this.markUsed(input.claims.tenantId);
+    return issued;
+  }
+
+  // Step 41 (U1): a token for this workspace is a use of it. Every token AuthService makes passes
+  // here (sign-in, an invitation's first session, refresh, switch, the email link), after the
+  // membership was checked, so a refused refresh counts nothing. It never fails the request: a
+  // lost write costs at most an hour of the 90 days, and a sign-in must never fail because of the
+  // cleanup's bookkeeping
+  private async markUsed(tenantId: string): Promise<void> {
+    await touchWorkspace(this.db, tenantId).catch((error: unknown) => {
+      this.logger.warn(`touchWorkspace ${tenantId}: ${String(error)}`);
+    });
   }
 
   private async findTenantBySlug(slug: string) {

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   DEFAULT_SETTINGS,
+  hourIn,
   planSnapshotSchema,
   SUBSCRIPTION_REMINDER_DAYS,
   type SubscriptionPeriodKind,
@@ -30,14 +31,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // The day's emails go on the first hourly run after 09:00 in the workspace's own time zone (D10):
 // in the morning, when the owner reads mail, never at 02:00 because a server runs in UTC
 export const REMINDER_HOUR = 9;
-
-// The hour of `at` in `timeZone`, 0–23
-function hourIn(timeZone: string, at: Date): number {
-  const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' })
-    .formatToParts(at)
-    .find((part) => part.type === 'hour')?.value;
-  return Number(hour);
-}
 
 // Whole days from one ISO day to a later one. Both read at noon UTC, so no day's edge and no
 // summer time anywhere can make it 6 or 8 instead of 7

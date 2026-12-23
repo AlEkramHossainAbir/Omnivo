@@ -20,6 +20,7 @@ import { runWithRequest } from '../common/request/request-context.js';
 import { runWithTenant } from '../common/tenant/tenant-context.js';
 import type { WorkerConfig } from '../config.js';
 import { CONFIG } from '../infra/tokens.js';
+import { WorkspaceCleanup } from '../platform/workspace-cleanup.js';
 import { ReportScheduleSweep } from '../reports/report-schedule-sweep.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
 import { ShipmentPoll } from '../storefront/shipping/shipment-poll.js';
@@ -42,6 +43,7 @@ import {
   REPORT_SCHEDULE_SWEEP,
   SHIPMENT_POLL,
   SUBSCRIPTION_REMINDERS,
+  WORKSPACE_CLEANUP,
 } from './queues.js';
 
 // How many jobs of one queue run at the same time in one worker process. Jobs spend most of their
@@ -68,6 +70,7 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     private readonly billingSweep: BillingSweep,
     private readonly reminders: SubscriptionReminders,
     private readonly logoIcons: LogoIcons,
+    private readonly cleanup: WorkspaceCleanup,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -91,6 +94,7 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     await this.queues.scheduleFreePlanSweep();
     await this.queues.scheduleBillingSweep();
     await this.queues.scheduleSubscriptionReminders();
+    await this.queues.scheduleWorkspaceCleanup();
     // Shop favicons: the icons of logos uploaded before the image job made them. Not awaited: a
     // slow storage must not hold up the worker's start, and run() never throws for one shop
     void this.logoIcons.run().then(
@@ -162,6 +166,15 @@ export class JobRunner implements OnApplicationBootstrap, BeforeApplicationShutd
     if (job.name === SUBSCRIPTION_REMINDERS) {
       const queued = await this.reminders.run();
       if (queued > 0) this.logger.log(`subscriptions: ${String(queued)} reminders queued`);
+      return;
+    }
+    // Step 41: no retries of its own, like the sweeps; the next run is an hour later. Off and
+    // dry_run return at once (WORKSPACE_CLEANUP_MODE is read on every run)
+    if (job.name === WORKSPACE_CLEANUP) {
+      const done = await this.cleanup.run();
+      if (done.warned + done.kept + done.deleted + done.signups > 0) {
+        this.logger.log(`cleanup: ${JSON.stringify(done)}`);
+      }
       return;
     }
     // A job we cannot read will never become readable: no retries

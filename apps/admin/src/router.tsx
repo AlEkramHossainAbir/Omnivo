@@ -135,6 +135,14 @@ const workspaceRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/workspace'), 'WorkspacePage'),
 });
 
+// Step 41 (41.5): the unused-workspace cleanup, read only
+const cleanupRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/cleanup',
+  beforeLoad: needs('platform.workspaces.read'),
+  component: lazyRouteComponent(() => import('./routes/cleanup'), 'CleanupPage'),
+});
+
 // Step 31a: People, super admins only (P1). needs() sends anyone else to their first page; the
 // API is still the real guard
 const peopleRoute = createRoute({
@@ -188,6 +196,7 @@ const routeTree = rootRoute.addChildren([
     workspaceRoute,
     peopleRoute,
     personRoute,
+    cleanupRoute,
     paymentsRoute,
     paymentRoute,
     couponsRoute,
