@@ -30,7 +30,9 @@ import {
   WITH_TENANT,
 } from '../infra/tokens.js';
 import { PostingService } from '../journal/posting.service.js';
+import { DeletionWarningEmailHandler } from '../platform/deletion-warning.handler.js';
 import { PlatformDb } from '../platform/platform-db.js';
+import { WorkspaceCleanup } from '../platform/workspace-cleanup.js';
 import { createGateway } from '../payments/create-gateway.js';
 import { LowStockHandler } from '../inventory/low-stock.handler.js';
 import { StockBooksService } from '../inventory/stock-books.service.js';
@@ -67,6 +69,7 @@ import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
 import { PasswordResetMail } from '../auth/password-reset-mail.js';
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
+import { StoragePurgeQueue } from '../storage/storage-purge-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import { createCouriers } from '../shipping/create-couriers.js';
 import { createHostnames } from '../domains/create-hostnames.js';
@@ -271,6 +274,12 @@ export class WorkerModule implements OnApplicationShutdown {
         // jobs' pool: password_resets and users are global tables omnivo_app reads
         PasswordResetMail,
         AccountMailRunner,
+        // Step 41: the hourly cleanup of unused workspaces and unconfirmed sign-ups (U5, U9), and
+        // its warning email. The files of what it deletes go on the API's own storage queue (a
+        // queue's producer works in any process), deleted by StoragePurgeRunner above
+        StoragePurgeQueue,
+        WorkspaceCleanup,
+        DeletionWarningEmailHandler,
       ],
     };
   }

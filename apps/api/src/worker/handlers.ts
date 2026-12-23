@@ -15,6 +15,7 @@ import { ShiftVarianceHandler } from '../pos/shift-variance.handler.js';
 import { SoldBelowCostHandler } from '../pos/sold-below-cost.handler.js';
 import { SoldShortHandler } from '../pos/sold-short.handler.js';
 import { ProductImportHandler } from '../products/import.handler.js';
+import { DeletionWarningEmailHandler } from '../platform/deletion-warning.handler.js';
 import { ReportExportHandler } from '../reports/export.handler.js';
 import { ReportScheduleEmailHandler } from '../reports/report-schedule-email.handler.js';
 import { ReportScheduleRunHandler } from '../reports/report-schedule-run.handler.js';
@@ -72,6 +73,7 @@ export class EventHandlers {
     receiptEmail: BillingReceiptEmailHandler,
     reminderEmail: BillingReminderEmailHandler,
     shopOrderEmail: ShopOrderEmailHandler,
+    deletionWarning: DeletionWarningEmailHandler,
   ) {
     this.byType = {
       'workspace.created': welcome,
@@ -103,6 +105,7 @@ export class EventHandlers {
       'billing.receipt_email': receiptEmail,
       'billing.reminder_email': reminderEmail,
       'storefront.order_email': shopOrderEmail,
+      'workspace.deletion_warning': deletionWarning,
     };
   }
 

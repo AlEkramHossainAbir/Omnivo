@@ -64,6 +64,13 @@ x-billing-env: &billing-env
   # sandbox (the demo) or live (production, once Omnivo has its live store)
   BILLING_STORE_MODE: ${BILLING_STORE_MODE:-}
 
+# Step 41: the unused-workspace cleanup (docs/step-41-workspace-cleanup.en.md). off, dry_run or
+# live; left out of .env = off, so nothing is warned or deleted until .env says live on purpose. The
+# worker runs the job; the API shows the mode on the console's Cleanup page. A change needs only a
+# restart of the two containers, no new build
+x-cleanup-env: &cleanup-env
+  WORKSPACE_CLEANUP_MODE: ${WORKSPACE_CLEANUP_MODE:-off}
+
 # Step 29f: a shop on its own domain (docs/vps-deploy.en.md, "Shops on their own domains"). The
 # worker makes and checks each domain at Cloudflare for SaaS; the API needs the same three names to
 # say on the card whether own domains work here and which name the CNAME points at (config.ts →
@@ -201,7 +208,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env, *cleanup-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       REDIS_URL: redis://cache:6379
@@ -236,7 +243,7 @@ services:
       storage-init:
         condition: service_completed_successfully
     environment:
-      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env]
+      <<: [*storage-env, *origins, *storefront-env, *billing-env, *domains-env, *cleanup-env]
       NODE_ENV: production
       DATABASE_URL: postgres://omnivo_app:${APP_DB_PASSWORD}@db:5432/omnivo
       WORKER_DATABASE_URL: postgres://omnivo_worker:${WORKER_DB_PASSWORD}@db:5432/omnivo

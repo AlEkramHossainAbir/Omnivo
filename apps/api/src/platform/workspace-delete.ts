@@ -63,6 +63,33 @@ export async function deleteWorkspace(
   return contents;
 }
 
+// Step 41: the workspace's own blockers (31b's list), for the cleanup job and its console page.
+// The same function the person's blockers call for their workspace
+export async function workspaceDeleteBlockers(
+  tx: Transaction,
+  tenantId: string,
+): Promise<ConsolePersonDeleteBlocker[]> {
+  const [row] = z
+    .array(z.object({ blockers: z.array(z.enum(CONSOLE_PERSON_DELETE_BLOCKERS)) }))
+    .parse(
+      await tx.execute(
+        sql`SELECT platform_workspace_delete_blockers(${tenantId}::uuid) AS blockers`,
+      ),
+    );
+  if (row === undefined) throw new Error('platform_workspace_delete_blockers gave no row');
+  return row.blockers;
+}
+
+// Step 41 (U8): every person with a membership in the workspace, removed ones too (migration
+// 0126). Read before the delete: after it, the memberships are gone
+export async function workspacePeople(tx: Transaction, tenantId: string): Promise<string[]> {
+  const [row] = z
+    .array(z.object({ people: z.array(z.uuid()) }))
+    .parse(await tx.execute(sql`SELECT platform_workspace_people(${tenantId}::uuid) AS people`));
+  if (row === undefined) throw new Error('platform_workspace_people gave no row');
+  return row.people;
+}
+
 // After the workspace: its rows point at the person
 export async function deletePerson(tx: Transaction, userId: string): Promise<void> {
   await tx.execute(sql`SELECT platform_delete_user(${userId}::uuid)`);

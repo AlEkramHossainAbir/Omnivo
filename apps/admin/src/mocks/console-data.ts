@@ -20,6 +20,7 @@ import {
   type ConsolePaymentSummary,
   type consolePaymentSummaryQuerySchema,
   type ConsoleDesignInput,
+  type ConsoleCleanup,
   type ConsoleWorkspace,
   type ConsoleWorkspacePage,
   type consoleWorkspaceQuerySchema,
@@ -138,6 +139,8 @@ interface MockWorkspace {
   used: Record<PlanLimitKey, number>;
   // A paid period that waits for the days now running to end (24b's next_payment_id)
   nextPaymentId: string | null;
+  // Step 41 (41.5): the cleanup's open warning, or none
+  deletionNotice?: { warnedAt: Date; deletesAt: Date; lastActiveAt: Date };
   // Step 29e: the design its shop draws (storefront_settings.design; null = no shop set up yet),
   // and the granted designs the team gave it (storefront_design_grants), oldest first
   shopDesign: ShopDesignId | null;
@@ -386,6 +389,15 @@ function workspaceOf(workspace: MockWorkspace, now: Date): ConsoleWorkspace {
         grantedBy: grant.grantedBy === null ? null : actorOf(grant.grantedBy),
       })),
     },
+    // Step 41 (41.5)
+    deletionNotice:
+      workspace.deletionNotice === undefined
+        ? null
+        : {
+            warnedAt: workspace.deletionNotice.warnedAt.toISOString(),
+            deletesAt: workspace.deletionNotice.deletesAt.toISOString(),
+            lastActiveAt: workspace.deletionNotice.lastActiveAt.toISOString(),
+          },
     serverTime: now.toISOString(),
   };
 }
@@ -1175,6 +1187,9 @@ const WORKSPACE_IDS = {
   dhaka: '7f9e8d6c-5b4a-4392-8170-6e5d4c3b2a1f',
   karim: 'a4b6c8d0-e2f4-4a6b-9c8d-0e2f4a6b8c0d',
   bogura: 'd6e8f0a2-b4c6-4d8e-9f0a-2b4c6d8e0f1a',
+  // Step 41 (41.5): two the cleanup lists, one due for its warning and one warned
+  comilla: 'e7f9a1b3-c5d7-4e9f-a1b3-c5d7e9f1a3b5',
+  narayanganj: 'f8a0b2c4-d6e8-4f0a-b2c4-d6e8f0a2b4c6',
 } as const;
 
 const PAYMENT_IDS = {
@@ -1419,7 +1434,87 @@ workspaces.push(
     chosenPlanCode: null,
     used: used(1, 1, 0, 0),
   }),
+  // Step 41 (41.5): trials nobody opened again after their first week. No payment, no books: the
+  // cleanup's own case
+  trialWorkspace({
+    id: WORKSPACE_IDS.comilla,
+    name: 'Comilla Traders',
+    subdomain: 'comillatraders',
+    madeDaysAgo: 120,
+    owners: [
+      {
+        userId: '5a7c9e1b-3d5f-4a7c-9e1b-3d5f7a9c1e3b',
+        fullName: 'Shahidul Islam',
+        email: 'shahidul@comillatraders.com',
+      },
+    ],
+    chosenPlanCode: null,
+    used: used(1, 1, 0, 0),
+  }),
+  {
+    ...trialWorkspace({
+      id: WORKSPACE_IDS.narayanganj,
+      name: 'Narayanganj Knit',
+      subdomain: 'narayanganjknit',
+      madeDaysAgo: 140,
+      owners: [
+        {
+          userId: '6b8d0f2c-4e6a-4b8d-8f2c-4e6a8b0d2f4c',
+          fullName: 'Tahmina Akter',
+          email: 'tahmina@narayanganjknit.com',
+        },
+      ],
+      chosenPlanCode: null,
+      used: used(2, 1, 0, 0),
+    }),
+    deletionNotice: { warnedAt: at(-3), deletesAt: at(4), lastActiveAt: at(-94) },
+  },
 );
+
+// Step 41 (41.5): GET /admin/cleanup, in dry_run like the demo's first weeks. The two trials above,
+// and one sign-up from 9 days ago that never confirmed its email
+export function cleanupOf(): ConsoleCleanup {
+  const comilla = mustWorkspace(WORKSPACE_IDS.comilla);
+  const narayanganj = mustWorkspace(WORKSPACE_IDS.narayanganj);
+  return {
+    mode: 'dry_run',
+    workspaces: [
+      {
+        tenantId: narayanganj.id,
+        name: narayanganj.name,
+        subdomain: narayanganj.subdomain,
+        lastActiveAt: at(-94).toISOString(),
+        state: 'warned',
+        warnedAt: at(-3).toISOString(),
+        deletesAt: at(4).toISOString(),
+      },
+      {
+        tenantId: comilla.id,
+        name: comilla.name,
+        subdomain: comilla.subdomain,
+        lastActiveAt: at(-91).toISOString(),
+        state: 'due',
+        warnedAt: null,
+        deletesAt: null,
+      },
+    ],
+    signups: [
+      {
+        userId: '7c9e1a3d-5f7b-4c9e-9a3d-5f7b9c1e3a5d',
+        email: 'monir@jashorepharma.com',
+        fullName: 'Monirul Haque',
+        createdAt: at(-9).toISOString(),
+        workspace: {
+          tenantId: '8d0f2b4e-6a8c-4d0f-ab4e-6a8c0d2f4b6e',
+          name: 'Jashore Pharma',
+          subdomain: 'jashorepharma',
+        },
+      },
+    ],
+    more: { workspaces: false, signups: false },
+    serverTime: new Date().toISOString(),
+  };
+}
 
 function mustWorkspace(id: string): MockWorkspace {
   const workspace = workspaces.find((candidate) => candidate.id === id);

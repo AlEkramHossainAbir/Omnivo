@@ -164,6 +164,8 @@ describe('the console’s routes', () => {
     expect(keysOf(body)).toEqual(keysOf(consoleWorkspaceSchema.parse(body)));
     expect(keysOf(body)).toEqual([
       'createdAt',
+      // Step 41 (41.5): the cleanup's open warning, its three dates only
+      'deletionNotice',
       // Step 29e (F1): the shop's design and the designs granted, nothing else of the shop
       'designs',
       'id',
@@ -324,5 +326,79 @@ describe('the delete functions (0123)', () => {
       .array(z.object({ n: z.number() }))
       .parse(await superuser`SELECT count(*)::int AS n FROM tenants WHERE id = ${tenantId}`);
     expect(left?.n).toBe(1);
+  });
+});
+
+// Step 41 (0126): the cleanup's warnings are the platform's alone. A workspace's own code never
+// reads or writes that it was warned, and the platform may only close a warning, once
+describe('the cleanup’s warnings (0126)', () => {
+  it('are closed to the workspaces’ role and the shop’s roles', async () => {
+    for (const role of [undefined, 'omnivo_public', 'omnivo_shop'] as const) {
+      const label = role ?? 'omnivo_app';
+      expect(
+        await failureOf((tx) => tx`SELECT id FROM workspace_deletion_notices`, role),
+        label,
+      ).toBe(DENIED);
+      expect(
+        await failureOf(
+          (tx) => tx`
+            INSERT INTO workspace_deletion_notices (id, tenant_id, last_active_at, deletes_at)
+            VALUES (gen_random_uuid(), ${tenantId}, now() - interval '100 days', now() + interval '7 days')`,
+          role,
+        ),
+        label,
+      ).toBe(DENIED);
+      expect(
+        await failureOf((tx) => tx`SELECT platform_workspace_people(${tenantId}::uuid)`, role),
+        label,
+      ).toBe(DENIED);
+    }
+    // Writing the column the job reads is the app's (workspace-activity.ts); reading it is not
+    // a secret of the workspace's own
+    expect(
+      await failureOf((tx) => tx`UPDATE tenants SET last_active_at = now() WHERE id = ${tenantId}`),
+    ).toBeNull();
+  });
+
+  it('let the platform close a warning once, and change nothing else', async () => {
+    const platform = 'omnivo_platform';
+    const [notice] = z.array(z.object({ id: z.string() })).parse(
+      await superuser`
+        INSERT INTO workspace_deletion_notices (id, tenant_id, last_active_at, warned_at, deletes_at)
+        VALUES (gen_random_uuid(), ${tenantId}, now() - interval '100 days', now(), now() + interval '7 days')
+        RETURNING id::text`,
+    );
+    const id = notice?.id ?? '';
+    expect(
+      await failureOf(
+        (tx) =>
+          tx`UPDATE workspace_deletion_notices SET deletes_at = now() + interval '1 day' WHERE id = ${id}`,
+        platform,
+      ),
+    ).toBe(DENIED);
+    expect(
+      await failureOf(
+        (tx) => tx`DELETE FROM workspace_deletion_notices WHERE id = ${id}`,
+        platform,
+      ),
+    ).toBe(DENIED);
+    expect(
+      await failureOf(
+        (tx) =>
+          tx`UPDATE workspace_deletion_notices SET closed_at = now(), closed_reason = 'used' WHERE id = ${id}`,
+        platform,
+      ),
+    ).toBeNull();
+    // Closed once: the trigger refuses opening or changing it again
+    expect(
+      await failureOf(
+        (tx) =>
+          tx`UPDATE workspace_deletion_notices SET closed_reason = 'blocked' WHERE id = ${id}`,
+        platform,
+      ),
+    ).toBe('23514');
+    expect(
+      await failureOf((tx) => tx`SELECT platform_workspace_people(${tenantId}::uuid)`, platform),
+    ).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ import {
   tenantSettings,
   tenantSubscriptions,
   users,
+  workspaceDeletionNotices,
 } from '@omnivo/db';
 import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -228,7 +229,37 @@ export async function readConsoleWorkspace(
     },
     // Step 29e (F1): the Shop designs card
     designs: await designsOf(tx, tenantId),
+    // Step 41 (41.5): the open warning of the cleanup, for the page's notice
+    deletionNotice: await deletionNoticeOf(tx, tenantId),
     serverTime: now.toISOString(),
+  };
+}
+
+// Step 41 (41.5): the open warning, with the use it was sent for. 0126's platform_read policy on
+// the notices and its column grant on tenants.last_active_at. A closed warning is history (the
+// audit card has it), so only the open one
+async function deletionNoticeOf(
+  tx: Transaction,
+  tenantId: string,
+): Promise<ConsoleWorkspace['deletionNotice']> {
+  const [row] = await tx
+    .select({
+      warnedAt: workspaceDeletionNotices.warnedAt,
+      deletesAt: workspaceDeletionNotices.deletesAt,
+      lastActiveAt: workspaceDeletionNotices.lastActiveAt,
+    })
+    .from(workspaceDeletionNotices)
+    .where(
+      and(
+        eq(workspaceDeletionNotices.tenantId, tenantId),
+        isNull(workspaceDeletionNotices.closedAt),
+      ),
+    );
+  if (row === undefined) return null;
+  return {
+    warnedAt: row.warnedAt.toISOString(),
+    deletesAt: row.deletesAt.toISOString(),
+    lastActiveAt: row.lastActiveAt.toISOString(),
   };
 }
 

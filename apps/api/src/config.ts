@@ -1,6 +1,6 @@
 import { hkdfSync } from 'node:crypto';
 
-import { PAYMENT_GATEWAY_MODES } from '@omnivo/contracts';
+import { PAYMENT_GATEWAY_MODES, WORKSPACE_CLEANUP_MODES } from '@omnivo/contracts';
 import { z } from 'zod';
 
 import type { GatewayAccount } from './payments/gateway.js';
@@ -10,6 +10,11 @@ import { WEBSITE_PRICING_PATHS } from './website/website-purge-job.js';
 // worker never holds the JWT secret, and the API never holds the SMTP password.
 const sharedEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Step 41 (U10): the unused-workspace cleanup. off: nothing; dry_run: nothing either, the
+  // console's Cleanup page shows what would happen; live: the warnings and the deletes. Left out:
+  // off in every environment, production too, so nothing is deleted until someone wrote live on
+  // purpose. Both processes read it: the worker runs the job, the API shows the mode on the page
+  WORKSPACE_CLEANUP_MODE: z.enum(WORKSPACE_CLEANUP_MODES).optional(),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   APP_ORIGIN: z.url(),
@@ -398,6 +403,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     shipping: shippingConfig(e, payments),
     // Step 29f: the shops' own domains (the card's words; the API never calls Cloudflare)
     domains: domainsConfig(e),
+    // Step 41 (U10): shown on the console's Cleanup page
+    cleanupMode: e.WORKSPACE_CLEANUP_MODE ?? 'off',
     // Step 23b: the Admin console. origin is what a browser sends in Origin: scheme, host and
     // port, never a path or a "/" at the end, so a .env that writes "https://admin.x.com/" still
     // matches. The key seals each staff member's authenticator secret, like a gateway password;
@@ -469,6 +476,8 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     domains: domainsConfig(e),
     // Step 23c: the CDN purge after a release; null = nothing to clear
     websitePurge: websitePurgeConfig(e),
+    // Step 41 (U10): the hourly cleanup job reads it on every run
+    cleanupMode: e.WORKSPACE_CLEANUP_MODE ?? 'off',
     relay: {
       // How long the relay sleeps when it found nothing to publish. One second keeps an invitation
       // email about a second behind the click, for one cheap index read per second.

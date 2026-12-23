@@ -51,6 +51,7 @@ const QUEUE_OF = {
   // Step 37: on the email queue, so a slow mail server never holds up the sales orders, which are
   // made on the jobs queue
   'storefront.order_email': 'email',
+  'workspace.deletion_warning': 'email',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.
@@ -79,6 +80,11 @@ export const BILLING_SWEEP = 'subscriptions.billing-sweep';
 
 // Step 24d: every hour, queue the reminder emails that are due (D10)
 export const SUBSCRIPTION_REMINDERS = 'subscriptions.reminders';
+
+// Step 41: every hour, the unused workspaces and the unconfirmed sign-ups (U5, U9). Hourly: a
+// warning goes on the first run after 09:00 in the workspace's time zone, like the reminders. The
+// job reads WORKSPACE_CLEANUP_MODE on each run, so it is scheduled in every mode
+export const WORKSPACE_CLEANUP = 'workspaces.cleanup';
 
 // What a job carries: the outbox row minus its bookkeeping. The job name is the event type.
 // Redis is data from outside this process, so the worker checks this shape before using it.
@@ -236,6 +242,14 @@ export class Queues implements OnApplicationShutdown {
       'subscriptions-reminders',
       { every: HOUR_MS },
       { name: SUBSCRIPTION_REMINDERS },
+    );
+  }
+
+  async scheduleWorkspaceCleanup(): Promise<void> {
+    await this.queues.jobs.upsertJobScheduler(
+      'workspaces-cleanup',
+      { every: HOUR_MS },
+      { name: WORKSPACE_CLEANUP },
     );
   }
 

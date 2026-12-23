@@ -129,6 +129,16 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
   }).format(now);
 }
 
+// The hour of `at` in `timeZone`, 0–23. Moved here from 24d's reminders in step 41: the reminders
+// and the workspace cleanup both send their emails after 09:00 in the workspace's own day, and one
+// copy keeps them reading the hour the same way
+export function hourIn(timeZone: string, at: Date): number {
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(at)
+    .find((part) => part.type === 'hour')?.value;
+  return Number(hour);
+}
+
 export const numberSeriesSchema = z.object({
   documentType: z.enum(DOCUMENT_TYPES),
   prefix: z.string(),

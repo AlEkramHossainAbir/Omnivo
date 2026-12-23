@@ -7,7 +7,12 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { contractErrorMap, FORGOT_PASSWORD_PATH, loginInputSchema } from '@omnivo/contracts';
+import {
+  contractErrorMap,
+  FORGOT_PASSWORD_PATH,
+  loginInputSchema,
+  workspaceSlugFormat,
+} from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import { Button, Checkbox, FormAlert, TextField } from '@omnivo/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -26,6 +31,18 @@ import { useOnline } from '../lib/use-online';
 // (rememberedWorkspace), never typed. Without the omit, a server error on `workspace` would land
 // on a box that is not on the page, and the person would see nothing.
 const loginFormSchema = loginInputSchema.omit({ workspace: true });
+
+// Step 41 (U7): a link that names the workspace (/login?workspace=nirvorshop, the button of the
+// "will be deleted" email) wins over this browser's memory. The owner of two workspaces must open
+// the one the email is about, because only a token for it keeps it. Checked with the API's own
+// format, so a broken address is ignored, never sent. Still only a hint: the API opens it only
+// for a member (pick-workspace.ts), so a forwarded link opens nobody else's workspace
+function linkedWorkspace(): string | null {
+  const parsed = workspaceSlugFormat.safeParse(
+    new URLSearchParams(window.location.search).get('workspace'),
+  );
+  return parsed.success ? parsed.data : null;
+}
 
 export function LoginPage() {
   const { t } = useLocale();
@@ -55,7 +72,7 @@ export function LoginPage() {
   // (trim/lowercase হয়ে গেছে)। চলার সময় isSubmitting নিজে থেকেই true
   const onSubmit = handleSubmit(async (values) => {
     // Read at submit: another tab may have switched workspace while this page was open
-    const hint = rememberedWorkspace();
+    const hint = linkedWorkspace() ?? rememberedWorkspace();
     try {
       // exactOptionalPropertyTypes: no hint = no `workspace` key, never `workspace: undefined`
       await login({ ...values, ...(hint !== null && { workspace: hint }) });

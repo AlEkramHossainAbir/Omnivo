@@ -180,10 +180,14 @@ describe('asking for a link', () => {
       expect(checked.statusCode).toBe(204);
       expect(checked.headers['cache-control']).toBe('no-store');
     }
-    // The worker marked it sent, and the row holds only a hash, never the token
-    const row = await resetRowOf(sumi.email);
-    expect(row?.sentAt).not.toBeNull();
-    expect(row?.tokenHash).not.toBe(token);
+    // The worker marked it sent, and the row holds only a hash, never the token. It writes
+    // sent_at after the email goes, so the email can be in Mailpit a moment before the row changes
+    const row = await eventually(async () => {
+      const found = await resetRowOf(sumi.email);
+      if (!found?.sentAt) throw new Error('sent_at not written yet');
+      return found;
+    });
+    expect(row.tokenHash).not.toBe(token);
   });
 });
 

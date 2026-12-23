@@ -160,6 +160,15 @@ async function invite(who: SignedIn, email: string, roleId: string, token: strin
     payload: { email, roleIds: [roleId] },
   });
   expect(res.statusCode, res.body).toBe(201);
+  // Wait until the worker's email job is done (the test SMTP is dead: two tries, then it gives
+  // up). Each try writes a new token_hash, and the give-up locks the invitation and then the
+  // tenant, so a delete running at that moment deadlocks with it
+  await eventually(async () => {
+    const rows = z
+      .array(z.object({ send_failed_at: z.date().nullable() }))
+      .parse(await sql`SELECT send_failed_at FROM invitations WHERE email = ${email}`);
+    if (!rows[0]?.send_failed_at) throw new Error('the invitation email job has not given up yet');
+  });
   await sql`UPDATE invitations SET token_hash = ${hashInvitationToken(token)} WHERE email = ${email}`;
 }
 

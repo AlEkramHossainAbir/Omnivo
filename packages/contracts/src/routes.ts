@@ -14,6 +14,7 @@ import {
   consolePaymentRoutes,
   consoleWorkspaceRoutes,
 } from './console.js';
+import { consoleCleanupRoutes } from './console-cleanup.js';
 import { consolePeopleRoutes } from './console-people.js';
 import { billRoutes } from './bills.js';
 import { branchRoutes } from './branches.js';
@@ -225,6 +226,8 @@ type Routes = Readonly<{
   consoleDesigns: typeof consoleDesignRoutes;
   // Step 31a: the console's People page
   consolePeople: typeof consolePeopleRoutes;
+  // Step 41 (41.5): what the unused-workspace cleanup will do next
+  consoleCleanup: typeof consoleCleanupRoutes;
 }>;
 
 // API-র প্রতিটা endpoint এখানে। নতুন মডিউল = এখানে এক লাইন; API-র টেস্ট দেখে যে Nest-এর রুট আর
@@ -334,4 +337,5 @@ export const routes: Routes = {
   consoleCoupons: consoleCouponRoutes,
   consoleDesigns: consoleDesignRoutes,
   consolePeople: consolePeopleRoutes,
+  consoleCleanup: consoleCleanupRoutes,
 };
