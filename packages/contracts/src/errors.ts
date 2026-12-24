@@ -746,7 +746,7 @@ export const ERROR_CODES = [
   'storefront_home_full',
   'storefront_tiles_full',
   // Step 29e: choosing a design. An id this API does not know (an old or a new tab), and a
-  // granted design this workspace has no grant for
+  // design that is not the shop's own template (step 42)
   'storefront_design_unknown',
   'storefront_design_not_granted',
   // A design preview token that is wrong, ended (SHOP_DESIGN_PREVIEW_MINUTES) or for another shop.
@@ -1031,11 +1031,6 @@ export const ERROR_CODES = [
   'console_bank_transfer_zero',
   // A "to" day before the "from" day of a filter
   'console_dates_order',
-  // Step 29e (F1): a shop design granted to one workspace. A public design (every shop has it
-  // already), and revoking the design the shop draws now (409): the owner switches first, so a
-  // shop never loses its look without its owner knowing
-  'console_design_public',
-  'console_design_in_use',
   // Step 31a: People. A team member's account (P7), a turned-off account, an email confirmed
   // already, no link to send (an invited member), and the person's own link limits (P10, 429)
   'console_person_is_staff',

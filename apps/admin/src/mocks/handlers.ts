@@ -19,20 +19,20 @@ import type { HttpHandler, PathParams } from 'msw';
 import { listAudit, listWorkspaceAudit } from './audit-data';
 import {
   addNote,
+  assignDesign,
   checkPayment,
   createCoupon,
   extendDays,
   getPayment,
   cleanupOf,
   getWorkspace,
-  grantDesign,
+  listDesigns,
   listCoupons,
   listPayments,
   listWorkspaces,
   paymentSummary,
   quoteTransfer,
   recordTransfer,
-  revokeDesign,
   setCouponArchived,
   updateCoupon,
 } from './console-data';
@@ -281,15 +281,14 @@ export const handlers: HttpHandler[] = [
     return reply(consoleWorkspaceRoutes.extendGrace, extendDays(tenantId, 'grace', body, actor));
   }),
   // Step 29e (F1): platform.designs.manage, checked by staffRoute from the contract
-  staffRoute(consoleDesignRoutes.grantDesign, async ({ request, params, actor }) => {
-    const { tenantId } = consoleDesignRoutes.grantDesign.params.parse(params);
-    const body = await readBody(consoleDesignRoutes.grantDesign.body, request);
-    return reply(consoleDesignRoutes.grantDesign, grantDesign(tenantId, body, actor));
+  staffRoute(consoleDesignRoutes.listDesigns, ({ request }) => {
+    const query = readQuery(consoleDesignRoutes.listDesigns.query, request);
+    return reply(consoleDesignRoutes.listDesigns, listDesigns(query));
   }),
-  staffRoute(consoleDesignRoutes.revokeDesign, async ({ request, params, actor }) => {
-    const { tenantId } = consoleDesignRoutes.revokeDesign.params.parse(params);
-    const body = await readBody(consoleDesignRoutes.revokeDesign.body, request);
-    return reply(consoleDesignRoutes.revokeDesign, revokeDesign(tenantId, body, actor));
+  staffRoute(consoleDesignRoutes.assignDesign, async ({ request, params, actor }) => {
+    const { tenantId } = consoleDesignRoutes.assignDesign.params.parse(params);
+    const body = await readBody(consoleDesignRoutes.assignDesign.body, request);
+    return reply(consoleDesignRoutes.assignDesign, assignDesign(tenantId, body, actor));
   }),
   // -------------------------------------------------------------------------------------------
   // Step 31a: People, super admins only (platform.accounts.read and .manage, from the contract)

@@ -1,9 +1,11 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
+  consoleDesignPageSchema,
   type ConsoleWorkspace,
   consoleWorkspaceSchema,
   problemSchema,
   storefrontDesignChoiceSchema,
+  type StorefrontSettingsFormValues,
 } from '@omnivo/contracts';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,10 +29,9 @@ import {
 import { bearer, type SignedIn, signUp } from '../testing/http.js';
 import { tenantIdOf } from '../testing/storefront.js';
 
-// Step 29e (F1): the console's Shop designs card. Grant and revoke as the team does it, who may
-// do it, the platform's log, the refusal while the shop draws the design, and the race between a
-// revoke and the owner's switch. Sunan Mart has set its shop up; Rahman Garments has not. The
-// describes run in order and build on each other.
+// Step 42: the one template of each workspace, picked by a super admin alone. Sunan Mart has set its
+// shop up with its own colors; Rahman Garments has not set one up. The describes
+// run in order and build on each other.
 
 let pg: TestPostgres;
 let redis: TestRedis;
@@ -43,28 +44,55 @@ let farhana: SignedIn;
 let sunanId: string;
 let rahmanId: string;
 
-const grantOf = (tenantId: string, design: string, send: Send = as.superAdmin) =>
-  send('POST', `/admin/workspaces/${tenantId}/designs/grant`, { design });
-const revokeOf = (tenantId: string, design: string, send: Send = as.superAdmin) =>
-  send('POST', `/admin/workspaces/${tenantId}/designs/revoke`, { design });
+// Rahman's first save on Shop settings, as the ERP's form sends it. No design in it: the API takes
+// that from what the team gave the workspace
+const SHOP_INPUT: Omit<StorefrontSettingsFormValues, 'version'> = {
+  subdomain: 'rahman',
+  name: 'Rahman Fashion',
+  language: 'en',
+  hotline: '09612-222222',
+  address: 'Mirpur 10, Dhaka',
+  facebookUrl: '',
+  instagramUrl: '',
+  xUrl: '',
+  linkedinUrl: '',
+  defaultWarehouseId: '',
+  deliveryZones: [{ id: null, name: 'Inside Dhaka', charge: '80' }],
+  freeDeliveryFrom: '',
+  minimumOrder: '',
+  paymentMethods: ['cod'],
+  deliveryVariantId: '',
+};
+
+const REASON = 'The owner asked for it by phone';
+
+const assign = (tenantId: string, design: string, send: Send = as.superAdmin) =>
+  send('POST', `/admin/workspaces/${tenantId}/design`, { design, reason: REASON });
+
+const list = (query = '') =>
+  answered(as.superAdmin('GET', `/admin/designs${query}`), 200, consoleDesignPageSchema);
+
+// Everything of Sunan's shop but what a template change may move
+async function shopRow() {
+  const [row] = await sql<{ rest: unknown; design: string; version: number }[]>`
+    SELECT to_jsonb(s) - 'design' - 'version' - 'updated_at' AS rest, s.design, s.version
+    FROM storefront_settings s WHERE s.tenant_id = ${sunanId}`;
+  if (row === undefined) throw new Error('Sunan has a shop');
+  return row;
+}
 
 async function page(tenantId: string): Promise<ConsoleWorkspace> {
   return answered(as.support('GET', `/admin/workspaces/${tenantId}`), 200, consoleWorkspaceSchema);
 }
 
-// The owner's own Design card and switch (29e.3's routes, as the ERP sends them)
-function asSadia(method: 'GET' | 'PUT', payload?: object) {
-  return app.inject({
-    method,
+// The owner's own Design card
+async function ownersCard() {
+  const res = await app.inject({
+    method: 'GET',
     url: '/storefront/design',
     headers: bearer(sadia.accessToken),
-    ...(payload && { payload }),
   });
-}
-
-async function switchTo(design: 'classic' | 'bento') {
-  const card = storefrontDesignChoiceSchema.parse((await asSadia('GET')).json());
-  return asSadia('PUT', { design, version: card.version, useDesignColors: false });
+  return storefrontDesignChoiceSchema.parse(res.json());
 }
 
 // The platform's log rows of one action for Sunan, oldest first
@@ -104,9 +132,11 @@ beforeAll(async () => {
   sunanId = await tenantIdOf(sql, 'sunan');
   // Set up, not launched: what the console's card cares about is that a design is drawn
   await sql`
-    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones)
+    INSERT INTO storefront_settings (tenant_id, subdomain, name, hotline, address, delivery_zones,
+      brand_color, accent_color)
     VALUES (${sunanId}, 'sunan', 'Sunan Mart', '09612-111111', 'Dhanmondi 27, Dhaka',
-      ${sql.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '60' }])})`;
+      ${sql.json([{ id: 'inside_dhaka', name: 'Inside Dhaka', charge: '60' }])},
+      '#034d4f', '#8eed07')`;
 
   farhana = await signUp(app, {
     companyName: 'Rahman Garments',
@@ -124,60 +154,84 @@ afterAll(async () => {
   await Promise.all([pg.container.stop(), redis.container.stop()]);
 });
 
-describe('the Shop designs card on the workspace page', () => {
-  it('names the design the shop draws, or none before the shop is set up', async () => {
-    expect((await page(sunanId)).designs).toEqual({ shop: 'classic', granted: [] });
-    expect((await page(rahmanId)).designs).toEqual({ shop: null, granted: [] });
-  });
-});
-
-describe('who may grant', () => {
+describe('who may pick a template', () => {
   it('is the super admin alone (platform.designs.manage)', async () => {
     for (const send of [as.support, as.catalog]) {
-      const grant = await refused(grantOf(sunanId, 'bento', send), 403);
-      expect(grant.code).toBe('staff_permission_missing');
-      const revoke = await refused(revokeOf(sunanId, 'bento', send), 403);
-      expect(revoke.code).toBe('staff_permission_missing');
+      const change = await refused(assign(sunanId, 'bento', send), 403);
+      expect(change.code).toBe('staff_permission_missing');
+      const read = await refused(send('GET', '/admin/designs'), 403);
+      expect(read.code).toBe('staff_permission_missing');
     }
     // A workspace's own member has no staff token at all
     const member = await app.inject({
       method: 'POST',
-      url: `/admin/workspaces/${sunanId}/designs/grant`,
+      url: `/admin/workspaces/${sunanId}/design`,
       headers: bearer(sadia.accessToken),
-      payload: { design: 'bento' },
+      payload: { design: 'bento', reason: REASON },
     });
     expect(problemSchema.parse(member.json()).code).toBe('staff_only');
     expect(member.statusCode).toBe(401);
-    expect((await page(sunanId)).designs.granted).toEqual([]);
+    expect((await shopRow()).design).toBe('classic');
   });
 
-  it('refuses a public design and an unknown workspace', async () => {
-    expect((await refused(grantOf(sunanId, 'classic'), 400)).fieldErrors).toEqual({
-      design: ['console_design_public'],
-    });
+  it("never runs as the workspace's own role", async () => {
+    const failure = await sql
+      .begin(async (tx) => {
+        await tx`SET LOCAL ROLE omnivo_app`;
+        await tx`SELECT platform_set_shop_design(${sunanId}, 'bento')`;
+      })
+      .then(
+        () => null,
+        (error: unknown) => (error instanceof postgres.PostgresError ? error.code : error),
+      );
+    expect(failure).toBe('42501');
+  });
+
+  it('needs a reason, a design we have and a workspace that exists', async () => {
+    const bare = await refused(
+      as.superAdmin('POST', `/admin/workspaces/${sunanId}/design`, { design: 'bento', reason: '' }),
+      400,
+    );
+    expect(bare.fieldErrors).toEqual({ reason: ['console_reason_short'] });
+    await refused(assign(sunanId, 'marble'), 400);
     const nobody = '0192f0c4-7b6e-7c1a-9d2e-000000000000';
-    expect((await refused(grantOf(nobody, 'bento'), 404)).code).toBe('not_found');
+    expect((await refused(assign(nobody, 'bento'), 404)).code).toBe('not_found');
   });
 });
 
-describe('grant', () => {
-  it('lets the shop pick Bento, names who granted it, and logs it once', async () => {
-    const after = await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
-    expect(after.designs.shop).toBe('classic');
-    // grantedAt is checked by the schema's datetime; its value is the database's clock
+describe('changing the template of a shop', () => {
+  it('shows the owner Bento alone, and keeps the colors and everything else', async () => {
+    const before = await shopRow();
+    const after = await answered(assign(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(after.designs.shop).toBe('bento');
     expect(after.designs.granted.map(({ design, grantedBy }) => ({ design, grantedBy }))).toEqual([
       { design: 'bento', grantedBy: { id: nadiaId, fullName: 'Nadia Islam' } },
     ]);
+    expect(await shopRow()).toEqual({
+      rest: before.rest,
+      design: 'bento',
+      version: before.version + 1,
+    });
+    expect(await ownersCard()).toMatchObject({
+      design: 'bento',
+      designs: ['bento'],
+      brandColor: '#034d4f',
+      accentColor: '#8eed07',
+    });
+  });
 
-    // The owner's card offers it at once
-    const card = storefrontDesignChoiceSchema.parse((await asSadia('GET')).json());
-    expect(card.designs).toEqual(['classic', 'bento']);
-
-    // A second click: the same page, no second row and no second log line
-    const again = await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
-    expect(again.designs).toEqual(after.designs);
-    expect(await platformRows('workspace.design_granted')).toEqual([
-      { actor: nadiaId, changes: { design: { from: null, to: 'bento' } } },
+  it('changes nothing the second time, and logs it once', async () => {
+    const before = await shopRow();
+    await answered(assign(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(await shopRow()).toEqual(before);
+    expect(await platformRows('workspace.design_assigned')).toEqual([
+      {
+        actor: nadiaId,
+        changes: {
+          design: { from: 'classic', to: 'bento' },
+          reason: { from: null, to: REASON },
+        },
+      },
     ]);
     // Never the workspace's own log: the workspace did not do this
     const [own] = await sql<{ n: number }[]>`
@@ -186,90 +240,53 @@ describe('grant', () => {
     expect(own?.n).toBe(0);
   });
 
-  it('touches no other workspace', async () => {
-    expect((await page(rahmanId)).designs.granted).toEqual([]);
-    const card = await app.inject({
-      method: 'GET',
-      url: '/storefront/design',
-      headers: bearer(farhana.accessToken),
-    });
-    // Rahman has no shop yet: the card says so, and never lists Sunan's grant
-    expect(problemSchema.parse(card.json()).code).toBe('storefront_not_set_up');
-  });
-
-  it('leaves out a grant row naming a design this console does not know', async () => {
-    await sql`
-      INSERT INTO storefront_design_grants (tenant_id, design, granted_by)
-      VALUES (${sunanId}, 'marble', gen_random_uuid())`;
-    const designs = (await page(sunanId)).designs;
-    expect(designs.granted.map((row) => row.design)).toEqual(['bento']);
-    await sql`DELETE FROM storefront_design_grants WHERE design = 'marble'`;
-  });
-});
-
-describe('revoke', () => {
-  it('is refused while the shop draws the design, and the grant stays', async () => {
-    expect((await switchTo('bento')).statusCode).toBe(200);
-    expect((await page(sunanId)).designs.shop).toBe('bento');
-    expect((await refused(revokeOf(sunanId, 'bento'), 409)).code).toBe('console_design_in_use');
-    expect((await page(sunanId)).designs.granted.map((row) => row.design)).toEqual(['bento']);
-    expect(await platformRows('workspace.design_revoked')).toEqual([]);
-  });
-
-  it('keeps the trigger as the net under the check', async () => {
-    // The DELETE the service would make, as its role, with the check skipped
-    const failure = await sql
-      .begin(async (tx) => {
-        await tx`SET LOCAL ROLE omnivo_platform`;
-        await tx`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
-      })
-      .then(
-        () => null,
-        (error: unknown) =>
-          error instanceof postgres.PostgresError ? [error.code, error.constraint_name] : error,
-      );
-    expect(failure).toEqual(['23514', 'storefront_design_grants_in_use']);
-  });
-
-  it('takes the design back once the shop left it, and logs it once', async () => {
-    expect((await switchTo('classic')).statusCode).toBe(200);
-    const after = await answered(revokeOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
+  it('goes back to Classic with the shop as it was', async () => {
+    const before = await shopRow();
+    const after = await answered(assign(sunanId, 'classic'), 200, consoleWorkspaceSchema);
     expect(after.designs).toEqual({ shop: 'classic', granted: [] });
-    // A second click is not an error, and logs nothing
-    await answered(revokeOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
-    expect(await platformRows('workspace.design_revoked')).toEqual([
-      { actor: nadiaId, changes: { design: { from: 'bento', to: null } } },
-    ]);
-    // The owner can't switch to it any more
-    const refusedSwitch = await switchTo('bento');
-    expect(refusedSwitch.statusCode).toBe(403);
-    expect(problemSchema.parse(refusedSwitch.json()).code).toBe('storefront_design_not_granted');
+    expect((await shopRow()).rest).toEqual(before.rest);
+    expect((await ownersCard()).designs).toEqual(['classic']);
   });
 });
 
-describe('a revoke and a switch at the same moment', () => {
-  it('never leaves a shop drawing a design it has no grant for', async () => {
-    for (let round = 0; round < 6; round += 1) {
-      await answered(grantOf(sunanId, 'bento'), 200, consoleWorkspaceSchema);
-      const [switched, revoked] = await Promise.all([
-        switchTo('bento'),
-        revokeOf(sunanId, 'bento'),
-      ]);
-      // One of the two wins, never both: the switch with the grant still there and the revoke
-      // refused, or the revoke and then the switch refused
-      const outcome = [switched.statusCode, revoked.statusCode];
-      expect([
-        [200, 409],
-        [403, 200],
-      ]).toContainEqual(outcome);
-      const [row] = await sql<{ design: string; granted: boolean }[]>`
-        SELECT s.design, EXISTS (
-          SELECT 1 FROM storefront_design_grants g
-          WHERE g.tenant_id = s.tenant_id AND g.design = s.design) AS granted
-        FROM storefront_settings s WHERE s.tenant_id = ${sunanId}`;
-      expect(row?.design === 'classic' || row?.granted).toBe(true);
-      // Back to the start for the next round
-      if (row?.design === 'bento') expect((await switchTo('classic')).statusCode).toBe(200);
-    }
+describe('a workspace with no shop yet', () => {
+  it('starts its shop with the template it was given', async () => {
+    const given = await answered(assign(rahmanId, 'bento'), 200, consoleWorkspaceSchema);
+    expect(given.designs.shop).toBeNull();
+    expect(given.designs.granted.map((row) => row.design)).toEqual(['bento']);
+
+    const made = await app.inject({
+      method: 'POST',
+      url: '/storefront/settings',
+      headers: bearer(farhana.accessToken),
+      payload: SHOP_INPUT,
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    expect((await page(rahmanId)).designs.shop).toBe('bento');
+  });
+});
+
+describe('the Templates page', () => {
+  it('lists every workspace with its one template, and counts them', async () => {
+    const all = await list();
+    expect(all.items.map(({ name, design, shop }) => ({ name, design, shop }))).toEqual([
+      { name: 'Rahman Garments', design: 'bento', shop: 'not_open' },
+      { name: 'Sunan Mart', design: 'classic', shop: 'not_open' },
+    ]);
+    expect(all.counts).toEqual({ classic: 1, bento: 1 });
+  });
+
+  it('filters by template and by name, and pages', async () => {
+    const bento = await list('?design=bento');
+    expect(bento.items.map((row) => row.name)).toEqual(['Rahman Garments']);
+    // The counts are of every workspace, whatever the filter
+    expect(bento.counts).toEqual({ classic: 1, bento: 1 });
+    expect((await list('?search=sunan')).items.map((row) => row.name)).toEqual(['Sunan Mart']);
+    const first = await list('?limit=1');
+    const next = await list(`?limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`);
+    expect([...first.items, ...next.items].map((row) => row.name)).toEqual([
+      'Rahman Garments',
+      'Sunan Mart',
+    ]);
   });
 });

@@ -1,13 +1,12 @@
 import { z } from 'zod';
 
 import { errorCode } from './errors.js';
-import { versionSchema } from './fields.js';
 import { defineRoute } from './http.js';
 import { isShopDesignId, SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
 
-// Step 29e: choosing a shop's design (docs/step-29-storefront-designs.en.md § 11). The ERP's
-// Design card reads which designs the shop may use, previews one, and switches to it; the shop's
-// server turns a preview link into a cookie.
+// Step 29e: a shop's design in the ERP (docs/step-29-storefront-designs.en.md § 11). The ERP's
+// Design card shows the shop's design and previews it; the shop's server turns a preview link into
+// a cookie.
 //
 // Its own file, not storefront-appearance.ts: a contracts file's top-level zod calls are never
 // tree-shaken (24a.5's lesson), and the Appearance page's chunk is at 164.8 of its 165 KB. Only
@@ -52,7 +51,10 @@ export const shopDesignPreviewSchema = z.object({
 export type ShopDesignPreview = z.infer<typeof shopDesignPreviewSchema>;
 
 // ---------------------------------------------------------------------------------------------
-// The ERP's Design card (decisions F4, F6)
+// The ERP's Design card
+//
+// Step 42: it only shows. The Omnivo team's super admin gives each workspace its one template in
+// the console (console.ts → consoleDesignRoutes), so a shop never sees the other designs
 
 // A design id from the card. An id that is not in SHOP_DESIGN_IDS is its own code, not the plain
 // invalid_value: it means the tab is older or newer than the API, and the words say to reload
@@ -75,34 +77,21 @@ const knownDesignIdsSchema = z.preprocess(
 export const storefrontDesignChoiceSchema = z.object({
   // The shop's design now. Unknown = Classic, as everywhere (shopDesignIdOf)
   design: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT),
-  // What this shop may pick: every public design, and the granted ones it has a grant for
-  // (usableDesigns). Always holds `design`: a shop keeps its design even if the grant went (a
-  // revoke of a design in use is refused, so only a newer version could leave it out)
+  // Always just [design] since step 42. Kept for an ERP tab older than the deploy, whose card
+  // lists these and would fail without them
   designs: knownDesignIdsSchema,
-  // The shop's two colors now, for "Use Bento's colors too": the box starts ticked when they are
-  // still the current design's own pair (hasDesignColors)
+  // The shop's two colors now, for the same older tab
   brandColor: z.string(),
   accentColor: z.string(),
   // The settings row's version. The design and the colors are columns of storefront_settings, so a
-  // switch and a save on Shop settings or Logo and colors can't overwrite each other unseen
+  // change and a save on Shop settings or Logo and colors can't overwrite each other unseen
   version: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
 export type StorefrontDesignChoice = z.infer<typeof storefrontDesignChoiceSchema>;
 
-// "Use this design"
-export const setStorefrontDesignInputSchema = z.object({
-  design: designIdInputSchema,
-  version: versionSchema,
-  // Decision F4: true = save the design's own colors (SHOP_DESIGNS[design].colors) in the same
-  // change. Each pair passes the contrast checks already, so no box can be wrong. Required, not
-  // defaulted: the card always says which, and a request that forgot it must not change colors
-  useDesignColors: z.boolean(),
-});
-export type SetStorefrontDesignInput = z.infer<typeof setStorefrontDesignInputSchema>;
-
-// "Preview": the design to show. The shop's current one may be previewed too (to see an unlaunched
-// shop before it opens)
+// "Preview": the shop's own design only (step 42), to see a shop before it opens. The body still
+// names it, so a tab that shows an old design is refused and not shown another one
 export const previewStorefrontDesignInputSchema = z.object({ design: designIdInputSchema });
 export type PreviewStorefrontDesignInput = z.infer<typeof previewStorefrontDesignInputSchema>;
 
@@ -120,22 +109,10 @@ export const storefrontDesignRoutes = {
   getDesign: defineRoute({
     method: 'GET',
     path: '/storefront/design',
-    summary: "The shop's design, and the designs it may pick",
+    summary: "The shop's design, which the Omnivo team picks",
     auth: 'bearer',
     permission: 'storefront.manage',
     status: 200,
-    response: storefrontDesignChoiceSchema,
-  }),
-  // A settings change, not a route that starts work: it stays open when the plan's storefront flag
-  // is off, like saving Logo and colors (gating.spec only asks about create… and restore… routes)
-  setDesign: defineRoute({
-    method: 'PUT',
-    path: '/storefront/design',
-    summary: "Switch the shop to another design, and maybe to that design's colors",
-    auth: 'bearer',
-    permission: 'storefront.manage',
-    status: 200,
-    body: setStorefrontDesignInputSchema,
     response: storefrontDesignChoiceSchema,
   }),
   previewDesign: defineRoute({

@@ -822,11 +822,11 @@ export const storefrontDesignSettings = pgTable(
   ],
 );
 
-// Step 29e (11.3, F1): which granted designs (availability 'granted', made for one client) a
-// workspace may use. One row per workspace and design; no row = not granted. Public designs never
-// get a row: every shop may use them. Only the Omnivo team writes here, from the console (as
-// omnivo_platform); the ERP only reads it (migration 0108), so a workspace can never grant itself
-// a design, like tenant_subscriptions.
+// Which design the Omnivo team gave a workspace (step 42; before it, which ones it could pick from).
+// At most one row, and no row = Classic. A new shop starts on it; once the shop is set up,
+// storefront_settings.design is the design it draws. Only the team writes here, from the console (as
+// omnivo_platform); the ERP only reads it (migration 0108), so a workspace can never give itself a
+// design, like tenant_subscriptions.
 export const storefrontDesignGrants = pgTable(
   'storefront_design_grants',
   {
@@ -835,7 +835,7 @@ export const storefrontDesignGrants = pgTable(
       .references(() => tenants.id),
     // A design id. Only its shape is checked, like storefront_settings.design: the list of designs
     // is in the code, so a new design needs no migration. A row naming a design this code does not
-    // know gives nothing (usableDesigns() in the contracts)
+    // know gives Classic (assignedDesignOf() in the contracts)
     design: text('design').notNull(),
     grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
     // The staff member's user id. No foreign key, like every created_by: the grant outlives the

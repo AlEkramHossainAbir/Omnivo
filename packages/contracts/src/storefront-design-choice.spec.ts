@@ -1,69 +1,43 @@
 import { describe, expect, it } from 'vitest';
 
-import { consoleDesignInputSchema, consoleWorkspaceDesignsSchema } from './console.js';
+import { assignDesignInputSchema, consoleWorkspaceDesignsSchema } from './console.js';
 import { contrastRatio, CONTRAST_TEXT, SHOP_CREAM } from './storefront-appearance.js';
 import { publicShopSchema } from './storefront.js';
 import {
   previewStorefrontDesignInputSchema,
-  setStorefrontDesignInputSchema,
   shopDesignPreviewSchema,
   shopDesignPreviewTokenSchema,
   storefrontDesignChoiceSchema,
 } from './storefront-design-choice.js';
-import {
-  canUseDesign,
-  hasDesignColors,
-  isGrantedDesign,
-  SHOP_DESIGN_IDS,
-  SHOP_DESIGNS,
-  usableDesigns,
-} from './storefront-designs.js';
+import { assignedDesignOf, SHOP_DESIGN_IDS, SHOP_DESIGNS } from './storefront-designs.js';
 
 // Step 29e: choosing a design (docs/step-29-storefront-designs.en.md § 11)
 
-describe('which designs a shop may use', () => {
-  it('gives every shop the public ones, and a granted one only with its grant', () => {
-    expect(usableDesigns([])).toEqual(['classic']);
-    expect(usableDesigns(['bento'])).toEqual(['classic', 'bento']);
-    expect(canUseDesign('bento', [])).toBe(false);
-    expect(canUseDesign('classic', [])).toBe(true);
+describe('the template a workspace was given (step 42)', () => {
+  it('is Classic with no row, else the newest one', () => {
+    expect(assignedDesignOf([])).toBe('classic');
+    expect(assignedDesignOf(['bento'])).toBe('bento');
   });
 
-  // A grants row written by a newer version may name a design this code has never seen
-  it('ignores a grant of a design it does not know', () => {
-    expect(usableDesigns(['bento', 'harbor'])).toEqual(['classic', 'bento']);
-  });
-
-  it('grants only the granted designs', () => {
-    expect(isGrantedDesign('bento')).toBe(true);
-    expect(isGrantedDesign('classic')).toBe(false);
+  // A row written by a newer version may name a design this code has never seen
+  it('reads a design it does not know as Classic', () => {
+    expect(assignedDesignOf(['harbor'])).toBe('classic');
   });
 });
 
 describe("each design's own colors (F4)", () => {
-  // "Use Bento's colors too" saves the pair with no contrast list on screen, so each pair must
-  // pass the same two checks as Logo and colors (checkThemeContrast)
+  // "Use the default colors" puts the pair back, so each pair must pass the same two checks as Logo and colors (checkThemeContrast)
   it.each(SHOP_DESIGN_IDS)('%s keeps 4.5:1 on cream and between the two', (design) => {
     const { brandColor, accentColor } = SHOP_DESIGNS[design].colors;
     expect(contrastRatio(brandColor, SHOP_CREAM)).toBeGreaterThanOrEqual(CONTRAST_TEXT);
     expect(contrastRatio(brandColor, accentColor)).toBeGreaterThanOrEqual(CONTRAST_TEXT);
   });
 
-  // Saved colors are lower case (hexColorInputSchema), and hasDesignColors compares with ===
+  // Saved colors are lower case (hexColorInputSchema)
   it.each(SHOP_DESIGN_IDS)('%s writes its pair in lower case', (design) => {
     const { brandColor, accentColor } = SHOP_DESIGNS[design].colors;
     expect(brandColor).toMatch(/^#[0-9a-f]{6}$/);
     expect(accentColor).toMatch(/^#[0-9a-f]{6}$/);
-  });
-
-  it("knows a shop that still has its design's colors, in any case", () => {
-    expect(hasDesignColors('classic', { brandColor: '#005859', accentColor: '#B8EF69' })).toBe(
-      true,
-    );
-    expect(hasDesignColors('bento', { brandColor: '#005859', accentColor: '#b8ef69' })).toBe(false);
-    expect(hasDesignColors('classic', { brandColor: '#1f47b5', accentColor: '#b8ef69' })).toBe(
-      false,
-    );
   });
 });
 
@@ -93,20 +67,8 @@ describe('the Design card', () => {
   });
 
   it('refuses an unknown design with its own code', () => {
-    const result = setStorefrontDesignInputSchema.safeParse({
-      design: 'harbor',
-      version: 3,
-      useDesignColors: false,
-    });
-    expect(result.success).toBe(false);
+    const result = previewStorefrontDesignInputSchema.safeParse({ design: 'harbor' });
     expect(result.error?.issues[0]?.message).toBe('storefront_design_unknown');
-    expect(previewStorefrontDesignInputSchema.safeParse({ design: 'harbor' }).success).toBe(false);
-  });
-
-  // A request that forgot the box must not change the colors, so there is no default
-  it('needs useDesignColors said out loud', () => {
-    const result = setStorefrontDesignInputSchema.safeParse({ design: 'bento', version: 3 });
-    expect(result.success).toBe(false);
   });
 });
 
@@ -141,11 +103,13 @@ describe('the preview', () => {
   });
 });
 
-describe("the console's Shop designs card (F1)", () => {
-  it('grants only a granted design', () => {
-    expect(consoleDesignInputSchema.safeParse({ design: 'bento' }).success).toBe(true);
-    const result = consoleDesignInputSchema.safeParse({ design: 'classic' });
-    expect(result.error?.issues[0]?.message).toBe('console_design_public');
+describe("the console's shop template", () => {
+  it('takes any template we have, and a reason', () => {
+    const reason = 'The owner asked for it by phone';
+    expect(assignDesignInputSchema.safeParse({ design: 'classic', reason }).success).toBe(true);
+    expect(assignDesignInputSchema.safeParse({ design: 'harbor', reason }).success).toBe(false);
+    const short = assignDesignInputSchema.safeParse({ design: 'bento', reason: 'ok' });
+    expect(short.error?.issues[0]?.message).toBe('console_reason_short');
   });
 
   it('reads an answer from before 29e as no shop and no grant', () => {

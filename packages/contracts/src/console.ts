@@ -31,7 +31,7 @@ import { planCodeSchema } from './plan-code.js';
 import { localizedTextSchema, PLAN_INTERVALS } from './plans.js';
 import { platformAuditPageSchema } from './staff.js';
 import { optionalDateSchema } from './stock.js';
-import { isGrantedDesign, SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
+import { SHOP_DESIGN_DEFAULT, SHOP_DESIGN_IDS } from './storefront-designs.js';
 
 // Step 24d: the Admin console's Workspaces, Payments and Coupons pages. The Omnivo team looks at
 // every workspace's plan from here, gives a workspace more trial or grace days, types in a bank
@@ -277,7 +277,7 @@ export type ConsoleWorkspaceRow = z.infer<typeof consoleWorkspaceRowSchema>;
 export const consoleWorkspacePageSchema = pageOf(consoleWorkspaceRowSchema);
 export type ConsoleWorkspacePage = z.infer<typeof consoleWorkspacePageSchema>;
 
-// Step 29e (F1): the shop designs granted to the workspace, and the one its shop draws. The design
+// Step 29e (F1): the template given to the workspace, and the one its shop draws. The design
 // is one column of storefront_settings, read through a SECURITY DEFINER function like the usage
 // (29e.2), so the console still reads nothing else of the shop
 const consoleDesignGrantSchema = z.object({
@@ -294,7 +294,8 @@ export const consoleWorkspaceDesignsSchema = z
     // null = the workspace has not set its shop up yet, so it draws nothing. Unknown = Classic, as
     // the shop itself reads it (shopDesignIdOf). .catch inside .nullable: null is kept as null
     shop: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT).nullable(),
-    // Oldest first
+    // Who gave the template, and when. Empty = Classic, which needs no row. The last one counts:
+    // a workspace from before step 42 may have more
     granted: z.array(consoleDesignGrantSchema),
   })
   // An API from before 29e answers without it: no shop known, nothing granted. The card then
@@ -707,14 +708,42 @@ export function planCouponLockedChange(saved: PlanCouponTerms, input: PlanCoupon
 
 const couponParamsSchema = z.object({ id: z.uuid() });
 
-// Step 29e (F1): grant or revoke one design. Only a granted design: a public one is every shop's
-// already (console_design_public)
-export const consoleDesignInputSchema = z.object({
-  design: z
-    .enum(SHOP_DESIGN_IDS)
-    .refine((design) => isGrantedDesign(design), errorCode('console_design_public')),
+// Step 42: the one template of a workspace. Why goes into the platform's log, as with more days
+export const assignDesignInputSchema = z.object({
+  design: z.enum(SHOP_DESIGN_IDS),
+  reason: z
+    .string()
+    .trim()
+    .min(CONSOLE_REASON_MIN, errorCode('console_reason_short'))
+    .max(CONSOLE_REASON_MAX),
 });
-export type ConsoleDesignInput = z.infer<typeof consoleDesignInputSchema>;
+export type AssignDesignInput = z.output<typeof assignDesignInputSchema>;
+export type AssignDesignFormValues = z.input<typeof assignDesignInputSchema>;
+
+// The Templates page: every workspace with its template, newest first
+export const consoleDesignQuerySchema = pageQuerySchema.extend({
+  search: z.string().trim().max(120).optional(),
+  design: z.enum(SHOP_DESIGN_IDS).optional(),
+});
+
+export const CONSOLE_SHOP_STATES = ['not_set_up', 'not_open', 'open'] as const;
+export type ConsoleShopState = (typeof CONSOLE_SHOP_STATES)[number];
+
+export const consoleDesignRowSchema = consoleWorkspaceRefSchema.extend({
+  // What the shop draws, or what it starts with when it is set up. Unknown = Classic
+  design: z.enum(SHOP_DESIGN_IDS).catch(SHOP_DESIGN_DEFAULT),
+  shop: z.enum(CONSOLE_SHOP_STATES),
+});
+export type ConsoleDesignRow = z.infer<typeof consoleDesignRowSchema>;
+
+export const consoleDesignPageSchema = pageOf(consoleDesignRowSchema).extend({
+  // How many workspaces have each template, whatever the filters: the cards above the list
+  counts: z.object({
+    classic: z.number().int().min(0),
+    bento: z.number().int().min(0),
+  } satisfies Record<(typeof SHOP_DESIGN_IDS)[number], z.ZodType>),
+});
+export type ConsoleDesignPage = z.infer<typeof consoleDesignPageSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // The routes. All staff routes: the StaffGuard checks the staffPermission of each
@@ -912,31 +941,29 @@ export const consoleCouponRoutes = {
   }),
 };
 
-// Step 29e (F1). Both answer the workspace's page again, like the extend routes. Granting a design
-// the workspace has, or revoking one it does not have, changes nothing and writes no audit row: a
-// second click (or a second tab) is not an error. Revoking the design the shop draws is 409
-// console_design_in_use
+// Step 42: a shop's template is the super admin's to pick, and nobody else's. The change is live at
+// once: the shop draws the new template within a minute and keeps all of its data and its colors.
+// Giving the template the workspace has already changes nothing and writes no audit row
 export const consoleDesignRoutes = {
-  grantDesign: defineRoute({
-    method: 'POST',
-    path: '/admin/workspaces/:tenantId/designs/grant',
-    summary: "Let a workspace's shop use a granted design",
+  listDesigns: defineRoute({
+    method: 'GET',
+    path: '/admin/designs',
+    summary: "Every workspace with its shop's template, newest first",
     auth: 'staff',
     staffPermission: 'platform.designs.manage',
     status: 200,
-    params: workspaceParamsSchema,
-    body: consoleDesignInputSchema,
-    response: consoleWorkspaceSchema,
+    query: consoleDesignQuerySchema,
+    response: consoleDesignPageSchema,
   }),
-  revokeDesign: defineRoute({
+  assignDesign: defineRoute({
     method: 'POST',
-    path: '/admin/workspaces/:tenantId/designs/revoke',
-    summary: "Take a granted design back; refused while the workspace's shop draws it",
+    path: '/admin/workspaces/:tenantId/design',
+    summary: "Give a workspace's shop its template; its data and colors stay",
     auth: 'staff',
     staffPermission: 'platform.designs.manage',
     status: 200,
     params: workspaceParamsSchema,
-    body: consoleDesignInputSchema,
+    body: assignDesignInputSchema,
     response: consoleWorkspaceSchema,
   }),
 };

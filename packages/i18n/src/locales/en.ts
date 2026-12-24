@@ -6587,8 +6587,6 @@ export const en = {
       design: {
         title: 'Design',
         description: 'How the shop looks. Your products, categories and settings stay the same.',
-        // Read by screen readers before each card; the card's title says it on screen
-        legend: 'The shop’s design',
         // The words of each design's card, one entry per id in SHOP_DESIGN_IDS
         names: { classic: 'Classic', bento: 'Bento' },
         lines: {
@@ -6596,26 +6594,16 @@ export const en = {
           bento: 'Big tiles, a category rail and a cart bar at the bottom.',
         },
         current: 'In use',
-        // Decision F6: a shop with no granted design sees Classic alone
-        onlyOne: 'More designs come from the Omnivo team.',
+        // Step 42: the shop has one design, and the team picks it
+        pickedByTeam: 'The Omnivo team picks your shop’s design. Ask us if you want another look.',
         preview: 'Preview',
         previewHint:
-          'Preview opens the shop in this design in a new tab, for 30 minutes. Only you see it.',
+          'Preview opens the shop in a new tab for 30 minutes, before it is open. Only you see it.',
         previewOpened: 'The preview opened in a new tab',
         // The browser stopped the new tab (a pop-up blocker)
         previewBlocked:
           'The browser blocked the new tab. Allow pop-ups for Omnivo, then try again.',
-        use: 'Use this design',
         loadFailed: "Couldn't load the shop’s designs. Refresh the page to try again.",
-        // The question before the switch (11.1, decision F4)
-        confirmTitle: 'Use the {{name}} design?',
-        confirmBody:
-          'Shoppers see the {{name}} design within a minute. Your listings, categories and settings stay as they are.',
-        useColors: 'Use {{name}}’s colors too',
-        useColorsHint:
-          'Sets the brand and accent colors to {{name}}’s own. Leave it unticked to keep your colors.',
-        confirm: 'Use {{name}}',
-        switched: 'The shop is on {{name}} now',
       },
       theme: {
         title: 'Logo and colors',
@@ -10181,7 +10169,7 @@ export const en = {
     // Step 29e: choosing a design
     storefront_design_unknown: 'This design is not known here. Reload the page to see the designs.',
     storefront_design_not_granted:
-      'This design is not open to your shop. Ask the Omnivo team if you want to use it.',
+      'This is not your shop’s design. The Omnivo team picks it: reload the page to see it.',
     shop_preview_invalid: 'This preview link has ended. Open a new one from Shop appearance.',
     shop_preview_no_orders:
       'Orders are off in a preview. Open the shop’s own address to place an order.',
@@ -10407,9 +10395,6 @@ export const en = {
     console_bank_transfer_zero:
       'This choice costs ৳0, so no bank transfer is needed. The owner can choose it in the app.',
     console_dates_order: 'The last day must be on or after the first day.',
-    console_design_public: 'Every shop can use this design already, so it needs no grant.',
-    console_design_in_use:
-      'The shop uses this design now. Ask the owner to switch to another design first.',
     // Step 31a: People
     console_person_is_staff:
       'This person is on the Omnivo team. Change their account on the Team page.',

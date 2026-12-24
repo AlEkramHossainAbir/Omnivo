@@ -61,7 +61,6 @@ describe('design registry', () => {
 
   it('starts every shop on Classic, which any shop may use and which needs no feature but the router', () => {
     expect(SHOP_DESIGN_DEFAULT).toBe('classic');
-    expect(SHOP_DESIGNS.classic.availability).toBe('public');
     // Step 38: fast navigation changes no data and no screen of the ERP, only how the shop moves
     for (const feature of SHOP_DESIGN_FEATURES) {
       expect(designHas('classic', feature)).toBe(feature === 'fast_navigation');
@@ -148,7 +147,6 @@ describe('the design in the ERP settings answer', () => {
 describe('Bento in the registry', () => {
   it('is granted, uses every feature and draws two tiles', () => {
     expect(SHOP_DESIGN_IDS).toContain('bento');
-    expect(SHOP_DESIGNS.bento.availability).toBe('granted');
     for (const feature of SHOP_DESIGN_FEATURES) expect(designHas('bento', feature)).toBe(true);
     expect(SHOP_DESIGNS.bento.limits.tiles).toBe(2);
   });

@@ -40445,6 +40445,10 @@ channel; Bento e2e for each; Classic project unchanged.
 
 ## 11. Sub-step 29e: choosing a design
 
+**Changed by step 42 (2026-12-24):** an owner no longer picks the design. Each workspace has one, and a super admin
+picks it in the console. See [step-42-shop-templates.en.md](step-42-shop-templates.en.md). The preview still works as
+written here, for the shop's own design only.
+
 ### 11.0 Decisions (2026-12-09, F1–F7, all agreed)
 
 These change parts of 11.1–11.4, which were written on 2026-12-04, before the console (24d) and Bento (29c) existed.
@@ -48218,12 +48222,12 @@ the question, the toast. Shop e2e: the preview bar and `no-store`.
    design setting.
 2. A part that needs new data becomes a new shared feature (section 8 style): a column with a default, an ERP editor
    behind `designHas()`, a contract field with a default. Never a column named after a client or a design.
-3. Add the id to `SHOP_DESIGN_IDS` and its registry entry (`availability: 'granted'` for a client's own design).
+3. Add the id to `SHOP_DESIGN_IDS` and its registry entry, and its picture, name and line in the ERP and the console.
 4. Make `apps/shop/src/designs/<id>/`: its CSS scoped to `[data-design='<id>']`, its `Layout.astro`, and only the
    pages that differ. Add its case to the dispatchers it draws.
 5. Add its Playwright project and its tests. Run the Classic project and the Classic guard.
 6. Add a section to CLAUDE.md with its tokens and components, like "Bento design".
-7. Grant it to the client with the staff CLI, then the client chooses it after a preview.
+7. Pick it for the client on the console's Templates page (step 42).
 
 A client never sends us HTML or CSS to paste into the shop. We build from their design.
 

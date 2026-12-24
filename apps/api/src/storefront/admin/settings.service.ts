@@ -34,6 +34,7 @@ import { currentPrincipal, getTenantId } from '../../common/tenant/tenant-contex
 import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
 import type { Config } from '../../config.js';
 import { CONFIG, WITH_TENANT } from '../../infra/tokens.js';
+import { assignedDesign, lockDesign } from '../design-assignment.js';
 import { onlineReady } from '../online-ready.js';
 import { shopAddressOf } from '../domains/own-domain.js';
 import { shopUrl } from '../shop-url.js';
@@ -290,10 +291,15 @@ export class StorefrontSettingsService {
         const delivery = await this.checkDelivery(tx, input.deliveryVariantId, null);
         await checkOnline(tx, input.paymentMethods, []);
         this.checkCodCheck(input.codCheck, null);
+        // Step 42: the shop starts with the template the Omnivo team gave the workspace before it
+        // was set up (Classic when it gave none)
+        await lockDesign(tx, getTenantId());
+        const design = await assignedDesign(tx, getTenantId());
         const [row] = await tx
           .insert(storefrontSettings)
           .values({
             tenantId: getTenantId(),
+            design,
             ...columnsOf(input, null, delivery),
             updatedBy: currentPrincipal().userId,
           })

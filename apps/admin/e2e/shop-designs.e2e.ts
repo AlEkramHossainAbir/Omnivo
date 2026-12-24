@@ -1,10 +1,18 @@
 import type { Page } from '@playwright/test';
 
-import { expect, expectNoSideScroll, listItem, readOnlyItem, test, toastShown } from './helpers.js';
+import {
+  expect,
+  expectNoSideScroll,
+  listItem,
+  openFromNav,
+  readOnlyItem,
+  test,
+  toastShown,
+} from './helpers.js';
 
-// Step 29e.7 (F1): the "Shop designs" card on a workspace's page. The mock's shops
-// (console-data.ts): Nirvor Shop draws Classic and was given nothing; Karim Electronics was given
-// Bento by Nusrat and draws it; Rahman Garments never set its shop up.
+// Step 42: each workspace has one shop template, and only a super admin picks it, on the Templates
+// page or on the workspace's own. The mock's shops (console-data.ts): Nirvor Shop is on Classic;
+// Karim Electronics was given Bento by Nusrat; Rahman Garments never set its shop up.
 
 async function openWorkspace(page: Page, name: string): Promise<void> {
   await page.goto('/');
@@ -13,69 +21,81 @@ async function openWorkspace(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
-// The card's one row per granted design (only Bento today)
-function designRow(page: Page, design: string) {
-  return page.getByRole('listitem').filter({ has: page.getByText(design, { exact: true }) });
+function templateCard(page: Page) {
+  return page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Shop template', exact: true }) });
 }
 
 test.describe('a super admin', () => {
-  test('gives Bento to a shop, then takes it back, and the history says both', async ({ page }) => {
-    await openWorkspace(page, 'Nirvor Shop');
-    await expect(page.getByText('Its shop draws Classic.')).toBeVisible();
-    const bento = designRow(page, 'Bento');
-    await expect(bento).toContainText('Not given');
+  test('changes a template from the Templates page, with a reason', async ({ page }) => {
+    await page.goto('/');
+    await openFromNav(page, 'Templates');
+    await expect(page.getByRole('heading', { level: 2, name: 'Classic' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Bento' })).toBeVisible();
+    await expect(page.getByText('1 workspace', { exact: true })).toBeVisible();
     await expectNoSideScroll(page);
 
-    // Give asks nothing first: it only adds a choice to the owner's Design card
-    await page.getByRole('button', { name: 'Give Bento to Nirvor Shop' }).click();
-    await toastShown(page, 'Bento given to Nirvor Shop. An owner picks it in Shop appearance.');
-    await expect(bento).toContainText('Given by Nusrat Jahan');
-    const given = readOnlyItem(page, 'Gave a shop design');
-    await expect(given).toContainText('Nusrat Jahan');
-    // The design by its name, never its id
-    await expect(given).toContainText('Design: Bento');
+    // Only the shops on Bento
+    await page.getByRole('combobox', { name: 'Template' }).selectOption('bento');
+    await expect(page.getByRole('link', { name: 'Karim Electronics' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Nirvor Shop' })).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Template' }).selectOption('all');
 
-    // Take back asks first, and Cancel changes nothing
-    const takeBack = page.getByRole('button', { name: 'Take back Bento from Nirvor Shop' });
-    await takeBack.click();
-    const dialog = page.getByRole('dialog', { name: 'Take Bento back from Nirvor Shop?' });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Change template of Nirvor Shop' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change the template of Nirvor Shop' });
+    const save = dialog.getByRole('button', { name: 'Change template' });
+    // Its own template is no change
+    await expect(dialog.getByRole('radio', { name: /Classic/ })).toBeChecked();
+    await expect(save).toBeDisabled();
+
+    await dialog.getByText('Bento', { exact: true }).click();
+    await expect(dialog.getByText(/orders, logo and colors stay as they are/)).toBeVisible();
+    // No reason, no change
+    await save.click();
+    await expect(dialog.getByRole('textbox', { name: 'Why' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await dialog.getByRole('textbox', { name: 'Why' }).fill('The owner asked for it by phone');
+    await save.click();
+    await toastShown(page, 'Nirvor Shop is on Bento now');
     await expect(dialog).toBeHidden();
-    await expect(bento).toContainText('Given by Nusrat Jahan');
-
-    await takeBack.click();
-    await dialog.getByRole('button', { name: 'Take back' }).click();
-    await toastShown(page, 'Bento taken back from Nirvor Shop');
-    await expect(bento).toContainText('Not given');
-    await expect(readOnlyItem(page, 'Took a shop design back')).toContainText('Nusrat Jahan');
+    await expect(page.getByText('2 workspaces', { exact: true })).toBeVisible();
   });
 
-  test('can’t take back the design a shop draws', async ({ page }) => {
+  test('changes it from the workspace’s page, and the history says why', async ({ page }) => {
     await openWorkspace(page, 'Karim Electronics');
-    await expect(page.getByText('Its shop draws Bento.')).toBeVisible();
-    const bento = designRow(page, 'Bento');
-    await expect(bento).toContainText('Given by Nusrat Jahan');
-    await expect(bento.getByText('In use', { exact: true })).toBeVisible();
-    await expect(bento).toContainText('The owner switches to another design first.');
-    await expect(page.getByRole('button', { name: /^Take back Bento/ })).toBeHidden();
-    // The seed's grant is in its history too
-    await expect(readOnlyItem(page, 'Gave a shop design')).toContainText('Design: Bento');
+    const card = templateCard(page);
+    await expect(card).toContainText('Bento');
+    await expect(card).toContainText('Given by Nusrat Jahan');
+
+    await card.getByRole('button', { name: 'Change template' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change the template of Karim Electronics' });
+    await dialog.getByText('Classic', { exact: true }).click();
+    await dialog.getByRole('textbox', { name: 'Why' }).fill('They liked the old look more');
+    await dialog.getByRole('button', { name: 'Change template' }).click();
+    await toastShown(page, 'Karim Electronics is on Classic now');
+    await expect(card).toContainText('Classic');
+    await expect(card).not.toContainText('Bento');
+
+    const change = readOnlyItem(page, 'Changed the shop template');
+    await expect(change).toContainText('Nusrat Jahan');
+    await expect(change).toContainText('They liked the old look more');
+    await expectNoSideScroll(page);
   });
 });
 
 test.describe('support', () => {
   test.use({ signedInAs: 'support' });
 
-  test('sees the shop designs but gives none', async ({ page }) => {
+  test('sees the template but can’t change it', async ({ page }) => {
     await openWorkspace(page, 'Karim Electronics');
-    await expect(designRow(page, 'Bento').getByText('In use', { exact: true })).toBeVisible();
-    // Only the one who can act reads why there is no button
-    await expect(page.getByText('The owner switches to another design first.')).toBeHidden();
+    await expect(templateCard(page)).toContainText('Bento');
+    await expect(page.getByRole('button', { name: 'Change template' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Templates' })).toHaveCount(0);
 
-    await page.goto('/');
-    await listItem(page, /Rahman Garments/).click();
-    await expect(page.getByText('Its shop is not set up yet.', { exact: false })).toBeVisible();
-    await expect(designRow(page, 'Bento')).toContainText('Not given');
-    await expect(page.getByRole('button', { name: /^Give Bento/ })).toBeHidden();
+    await openWorkspace(page, 'Rahman Garments');
+    await expect(templateCard(page)).toContainText('It starts with this template.');
   });
 });
