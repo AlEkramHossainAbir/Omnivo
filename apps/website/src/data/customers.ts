@@ -33,7 +33,7 @@ export const customers = [
   {
     name: 'Sunan Mart',
     trade: null,
-    shop: 'www.sunanshop.com',
+    shop: 'www.sunanmart.com',
     uses: ['Online shop', 'Shop orders', 'Stock'],
   },
   {
