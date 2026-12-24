@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canonicalAddress, isListedHost, robotsText, sitemapXml } from './seo';
+import { canonicalAddress, homeDescription, isListedHost, robotsText, sitemapXml } from './seo';
 
 // Step 36 (docs/step-36-shop-seo.en.md, 12.1): the rules of what the shop tells search engines
 
@@ -95,5 +95,27 @@ describe('sitemapXml', () => {
   it('is still a urlset with no entries', () => {
     expect(sitemapXml([])).not.toContain('<url>');
     expect(sitemapXml([])).toContain('</urlset>');
+  });
+});
+
+// Step 36b (decision R2): the owner's line only on a page in the language they wrote it in
+describe('homeDescription', () => {
+  const FALLBACK = 'Shop Sunan Mart online and get your order at your door.';
+  const LINE = 'Original Indian and Thai cosmetics.';
+
+  it('keeps the shop’s own sentence when the owner wrote none', () => {
+    expect(homeDescription({ language: 'bn', seoDescription: null }, 'bn', FALLBACK)).toBe(
+      FALLBACK,
+    );
+  });
+
+  it('uses the owner’s line on a page in the shop’s main language', () => {
+    expect(homeDescription({ language: 'bn', seoDescription: LINE }, 'bn', FALLBACK)).toBe(LINE);
+  });
+
+  it('keeps the shop’s own sentence on a page in the other language', () => {
+    expect(homeDescription({ language: 'bn', seoDescription: LINE }, 'en', FALLBACK)).toBe(
+      FALLBACK,
+    );
   });
 });

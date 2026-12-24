@@ -1,4 +1,5 @@
 import type { PublicShop } from '@omnivo/contracts';
+import type { Language } from '@omnivo/i18n';
 
 // Step 36: what the shop tells search engines (docs/step-36-shop-seo.en.md). Plain functions, so the
 // unit tests check the rules without Astro.
@@ -87,4 +88,16 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
     '</urlset>',
     '',
   ].join('\n');
+}
+
+// Step 36b (decision R2): the home page's meta description. The owner's own line only on a page in
+// the shop's main language, the language they wrote it in; elsewhere (and when they wrote none)
+// the shop's own sentence, which comes in the page's language
+export function homeDescription(
+  shop: Pick<PublicShop, 'language' | 'seoDescription'>,
+  pageLanguage: Language,
+  fallback: string,
+): string {
+  if (shop.seoDescription === null || pageLanguage !== shop.language) return fallback;
+  return shop.seoDescription;
 }

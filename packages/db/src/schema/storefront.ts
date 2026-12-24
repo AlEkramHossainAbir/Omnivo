@@ -172,6 +172,10 @@ export const storefrontSettings = pgTable(
     // Step 35a (decision A3): shoppers may make an account. Off by default, so the deploy changes no
     // shop; the owner turns it on
     accountsOn: boolean('accounts_on').notNull().default(false),
+    // Step 36b: the owner's own line for search engines, on the home page (meta description).
+    // NULL: the shop writes one from its name and hotline (36a). In the shop's main language only
+    // (decision R2). 1 to 160 characters: about what Google shows before it cuts the line
+    seoDescription: text('seo_description'),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     createdAt: baseColumns().createdAt,
     updatedAt: baseColumns().updatedAt,
@@ -208,6 +212,12 @@ export const storefrontSettings = pgTable(
     ),
     // At least one way to pay, or no order can be placed
     check('storefront_settings_payment_check', sql`cardinality(${table.paymentMethods}) >= 1`),
+    // Step 36b: never an empty string (empty is NULL) and never longer than the form allows. The
+    // API trims it and folds line breaks first; this is the last net for a script that skips it
+    check(
+      'storefront_settings_seo_description_check',
+      sql`${table.seoDescription} IS NULL OR char_length(${table.seoDescription}) BETWEEN 1 AND 160`,
+    ),
     // A launched shop can sell: it counts stock somewhere and delivers somewhere. Before the
     // launch the tenant may save the form half-filled
     check(

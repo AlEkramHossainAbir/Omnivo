@@ -100754,6 +100754,13 @@
                       "type": "string",
                       "minLength": 1
                     },
+                    "seoDescription": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "social": {
                       "type": "object",
                       "properties": {
@@ -100940,6 +100947,7 @@
                     "hotline",
                     "timeZone",
                     "address",
+                    "seoDescription",
                     "social",
                     "pages",
                     "design",
@@ -105952,6 +105960,13 @@
                             "address": {
                               "type": "string"
                             },
+                            "seoDescription": {
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "facebookUrl": {
                               "type": [
                                 "string",
@@ -106195,6 +106210,7 @@
                             "language",
                             "hotline",
                             "address",
+                            "seoDescription",
                             "facebookUrl",
                             "instagramUrl",
                             "xUrl",
@@ -106340,6 +106356,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 300
+                  },
+                  "seoDescription": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "facebookUrl": {
                     "anyOf": [
@@ -106626,6 +106648,13 @@
                     "address": {
                       "type": "string"
                     },
+                    "seoDescription": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "facebookUrl": {
                       "type": [
                         "string",
@@ -106869,6 +106898,7 @@
                     "language",
                     "hotline",
                     "address",
+                    "seoDescription",
                     "facebookUrl",
                     "instagramUrl",
                     "xUrl",
@@ -106948,6 +106978,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 300
+                  },
+                  "seoDescription": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "facebookUrl": {
                     "anyOf": [
@@ -107240,6 +107276,13 @@
                     "address": {
                       "type": "string"
                     },
+                    "seoDescription": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "facebookUrl": {
                       "type": [
                         "string",
@@ -107483,6 +107526,7 @@
                     "language",
                     "hotline",
                     "address",
+                    "seoDescription",
                     "facebookUrl",
                     "instagramUrl",
                     "xUrl",
@@ -107582,6 +107626,13 @@
                     "address": {
                       "type": "string"
                     },
+                    "seoDescription": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "facebookUrl": {
                       "type": [
                         "string",
@@ -107825,6 +107876,7 @@
                     "language",
                     "hotline",
                     "address",
+                    "seoDescription",
                     "facebookUrl",
                     "instagramUrl",
                     "xUrl",

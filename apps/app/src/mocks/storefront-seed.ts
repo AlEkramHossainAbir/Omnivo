@@ -478,6 +478,8 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     language: 'en',
     hotline: '09612-345678',
     address: 'House 42, Road 11, Banani, Dhaka 1213',
+    // Step 36b: none, as in most shops
+    seoDescription: null,
     facebookUrl: 'https://facebook.com/rahmanfashion',
     instagramUrl: 'https://instagram.com/rahmanfashion',
     xUrl: null,

@@ -3090,7 +3090,11 @@ Every design, Classic too. Guide: [docs/step-36-shop-seo.en.md](docs/step-36-sho
   escapes `<`, so a name typed in the ERP never ends the script. No `brand`, no reviews.
 - **Tests:** shop `src/lib/seo.spec.ts`, `src/lib/structured-data.spec.ts`, `e2e/seo.e2e.ts`; API the
   `GET /public/v1/sitemap` cases in `storefront/public-storefront.int.spec.ts` and one in
-  `storefront/storefront.tenant-leak.int.spec.ts`. The owner's own home description is 36b (not built).
+  `storefront/storefront.tenant-leak.int.spec.ts`. **36b (2026-12-23):**
+  `storefront_settings.seo_description` (migration `0127`, 1–160, `NULL` = the shop's own sentence), Shop settings'
+  "Description for search engines", shown by the home page only and only in the shop's main language
+  (`homeDescription()` in `lib/seo.ts`). The form sends `null` for an emptied box, so its schema is `.nullable()`.
+  Guide: [docs/step-36b-shop-description.en.md](docs/step-36b-shop-description.en.md).
 
 ## Shop search by sound and close words (step 40, 2026-12-22)
 

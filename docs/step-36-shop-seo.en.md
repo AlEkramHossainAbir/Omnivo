@@ -1034,7 +1034,7 @@ curl -sI https://nirvorshop.omnivosoft.com/robots.txt | grep -i location
 
 Not part of 36a. Each item needs its own short discussion first.
 
-1. **A shop description for search engines.** A text box in ERP → Shop settings, "Description for search engines"
+1. **A shop description for search engines** (built in step 36b, `docs/step-36b-shop-description.en.md`). A text box in ERP → Shop settings, "Description for search engines"
    (optional, at most 160 characters, with a hint: "Google shows it under your shop's name"). Migration: a nullable
    `storefront_settings.seo_description text` with a check of 1 to 160 characters (nullable, so the migration works
    with the old code: CLAUDE.md, "Migrations run on production at the `main` deploy"). No grant needed: `omnivo_public`

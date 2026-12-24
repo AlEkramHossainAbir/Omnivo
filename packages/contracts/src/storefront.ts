@@ -68,6 +68,10 @@ export const publicShopSchema = z.object({
   // ends, when an order was placed) in it, never in the server's or the shopper's zone
   timeZone: z.string().refine(isTimeZone),
   address: z.string().min(1),
+  // Step 36b: the owner's own line for search engines, in the shop's main language (decision R2).
+  // null: the shop writes one from its name and hotline. Default null: an API from before it (a
+  // deploy in progress) means the shop's own sentence, never a failed answer
+  seoDescription: z.string().nullable().default(null),
   social: z.object({
     facebook: linkSchema.nullable(),
     instagram: linkSchema.nullable(),

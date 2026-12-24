@@ -5116,6 +5116,13 @@ export const bn: Messages = {
       subdomainLiveHint: 'শপ এই ঠিকানায় খোলা আছে। বদলালে এর লিংকগুলো আর কাজ করবে না।',
       name: 'শপের নাম',
       nameHint: 'শপের হেডারে আর ব্রাউজারের ট্যাবে দেখা যায়। আইনি নাম থেকে আলাদা হতে পারে।',
+      seoDescription: 'সার্চ ইঞ্জিনের জন্য বর্ণনা',
+      seoDescriptionHint:
+        'Google-এ আপনার শপের নামের নিচে এটা দেখায়। ফাঁকা রাখলে শপ নিজের নাম আর হটলাইন দিয়ে একটা লিখে নেয়।',
+      seoDescriptionLanguageHint: 'শুধু {{language}} পাতাগুলোতে দেখায়। {{language}}-তেই লিখুন।',
+      seoDescriptionPlaceholder:
+        'ভারত আর থাইল্যান্ডের আসল কসমেটিকস। ঢাকায় পরদিন ডেলিভারি, ক্যাশ অন ডেলিভারি।',
+      seoCount: '{{max}}-এর মধ্যে {{count}} অক্ষর',
       language: 'শপের ভাষা',
       languageHint: 'শপের পেজ আর মেসেজ এই ভাষায় থাকে।',
       contactTitle: 'যোগাযোগ',

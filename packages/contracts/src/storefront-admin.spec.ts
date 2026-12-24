@@ -7,6 +7,7 @@ import {
   createStorefrontSettingsInputSchema,
   createStorefrontUploadInputSchema,
   slugFromName,
+  STOREFRONT_SEO_DESCRIPTION_MAX,
   STOREFRONT_SLUG_MAX,
   storefrontRoutes,
   storefrontSubdomainSchema,
@@ -322,6 +323,51 @@ describe("the shop settings' design extras", () => {
       slotDays: 2,
       secondLanguageOn: false,
     });
+  });
+});
+
+// Step 36b (decision R5)
+describe("the shop settings' description for search engines", () => {
+  const parse = (seoDescription: string) =>
+    createStorefrontSettingsInputSchema.safeParse({ ...SETTINGS, seoDescription });
+
+  it('folds line breaks and runs of spaces into one space, then trims', () => {
+    expect(parse('  Original\n\ncosmetics\u00a0 here  ').data?.seoDescription).toBe(
+      'Original cosmetics here',
+    );
+  });
+
+  it('keeps an empty box, or one of spaces only, as none', () => {
+    expect(parse('').data?.seoDescription).toBeNull();
+    expect(parse('   \n ').data?.seoDescription).toBeNull();
+  });
+
+  // The ERP sends the form's parsed values, so an emptied box arrives as null
+  it('takes null as none', () => {
+    const parsed = createStorefrontSettingsInputSchema.safeParse({
+      ...SETTINGS,
+      seoDescription: null,
+    });
+    expect(parsed.data?.seoDescription).toBeNull();
+  });
+
+  it('takes 160 characters and refuses 161 on its own box', () => {
+    expect(parse('a'.repeat(STOREFRONT_SEO_DESCRIPTION_MAX)).success).toBe(true);
+    expect(errorsOf(parse('a'.repeat(STOREFRONT_SEO_DESCRIPTION_MAX + 1)))).toEqual({
+      seoDescription: ['too_long'],
+    });
+  });
+
+  // The limit is checked after the folding, so it is the length the API keeps
+  it('counts the folded line, not what was typed', () => {
+    const typed = `${'a'.repeat(79)}\n\n${'b'.repeat(80)}`;
+    expect(typed.length).toBe(161);
+    expect(parse(typed).data?.seoDescription).toHaveLength(160);
+  });
+
+  it('leaves it out when the form did not send it, so the API keeps what is saved', () => {
+    const parsed = updateStorefrontSettingsInputSchema.parse({ ...SETTINGS, version: 3 });
+    expect(parsed.seoDescription).toBeUndefined();
   });
 });
 

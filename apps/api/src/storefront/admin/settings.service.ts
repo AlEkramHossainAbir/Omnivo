@@ -152,6 +152,10 @@ function columnsOf(
     language: input.language,
     hotline: input.hotline,
     address: input.address,
+    // Step 36b: left out = keep it (an ERP tab from before 36b); null = the owner emptied the box.
+    // Not `??`: that would treat the emptied box as "keep", and the old line would come back
+    seoDescription:
+      input.seoDescription === undefined ? (before?.seoDescription ?? null) : input.seoDescription,
     facebookUrl: input.facebookUrl,
     instagramUrl: input.instagramUrl,
     xUrl: input.xUrl,
@@ -194,6 +198,8 @@ function snapshot(row: SettingsRow) {
     language: row.language,
     hotline: row.hotline,
     address: row.address,
+    // Step 36b (decision R6): one more field of storefront.created / storefront.updated
+    seoDescription: row.seoDescription,
     facebookUrl: row.facebookUrl,
     instagramUrl: row.instagramUrl,
     xUrl: row.xUrl,
@@ -565,6 +571,7 @@ export class StorefrontSettingsService {
       language: row.language,
       hotline: row.hotline,
       address: row.address,
+      seoDescription: row.seoDescription,
       facebookUrl: row.facebookUrl,
       instagramUrl: row.instagramUrl,
       xUrl: row.xUrl,

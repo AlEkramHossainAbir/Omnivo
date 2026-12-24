@@ -148,6 +148,20 @@ function withSlug<T extends z.ZodType<{ name: string; slug: string }>>(schema: T
 const nameSchema = (max: number) =>
   z.string().trim().min(1, errorCode('required')).max(max, errorCode('too_long'));
 
+// Step 36b (decision R5): the home page's line for search engines. Line breaks and runs of spaces
+// become one space (a meta tag has no lines), then trimmed. Empty = none (NULL). Left out = keep
+// what is saved, so an ERP tab opened before 36b can't wipe it. Folded before the limit, so the
+// API checks what it keeps. null is taken too, like optionalText's boxes: the ERP sends the form's
+// parsed values, where an emptied box is already null
+export const STOREFRONT_SEO_DESCRIPTION_MAX = 160;
+const shopSeoDescriptionSchema = z
+  .string()
+  .transform((value) => value.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().max(STOREFRONT_SEO_DESCRIPTION_MAX, errorCode('too_long')))
+  .transform((value) => (value === '' ? null : value))
+  .nullable()
+  .optional();
+
 // Step 29b (alt_names): a second name under the name, for example in Bangla ("মধু" under "Honey").
 // 80 like the tables' alt_name checks. '' = none (NULL); NFC like every name the shop searches.
 // .default(null): a request without it (a script, or an ERP tab opened before 29b) is a save with
@@ -241,6 +255,8 @@ const settingsFieldsSchema = z.object({
   language: z.enum(LANGUAGE_CODES),
   hotline: nameSchema(30),
   address: nameSchema(300),
+  // Step 36b
+  seoDescription: shopSeoDescriptionSchema,
   facebookUrl: socialLinkSchema,
   instagramUrl: socialLinkSchema,
   xUrl: socialLinkSchema,
@@ -335,6 +351,8 @@ export const storefrontSettingsSchema = z.object({
   language: z.enum(LANGUAGE_CODES),
   hotline: z.string(),
   address: z.string(),
+  // Step 36b: null = the owner wrote none
+  seoDescription: z.string().nullable().default(null),
   facebookUrl: z.string().nullable(),
   instagramUrl: z.string().nullable(),
   xUrl: z.string().nullable(),

@@ -1,0 +1,2 @@
+ALTER TABLE "storefront_settings" ADD COLUMN "seo_description" text;--> statement-breakpoint
+ALTER TABLE "storefront_settings" ADD CONSTRAINT "storefront_settings_seo_description_check" CHECK ("storefront_settings"."seo_description" IS NULL OR char_length("storefront_settings"."seo_description") BETWEEN 1 AND 160);

@@ -222,6 +222,9 @@ function fieldsOf(input: CreateStorefrontSettingsInput, before: MockShop | null)
     language: input.language,
     hotline: input.hotline,
     address: input.address,
+    // Step 36b: as the API's columnsOf()
+    seoDescription:
+      input.seoDescription === undefined ? (before?.seoDescription ?? null) : input.seoDescription,
     facebookUrl: input.facebookUrl,
     instagramUrl: input.instagramUrl,
     xUrl: input.xUrl,
@@ -251,6 +254,7 @@ function settingsSnapshot(shop: MockShop) {
     language: shop.language,
     hotline: shop.hotline,
     address: shop.address,
+    seoDescription: shop.seoDescription,
     facebookUrl: shop.facebookUrl,
     instagramUrl: shop.instagramUrl,
     xUrl: shop.xUrl,

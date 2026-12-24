@@ -5521,6 +5521,16 @@ export const en = {
       subdomainLiveHint: 'The shop is open at this address. Changing it breaks links to it.',
       name: 'Shop name',
       nameHint: 'In the shop’s header and its browser tab. It can differ from your legal name.',
+      // Step 36b
+      seoDescription: 'Description for search engines',
+      seoDescriptionHint:
+        'Google shows it under your shop’s name. Empty: the shop writes one from its name and hotline.',
+      // Only while "Also show the shop in …" is ticked (decision R2)
+      seoDescriptionLanguageHint: 'Shown on the {{language}} pages only. Write it in {{language}}.',
+      seoDescriptionPlaceholder:
+        'Original Indian and Thai cosmetics. Next-day delivery in Dhaka, cash on delivery.',
+      // count and max in the page's language
+      seoCount: '{{count}} of {{max}} characters',
       language: 'Shop language',
       languageHint: 'The shop’s pages and messages are in this language.',
       contactTitle: 'Contact',

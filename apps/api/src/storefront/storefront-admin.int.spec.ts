@@ -328,6 +328,49 @@ describe('the settings', () => {
     expect(again.code).toBe('storefront_set_up_already');
   });
 
+  // Step 36b (decisions R5, R6). formOf() sends no seoDescription, so it stands for an ERP tab
+  // opened before 36b
+  it('keeps the shop’s description, folds its lines, and empties it only when asked', async () => {
+    const line = 'Original Indian cosmetics. Next-day delivery.';
+    const saved = await send('PUT', '/storefront/settings', {
+      ...formOf(await shopNow()),
+      seoDescription: '  Original Indian cosmetics.\n\nNext-day delivery.  ',
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const shop = storefrontSettingsSchema.parse(saved.json());
+    expect(shop.seoDescription).toBe(line);
+    const [entry] = await sql<{ changes: Record<string, { from: unknown; to: unknown }> }[]>`
+      SELECT payload->'changes' AS changes FROM audit_logs
+       WHERE tenant_id = ${tenantId} AND action = 'storefront.updated'
+       ORDER BY created_at DESC LIMIT 1`;
+    expect(entry?.changes.seoDescription).toEqual({ from: null, to: line });
+
+    // An ERP tab from before 36b sends no field: the line stays
+    const old = await send('PUT', '/storefront/settings', formOf(shop));
+    expect(old.statusCode, old.body).toBe(200);
+    const kept = storefrontSettingsSchema.parse(old.json());
+    expect(kept.seoDescription).toBe(line);
+
+    // An empty box is "none", not "keep"
+    const emptied = await send('PUT', '/storefront/settings', {
+      ...formOf(kept),
+      seoDescription: '',
+    });
+    expect(emptied.statusCode, emptied.body).toBe(200);
+    expect(storefrontSettingsSchema.parse(emptied.json()).seoDescription).toBeNull();
+  });
+
+  it('refuses a description over 160 characters on its box', async () => {
+    const long = await refused(
+      send('PUT', '/storefront/settings', {
+        ...formOf(await shopNow()),
+        seoDescription: 'a'.repeat(161),
+      }),
+      400,
+    );
+    expect(long.fieldErrors).toEqual({ seoDescription: ['too_long'] });
+  });
+
   it('keeps a saved zone’s id, names new ones, and keeps an id sent twice once', async () => {
     const before = await shopNow();
     const inside = before.deliveryZones[0]?.id ?? '';
