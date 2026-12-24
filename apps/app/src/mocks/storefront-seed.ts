@@ -37,7 +37,7 @@ import {
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
-import { mockCodCalls, mockShopDesign, mockShopGrants } from './fixtures';
+import { mockCodCalls, mockShopDesign } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
 import type { WorkspaceData } from './workspace-data';
@@ -342,8 +342,6 @@ export interface MockStorefront {
   tiles: MockTile[];
   spotlight: MockSpotlight;
   designSettings: Map<ShopDesignId, MockDesignSettings>;
-  // Step 29e: the designs the Omnivo team granted this workspace, as the table keeps them
-  designGrants: string[];
   // Step 27b: the shop's confirmed orders, newest first (storefront-order-data.ts)
   orders: MockShopOrder[];
   // Step 27c: the shop's coupons, archived ones too, in the order they were made
@@ -375,7 +373,6 @@ export function emptyStorefront(): MockStorefront {
     tiles: [],
     spotlight: { listingId: null, eyebrow: null },
     designSettings: new Map(),
-    designGrants: [],
     orders: [],
     coupons: [],
     gateway: null,
@@ -478,6 +475,8 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     language: 'en',
     hotline: '09612-345678',
     address: 'House 42, Road 11, Banani, Dhaka 1213',
+    // Step 36b: none, as in most shops
+    seoDescription: null,
     facebookUrl: 'https://facebook.com/rahmanfashion',
     instagramUrl: 'https://instagram.com/rahmanfashion',
     xUrl: null,
@@ -524,7 +523,6 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
     updatedAt: daysAgo(3),
   };
   data.storefront.theme = { logoImageId: logo.id, ...STOREFRONT_DEFAULT_THEME };
-  data.storefront.designGrants = mockShopGrants();
 
   const category = (
     name: string,

@@ -13,6 +13,8 @@ describe('visibleLinks', () => {
       '/workspaces',
       // Step 31a (P1): People is the super admin's alone; the other lists stay as they were
       '/people',
+      // Step 42: only a super admin picks a shop's template
+      '/templates',
       // Step 41 (41.5): the cleanup, with the workspaces' key
       '/cleanup',
       '/payments',

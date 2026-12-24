@@ -29,6 +29,7 @@ import {
   SHOP_ONLINE_CHANNELS,
   SHOP_PAYMENT_METHODS,
   type ShopCodCheck,
+  STOREFRONT_SEO_DESCRIPTION_MAX,
   STOREFRONT_ZONES_MAX,
   type StorefrontPaymentGateway,
   type StorefrontSettings,
@@ -56,6 +57,7 @@ import {
   Pill,
   SelectableCardGroup,
   SelectField,
+  TextAreaField,
   TextField,
   toast,
 } from '@omnivo/ui';
@@ -115,6 +117,8 @@ function settingsFormValues(
       language,
       hotline: setup.suggested.hotline,
       address: setup.suggested.address,
+      // Step 36b: none yet; the shop writes its own sentence
+      seoDescription: '',
       facebookUrl: '',
       instagramUrl: '',
       xUrl: '',
@@ -140,6 +144,7 @@ function settingsFormValues(
     language: shop.language,
     hotline: shop.hotline,
     address: shop.address,
+    seoDescription: shop.seoDescription ?? '',
     facebookUrl: shop.facebookUrl ?? '',
     instagramUrl: shop.instagramUrl ?? '',
     xUrl: shop.xUrl ?? '',
@@ -321,6 +326,12 @@ function SettingsForm({
   // script ("বাংলা"), as the language select names it
   const shopLanguage = watch('language');
   const otherLanguage = LANGUAGES.find((item) => item.code !== shopLanguage)?.label ?? '';
+  // Step 36b: the language the description is written in, for its hint
+  const shopLanguageName = LANGUAGES.find((item) => item.code === shopLanguage)?.label ?? '';
+  // Step 36b: the box's counter. What the API keeps is folded first (R5), so this may count a few
+  // more than it saves, never fewer: the owner is never told "fits" for a line the API refuses
+  const seoDescription = watch('seoDescription') ?? '';
+  const secondLanguageOn = watch('secondLanguageOn') === true;
   const ticked = watch('paymentMethods');
   const channelOptions = SHOP_ONLINE_CHANNELS.map((channel) => ({
     value: channel,
@@ -409,6 +420,30 @@ function SettingsForm({
               </p>
             </div>
           )}
+          {/* Step 36b (R4): the whole row, under the name and the language it is written in */}
+          <div className="sm:col-span-2">
+            <TextAreaField
+              label={t('storefront.settings.seoDescription')}
+              optional
+              placeholder={t('storefront.settings.seoDescriptionPlaceholder')}
+              hint={[
+                t('storefront.settings.seoDescriptionHint'),
+                shows.language && secondLanguageOn
+                  ? t('storefront.settings.seoDescriptionLanguageHint', {
+                      language: shopLanguageName,
+                    })
+                  : null,
+                t('storefront.settings.seoCount', {
+                  count: seoDescription.length,
+                  max: STOREFRONT_SEO_DESCRIPTION_MAX,
+                }),
+              ]
+                .filter((line) => line !== null)
+                .join(' ')}
+              {...register('seoDescription')}
+              error={errors.seoDescription?.message}
+            />
+          </div>
         </div>
       </Card>
 

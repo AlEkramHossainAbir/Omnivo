@@ -1,44 +1,46 @@
 import { Injectable } from '@nestjs/common';
-import { type ConsoleDesignInput, type ConsoleWorkspace } from '@omnivo/contracts';
-import { storefrontDesignGrants } from '@omnivo/db';
-import { and, eq, sql } from 'drizzle-orm';
+import {
+  type AssignDesignInput,
+  type ConsoleDesignPage,
+  type consoleDesignQuerySchema,
+  type ConsoleWorkspace,
+  SHOP_DESIGN_DEFAULT,
+  shopDesignIdOf,
+} from '@omnivo/contracts';
+import { storefrontDesignGrants, tenants } from '@omnivo/db';
+import { and, desc, eq, isNull, ne, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { isCheckViolation } from '../common/db/pg-errors.js';
-import { AppError } from '../common/http/app-error.js';
-import type { Transaction } from '../common/tenant/with-tenant.js';
+import { containsPattern } from '../common/db/search.js';
+import { decodeCursor, toPage } from '../common/pagination/cursor.js';
 import { platformAudit } from '../platform/platform-audit.js';
 import { PlatformDb } from '../platform/platform-db.js';
 import { currentStaffId } from '../platform/staff-context.js';
-import { workspaceRow } from './console-workspace-read.js';
+import { assignedDesign, lockDesign } from '../storefront/design-assignment.js';
+import { isoText } from '../storefront/listing-sql.js';
+import { workspaceRow, workspaceSearch } from './console-workspace-read.js';
 import { ConsoleWorkspacesService } from './console-workspaces.service.js';
 
-// 409, like the extend refusals: the request is right, the shop is not in the state it needs. The
-// card's revoke button is off for the design in use, so a person sees this only when the owner
-// switched to it a moment ago
-function inUse(): AppError {
-  return new AppError(
-    409,
-    'console_design_in_use',
-    "The workspace's shop uses this design now. Its owner switches to another design first.",
-  );
-}
+type DesignQuery = z.output<typeof consoleDesignQuerySchema>;
 
-const designRowSchema = z.object({ design: z.string().nullable() });
+// [created_at as Postgres's own text to the microsecond, id], like the Workspaces list
+const cursorSchema = z.tuple([z.iso.datetime(), z.uuid()]);
 
-// The design the shop draws now, as stored (not through shopDesignIdOf: the database's trigger
-// compares the stored text too, and the two must agree on what "in use" means)
-async function shopDesign(tx: Transaction, tenantId: string): Promise<string | null> {
-  const [row] = z
-    .array(designRowSchema)
-    .parse(await tx.execute(sql`SELECT platform_workspace_design(${tenantId}::uuid) AS design`));
-  return row?.design ?? null;
-}
+const drawnSchema = z.array(z.object({ design: z.string().nullable() }));
 
-// Step 29e (F1): the console's Shop designs card. A granted design (Bento) given to one workspace,
-// or taken back. As omnivo_platform through PlatformDb, with no tenant context: only that role may
-// write storefront_design_grants (0108), so no workspace's own request can ever grant itself one.
-// Both answer the workspace's page again, read after the commit, like the extend routes
+// A workspace's template in SQL: what its shop draws, else the newest row it was given, else
+// Classic (assignedDesign()'s rule, over every workspace at once). `shops` is the join below
+const templateOf = sql<string>`coalesce(shops.design, (
+  SELECT g.design FROM storefront_design_grants g WHERE g.tenant_id = ${tenants.id}
+  ORDER BY g.granted_at DESC, g.design DESC LIMIT 1), ${SHOP_DESIGN_DEFAULT})`;
+
+// platform_shop_designs() (0128): two facts of every shop, never the rest of its settings
+const SHOPS = sql`platform_shop_designs() AS shops`;
+const ON_TENANT = sql`shops.tenant_id = ${tenants.id}`;
+
+// Step 42: each workspace has one template, and only a super admin picks it. As omnivo_platform
+// through PlatformDb: no workspace's own request can change its template (omnivo_app may only read
+// storefront_design_grants, and no ERP route writes storefront_settings.design)
 @Injectable()
 export class ConsoleDesignsService {
   constructor(
@@ -46,61 +48,116 @@ export class ConsoleDesignsService {
     private readonly workspaces: ConsoleWorkspacesService,
   ) {}
 
-  async grant(tenantId: string, input: ConsoleDesignInput): Promise<ConsoleWorkspace> {
+  list(query: DesignQuery): Promise<ConsoleDesignPage> {
+    return this.platformDb.staff(
+      async (tx) => {
+        const filters: SQL[] = [isNull(tenants.deletedAt)];
+        if (query.search !== undefined && query.search !== '') {
+          filters.push(workspaceSearch(containsPattern(query.search)));
+        }
+        if (query.design !== undefined) filters.push(sql`${templateOf} = ${query.design}`);
+        const cursor = decodeCursor(query.cursor, cursorSchema);
+        if (cursor !== undefined) {
+          const [createdAt, id] = cursor;
+          filters.push(
+            sql`(${tenants.createdAt}, ${tenants.id}) < (${createdAt}::timestamptz, ${id}::uuid)`,
+          );
+        }
+        const rows = await tx
+          .select({
+            id: tenants.id,
+            name: tenants.name,
+            slug: tenants.slug,
+            createdKey: isoText(sql`${tenants.createdAt}`).mapWith(String),
+            design: templateOf.mapWith(String),
+            // NULL = no settings row: the shop was never set up
+            launched: sql<boolean | null>`shops.launched`,
+          })
+          .from(tenants)
+          .leftJoin(SHOPS, ON_TENANT)
+          .where(and(...filters))
+          .orderBy(desc(tenants.createdAt), desc(tenants.id))
+          .limit(query.limit + 1);
+        const page = toPage(rows, query.limit, (last) => [last.createdKey, last.id]);
+
+        const totals = await tx
+          .select({ design: templateOf.mapWith(String), n: sql<number>`count(*)::int` })
+          .from(tenants)
+          .leftJoin(SHOPS, ON_TENANT)
+          .where(isNull(tenants.deletedAt))
+          .groupBy(sql`1`);
+        const counts: ConsoleDesignPage['counts'] = { classic: 0, bento: 0 };
+        // Added, not set: a design this code does not know counts as Classic, as its shop draws it
+        for (const total of totals) counts[shopDesignIdOf(total.design)] += total.n;
+
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            name: row.name,
+            subdomain: row.slug,
+            design: shopDesignIdOf(row.design),
+            shop:
+              row.launched === null
+                ? ('not_set_up' as const)
+                : row.launched
+                  ? ('open' as const)
+                  : ('not_open' as const),
+          })),
+          nextCursor: page.nextCursor,
+          counts,
+        };
+      },
+      { readOnly: true },
+    );
+  }
+
+  async assign(tenantId: string, input: AssignDesignInput): Promise<ConsoleWorkspace> {
     await this.platformDb.staff(async (tx) => {
       await workspaceRow(tx, tenantId);
-      // ON CONFLICT DO NOTHING on the pair (the key): a second click or a second tab finds the
-      // row and adds nothing. returning() then gives no row, and nothing goes to the log: the
-      // workspace had the design already, so nothing happened
-      const added = await tx
-        .insert(storefrontDesignGrants)
-        .values({ tenantId, design: input.design, grantedBy: currentStaffId() })
-        .onConflictDoNothing()
-        .returning({ design: storefrontDesignGrants.design });
-      if (added.length === 0) return;
+      await lockDesign(tx, tenantId);
+      const given = await assignedDesign(tx, tenantId);
+      // The shop first, the grants after it: 0108's trigger refuses to delete the grant of the
+      // design a shop still draws. The function changes the design and the row's version, nothing
+      // else, so the logo, the colors and all of the shop's data stay. NULL = no shop yet
+      const [shop] = drawnSchema.parse(
+        await tx.execute(
+          sql`SELECT platform_set_shop_design(${tenantId}::uuid, ${input.design}) AS design`,
+        ),
+      );
+      const before = shop?.design ?? given;
+
+      await tx
+        .delete(storefrontDesignGrants)
+        .where(
+          and(
+            eq(storefrontDesignGrants.tenantId, tenantId),
+            ne(storefrontDesignGrants.design, input.design),
+          ),
+        );
+      // Classic needs no row: a workspace without one is Classic, and the workspace deletes (31b,
+      // 41) read a row as "the team made something for this client"
+      if (input.design !== SHOP_DESIGN_DEFAULT) {
+        await tx
+          .insert(storefrontDesignGrants)
+          .values({ tenantId, design: input.design, grantedBy: currentStaffId() })
+          .onConflictDoNothing();
+      }
+
+      // A second click, or a second tab: the workspace had it already, so nothing happened
+      if (before === input.design) return;
       // In the platform's log with the workspace (24d's D19), so its page lists it, never the
       // workspace's own log: the workspace did not do this
       await platformAudit(tx, {
-        action: 'workspace.design_granted',
+        action: 'workspace.design_assigned',
         entityType: 'workspace',
         entityId: tenantId,
         workspaceId: tenantId,
-        changes: { design: { from: null, to: input.design } },
+        changes: {
+          design: { from: before, to: input.design },
+          reason: { from: null, to: input.reason },
+        },
       });
     });
-    return this.workspaces.get(tenantId);
-  }
-
-  async revoke(tenantId: string, input: ConsoleDesignInput): Promise<ConsoleWorkspace> {
-    try {
-      await this.platformDb.staff(async (tx) => {
-        await workspaceRow(tx, tenantId);
-        // The nice error first. The trigger (0108) is the net for the race this check can't see:
-        // the owner switching to this design at the same moment (caught below)
-        if ((await shopDesign(tx, tenantId)) === input.design) throw inUse();
-        const removed = await tx
-          .delete(storefrontDesignGrants)
-          .where(
-            and(
-              eq(storefrontDesignGrants.tenantId, tenantId),
-              eq(storefrontDesignGrants.design, input.design),
-            ),
-          )
-          .returning({ design: storefrontDesignGrants.design });
-        // Not granted (a second click): nothing taken, nothing logged
-        if (removed.length === 0) return;
-        await platformAudit(tx, {
-          action: 'workspace.design_revoked',
-          entityType: 'workspace',
-          entityId: tenantId,
-          workspaceId: tenantId,
-          changes: { design: { from: input.design, to: null } },
-        });
-      });
-    } catch (error) {
-      if (isCheckViolation(error, 'storefront_design_grants_in_use')) throw inUse();
-      throw error;
-    }
     return this.workspaces.get(tenantId);
   }
 }

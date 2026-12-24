@@ -68,7 +68,6 @@ let nirvorListing: string;
 
 const SUNAN = 'sunan.localhost:4331';
 const NIRVOR = 'nirvor.localhost:4331';
-const BENTO = SHOP_DESIGNS.bento.colors;
 const CLASSIC = SHOP_DESIGNS.classic.colors;
 
 type Inject = Awaited<ReturnType<NestFastifyApplication['inject']>>;
@@ -125,13 +124,24 @@ async function grant(tenantId: string, design: string) {
     VALUES (${tenantId}, ${design}, gen_random_uuid())`;
 }
 
-// A preview link from the Design card, and the token in it
+// The design the shop draws, as the console changes it (its own tests go through its route)
+async function drawn(tenantId: string, design: string): Promise<string> {
+  const [row] = await sql<{ before: string }[]>`
+    SELECT platform_set_shop_design(${tenantId}, ${design}) AS before`;
+  return row?.before ?? '';
+}
+
+// A preview link from the Design card, and the token in it. A shop previews only the design it has,
+// so it has `design` while the link is made, and its own again afterwards: the token keeps the one
+// it was made for
 async function previewOf(design: 'classic' | 'bento') {
+  const before = await drawn(sunanId, design);
   const link = ok(
     await send('POST', '/storefront/design/preview', { design }),
     storefrontDesignPreviewLinkSchema,
     201,
   );
+  await drawn(sunanId, before);
   const token = new URL(link.url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
   return { ...link, token };
 }
@@ -227,16 +237,10 @@ afterAll(async () => {
 });
 
 describe('before the shop is set up', () => {
-  it('answers 409 storefront_not_set_up on the card, the switch and the preview', async () => {
+  it('answers 409 storefront_not_set_up on the card and the preview', async () => {
     expect(problem(await send('GET', '/storefront/design'), 409).code).toBe(
       'storefront_not_set_up',
     );
-    const put = await send('PUT', '/storefront/design', {
-      design: 'classic',
-      version: 1,
-      useDesignColors: false,
-    });
-    expect(problem(put, 409).code).toBe('storefront_not_set_up');
     const preview = await send('POST', '/storefront/design/preview', { design: 'classic' });
     expect(problem(preview, 409).code).toBe('storefront_not_set_up');
 
@@ -259,116 +263,27 @@ describe('before the shop is set up', () => {
   });
 });
 
-describe('the Design card (F4, F6)', () => {
-  it('offers Classic alone until the team grants Bento', async () => {
-    const card = await choice();
-    expect(card).toMatchObject({ design: 'classic', designs: ['classic'], ...CLASSIC });
-
+describe('the Design card (step 42)', () => {
+  it('names the one design the shop has, never another', async () => {
+    expect(await choice()).toMatchObject({ design: 'classic', designs: ['classic'], ...CLASSIC });
+    // A row the shop does not draw (from before step 42) offers nothing
     await grant(sunanId, 'bento');
-    expect((await choice()).designs).toEqual(['classic', 'bento']);
+    expect((await choice()).designs).toEqual(['classic']);
+
+    await drawn(sunanId, 'bento');
+    expect(await choice()).toMatchObject({ design: 'bento', designs: ['bento'], ...CLASSIC });
+    await drawn(sunanId, 'classic');
   });
 
-  it('leaves out a grant that names a design this code does not know', async () => {
-    await grant(sunanId, 'marble');
-    expect((await choice()).designs).toEqual(['classic', 'bento']);
-    await sql`DELETE FROM storefront_design_grants WHERE design = 'marble'`;
-  });
-
-  it('refuses an unknown id, a forgotten colors box and an old version', async () => {
+  it('has no route that changes it', async () => {
     const { version } = await choice();
-    const unknown = await send('PUT', '/storefront/design', {
-      design: 'marble',
+    const put = await send('PUT', '/storefront/design', {
+      design: 'bento',
       version,
       useDesignColors: false,
     });
-    expect(problem(unknown, 400).fieldErrors).toEqual({ design: ['storefront_design_unknown'] });
-
-    // Required, not defaulted: a request that forgot it must not change the colors
-    const forgot = await send('PUT', '/storefront/design', { design: 'bento', version });
-    expect(problem(forgot, 400).fieldErrors).toHaveProperty('useDesignColors');
-
-    const old = await send('PUT', '/storefront/design', {
-      design: 'bento',
-      // Another tab saved Shop settings since this one loaded
-      version: version + 1,
-      useDesignColors: false,
-    });
-    expect(problem(old, 409).code).toBe('version_conflict');
+    expect(put.statusCode).toBe(404);
     expect(await choice()).toMatchObject({ design: 'classic', version });
-  });
-
-  it('switches the design and keeps the colors, with one audit row', async () => {
-    const before = await choice();
-    const after = ok(
-      await send('PUT', '/storefront/design', {
-        design: 'bento',
-        version: before.version,
-        useDesignColors: false,
-      }),
-      storefrontDesignChoiceSchema,
-    );
-    expect(after).toMatchObject({ design: 'bento', version: before.version + 1, ...CLASSIC });
-    expect((await auditOf('storefront.design_changed')).map((row) => row.changes)).toEqual([
-      { design: { from: 'classic', to: 'bento' } },
-    ]);
-  });
-
-  it('writes nothing when nothing changes', async () => {
-    const before = await choice();
-    const again = ok(
-      await send('PUT', '/storefront/design', {
-        design: 'bento',
-        version: before.version,
-        useDesignColors: false,
-      }),
-      storefrontDesignChoiceSchema,
-    );
-    expect(again).toEqual(before);
-    expect(await auditOf('storefront.design_changed')).toHaveLength(1);
-  });
-
-  it("saves the design's own colors when the box is ticked", async () => {
-    const before = await choice();
-    const after = ok(
-      await send('PUT', '/storefront/design', {
-        design: 'bento',
-        version: before.version,
-        useDesignColors: true,
-      }),
-      storefrontDesignChoiceSchema,
-    );
-    expect(after).toMatchObject({ design: 'bento', ...BENTO });
-    // The colors' from and to, and no design line: the design did not change
-    expect((await auditOf('storefront.design_changed')).at(-1)?.changes).toEqual({
-      brandColor: { from: CLASSIC.brandColor, to: BENTO.brandColor },
-      accentColor: { from: CLASSIC.accentColor, to: BENTO.accentColor },
-    });
-    // The same row as Shop settings: their version moved too
-    const [row] = await sql<{ version: number }[]>`
-      SELECT version FROM storefront_settings WHERE tenant_id = ${sunanId}`;
-    expect(row?.version).toBe(after.version);
-  });
-
-  it('goes back to Classic with its colors, then refuses Bento once the grant is gone', async () => {
-    const back = ok(
-      await send('PUT', '/storefront/design', {
-        design: 'classic',
-        version: (await choice()).version,
-        useDesignColors: true,
-      }),
-      storefrontDesignChoiceSchema,
-    );
-    expect(back).toMatchObject({ design: 'classic', designs: ['classic', 'bento'], ...CLASSIC });
-
-    await sql`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
-    const refused = await send('PUT', '/storefront/design', {
-      design: 'bento',
-      version: back.version,
-      useDesignColors: false,
-    });
-    expect(problem(refused, 403).code).toBe('storefront_design_not_granted');
-    expect((await choice()).design).toBe('classic');
-    await grant(sunanId, 'bento');
   });
 });
 
@@ -397,12 +312,9 @@ describe('the preview link (F2)', () => {
     expect(ttl).toBeLessThanOrEqual(SHOP_DESIGN_PREVIEW_MINUTES * 60);
   });
 
-  it('previews the current design too, and refuses a design without a grant', async () => {
-    expect((await previewOf('classic')).token).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    await sql`DELETE FROM storefront_design_grants WHERE tenant_id = ${sunanId}`;
+  it("refuses a design that is not the shop's own", async () => {
     const refused = await send('POST', '/storefront/design/preview', { design: 'bento' });
     expect(problem(refused, 403).code).toBe('storefront_design_not_granted');
-    await grant(sunanId, 'bento');
   });
 });
 
@@ -501,7 +413,7 @@ describe('a shop seen through a preview (F2)', () => {
   });
 
   it('previews a launched shop in another design while its shoppers keep the saved one', async () => {
-    await grant(nirvorId, 'bento');
+    await drawn(nirvorId, 'bento');
     const link = ok(
       await app.inject({
         method: 'POST',
@@ -512,6 +424,7 @@ describe('a shop seen through a preview (F2)', () => {
       storefrontDesignPreviewLinkSchema,
       201,
     );
+    await drawn(nirvorId, 'classic');
     const nirvorToken = new URL(link.url).searchParams.get(SHOP_DESIGN_PREVIEW_PARAM) ?? '';
     const previewed = ok(await visit('/shop', NIRVOR, nirvorToken), publicShopSchema);
     expect([previewed.design.id, previewed.preview]).toEqual(['bento', true]);

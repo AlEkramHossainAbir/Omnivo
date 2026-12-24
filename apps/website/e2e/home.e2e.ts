@@ -144,7 +144,7 @@ test('the customers section names the shops and links to them, with no reviews u
   const customers = page.locator('#customers');
   await expect(customers.getByRole('heading', { name: 'Shops that sell on Omnivo' })).toBeVisible();
   for (const [name, shop] of [
-    ['Sunan Mart', 'www.sunanshop.com'],
+    ['Sunan Mart', 'www.sunanmart.com'],
     ['nirvorshop', 'www.nirvorshopbd.com'],
   ] as const) {
     await expect(customers.getByRole('heading', { level: 3, name, exact: true })).toBeVisible();

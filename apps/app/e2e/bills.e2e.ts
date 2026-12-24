@@ -177,6 +177,8 @@ test('bills a goods receipt above the order’s price, and the difference shows'
 });
 
 test('pays the bill oldest first, prints the voucher, and voids it', async ({ page }) => {
+  // A bill, a payment and a void in one test: more than 30 seconds on a slow CI runner
+  test.slow();
   await billTheButtons(page);
   await page.getByLabel(/^Supplier’s bill number/).fill('UT-INV-0921');
   await page.getByRole('button', { name: 'Post bill' }).click();

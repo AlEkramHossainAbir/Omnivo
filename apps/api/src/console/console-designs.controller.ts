@@ -6,26 +6,25 @@ import { ConsoleDesignsService } from './console-designs.service.js';
 
 type Routes = typeof routes.consoleDesigns;
 
-// Step 29e (F1): grant and revoke a shop design, platform.designs.manage (super admin). The
-// StaffGuard reads the key from the contract (console.ts). Reading the grants needs no route of
-// its own: they come with the workspace's page (platform.workspaces.read)
+// Step 42: the Templates page and "Change template", platform.designs.manage (super admin). The
+// StaffGuard reads the key from the contract (console.ts). A workspace's own page needs no route
+// here to show its template: it comes with the page (platform.workspaces.read)
 @Controller()
 export class ConsoleDesignsController {
   constructor(private readonly designs: ConsoleDesignsService) {}
 
-  @Endpoint(routes.consoleDesigns.grantDesign)
-  grantDesign({
-    params,
-    body,
-  }: RouteInput<Routes['grantDesign']>): Promise<RouteResponse<Routes['grantDesign']>> {
-    return this.designs.grant(params.tenantId, body);
+  @Endpoint(routes.consoleDesigns.listDesigns)
+  listDesigns({
+    query,
+  }: RouteInput<Routes['listDesigns']>): Promise<RouteResponse<Routes['listDesigns']>> {
+    return this.designs.list(query);
   }
 
-  @Endpoint(routes.consoleDesigns.revokeDesign)
-  revokeDesign({
+  @Endpoint(routes.consoleDesigns.assignDesign)
+  assignDesign({
     params,
     body,
-  }: RouteInput<Routes['revokeDesign']>): Promise<RouteResponse<Routes['revokeDesign']>> {
-    return this.designs.revoke(params.tenantId, body);
+  }: RouteInput<Routes['assignDesign']>): Promise<RouteResponse<Routes['assignDesign']>> {
+    return this.designs.assign(params.tenantId, body);
   }
 }

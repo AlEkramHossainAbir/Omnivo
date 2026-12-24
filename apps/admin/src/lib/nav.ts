@@ -5,6 +5,7 @@ import {
   CreditCardIcon,
   Layers01Icon,
   PackageIcon,
+  PaintBoardIcon,
   Rocket01Icon,
   UserAccountIcon,
   UserMultiple02Icon,
@@ -24,6 +25,7 @@ import type { AdminMessages } from '@omnivo/i18n/admin';
 export type LinkTo =
   | '/workspaces'
   | '/people'
+  | '/templates'
   | '/cleanup'
   | '/payments'
   | '/coupons'
@@ -60,6 +62,13 @@ export const NAV_LINKS: readonly NavLinkDef[] = [
     label: 'people',
     icon: UserSearch01Icon,
     permission: 'platform.accounts.read',
+  },
+  // Step 42: which shop template each workspace has. Super admins only, like People
+  {
+    to: '/templates',
+    label: 'templates',
+    icon: PaintBoardIcon,
+    permission: 'platform.designs.manage',
   },
   // Step 41 (41.5): what the unused-workspace cleanup will warn about and delete. With the
   // workspaces' own key: Support answers "where did my workspace go"

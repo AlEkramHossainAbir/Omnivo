@@ -191,6 +191,22 @@ describe('the grants', () => {
     }
     expect(await as('omnivo_platform', {}, ask)).toEqual([{ design: 'classic' }]);
   });
+
+  // Step 42: a workspace can neither pick its own template nor read who has which
+  it('lets the team alone change a design or list them', async () => {
+    const change = (tx: postgres.TransactionSql) =>
+      tx`SELECT platform_set_shop_design(${sunanId}::uuid, 'classic') AS design`;
+    const every = (tx: postgres.TransactionSql) =>
+      tx`SELECT design, launched FROM platform_shop_designs() WHERE tenant_id = ${sunanId}`;
+    for (const role of ['omnivo_app', 'omnivo_public', 'omnivo_shop'] as const) {
+      expect(await as(role, { tenant: sunanId }, change)).toEqual({ failed: DENIED });
+      expect(await as(role, { tenant: sunanId }, every)).toEqual({ failed: DENIED });
+    }
+    expect(await as('omnivo_platform', {}, change)).toEqual([{ design: 'classic' }]);
+    expect(await as('omnivo_platform', {}, every)).toEqual([
+      { design: 'classic', launched: false },
+    ]);
+  });
 });
 
 describe('app.preview_tenant', () => {
@@ -225,7 +241,7 @@ describe('app.preview_tenant', () => {
   });
 
   it('ends with the request: the pooled connections preview nothing afterwards', async () => {
-    const token = await previewToken(sadia, 'bento');
+    const token = await previewToken(sadia, 'classic');
     await Promise.all(Array.from({ length: 6 }, () => visit(SUNAN, '/listings', token)));
     // One that fails inside its transaction too (a product that does not exist)
     await visit(SUNAN, '/products/no-such-thing', token);
@@ -250,7 +266,7 @@ describe('app.preview_tenant', () => {
 
 describe('a preview token', () => {
   it("opens only its own shop: never another workspace's address", async () => {
-    const sunanToken = await previewToken(sadia, 'bento');
+    const sunanToken = await previewToken(sadia, 'classic');
     const acmeToken = await previewToken(acme, 'classic');
     for (const [host, token] of [
       [ACME, sunanToken],
@@ -267,7 +283,7 @@ describe('a preview token', () => {
     expect([own.name, own.preview]).toEqual(['Acme Traders', true]);
   });
 
-  it("previews only a design the workspace may use: Acme can't preview Sunan's grant", async () => {
+  it("previews only the shop's own design: Acme can't preview the one Sunan was given", async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/storefront/design/preview',

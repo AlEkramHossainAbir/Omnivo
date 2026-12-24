@@ -5,6 +5,7 @@ import HomeBody from '../designs/HomeBody.astro';
 import { homeNeeds } from '../designs/needs';
 import ShopLayout from '../layouts/ShopLayout.astro';
 import { readListingQuery } from '../lib/listing-query';
+import { homeDescription } from '../lib/seo';
 import { shopLocale } from '../lib/locale';
 import { storeJsonLd } from '../lib/structured-data';
 import { pageLanguage } from '../lib/shop-language';
@@ -18,8 +19,10 @@ const shop = await source.shop();
 // Step 29c.4: what the design's home page needs beyond the rest. Classic needs nothing more, so a
 // Classic shop's home page makes the same calls as before step 29
 const needs = homeNeeds(shop.design);
+// Step 36b: kept, because the description asks which language this page is in (decision R2)
+const language = pageLanguage(shop, Astro.request);
 const [locale, categories, home, checkout] = await Promise.all([
-  shopLocale(pageLanguage(shop, Astro.request)),
+  shopLocale(language),
   source.categories(),
   // Step 29b.6: a design with size chips gets one card per product, as on its other pages
   source.home({ group: designHas(shop.design.id, 'variant_chips') }),
@@ -34,7 +37,11 @@ const query = readListingQuery(null, new URLSearchParams(), shop.design.id);
   shop={shop}
   locale={locale}
   title={t('shop.home.title', { shop: shop.name })}
-  description={t('shop.home.description', { shop: shop.name, hotline: shop.hotline })}
+  description={homeDescription(
+    shop,
+    language,
+    t('shop.home.description', { shop: shop.name, hotline: shop.hotline }),
+  )}
   categories={categories}
   jsonLd={storeJsonLd(shop, Astro.url)}
 >

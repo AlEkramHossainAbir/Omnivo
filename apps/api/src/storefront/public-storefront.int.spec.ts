@@ -245,6 +245,19 @@ describe('which shop', () => {
     }
   });
 
+  // Step 36b: omnivo_public reads the new column (no grant of its own: 0064 grants the table)
+  it('answers the owner’s description for search engines, or null', async () => {
+    expect(publicShopSchema.parse((await get('/public/v1/shop')).json()).seoDescription).toBeNull();
+    await sql`UPDATE storefront_settings SET seo_description = 'Original cosmetics.' WHERE tenant_id = ${tenantId}`;
+    try {
+      const shop = await get('/public/v1/shop');
+      expect(shop.statusCode, shop.body).toBe(200);
+      expect(publicShopSchema.parse(shop.json()).seoDescription).toBe('Original cosmetics.');
+    } finally {
+      await sql`UPDATE storefront_settings SET seo_description = NULL WHERE tenant_id = ${tenantId}`;
+    }
+  });
+
   it('finds the shop by any spelling of its host', async () => {
     for (const host of ['NIRVOR.localhost', 'nirvor.localhost.', ' nirvor.localhost ']) {
       expect((await get('/public/v1/shop', { 'x-shop-host': host })).statusCode, host).toBe(200);

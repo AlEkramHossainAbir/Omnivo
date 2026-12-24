@@ -222,7 +222,7 @@ type Routes = Readonly<{
   consoleWorkspaces: typeof consoleWorkspaceRoutes;
   consolePayments: typeof consolePaymentRoutes;
   consoleCoupons: typeof consoleCouponRoutes;
-  // Step 29e (F1): a workspace's granted shop designs
+  // Step 42: each workspace's shop template
   consoleDesigns: typeof consoleDesignRoutes;
   // Step 31a: the console's People page
   consolePeople: typeof consolePeopleRoutes;

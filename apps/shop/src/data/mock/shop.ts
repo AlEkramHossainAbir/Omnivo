@@ -16,6 +16,8 @@ export const mockShop = {
   hotline: '+880 1786 120356',
   timeZone: 'Asia/Dhaka',
   address: 'Amigo 14 Square, House No :59/C-61/C Suite No : B-2, Level-2, Asad Ave, Dhaka 1207.',
+  // Step 36b: none, so the mock's home page shows the shop's own sentence, as most shops do
+  seoDescription: null,
   social: {
     facebook: 'https://facebook.com/',
     instagram: 'https://instagram.com/',

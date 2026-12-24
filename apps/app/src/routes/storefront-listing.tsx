@@ -56,7 +56,6 @@ import { LazySearchSelect } from '../components/lazy-search-select';
 import { DocumentNotice } from '../components/document-notice';
 import { PhotosCard } from '../components/storefront-photos';
 import { SectionsCard } from '../components/storefront-sections';
-import { ShareLinkCard } from '../components/storefront-share-link';
 import {
   ListingStatusPill,
   SaveBar,
@@ -90,6 +89,11 @@ import { useTenantId, useTimeZone } from '../lib/workspace';
 // people with inventory.stock.value ever draw it
 const ListingProfitCard = lazy(async () => ({
   default: (await import('../components/storefront-listing-profit')).ListingProfitCard,
+}));
+
+// The share link card: its own chunk too, for the same size budget
+const ShareLinkCard = lazy(async () => ({
+  default: (await import('../components/storefront-share-link')).ShareLinkCard,
 }));
 
 // Step 26g: one listing's editor (decision 1): Basics, Photos, Price and sale, Description and
@@ -769,7 +773,9 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
             />
           </Suspense>
           {setup !== undefined && (
-            <ShareLinkCard listing={listing} shopOpen={setup.shop?.launchedAt != null} />
+            <Suspense fallback={null}>
+              <ShareLinkCard listing={listing} shopOpen={setup.shop?.launchedAt != null} />
+            </Suspense>
           )}
         </div>
       </div>

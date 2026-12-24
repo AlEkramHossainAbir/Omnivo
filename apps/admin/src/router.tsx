@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-router';
 
 import { auditSearch } from './lib/audit';
-import { paymentsSearch, workspacesSearch } from './lib/console';
+import { paymentsSearch, templatesSearch, workspacesSearch } from './lib/console';
 import { landingFor, type LinkTo } from './lib/nav';
 import { peopleSearch } from './lib/people';
 import { restoreSession } from './lib/session';
@@ -135,6 +135,15 @@ const workspaceRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/workspace'), 'WorkspacePage'),
 });
 
+// Step 42: the shop templates and who has which, super admins only
+const templatesRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: '/templates',
+  validateSearch: templatesSearch,
+  beforeLoad: needs('platform.designs.manage'),
+  component: lazyRouteComponent(() => import('./routes/templates'), 'TemplatesPage'),
+});
+
 // Step 41 (41.5): the unused-workspace cleanup, read only
 const cleanupRoute = createRoute({
   getParentRoute: () => consoleRoute,
@@ -193,6 +202,7 @@ const routeTree = rootRoute.addChildren([
   consoleRoute.addChildren([
     indexRoute,
     workspacesRoute,
+    templatesRoute,
     workspaceRoute,
     peopleRoute,
     personRoute,

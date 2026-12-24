@@ -102,6 +102,7 @@ export const ACTION_NAMES = {
   'plan_coupon.updated': 'couponUpdated',
   'plan_coupon.archived': 'couponArchived',
   'plan_coupon.restored': 'couponRestored',
+  'workspace.design_assigned': 'designAssigned',
   'workspace.design_granted': 'designGranted',
   'workspace.design_revoked': 'designRevoked',
   // Step 31a: the People page
@@ -186,7 +187,7 @@ export function auditValueText(field: string, value: AuditValue, formats: AuditF
     if (duration !== undefined) return i18n.t(`admin.coupons.durations.${duration}`);
     // Step 29e: a design given or taken back, by its name ("bento" → "Bento")
     const design = field === 'design' ? oneOf(SHOP_DESIGN_IDS, value) : undefined;
-    if (design !== undefined) return i18n.t(`admin.designs.names.${design}`);
+    if (design !== undefined) return i18n.t(`admin.templates.names.${design}`);
   }
   return String(value);
 }

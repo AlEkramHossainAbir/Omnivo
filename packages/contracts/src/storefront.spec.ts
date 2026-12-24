@@ -102,7 +102,15 @@ describe('public shop', () => {
       preview: false,
       ownDomain: null,
       accounts: false,
+      // Step 36b: and one without seoDescription has none (the shop's own sentence)
+      seoDescription: null,
     });
+  });
+
+  // Step 36b
+  it('keeps the owner’s description for search engines', () => {
+    const line = 'Original Indian and Thai cosmetics.';
+    expect(publicShopSchema.parse({ ...SHOP, seoDescription: line }).seoDescription).toBe(line);
   });
 
   it('keeps the language switch the API turned on', () => {

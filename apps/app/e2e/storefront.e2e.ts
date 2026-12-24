@@ -380,6 +380,32 @@ test('warns before an open shop moves to a new address', async ({ page }) => {
   await expect(page.getByText(/at http:\/\/rahman-outlet\.localhost:4321$/)).toBeVisible();
 });
 
+// Step 36b: the home page's line for search engines. The mock keeps it while the page is open, so
+// the test goes to another page and back rather than reloading (a reload starts the mock again)
+test('saves the shop’s description for search engines, and empties it', async ({ page }) => {
+  await start(page);
+  await openFromNav(page, 'Shop settings');
+  const box = page.getByLabel(/^Description for search engines/);
+  await expect(page.getByText(/0 of 160 characters$/)).toBeVisible();
+
+  await box.fill('Polo shirts and T-shirts made in Gazipur.');
+  await expect(page.getByText(/41 of 160 characters$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Shop settings saved');
+
+  await openFromNav(page, 'Catalog');
+  await openFromNav(page, 'Shop settings');
+  await expect(box).toHaveValue('Polo shirts and T-shirts made in Gazipur.');
+
+  await box.fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Shop settings saved');
+  await openFromNav(page, 'Catalog');
+  await openFromNav(page, 'Shop settings');
+  await expect(box).toHaveValue('');
+  await expectNoSideScroll(page);
+});
+
 // Step 27d: the Online payment card (mocks/storefront-payment-data.ts). The test shop takes Cash on
 // Delivery only until the card is saved; its "Test connection" answers like the API's fake gateway
 // (fake_rejected is refused, any other store id works)

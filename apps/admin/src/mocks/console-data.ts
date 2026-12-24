@@ -19,7 +19,10 @@ import {
   type ConsolePaymentRow,
   type ConsolePaymentSummary,
   type consolePaymentSummaryQuerySchema,
-  type ConsoleDesignInput,
+  type AssignDesignInput,
+  assignedDesignOf,
+  type ConsoleDesignPage,
+  type consoleDesignQuerySchema,
   type ConsoleCleanup,
   type ConsoleWorkspace,
   type ConsoleWorkspacePage,
@@ -142,7 +145,7 @@ interface MockWorkspace {
   // Step 41 (41.5): the cleanup's open warning, or none
   deletionNotice?: { warnedAt: Date; deletesAt: Date; lastActiveAt: Date };
   // Step 29e: the design its shop draws (storefront_settings.design; null = no shop set up yet),
-  // and the granted designs the team gave it (storefront_design_grants), oldest first
+  // and the template the team gave it (storefront_design_grants; none = Classic)
   shopDesign: ShopDesignId | null;
   designGrants: MockDesignGrant[];
   updatedAt: Date;
@@ -1119,49 +1122,66 @@ export function setCouponArchived(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Shop designs (29e, F1)
-//
-// The API's ConsoleDesignsService: a second grant or a revoke of what is not there changes nothing
-// and writes no audit row; taking back the design the shop draws is 409 console_design_in_use. The
-// contract's schema has refused a public design (console_design_public) before this runs
+// Shop templates (step 42), as the API's ConsoleDesignsService does it: what the shop draws, else
+// what the workspace was given, else Classic. The mock never says a shop is not open yet
 
-export function grantDesign(
-  tenantId: string,
-  input: ConsoleDesignInput,
-  actor: Person,
-): ConsoleWorkspace {
-  const workspace = findWorkspace(tenantId);
-  if (!workspace.designGrants.some((grant) => grant.design === input.design)) {
-    workspace.designGrants.push({ design: input.design, grantedAt: new Date(), grantedBy: actor });
-    recordAudit({
-      action: 'workspace.design_granted',
-      entityType: 'workspace',
-      entityId: workspace.id,
-      workspaceId: workspace.id,
-      actor,
-      changes: { design: { from: null, to: input.design } },
-    });
-  }
-  return workspaceOf(workspace, new Date());
+function templateOf(workspace: MockWorkspace): ShopDesignId {
+  return (
+    workspace.shopDesign ?? assignedDesignOf(workspace.designGrants.map((grant) => grant.design))
+  );
 }
 
-export function revokeDesign(
+export function listDesigns(query: z.output<typeof consoleDesignQuerySchema>): ConsoleDesignPage {
+  const search = query.search ?? '';
+  const counts: ConsoleDesignPage['counts'] = { classic: 0, bento: 0 };
+  for (const workspace of workspaces) counts[templateOf(workspace)] += 1;
+  const matching = workspaces
+    .filter(
+      (workspace) =>
+        search === '' ||
+        contains(workspace.name, search) ||
+        contains(workspace.subdomain, search) ||
+        workspace.owners.some((owner) => contains(owner.email, search)),
+    )
+    .filter((workspace) => query.design === undefined || templateOf(workspace) === query.design)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const page = pageOf(matching, query.limit, query.cursor);
+  return {
+    items: page.items.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      subdomain: workspace.subdomain,
+      design: templateOf(workspace),
+      shop: workspace.shopDesign === null ? 'not_set_up' : 'open',
+    })),
+    nextCursor: page.nextCursor,
+    counts,
+  };
+}
+
+export function assignDesign(
   tenantId: string,
-  input: ConsoleDesignInput,
+  input: AssignDesignInput,
   actor: Person,
 ): ConsoleWorkspace {
   const workspace = findWorkspace(tenantId);
-  if (workspace.shopDesign === input.design) throw new MockProblem(409, 'console_design_in_use');
-  const kept = workspace.designGrants.filter((grant) => grant.design !== input.design);
-  if (kept.length !== workspace.designGrants.length) {
-    workspace.designGrants = kept;
+  const before = templateOf(workspace);
+  if (before !== input.design) {
+    if (workspace.shopDesign !== null) workspace.shopDesign = input.design;
+    workspace.designGrants =
+      input.design === 'classic'
+        ? []
+        : [{ design: input.design, grantedAt: new Date(), grantedBy: actor }];
     recordAudit({
-      action: 'workspace.design_revoked',
+      action: 'workspace.design_assigned',
       entityType: 'workspace',
       entityId: workspace.id,
       workspaceId: workspace.id,
       actor,
-      changes: { design: { from: input.design, to: null } },
+      changes: {
+        design: { from: before, to: input.design },
+        reason: { from: null, to: input.reason },
+      },
     });
   }
   return workspaceOf(workspace, new Date());

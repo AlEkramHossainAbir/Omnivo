@@ -1,5 +1,4 @@
 import {
-  canUseDesign,
   type CreateStorefrontBannerInput,
   type CreateStorefrontCollectionInput,
   type CreateStorefrontTileInput,
@@ -12,11 +11,8 @@ import {
   type SaveStorefrontHeroInput,
   type SaveStorefrontPageInput,
   type SaveStorefrontSpotlightInput,
-  type SetStorefrontDesignInput,
-  SHOP_DESIGN_IDS,
   SHOP_DESIGN_PREVIEW_MINUTES,
   SHOP_DESIGN_PREVIEW_PARAM,
-  SHOP_DESIGNS,
   SHOP_TEXT_PAGES,
   type ShopTextPageSlug,
   STOREFRONT_BANNERS_MAX,
@@ -684,16 +680,15 @@ const MOCK_PREVIEW_TOKENS: Record<ShopDesignId, string> = {
   bento: 'mock-preview-bento0000',
 };
 
-// The same answer as the API's toChoice(): the designs the shop may pick, its own always among them
+// The same answer as the API's toChoice()
 export function designChoiceOf(data: WorkspaceData): StorefrontDesignChoice {
   const shop = requireShop(data);
   const design = shopDesignIdOf(shop.design);
   const { brandColor, accentColor } = data.storefront.theme;
   return {
     design,
-    designs: SHOP_DESIGN_IDS.filter(
-      (id) => id === design || canUseDesign(id, data.storefront.designGrants),
-    ),
+    // Step 42: the one the Omnivo team picked, never another
+    designs: [design],
     brandColor,
     accentColor,
     version: shop.version,
@@ -705,44 +700,13 @@ function designNotGranted(): MockProblem {
   return new MockProblem(403, 'storefront_design_not_granted');
 }
 
-export function setDesign(
-  data: WorkspaceData,
-  tenantId: string,
-  input: SetStorefrontDesignInput,
-): StorefrontDesignChoice {
-  const shop = requireShop(data);
-  // The version first, then the grant: the API's order (a revoke between the two is its race)
-  checkVersion(shop.version, input.version);
-  if (!canUseDesign(input.design, data.storefront.designGrants)) throw designNotGranted();
-  const { brandColor, accentColor } = data.storefront.theme;
-  // Decision F4: the design's own pair, or the shop's colors as they are
-  const colors = input.useDesignColors
-    ? SHOP_DESIGNS[input.design].colors
-    : { brandColor, accentColor };
-  const changes = diff(
-    { design: shop.design, brandColor, accentColor },
-    { design: input.design, ...colors },
-  );
-  // Nothing changes: no new version and no audit row, like the API
-  if (Object.keys(changes).length === 0) return designChoiceOf(data);
-  data.storefront.theme = { ...data.storefront.theme, ...colors };
-  data.storefront.shop = {
-    ...shop,
-    design: input.design,
-    version: shop.version + 1,
-    updatedAt: now(),
-  };
-  record(data, 'storefront.design_changed', 'storefront', tenantId, changes);
-  return designChoiceOf(data);
-}
-
 export function previewDesign(
   data: WorkspaceData,
   tenantId: string,
   input: PreviewStorefrontDesignInput,
 ): StorefrontDesignPreviewLink {
   const shop = requireShop(data);
-  if (!canUseDesign(input.design, data.storefront.designGrants)) throw designNotGranted();
+  if (input.design !== shopDesignIdOf(shop.design)) throw designNotGranted();
   record(data, 'storefront.design_previewed', 'storefront', tenantId, {
     design: { from: null, to: input.design },
   });

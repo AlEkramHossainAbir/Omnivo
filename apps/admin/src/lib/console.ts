@@ -2,11 +2,14 @@ import {
   adminPlanReleaseRoutes,
   CONSOLE_WORKSPACE_STATES,
   consoleCouponRoutes,
+  consoleDesignRoutes,
   consolePaymentRoutes,
   consoleWorkspaceRoutes,
   type ConsoleWorkspaceState,
   type PlanCouponView,
   type PlanSnapshotProduct,
+  SHOP_DESIGN_IDS,
+  type ShopDesignId,
   SUBSCRIPTION_PAYMENT_METHODS,
   SUBSCRIPTION_PAYMENT_STATUSES,
   type SubscriptionPaymentMethod,
@@ -53,6 +56,16 @@ export interface WorkspacesSearch {
 
 export function workspacesSearch(search: Record<string, unknown>): WorkspacesSearch {
   return { search: textOf(search.search), state: oneOf(CONSOLE_WORKSPACE_STATES, search.state) };
+}
+
+// /templates?search=sunan&design=bento
+export interface TemplatesSearch {
+  search?: string | undefined;
+  design?: ShopDesignId | undefined;
+}
+
+export function templatesSearch(search: Record<string, unknown>): TemplatesSearch {
+  return { search: textOf(search.search), design: oneOf(SHOP_DESIGN_IDS, search.design) };
 }
 
 // /payments?method=bank_transfer&status=paid&from=2026-12-01&to=2026-12-31&search=OMN
@@ -111,6 +124,25 @@ export function workspacesQuery(search: WorkspacesSearch) {
     initialPageParam: null,
     getNextPageParam: (page) => page.nextCursor,
     // A new filter keeps the old rows on screen until its own answer: no empty flash
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Step 42: under WORKSPACES_KEY, so a changed template asks the list again with everything else
+export function templatesQuery(search: TemplatesSearch) {
+  return infiniteQueryOptions({
+    queryKey: [...WORKSPACES_KEY, 'templates', search.search ?? '', search.design ?? 'all'],
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      call(consoleDesignRoutes.listDesigns, {
+        query: {
+          limit: PAGE,
+          ...(search.search !== undefined && { search: search.search }),
+          ...(search.design !== undefined && { design: search.design }),
+          ...(pageParam !== null && { cursor: pageParam }),
+        },
+      }),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
   });
 }

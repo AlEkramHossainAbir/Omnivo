@@ -140,23 +140,6 @@ export function mockShopDesign(): ShopDesignId {
   }
 }
 
-// Step 29e: the designs granted to the demo workspace (storefront_design_grants), which only the
-// Omnivo team's console writes. Without a key, a Bento shop has its grant (it could not be Bento
-// without one) and a Classic shop has none, so its Design card shows Classic alone (decision F6).
-// A test that switches a Classic shop to Bento leaves `bento` here (e2e/helpers.ts →
-// withShopGrants). Plain strings, like the table: an id the registry does not know gives nothing
-export const MOCK_SHOP_GRANTS_KEY = 'omnivo.mock.shopDesignGrants';
-
-export function mockShopGrants(): string[] {
-  try {
-    const saved = localStorage.getItem(MOCK_SHOP_GRANTS_KEY);
-    if (saved !== null) return saved.split(',').filter((id) => id !== '');
-  } catch {
-    // No storage: the default below
-  }
-  return mockShopDesign() === 'bento' ? ['bento'] : [];
-}
-
 // Step 34a: a test of the Cash on Delivery check leaves `on` here (e2e/helpers.ts → withCodCalls):
 // the demo shop has its staff call, the SMS reach no phone (smsCodeReady false), and one more order
 // waits for the call. Without it the shop keeps the SMS code, as every shop did before 34a

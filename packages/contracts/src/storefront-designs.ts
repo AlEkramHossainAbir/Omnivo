@@ -11,7 +11,7 @@ import { z } from 'zod';
 // Step 29b (way A): 'bento' is here before its own pages exist (29c). Until then every dispatcher in
 // apps/shop draws Classic's parts for it, so the ERP's editors and the grouped answer can be tested
 // on a Bento mock. No real shop could be Bento before 29e: PUT /storefront/design
-// (storefront-design-choice.ts) is the only route that writes storefront_settings.design.
+// (29e) wrote it first; since step 42 only the console does (console.ts → assignDesign).
 export const SHOP_DESIGN_IDS = ['classic', 'bento'] as const;
 export type ShopDesignId = (typeof SHOP_DESIGN_IDS)[number];
 
@@ -132,8 +132,6 @@ export const bentoSettingsSchema = z.object({
 });
 
 export interface ShopDesignDef {
-  // public: any shop may pick it. granted: only a shop the Omnivo team granted it to (29e)
-  availability: 'public' | 'granted';
   features: readonly ShopDesignFeature[];
   // Step 29b: the design's own options. A Zod schema, not a TypeScript type: the API checks what
   // the ERP saves with it, and the public answer reads a stored value through it with .catch, so a
@@ -142,8 +140,8 @@ export interface ShopDesignDef {
   // The most of each block the design draws: a shop may keep 4 tiles (8.5), and a design draws
   // only its first `tiles` of them
   limits: { tiles: number };
-  // Step 29e (F4): the design's own pair of colors, which "Use this design" can save as the shop's
-  // two colors. Lower case, like every saved color (hexColorInputSchema), so a plain === compares
+  // The design's own pair of colors, which "Use the default colors" (Logo and colors) puts back.
+  // Changing a shop's template never touches its colors. Lower case, like every saved color (hexColorInputSchema), so a plain === compares
   // them. Each pair passes checkThemeContrast (storefront-designs.spec.ts checks it), so saving
   // it never needs the form's contrast list
   colors: { brandColor: string; accentColor: string };
@@ -153,7 +151,6 @@ export interface ShopDesignDef {
 // types, so SHOP_DESIGNS.bento.settings stays Bento's own schema and not the wide ZodType above.
 export const SHOP_DESIGNS = {
   classic: {
-    availability: 'public',
     // Step 38: Classic has the router and the prefetch too, so its browsing pages may be kept in
     // the browser for a few seconds (apps/shop/src/server/browser-cache.ts)
     features: ['fast_navigation'],
@@ -163,8 +160,6 @@ export const SHOP_DESIGNS = {
     colors: { brandColor: '#005859', accentColor: '#b8ef69' },
   },
   bento: {
-    // Decision 1: Sunan Mart's for now; 'public' later lets every shop pick it, with no migration
-    availability: 'granted',
     features: [
       'variant_chips',
       'alt_names',
@@ -207,37 +202,12 @@ export function designHas(design: ShopDesignId, feature: ShopDesignFeature): boo
   return features.includes(feature);
 }
 
-// Step 29e: the designs a shop may pick, in SHOP_DESIGN_IDS' order (the Design card's order). A
-// public design for every shop, a granted one only with its grant (storefront_design_grants).
-// `granted` is what the grants table holds: plain strings, because a row may name a design this
-// version of the code does not know (written by a newer one), and such a row gives nothing
-export function usableDesigns(granted: readonly string[]): ShopDesignId[] {
-  return SHOP_DESIGN_IDS.filter((id) => canUseDesign(id, granted));
-}
-
-export function canUseDesign(design: ShopDesignId, granted: readonly string[]): boolean {
-  return SHOP_DESIGNS[design].availability === 'public' || granted.includes(design);
-}
-
-// Step 29e (F1): only a granted design is given to one workspace. Granting a public one would add
-// a row that changes nothing, and revoking it later would look like it took something away
-export function isGrantedDesign(design: ShopDesignId): boolean {
-  return SHOP_DESIGNS[design].availability === 'granted';
-}
-
-// Step 29e (F4): whether the shop still has its design's own colors, which is how "Use Bento's
-// colors too" starts: ticked when the tenant never chose colors of their own (they would lose
-// nothing), unticked when they did. Lower case on both sides: the API keeps colors lower case, but
-// a color typed into a mock or a test may not be
-export function hasDesignColors(
-  design: ShopDesignId,
-  theme: { brandColor: string; accentColor: string },
-): boolean {
-  const own = SHOP_DESIGNS[design].colors;
-  return (
-    theme.brandColor.toLowerCase() === own.brandColor &&
-    theme.accentColor.toLowerCase() === own.accentColor
-  );
+// Step 42: the template a workspace's newest assignment row names (storefront_design_grants, oldest
+// first), or Classic with no row. It is what a shop starts with when it is set up; once it is,
+// storefront_settings.design is the one truth. Plain strings: a row may name a design this version
+// of the code does not know
+export function assignedDesignOf(rows: readonly string[]): ShopDesignId {
+  return shopDesignIdOf(rows.at(-1) ?? SHOP_DESIGN_DEFAULT);
 }
 
 // Step 29b: the design part of the public shop answer, one member per design with its own settings

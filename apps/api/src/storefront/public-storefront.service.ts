@@ -160,6 +160,8 @@ export class PublicStorefrontService {
         // A workspace has its settings row from its first day; the default is only for TypeScript
         timeZone: workspace?.timezone ?? DEFAULT_SETTINGS.timezone,
         address: settings.address,
+        // Step 36b: the shop decides on which page it shows (decision R2: the main language only)
+        seoDescription: settings.seoDescription,
         social: {
           facebook: settings.facebookUrl,
           instagram: settings.instagramUrl,

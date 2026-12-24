@@ -68,6 +68,8 @@ export const adminEn = {
     workspaces: 'Workspaces',
     // Step 31a
     people: 'People',
+    // Step 42
+    templates: 'Templates',
     // Step 41 (41.5)
     cleanup: 'Cleanup',
     payments: 'Payments',
@@ -441,6 +443,7 @@ export const adminEn = {
       couponArchived: 'Archived a coupon',
       couponRestored: 'Restored a coupon',
       // Step 29e
+      designAssigned: 'Changed the shop template',
       designGranted: 'Gave a shop design',
       designRevoked: 'Took a shop design back',
       // Step 31a
@@ -792,34 +795,44 @@ export const adminEn = {
     notFound: 'This workspace does not exist. It may have been typed wrong in the address.',
     loadFailed: 'The workspace did not load.',
   },
-  // Step 29e (F1): the "Shop designs" card on a workspace's page. Only a granted design is listed:
-  // a public one (Classic) is every shop's and needs nothing from the team
-  designs: {
-    title: 'Shop designs',
-    hint: 'Designs made for one client. Every shop can use Classic.',
-    // One entry per id in SHOP_DESIGN_IDS: the card and the history name a design by these
+  // Step 42: the Templates page, the card on a workspace's page and the change dialog
+  templates: {
+    title: 'Templates',
+    description:
+      'The shop templates, and which one each workspace has. A workspace sees only its own.',
+    // One entry per id in SHOP_DESIGN_IDS: the history names a template by these too
     names: {
       classic: 'Classic',
       bento: 'Bento',
     },
-    shopDraws: 'Its shop draws {{design}}.',
-    noShop: 'Its shop is not set up yet. A design given now waits for it.',
+    lines: {
+      classic: 'A teal header, product rows and picture banners.',
+      bento: 'Big tiles, a category rail and a cart bar at the bottom.',
+    },
+    usedBy_one: '{{count}} workspace',
+    usedBy_other: '{{count}} workspaces',
+    every: 'Every template',
+    tableLabel: 'Workspaces and their templates',
+    columns: { template: 'Template', shop: 'Shop' },
+    shopStates: { not_set_up: 'Not set up', not_open: 'Not open yet', open: 'Open' },
+    change: 'Change template',
+    // Starts with the button's own words, so a voice command that says them still works
+    changeLabel: 'Change template of {{name}}',
+    cardTitle: 'Shop template',
+    cardHint: 'The one look its shop has. Only a super admin changes it.',
     given: 'Given by {{name}}, {{date}}',
     givenBySystem: 'Given {{date}}',
-    notGiven: 'Not given',
-    inUse: 'In use',
-    inUseHint:
-      'Its shop draws it, so it can’t be taken back. The owner switches to another design first.',
-    give: 'Give',
-    giveLabel: 'Give {{design}} to {{name}}',
-    takeBack: 'Take back',
-    // The label starts with the button's own words, so a voice command that says them still works
-    takeBackLabel: 'Take back {{design}} from {{name}}',
-    givenDone: '{{design}} given to {{name}}. An owner picks it in Shop appearance.',
-    confirmTitle: 'Take {{design}} back from {{name}}?',
-    confirmBody:
-      'Its shop can no longer pick {{design}}. Nothing in the shop changes now: it does not draw this design.',
-    takenBack: '{{design}} taken back from {{name}}',
+    waitsForShop: 'Its shop is not set up yet. It starts with this template.',
+    dialogTitle: 'Change the template of {{name}}',
+    dialogDescription: 'The owner can’t change it, and sees only this one.',
+    legend: 'Template',
+    currentOne: 'Its template now.',
+    warning:
+      'If the shop is open, shoppers see {{design}} within a minute. Its products, orders, logo and colors stay as they are. What only {{current}} shows is kept, and comes back with it.',
+    reason: 'Why',
+    reasonHint: 'Only the team reads this, in the audit log.',
+    reasonPlaceholder: 'The owner asked for it by phone on 24 Dec',
+    changed: '{{name}} is on {{design}} now',
   },
   // Step 24d.5: More trial days, More grace days (D5)
   extend: {
@@ -1111,7 +1124,7 @@ export const adminEn = {
     couponsRead: 'See the coupons',
     couponsManage: 'Add, change and archive the coupons',
     // Step 29e
-    designsManage: 'Give a workspace’s shop a design made for it, or take it back',
+    designsManage: 'Pick the shop template of each workspace',
     // Step 31a
     accountsRead: 'See everyone’s account: email, sign-ins and workspaces',
     accountsManage: 'Send the link again, confirm an email, turn an account off or on',

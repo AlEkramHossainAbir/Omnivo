@@ -14,7 +14,6 @@ import {
   MOCK_ROLE_KEY,
   MOCK_COD_CALLS_KEY,
   MOCK_SHOP_DESIGN_KEY,
-  MOCK_SHOP_GRANTS_KEY,
   type MockPlan,
   type MockRole,
   OWNER,
@@ -407,17 +406,6 @@ export async function withCodCalls(page: Page): Promise<void> {
   await page.addInitScript((key) => {
     localStorage.setItem(key, 'on');
   }, MOCK_COD_CALLS_KEY);
-}
-
-// Step 29e: the designs the Omnivo team granted the demo workspace (fixtures.ts →
-// MOCK_SHOP_GRANTS_KEY). Without it a Classic shop has none and a Bento shop has Bento
-export async function withShopGrants(page: Page, designs: readonly ShopDesignId[]): Promise<void> {
-  await page.addInitScript(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [MOCK_SHOP_GRANTS_KEY, designs.join(',')] as const,
-  );
 }
 
 // A real PNG of one grey colour, for a photo or picture upload (step 26g; shared with 26h's

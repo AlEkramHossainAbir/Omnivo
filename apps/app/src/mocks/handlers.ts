@@ -217,7 +217,6 @@ import {
   saveHero,
   savePage,
   saveSpotlight,
-  setDesign,
   textPageOf,
   updateBanner,
   updateCollection,
@@ -6366,15 +6365,6 @@ export const handlers = [
       const data = shopData();
       await delay();
       return reply(routes.storefrontDesign.getDesign, designChoiceOf(data));
-    }),
-  ),
-
-  mock(
-    routes.storefrontDesign.setDesign,
-    guarded(async ({ request }) => {
-      const data = shopData();
-      const body = await readBody(routes.storefrontDesign.setDesign.body, request);
-      return reply(routes.storefrontDesign.setDesign, setDesign(data, workspace.tenantId, body));
     }),
   ),
 
