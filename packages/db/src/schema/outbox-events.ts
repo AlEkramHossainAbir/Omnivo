@@ -63,6 +63,10 @@ export const OUTBOX_EVENT_TYPES = [
   // Step 41 (U6): an unused workspace was warned that it will be deleted in 7 days. The worker
   // emails its owners, each in their own language, unless the warning was closed meanwhile
   'workspace.deletion_warning',
+  // Step 44a: messages to send in a chat, a customer who waits, a customer's photo to fetch
+  'chat.message_queued',
+  'chat.waiting',
+  'chat.photo_received',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

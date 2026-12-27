@@ -95,6 +95,11 @@ export const outboxPayloadSchemas = {
   // Step 41: the warning's row only. The dates, the workspace and its owners are read when it
   // sends, so a warning closed by a sign-in in between sends nothing
   'workspace.deletion_warning': z.object({ noticeId: z.uuid() }),
+  // Step 44a: this chat has messages to send. The worker reads them in order; never the text here
+  'chat.message_queued': z.object({ conversationId: z.uuid(), messageId: z.uuid() }),
+  // A customer started to wait (never one event per message of theirs)
+  'chat.waiting': z.object({ conversationId: z.uuid() }),
+  'chat.photo_received': z.object({ messageId: z.uuid() }),
 } satisfies Record<OutboxEventType, z.ZodObject>;
 
 export type OutboxPayload<T extends OutboxEventType> = z.output<(typeof outboxPayloadSchemas)[T]>;

@@ -37,6 +37,7 @@ import {
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
+import type { MockChat } from './storefront-chat-data';
 import { mockCodCalls, mockShopDesign } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
@@ -356,6 +357,8 @@ export interface MockStorefront {
   payouts: MockPayouts;
   // Step 29f.6: the shop's own domain, null until one is added (storefront-domain-data.ts)
   domain: StorefrontDomain | null;
+  // Step 44a: the Telegram bot and its chats (storefront-chat-data.ts)
+  chat: MockChat;
 }
 
 export function emptyStorefront(): MockStorefront {
@@ -381,6 +384,7 @@ export function emptyStorefront(): MockStorefront {
     couriers: [],
     payouts: { items: [], counter: 0 },
     domain: null,
+    chat: { channel: null, conversations: [] },
   };
 }
 

@@ -115,6 +115,8 @@ export function testWorkerConfig(urls: {
     // Step 28a: a booking's tries too, so a parcel the courier never answers fails in well under a
     // second, not after the 15 minutes of production's five tries
     courierRetry: { attempts: 2, backoffMs: 50 },
+    // Step 44a: more tries than the others, because jobs of one chat wait for each other too
+    chatRetry: { attempts: 5, backoffMs: 50 },
   };
 }
 

@@ -119,11 +119,12 @@ describe('landingFor', () => {
 });
 
 describe('waitingIn', () => {
-  const counts = { approvals: 3, shopOrders: 5 };
+  const counts = { approvals: 3, shopOrders: 5, chats: 2 };
 
   it('adds up the counts of the links the person can see', () => {
     expect(waitingIn(moduleById('buy'), nobody, counts)).toBe(3);
     expect(waitingIn(moduleById('shop'), allowing('storefront.order.read'), counts)).toBe(5);
+    expect(waitingIn(moduleById('shop'), allowing('storefront.chat.read'), counts)).toBe(2);
   });
 
   it('counts nothing for a link the person may not open', () => {

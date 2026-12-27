@@ -343,6 +343,10 @@ export const AUDIT_ACTIONS = [
   'courier_account.archived',
   'courier_account.restored',
   'storefront.default_courier_set',
+  // Step 44a: the shop's chat bot (entity = chat_channel). The token is never in the changes
+  'chat_channel.connected',
+  'chat_channel.updated',
+  'chat_channel.disconnected',
   'storefront_order.shipment_booked',
   'storefront_order.shipment_retried',
   // Step 28b: the order's two ends after the courier: partly delivered (with what came back, the
@@ -429,6 +433,7 @@ export const AUDIT_ENTITY_TYPES = [
   'storefront_coupon',
   'storefront_payment_gateway',
   'courier_account',
+  'chat_channel',
   'storefront_payout',
   'subscription_payment',
 ] as const;

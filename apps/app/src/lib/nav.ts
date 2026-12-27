@@ -4,6 +4,7 @@ import {
   BankIcon,
   Book02Icon,
   BookOpen02Icon,
+  BubbleChatIcon,
   CalendarClockIcon,
   CalendarLock01Icon,
   Cashier02Icon,
@@ -105,7 +106,7 @@ export type ModuleId =
   'home' | 'sell' | 'buy' | 'stock' | 'accounts' | 'shop' | 'reports' | 'setup';
 
 // The counts polled by the shell. A module with one shows a crit dot on its rail item
-export type NavBadge = 'approvals' | 'shopOrders';
+export type NavBadge = 'approvals' | 'shopOrders' | 'chats';
 
 interface NavLeaf {
   // `to` is declared as a plain string here so that the type of NAV_MODULES stays free of the
@@ -408,6 +409,15 @@ export const NAV_MODULES = [
             icon: ShoppingBag01Icon,
             badge: 'shopOrders',
             show: (can) => can('storefront.order.read'),
+          },
+          // Step 44a: the customers who wait for an answer. No plan lock: a chat that came in is
+          // still answered (gating.ts closes only connecting a bot)
+          {
+            to: '/storefront/inbox',
+            labelKey: 'nav.storefrontInbox',
+            icon: BubbleChatIcon,
+            badge: 'chats',
+            show: (can) => can('storefront.chat.read'),
           },
           // Step 28c (decision 13): the money those accounts hold. The icon is Bank, not Money
           // receipts' MoneyReceive02 (P1): an accountant sees both

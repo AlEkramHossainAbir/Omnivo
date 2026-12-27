@@ -90,6 +90,7 @@ export * from './storefront-payouts.js';
 export * from './storefront-slots.js';
 export * from './storefront-stock.js';
 export * from './shipping.js';
+export * from './chat.js';
 export * from './supplier-payments.js';
 export * from './supplier-refunds.js';
 export * from './suppliers.js';

@@ -1801,3 +1801,14 @@ export function storefrontOrderCountQuery(tenantId: string) {
     staleTime: 0,
   });
 }
+
+// Step 44a: the chats that wait for an answer, for the menu's count next to "Inbox". Here for the
+// same reason; under ['storefront', tenantId, 'chats'], so a reply refreshes it at once
+export function storefrontChatCountQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'chats', 'count'],
+    queryFn: async () => (await call(routes.chat.count)).waiting,
+    refetchInterval: 30_000,
+    staleTime: 0,
+  });
+}

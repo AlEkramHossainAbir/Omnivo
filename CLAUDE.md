@@ -1305,6 +1305,21 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
   available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
   domain.
+- **Telegram card (Shop settings, since 44a):** `storefront-telegram-card.tsx`, its own lazy chunk after "Your own domain".
+  A pill: neutral "Not connected" (`MinusSignCircle`), `good` "Connected" (`CheckmarkCircle02`) or `warn` "Needs
+  attention" (`Alert02`). No bot: three numbered steps, "Bot token" (`Key01`, a password box, write-only), "Greeting"
+  (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
+  "Disconnect" (secondary, pushed left, `Unlink01`, asks first), "Check connection" (secondary, `Plug01`) and "Save
+  greeting" only with a change.
+- **Inbox (`/storefront/inbox`, `storefront.chat.read`):** after Shop orders in the menu (`BubbleChat`, a `crit` count of the
+  waiting chats). From `lg` a 360px list beside the open chat; on a phone one of them. The list: a search, a Waiting /
+  Mine / Open / Closed segmented control, rows with the name, the time, the last line ("You: …") and the pills. The
+  chat: a card with the name, "Take it" / "Give it back" and "Close" / "Open again" (secondary `sm`), the messages in a
+  `bg` box that scrolls inside, and the reply box ("Send", primary; Enter sends only with a real keyboard). A bubble has
+  radius 10px, 1px border, at most 85% wide: ours right, `brand-soft` with `brand-line`; theirs left, `surface` with
+  `line`. Under ours: Sending… (`Clock01`), Sent (`CheckmarkCircle02`), or the reason in `crit` with "Send again".
+- **Chat states:** Waiting (`brand`, `Clock01`), Answered (`good`, `CheckmarkCircle02`), Closed (neutral,
+  `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`).
 - **Shop couriers (`/storefront/couriers`, `storefront.manage`):** the couriers the shop's parcels go with. Works
   before the shop is set up, with no "Changes show in the shop" line. The page header ("The couriers your parcels go
   with, and the one the Packed dialog books with first") with "View shop" once the shop is set up and "Add courier
@@ -3013,6 +3028,30 @@ Guide: [docs/step-39-steadfast-phone-check.en.md](docs/step-39-steadfast-phone-c
   the GET only reads, `storefront.order.read`). The check runs inside the request like "Test connection", the answer is
   kept 24 hours in Redis (the phone hashed in the key), 30 checks an hour per workspace. No phone, password or number
   in a log or the audit row. `COURIER_MODE=fake` uses `FakePhoneHistory` (by the phone's last three digits).
+
+## Chat inbox (step 44a, 2026-12-27)
+
+A customer writes to the shop's Telegram bot, a member answers from Shop → Inbox. No AI yet. Guide:
+[docs/step-44a-chat-inbox.en.md](docs/step-44a-chat-inbox.en.md) (decisions C1–C17). Next: 44b the AI and the order on
+Telegram, 44c WhatsApp (the official Cloud API only), 44d a product from a photo, voice and the plan's limit.
+
+- **Two folders:** `apps/api/src/chat/` knows Telegram and not our tables (`ChatAdapter`, `TelegramAdapter`, `FakeChat`);
+  `apps/api/src/storefront/chat/` knows our tables and not Telegram. `CHAT_MODE` is `fake` outside production and `live`
+  in it (fake is refused in production). The demo and production need two bots: the last `setWebhook` wins.
+- **Tables** `chat_channels`, `chat_conversations`, `chat_messages` (migrations `0130`–`0131`, RLS, `workspace_purge`). One
+  connected bot per workspace, and one workspace per bot. The token is sealed with `CREDENTIALS_KEY`, write-only, and part
+  of every Telegram address, so no address is ever logged. A disconnected bot keeps its row and chats.
+- **In:** `POST /public/v1/chat/telegram/:id` checks the secret header, saves the message in the request and answers 200;
+  a body is never refused for its shape. Private chats only. The order of messages is our `id`, never Telegram's time.
+- **Out:** the worker's `chat` queue (`send.handler.ts`), one send at a time per chat. `later` (nothing went out) is tried
+  again; `unsure` (the answer was lost) never by itself, a person presses Send again. Every message has its own job, and a
+  job gives up only for its own message. A member's failed answer puts the chat back in Waiting.
+- **Permissions** `storefront.chat.read` and `storefront.chat.reply` (the card: `storefront.manage`). The plan's flag closes
+  only connecting a bot. Payloads, bells and audit rows never hold a customer's words.
+- **App:** `/storefront/inbox` (the list) is the parent route of `/$conversationId`. Its address parameter is `chats`,
+  because `view` and `show` are other lists' (`useSearch({ strict: false })` joins the names of all routes). Polled:
+  3 s the open chat, 10 s the list, 30 s the menu's count.
+- **Not checked yet:** the real Telegram (the guide's § 12 has the list for the demo).
 
 ## Sharing a product (since 2026-12-13)
 

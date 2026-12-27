@@ -60,6 +60,7 @@ export * from './storefront-shoppers.js';
 export * from './storefront-coupons.js';
 export * from './storefront-payments.js';
 export * from './storefront-shipping.js';
+export * from './chat.js';
 export * from './storefront-domains.js';
 export * from './storefront-payouts.js';
 export * from './platform.js';

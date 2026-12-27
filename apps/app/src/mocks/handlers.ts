@@ -223,6 +223,21 @@ import {
   updateTheme,
   updateTile,
 } from './storefront-appearance-data';
+import {
+  assignChat,
+  chatCardOf,
+  chatMessagesOf,
+  chatOf,
+  chatPage,
+  checkBot,
+  connectBot,
+  disconnectBot,
+  resendChat,
+  sendChat,
+  setChatStatus,
+  updateBot,
+  waitingChats,
+} from './storefront-chat-data';
 import { addDomain, checkDomain, domainCardOf, removeDomain } from './storefront-domain-data';
 import {
   couponOf,
@@ -6377,6 +6392,138 @@ export const handlers = [
         routes.storefrontDesign.previewDesign,
         previewDesign(data, workspace.tenantId, body),
       );
+    }),
+  ),
+
+  // Step 44a: the Telegram card and the Inbox (storefront-chat-data.ts)
+  mock(
+    routes.chat.getChannel,
+    guarded(async () => {
+      const data = shopData();
+      await delay();
+      return reply(routes.chat.getChannel, chatCardOf(data));
+    }),
+  ),
+
+  mock(
+    routes.chat.createTelegram,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.chat.createTelegram.body, request);
+      await delay();
+      return reply(routes.chat.createTelegram, connectBot(data, body));
+    }),
+  ),
+
+  mock(
+    routes.chat.updateChannel,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.chat.updateChannel.body, request);
+      await delay();
+      return reply(routes.chat.updateChannel, updateBot(data, body));
+    }),
+  ),
+
+  mock(
+    routes.chat.checkChannel,
+    guarded(async () => {
+      const data = shopData();
+      await delay();
+      return reply(routes.chat.checkChannel, checkBot(data));
+    }),
+  ),
+
+  mock(
+    routes.chat.disconnectChannel,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.chat.disconnectChannel.body, request);
+      await delay();
+      return reply(routes.chat.disconnectChannel, disconnectBot(data, body.version));
+    }),
+  ),
+
+  mock(
+    routes.chat.list,
+    guarded(async ({ request }) => {
+      const data = shopOrderData(routes.chat.list.permission);
+      const query = readQuery(routes.chat.list.query, request);
+      await delay();
+      return reply(routes.chat.list, chatPage(data, query));
+    }),
+  ),
+
+  mock(
+    routes.chat.count,
+    guarded(async () => {
+      const data = shopOrderData(routes.chat.count.permission);
+      await delay();
+      return reply(routes.chat.count, { waiting: waitingChats(data).length });
+    }),
+  ),
+
+  mock(
+    routes.chat.get,
+    guarded(async ({ params }) => {
+      const data = shopOrderData(routes.chat.get.permission);
+      const { id } = routes.chat.get.params.parse(params);
+      await delay();
+      return reply(routes.chat.get, chatOf(data, id));
+    }),
+  ),
+
+  mock(
+    routes.chat.messages,
+    guarded(async ({ params, request }) => {
+      const data = shopOrderData(routes.chat.messages.permission);
+      const { id } = routes.chat.messages.params.parse(params);
+      const query = readQuery(routes.chat.messages.query, request);
+      await delay();
+      return reply(routes.chat.messages, chatMessagesOf(data, id, query));
+    }),
+  ),
+
+  mock(
+    routes.chat.send,
+    guarded(async ({ params, request }) => {
+      const data = shopOrderData(routes.chat.send.permission);
+      const { id } = routes.chat.send.params.parse(params);
+      const body = await readBody(routes.chat.send.body, request);
+      await delay();
+      return reply(routes.chat.send, sendChat(data, id, body));
+    }),
+  ),
+
+  mock(
+    routes.chat.resend,
+    guarded(async ({ params }) => {
+      const data = shopOrderData(routes.chat.resend.permission);
+      const { id, messageId } = routes.chat.resend.params.parse(params);
+      await delay();
+      return reply(routes.chat.resend, resendChat(data, id, messageId));
+    }),
+  ),
+
+  mock(
+    routes.chat.assign,
+    guarded(async ({ params, request }) => {
+      const data = shopOrderData(routes.chat.assign.permission);
+      const { id } = routes.chat.assign.params.parse(params);
+      const body = await readBody(routes.chat.assign.body, request);
+      await delay();
+      return reply(routes.chat.assign, assignChat(data, id, body.to));
+    }),
+  ),
+
+  mock(
+    routes.chat.setStatus,
+    guarded(async ({ params, request }) => {
+      const data = shopOrderData(routes.chat.setStatus.permission);
+      const { id } = routes.chat.setStatus.params.parse(params);
+      const body = await readBody(routes.chat.setStatus.body, request);
+      await delay();
+      return reply(routes.chat.setStatus, setChatStatus(data, id, body.status));
     }),
   ),
 

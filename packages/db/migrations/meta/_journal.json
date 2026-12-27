@@ -911,6 +911,20 @@
       "when": 1798341615769,
       "tag": "0129_shop-packs",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798348767575,
+      "tag": "0130_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798348770129,
+      "tag": "0131_chat-rules",
+      "breakpoints": true
     }
   ]
 }

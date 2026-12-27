@@ -45,6 +45,7 @@ import {
   storefrontOrderRoutes,
 } from './storefront-orders.js';
 import { shippingRoutes } from './shipping.js';
+import { chatRoutes } from './chat.js';
 import { storefrontPaymentRoutes } from './storefront-payments.js';
 import { storefrontPayoutRoutes } from './storefront-payouts.js';
 import { publicStorefrontRoutes } from './storefront.js';
@@ -206,6 +207,7 @@ type Routes = Readonly<{
   // Step 29f: the "Your own domain" card
   storefrontDomain: typeof storefrontDomainRoutes;
   shipping: typeof shippingRoutes;
+  chat: typeof chatRoutes;
   // Step 23: the platform's plans. The Admin console's (auth 'staff') and the website's
   adminPlans: typeof adminPlanRoutes;
   adminPlanReleases: typeof adminPlanReleaseRoutes;
@@ -323,6 +325,7 @@ export const routes: Routes = {
   publicShopAccount: publicShopAccountRoutes,
   storefrontDomain: storefrontDomainRoutes,
   shipping: shippingRoutes,
+  chat: chatRoutes,
   adminPlans: adminPlanRoutes,
   adminPlanReleases: adminPlanReleaseRoutes,
   publicPlans: publicPlanRoutes,

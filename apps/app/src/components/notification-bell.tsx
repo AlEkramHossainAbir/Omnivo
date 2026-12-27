@@ -73,6 +73,8 @@ const TARGET = {
   // Step 29f: the shop's own domain went active or failed. Its card is on Shop settings
   'storefront.domain_active': '/storefront/settings',
   'storefront.domain_failed': '/storefront/settings',
+  // Step 44a: the Inbox, for a notification without the chat's id; one with it opens the chat
+  'storefront.chat_waiting': '/storefront/inbox',
 } as const satisfies Record<Exclude<NotificationType, DocumentNotificationType>, string>;
 
 // A document's page from the notification's kind and id. The list of that kind when the id is
@@ -161,6 +163,14 @@ function shopOrderOf(notification: Notification): string | null {
     notification.type === 'storefront.shipment_failed' ||
     notification.type === 'storefront.cod_receipt_failed';
   return opensOrder && typeof id === 'string' && id !== '' ? id : null;
+}
+
+// Step 44a: a waiting customer's bell opens the chat
+function chatOf(notification: Notification): string | null {
+  const { id } = notification.params;
+  return notification.type === 'storefront.chat_waiting' && typeof id === 'string' && id !== ''
+    ? id
+    : null;
 }
 
 // The badge stops at 9+: a two-digit count would not fit the 18px circle, and past nine the exact
@@ -330,6 +340,7 @@ export function NotificationBell() {
                   const shiftId = shiftOf(notification);
                   const orderId = shopOrderOf(notification);
                   const saleId = posSaleOf(notification);
+                  const conversationId = chatOf(notification);
                   if (opensDocument(notification.type)) {
                     void openDocument(notification.params);
                   } else if (shiftId !== null) {
@@ -338,6 +349,11 @@ export function NotificationBell() {
                     void navigate({ to: '/pos/sales/$saleId', params: { saleId } });
                   } else if (orderId !== null) {
                     void navigate({ to: '/storefront/orders/$orderId', params: { orderId } });
+                  } else if (conversationId !== null) {
+                    void navigate({
+                      to: '/storefront/inbox/$conversationId',
+                      params: { conversationId },
+                    });
                   } else {
                     void navigate({ to: TARGET[notification.type] });
                   }

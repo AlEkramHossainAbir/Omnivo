@@ -893,6 +893,24 @@ export const ERROR_CODES = [
   'courier_panel_unreadable',
   'courier_panel_unreachable',
   'courier_history_limit',
+  // Step 44a: the chat inbox. On the Telegram card: a token with a wrong shape, one Telegram does
+  // not know, Telegram not answering, a bot another workspace has, a second bot here, and a server
+  // without CREDENTIALS_KEY
+  'chat_token_format',
+  'chat_token_rejected',
+  'chat_provider_unreachable',
+  'chat_bot_taken',
+  'chat_channel_exists',
+  'chat_key_missing',
+  // Why a message did not go (CHAT_SEND_ERRORS), and a Send again on one that did not fail
+  'chat_blocked',
+  'chat_channel_off',
+  'chat_send_failed',
+  'chat_send_refused',
+  'chat_send_unsure',
+  'chat_not_failed',
+  // The webhook without its secret, with a wrong one, or for a channel we do not have
+  'chat_webhook_token_invalid',
   // Step 28c: the courier's payout. No courier account picked; a bank account that is not an
   // active account holding money (or is a group, or is the courier's own COD account); no line, or
   // more than MAX_PAYOUT_LINES; one parcel on two lines

@@ -197,6 +197,8 @@ const RUNNING_THE_SHOP = ['storefront.manage'] as const;
 // Step 27a: the shop's orders, for the same two roles (27a's decision 11). Apart from
 // storefront.manage, so an owner can give a packer the orders without the shop's prices
 const SHOP_ORDERS = ['storefront.order.read', 'storefront.order.manage'] as const;
+// Step 44a: the chat inbox, for the same two roles
+const SHOP_CHAT = ['storefront.chat.read', 'storefront.chat.reply'] as const;
 // Step 28c (decision 9, mine 32): the courier's payouts move the shop's COD money into the bank,
 // so they are the accountant's, in every industry, and the two managers' who run a shop. There is
 // no Admin template: the Owner has every permission, and the managers stand in for an admin
@@ -772,6 +774,7 @@ export const INDUSTRY_TEMPLATES = {
           ...SCHEDULING_REPORTS,
           ...RUNNING_THE_SHOP,
           ...SHOP_ORDERS,
+          ...SHOP_CHAT,
           ...SHOP_PAYOUTS,
         ],
       },
@@ -853,6 +856,7 @@ export const INDUSTRY_TEMPLATES = {
           ...SCHEDULING_REPORTS,
           ...RUNNING_THE_SHOP,
           ...SHOP_ORDERS,
+          ...SHOP_CHAT,
           ...SHOP_PAYOUTS,
         ],
       },
