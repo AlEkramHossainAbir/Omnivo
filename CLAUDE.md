@@ -3051,7 +3051,10 @@ Telegram, 44c WhatsApp (the official Cloud API only), 44d a product from a photo
 - **App:** `/storefront/inbox` (the list) is the parent route of `/$conversationId`. Its address parameter is `chats`,
   because `view` and `show` are other lists' (`useSearch({ strict: false })` joins the names of all routes). Polled:
   3 s the open chat, 10 s the list, 30 s the menu's count.
-- **Not checked yet:** the real Telegram (the guide's § 12 has the list for the demo).
+- **A greeting that holds a bot token is refused** (`chat_greeting_token`): every new customer would get it, and the audit
+  log keeps it.
+- **Checked on the demo with the real Telegram (2026-12-27):** everything in the guide's § 12 but the greeting, which
+  needs a customer who never wrote.
 
 ## Sharing a product (since 2026-12-13)
 

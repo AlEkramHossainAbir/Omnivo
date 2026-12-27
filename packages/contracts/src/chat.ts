@@ -99,17 +99,23 @@ export type ChatChannel = z.infer<typeof chatChannelSchema>;
 export const chatChannelCardSchema = z.object({ channel: chatChannelSchema.nullable() });
 export type ChatChannelCard = z.infer<typeof chatChannelCardSchema>;
 
+// "123456789:AA…", as @BotFather writes it. Checked here so a cut copy fails under the box, before
+// any call to Telegram
+export const TELEGRAM_TOKEN_PATTERN = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
+
+// The same shape anywhere in a text
+const TOKEN_INSIDE = /\d{5,16}:[A-Za-z0-9_-]{30,64}/;
+
 // '' from an empty box, and null from another client, are both "no greeting"
 const greetingSchema = z
   .string()
   .trim()
   .max(CHAT_GREETING_MAX, errorCode('too_long'))
+  // The greeting goes to every new customer, and the audit log keeps it for good: a token pasted
+  // into this box (it is the only one a connected bot's card has) would give the bot away
+  .refine((value) => !TOKEN_INSIDE.test(value), errorCode('chat_greeting_token'))
   .transform((value) => (value === '' ? null : value))
   .nullable();
-
-// "123456789:AA…", as @BotFather writes it. Checked here so a cut copy fails under the box, before
-// any call to Telegram
-export const TELEGRAM_TOKEN_PATTERN = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
 
 export const connectTelegramInputSchema = z.object({
   token: z

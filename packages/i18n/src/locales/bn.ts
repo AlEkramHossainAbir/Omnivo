@@ -8290,6 +8290,10 @@ export const bn: Messages = {
       // Step 28a
       provider: 'যেভাবে বুক হয়',
       courier: 'কুরিয়ার',
+      // Step 44a
+      chatProvider: 'অ্যাপ',
+      bot: 'বট',
+      greeting: 'শুভেচ্ছা',
       keys: 'Key',
       webhookToken: 'Webhook token',
       defaultCourier: 'প্রথমে যেটায় বুক হয়',
@@ -9476,6 +9480,8 @@ export const bn: Messages = {
     storefront_domains_off: 'নিজের ডোমেইন এখানে এখনো চালু নেই।',
     chat_token_format:
       'এটা বটের টোকেনের মতো লাগছে না। @BotFather থেকে পুরো লাইনটা কপি করুন, যেমন 123456789:AAE…',
+    chat_greeting_token:
+      'এটা বটের টোকেন, আর প্রতিটা নতুন কাস্টমার এটা পেয়ে যেতেন। শুভেচ্ছা থেকে মুছে দিন। টোকেন বদলাতে বটটা বিচ্ছিন্ন করে আবার যুক্ত করুন।',
     chat_token_rejected:
       'Telegram এই টোকেন চেনে না। @BotFather থেকে আবার কপি করুন, বা সেখানে নতুন একটা বানান।',
     chat_provider_unreachable: 'Telegram উত্তর দেয়নি। এক মিনিট পর আবার চেষ্টা করুন।',

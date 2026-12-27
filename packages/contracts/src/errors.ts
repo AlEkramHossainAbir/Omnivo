@@ -897,6 +897,8 @@ export const ERROR_CODES = [
   // not know, Telegram not answering, a bot another workspace has, a second bot here, and a server
   // without CREDENTIALS_KEY
   'chat_token_format',
+  // The other way round: a token typed into the greeting, which every new customer would get
+  'chat_greeting_token',
   'chat_token_rejected',
   'chat_provider_unreachable',
   'chat_bot_taken',

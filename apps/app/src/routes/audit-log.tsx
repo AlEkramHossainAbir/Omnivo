@@ -38,6 +38,12 @@ function isAuditField(field: string): field is AuditField {
   return i18n.exists(`audit.fields.${field}`);
 }
 
+// A field's name can mean something else on another record: a bot's provider is the app it lives in,
+// a courier account's is how it books. Told apart here, so the rows written before this read right too
+function fieldName(entry: AuditEntry, field: string): string {
+  return entry.entityType === 'chat_channel' && field === 'provider' ? 'chatProvider' : field;
+}
+
 function auditQuery(tenantId: string, filter: Filter) {
   return infiniteQueryOptions({
     queryKey: ['audit-logs', tenantId, filter],
@@ -127,8 +133,10 @@ export function AuditLogPage() {
         enableSorting: false,
         meta: { card: 'detail' },
         // "নাম: Chattogram depot → Chattogram port depot" — প্রতিটা বদলানো ঘর আলাদা লাইনে
-        cell: ({ getValue }) => {
-          const changes = Object.entries(getValue());
+        cell: ({ getValue, row }) => {
+          const changes = Object.entries(getValue()).map(
+            ([field, change]) => [fieldName(row.original, field), change] as const,
+          );
           if (changes.length === 0) return <span className="text-ink-3">—</span>;
           return (
             <ul className="grid gap-0.5">

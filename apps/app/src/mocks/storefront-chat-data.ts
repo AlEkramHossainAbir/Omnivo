@@ -151,7 +151,8 @@ export function connectBot(data: WorkspaceData, input: ConnectTelegramInput): Ch
     problem: null,
   });
   record(data, 'chat_channel.connected', 'chat_channel', channel.id, {
-    username: { from: null, to: channel.username },
+    provider: { from: null, to: 'telegram' },
+    bot: { from: null, to: `@${channel.username}` },
   });
   return channel;
 }
@@ -173,7 +174,7 @@ export function disconnectBot(data: WorkspaceData, version: number): ChatChannel
   const before = botOf(data);
   checkVersion(before.version, version);
   record(data, 'chat_channel.disconnected', 'chat_channel', before.id, {
-    username: { from: before.username, to: null },
+    status: { from: 'connected', to: 'disconnected' },
   });
   return setBot(data, { connected: false });
 }

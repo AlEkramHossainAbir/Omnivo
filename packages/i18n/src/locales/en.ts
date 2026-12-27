@@ -9043,6 +9043,10 @@ export const en = {
       // "changed"
       provider: 'How it books',
       courier: 'Courier',
+      // Step 44a: the shop's bot. Its `provider` is shown under chatProvider (audit-log.tsx)
+      chatProvider: 'App',
+      bot: 'Bot',
+      greeting: 'Greeting',
       keys: 'Keys',
       webhookToken: 'Webhook token',
       defaultCourier: 'Books first',
@@ -10318,6 +10322,8 @@ export const en = {
     storefront_domains_off: 'Own domains are not available here yet.',
     chat_token_format:
       'This does not look like a bot token. Copy the whole line from @BotFather, like 123456789:AAE…',
+    chat_greeting_token:
+      'This is a bot token, and every new customer would get it. Remove it from the greeting. To change the token, disconnect the bot and connect it again.',
     chat_token_rejected:
       'Telegram does not know this token. Copy it again from @BotFather, or make a new one there.',
     chat_provider_unreachable: 'Telegram did not answer. Try again in a minute.',

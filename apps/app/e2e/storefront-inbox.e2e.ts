@@ -98,3 +98,62 @@ test('a closed chat moves to Closed, and a blocked one has no box', async ({ pag
   await page.getByRole('radio', { name: 'Closed' }).check({ force: true });
   await expect(page.getByRole('list', { name: 'Closed' }).getByRole('listitem')).toHaveCount(1);
 });
+
+test('the bot is disconnected from its card, and the audit log says it in its own words', async ({
+  page,
+}) => {
+  await connect(page);
+  await card(page).getByRole('button', { name: 'Disconnect' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Disconnect @rahman_fashion_bot?' });
+  await dialog.getByRole('button', { name: 'Disconnect' }).click();
+  await toastShown(page, 'The bot is disconnected');
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page).getByText('Not connected')).toBeVisible();
+  await expect(card(page).getByLabel('Bot token')).toBeVisible();
+  await openFromNav(page, 'Audit log');
+  await expect(page.getByText('Bot: — → @rahman_fashion_bot')).toBeVisible();
+  await expect(page.getByText('App: — → telegram')).toBeVisible();
+  await expect(page.getByText('How it books')).toHaveCount(0);
+});
+
+// Found on the demo: the greeting was changed on a laptop, and the phone's open page could not
+// disconnect the bot, however often it was pressed
+test('a page opened before a change made elsewhere still disconnects the bot', async ({ page }) => {
+  await connect(page);
+  await card(page).getByRole('button', { name: 'Disconnect' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Disconnect @rahman_fashion_bot?' });
+  await expect(dialog).toBeVisible();
+  // The other device's save, with this page's own next request to the card
+  await page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.includes('/storefront/chat-channel')) return send(input, init);
+      window.fetch = send;
+      const at = url.replace(/chat-channel.*$/, 'chat-channel');
+      const headers = new Headers(init?.headers);
+      headers.set('content-type', 'application/json');
+      const card = (await (await send(at, { headers })).json()) as {
+        channel: { id: string; version: number };
+      };
+      const saved = await send(`${at}/${card.channel.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ greeting: 'From the laptop', version: card.channel.version }),
+      });
+      document.title = `saved ${String(saved.status)}`;
+      return send(input, init);
+    };
+  });
+  await dialog.getByRole('button', { name: 'Disconnect' }).click();
+  await toastShown(page, 'The bot is disconnected');
+  await expect(page).toHaveTitle('saved 200');
+  await expect(card(page).getByText('Not connected')).toBeVisible();
+});
+
+test('a bot token typed into the greeting is refused', async ({ page }) => {
+  await connect(page);
+  await card(page).getByLabel('Greeting').fill(`Welcome! ${TOKEN}`);
+  await card(page).getByRole('button', { name: 'Save greeting' }).click();
+  await expect(card(page).getByText(/This is a bot token/)).toBeVisible();
+});
