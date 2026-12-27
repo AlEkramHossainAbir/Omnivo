@@ -1,5 +1,6 @@
 import {
   compareMoney,
+  plainQuantity,
   SHOP_ORDER_STATUSES,
   storefrontImageSchema,
   type ShopOrder,
@@ -121,6 +122,14 @@ export function orderOf(
         packSize: line.packSize,
         image: shopImage(mediaUrl, storefrontImageSchema.parse(line.image), 'small'),
         quantity: line.quantity,
+        pack:
+          line.unitName === null || line.baseUnitName === null
+            ? null
+            : {
+                unitName: line.unitName,
+                baseUnitName: line.baseUnitName,
+                quantity: plainQuantity(line.factor),
+              },
         unitPrice: line.unitPrice,
         lineTotal: line.lineTotal,
       })),

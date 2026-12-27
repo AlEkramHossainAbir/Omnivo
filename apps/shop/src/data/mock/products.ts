@@ -109,6 +109,7 @@ const neemProduct: Omit<ShopProduct, 'saleUntil'> = {
   ],
   sku: NEEM_SKU,
   unitName: 'Piece',
+  pack: null,
   descriptionHtml: NEEM_DESCRIPTION,
   // Step 26f: what the API sends when the tenant wrote no SEO words: the name, and the start of
   // the first section
@@ -178,6 +179,7 @@ export function mockProductPage(slug: string, now: Date): ShopProductPage | null
       // Overview card for '')
       sku: null,
       unitName: 'Piece',
+      pack: null,
       descriptionHtml: '',
       seo: { title: found.name, description: '' },
       // Step 29b.6: its sizes, as on the design's product page above

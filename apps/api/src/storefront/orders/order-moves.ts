@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  addMoney,
   type AuditAction,
   billableQuantity,
   compareMoney,
@@ -28,6 +29,7 @@ import type { Transaction } from '../../common/tenant/with-tenant.js';
 import { InvoicesService } from '../../sales/invoices.service.js';
 import { ShopCodReceipts } from '../shipping/cod-receipts.js';
 import { type OrderLineRow, type OrderRow, waitsForCall } from './order-view.js';
+import { exactLine, livePacks, wholePacks } from './pack-lines.js';
 import { ShopPaymentReceipts } from './payment-receipts.js';
 
 // Step 28a: a shop order's Shipped and Delivered, out of StorefrontOrdersService (27b), so the
@@ -245,27 +247,45 @@ export class ShopOrderMoves {
     // would bill more than the shopper pays. Step 28b: what a line bills is what did not come back
     // before the invoice (billableQuantity, the invoice's own rule, 15d), with its discount cut in
     // the same proportion: 1 of 2 pieces kept keeps half the coupon. A shop's challan is in the
-    // base unit (the maker's sales order is), so the quantity is the base quantity. A line that
-    // came back whole is not billed at all
+    // base unit, so the quantity is the base quantity. A line that came back whole is not billed at
+    // all. Step 43: a line sold by the pack is billed by the pack while whole packs were kept, else
+    // in pieces, its money cut in the same proportion (packLine)
     const discounts = challanDiscounts(challan, soLineById);
+    const packGross = challanPackGross(challan, soLineById);
+    const isLive = await livePacks(
+      tx,
+      orderLines.flatMap((line) => (line.unitId === null ? [] : [line])),
+    );
+    const liveSoLines = new Set(
+      soLines
+        .filter((soLine, index) => {
+          const ordered = orderLines[index];
+          return ordered?.unitId === soLine.unitId && isLive(ordered);
+        })
+        .map((soLine) => soLine.id),
+    );
     const goods = challan.flatMap((line) => {
       const soLine = line.orderLineId === null ? undefined : soLineById.get(line.orderLineId);
       if (soLine === undefined) throw new Error(`Challan line ${line.id} has no order line`);
       const kept = billableQuantity(line);
       if (compareQuantity(kept, '0') <= 0) return [];
       const share = discounts.get(line.id) ?? '0';
+      const keptPart = (amount: string) =>
+        compareQuantity(kept, line.baseQuantity) === 0
+          ? amount
+          : prorateMoney(amount, kept, line.baseQuantity);
+      const discount = keptPart(share);
+      const gross = packGross.get(line.id);
+      const priced =
+        gross === undefined
+          ? { unitId: line.unitId, quantity: kept, unitPrice: soLine.unitPrice, discount }
+          : packLine(soLine, line.unitId, kept, keptPart(gross), discount, liveSoLines);
       return [
         {
           variantId: line.variantId,
-          unitId: line.unitId,
-          quantity: kept,
+          ...priced,
           description: soLine.description,
-          unitPrice: soLine.unitPrice,
           discountType: 'amount' as const,
-          discount:
-            compareQuantity(kept, line.baseQuantity) === 0
-              ? share
-              : prorateMoney(share, kept, line.baseQuantity),
           taxRateId: soLine.taxRateId,
           deliveryLineId: line.id,
           orderLineId: null,
@@ -329,6 +349,58 @@ export class ShopOrderMoves {
       partial === null ? 'delivered' : 'partly_delivered',
     );
   }
+}
+
+// Step 43: what each challan line of a pack line is worth at the pack's price, by challan line id:
+// 42 pcs from two batches of one ৳750 box are ৳535.71 and ৳214.29, which add up to ৳750. Only for the
+// lines whose sales order line is in a pack; the challan's own unit is the base unit. Exported for
+// its unit test
+export function challanPackGross(
+  challan: readonly { id: string; orderLineId: string | null; unitId: string; quantity: string }[],
+  orderLines: ReadonlyMap<string, { unitId: string; quantity: string; unitPrice: string }>,
+): Map<string, string> {
+  const byOrderLine = new Map<string, { id: string; quantity: string }[]>();
+  for (const line of challan) {
+    const orderLine = line.orderLineId === null ? undefined : orderLines.get(line.orderLineId);
+    if (line.orderLineId === null || orderLine === undefined) continue;
+    if (orderLine.unitId === line.unitId) continue;
+    byOrderLine.set(line.orderLineId, [...(byOrderLine.get(line.orderLineId) ?? []), line]);
+  }
+  const gross = new Map<string, string>();
+  for (const [orderLineId, lines] of byOrderLine) {
+    const orderLine = orderLines.get(orderLineId);
+    if (orderLine === undefined) continue;
+    const pieces = spreadMoney(
+      multiplyMoney(orderLine.quantity, orderLine.unitPrice),
+      // Only the proportion matters: pieces × the pack's price is never less than the line
+      lines.map((line) => multiplyMoney(line.quantity, orderLine.unitPrice)),
+    );
+    lines.forEach((line, index) => gross.set(line.id, pieces[index] ?? '0'));
+  }
+  return gross;
+}
+
+// Step 43: one invoice line of goods sold by the pack: "1 box × ৳750" when the pieces kept are whole
+// boxes worth exactly that and the product still has the box, else the pieces at the same money
+function packLine(
+  soLine: { id: string; unitId: string; factor: string; unitPrice: string },
+  baseUnitId: string,
+  kept: string,
+  gross: string,
+  discount: string,
+  live: ReadonlySet<string>,
+): { unitId: string; quantity: string; unitPrice: string; discount: string } {
+  const packs = live.has(soLine.id) ? wholePacks(kept, soLine.factor) : null;
+  if (packs !== null && compareMoney(multiplyMoney(packs, soLine.unitPrice), gross) === 0) {
+    return { unitId: soLine.unitId, quantity: packs, unitPrice: soLine.unitPrice, discount };
+  }
+  const exact = exactLine(gross, kept);
+  return {
+    unitId: baseUnitId,
+    quantity: kept,
+    unitPrice: exact.unitPrice,
+    discount: addMoney(discount, exact.discount),
+  };
 }
 
 // Step 27c: each challan line's share of its sales order line's discount, by challan line id. A

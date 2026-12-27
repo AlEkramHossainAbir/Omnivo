@@ -147,6 +147,7 @@ export const ERROR_CODES = [
   'product_unit_invalid',
   'product_unit_is_base',
   'product_unit_twice',
+  'product_unit_in_shop',
   'product_default_unit_invalid',
   'product_factor_standard',
   'product_option_name_required',
@@ -710,6 +711,7 @@ export const ERROR_CODES = [
   // The listings: a variant listed already or archived, publishing without a photo or a price, a
   // sale that takes nothing off the regular price
   'storefront_variant_listed',
+  'storefront_pack_invalid',
   'storefront_variant_archived',
   'storefront_listing_needs_photo',
   'storefront_listing_no_price',

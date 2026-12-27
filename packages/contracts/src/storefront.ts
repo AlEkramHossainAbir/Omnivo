@@ -323,6 +323,16 @@ export type ShopHomeBlock = ShopHome['blocks'][number];
 // can never push the row out of its card.
 export const SHOP_GALLERY_MAX = 4;
 
+// Step 43: a listing or an order line that is a pack: "Per box (42 pcs)", "2 box (84 pcs)". The
+// units' own names, as unitName below. `quantity` is how many base units one pack holds, a plain
+// decimal ("42", "2.5"), so no page works it out from the pack size's free text
+export const shopPackSchema = z.object({
+  unitName: z.string().min(1),
+  baseUnitName: z.string().min(1),
+  quantity: z.string().regex(/^\d+(\.\d+)?$/),
+});
+export type ShopPack = z.infer<typeof shopPackSchema>;
+
 // One listing with everything its page shows. It is a listing (the same fields as a card, so the
 // page and the card can never disagree on a price), plus the parts only the page has.
 export const shopProductSchema = shopListingSchema.extend({
@@ -330,9 +340,11 @@ export const shopProductSchema = shopListingSchema.extend({
   // The variant's SKU. null: the product has none (a SKU is optional in step 12), so the
   // "SKU: …" line is left out instead of saying "SKU: -"
   sku: z.string().min(1).nullable(),
-  // The base unit's name, for "Per Piece" under the price. A name, not a code: "pcs" means
-  // nothing to a shopper
+  // The unit's name, for "Per Piece" under the price. A name, not a code: "pcs" means nothing to a
+  // shopper. A pack listing's is the pack's ("Box")
   unitName: z.string().min(1),
+  // Step 43: null = sold by the base unit, and in every answer of an API from before step 43
+  pack: shopPackSchema.nullable().default(null),
   // The description, as HTML: one <section> per block, each starting with an <h2>, then <p>, <ul>
   // or <ol>, <strong> for label words, <a> and <br>. Step 26f: the tenant never writes HTML; the
   // API writes it from the tenant's sections (renderSections in storefront-content.ts), escaping
@@ -1010,6 +1022,8 @@ export const SHOP_ORDER_STATUSES = [
 // listing's price, name or photo may change later, and the order must still say what was bought
 const shopOrderLineSchema = quoteLineListingSchema.extend({
   quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
+  // Step 43: the pack `quantity` counts; null = the base unit
+  pack: shopPackSchema.nullable().default(null),
   unitPrice: shopMoneySchema,
   lineTotal: shopMoneySchema,
 });

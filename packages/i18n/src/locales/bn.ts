@@ -5871,6 +5871,10 @@ export const bn: Messages = {
       searching: 'খোঁজা হচ্ছে…',
       noMatch: 'যোগ করার মতো কোনো প্রোডাক্ট মেলেনি। যেগুলো শপে আছে, সেগুলো তালিকায় নেই।',
       detail: '{{sku}} · {{price}}',
+      sellAs: 'কীভাবে বিক্রি হবে',
+      sellAsHint: 'যেগুলো এখনো শপে নেই শুধু সেগুলো। পুরো একটা প্যাক স্টকে থাকলেই প্যাক শপে দেখায়।',
+      sellAsPack: '{{unit}} ({{quantity}} {{base}})',
+      sellAsPrice: '{{unit}} · {{price}}',
       category: 'শপের ক্যাটাগরি',
       categoryPlaceholder: 'একটা ক্যাটাগরি বাছুন',
       noCategories: 'শপে এখনো কোনো ক্যাটাগরি নেই।',
@@ -5910,6 +5914,7 @@ export const bn: Messages = {
     listing: {
       back: 'ক্যাটালগ',
       fromProduct: '{{name}} · {{sku}} বিক্রি করে',
+      fromPack: '{{name}} · {{sku}} বিক্রি করে, প্রতি {{unit}} ({{quantity}} {{base}}) হিসেবে',
       publish: 'শপে দেখান',
       unpublish: 'শপ থেকে সরান',
       published: '{{name}} শপে আছে',
@@ -6543,6 +6548,7 @@ export const bn: Messages = {
       linesTitle: 'পণ্য',
       lineSubline: '{{sku}} · {{packSize}}',
       lineQuantity: '{{quantity}} × {{price}}',
+      packQuantity: '{{quantity}} {{unit}} ({{pieces}} {{base}})',
       noPhoto: 'ছবি নেই',
       subtotal: 'সাবটোটাল',
       discountCode: 'ছাড় ({{code}})',
@@ -8683,6 +8689,8 @@ export const bn: Messages = {
     product_unit_invalid: 'তালিকা থেকে একটা চালু ইউনিট বাছুন।',
     product_unit_is_base: 'এটা তো মূল ইউনিট। প্যাকের জন্য বড় একটা ইউনিট বাছুন।',
     product_unit_twice: 'এই ইউনিটটা তালিকায় আগেই আছে।',
+    product_unit_in_shop:
+      'যে প্যাকটা বাদ দিয়েছেন সেটা অনলাইন শপে বিক্রি হচ্ছে। আগে Catalog থেকে সেই listing মুছুন।',
     product_default_unit_invalid: 'মূল ইউনিট বা নিচের কোনো প্যাক বাছুন।',
     product_factor_standard: 'এই ইউনিটের মাপ নির্দিষ্ট, যেমন ১ ডজন = ১২ পিস। সেই সংখ্যাটাই দিন।',
     product_option_name_required: 'অপশনের নাম দিন, যেমন Size বা Colour।',
@@ -9293,6 +9301,7 @@ export const bn: Messages = {
     storefront_category_in_use: 'এই ক্যাটাগরিতে লিস্টিং আছে। আগে সেগুলো অন্য ক্যাটাগরিতে সরান।',
     storefront_category_invalid: 'তালিকা থেকে শপের একটা ক্যাটাগরি বাছুন।',
     storefront_variant_listed: 'এই প্রোডাক্ট আগে থেকেই শপে আছে। এর লিস্টিংটা খুলুন।',
+    storefront_pack_invalid: 'পিস বা প্রোডাক্টের কোনো একটা প্যাক বাছুন।',
     storefront_variant_archived: 'এই প্রোডাক্ট আর্কাইভ করা। আগে Products থেকে ফিরিয়ে আনুন।',
     storefront_listing_needs_photo: 'অন্তত একটা ছবি দিন, তারপর শপে দেখান।',
     storefront_listing_no_price:

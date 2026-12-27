@@ -12,6 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicShop, ShopProduct } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../../lib/locale';
+import { perUnitText } from '../../lib/unit-text';
 import SaleTimer from './SaleTimer.astro';
 
 // Step 29c.5: the product page's right column (docs/step-29c-bento-pages.en.md § 3.2, items 1–6):
@@ -100,9 +101,7 @@ const sizeChip =
         </span>
       )}
     </p>
-    <p class="mt-1.5 text-[14px] text-muted">
-      {t('shop.product.perUnit', { unit: product.unitName })}
-    </p>
+    <p class="mt-1.5 text-[14px] text-muted">{perUnitText(product, locale)}</p>
     {saleUntil !== null && <SaleTimer until={saleUntil} timeZone={shop.timeZone} locale={locale} />}
   </div>
 

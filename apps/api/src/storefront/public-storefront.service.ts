@@ -68,6 +68,7 @@ import {
   listingPage,
   type ListingRow,
   listingWith,
+  packOf,
   optionsFor,
   selectListings,
   siblingsOf,
@@ -275,7 +276,7 @@ export class PublicStorefrontService {
       const related = await selectListings(
         tx,
         shop,
-        sql`WHERE shown.category_id = ${row.category_id}::uuid AND shown.id <> ${row.id}::uuid
+        sql`WHERE shown.offered AND shown.category_id = ${row.category_id}::uuid AND shown.id <> ${row.id}::uuid
             ORDER BY shown.published_at DESC, shown.id DESC
             LIMIT ${RELATED_MAX}`,
       );
@@ -289,7 +290,8 @@ export class PublicStorefrontService {
           ),
           options: optionsFor(row, siblings.get(row.product_id), shop),
           sku: row.sku === null || row.sku === '' ? null : row.sku,
-          unitName: row.unit_name,
+          unitName: row.pack_unit_name ?? row.base_unit_name,
+          pack: packOf(row),
           descriptionHtml: renderSections(row.description_sections),
           // Decision 14: the API decides, so the shop never does. The name is cut to the
           // contract's 120 characters; the tenant's own SEO title is already that short (0063)
@@ -415,7 +417,11 @@ export class PublicStorefrontService {
     // The row is there (ShopDb found the shop by it); `?.` is only for TypeScript
     const listingId = settings?.listingId ?? null;
     if (listingId === null) return null;
-    const [row] = await selectListings(tx, shop, sql`WHERE shown.id = ${listingId}::uuid`);
+    const [row] = await selectListings(
+      tx,
+      shop,
+      sql`WHERE shown.offered AND shown.id = ${listingId}::uuid`,
+    );
     if (row === undefined) return null;
     // Only the first photo, but large: the spotlight is drawn big (Bento: a tile two rows high),
     // and a 480px card photo would look soft there. One photo keeps the home answer light
@@ -498,7 +504,11 @@ export class PublicStorefrontService {
         asc(storefrontCollectionItems.position),
       );
     const ids = [...new Set(items.map((item) => item.listingId))];
-    const rows = await selectListings(tx, shop, sql`WHERE ${idIn(sql`shown.id`, ids)}`);
+    const rows = await selectListings(
+      tx,
+      shop,
+      sql`WHERE shown.offered AND ${idIn(sql`shown.id`, ids)}`,
+    );
     const rowById = new Map(rows.map((row) => [row.id, row]));
     // One sibling query for every row of the home page, and none when not grouped
     const siblings = group
@@ -677,7 +687,16 @@ export async function quotedListings(
     // The card's photo (the first, small) is the cart line's photo too. It is always there
     // (listingRowSchema: at least one); TypeScript only cannot know it
     const [image] = listing.images;
-    if (image !== undefined) listings.set(row.id, { listing, image, free: row.free, row });
+    if (image !== undefined) {
+      listings.set(row.id, {
+        listing,
+        image,
+        free: row.free,
+        variantId: row.variant_id,
+        factor: row.factor,
+        row,
+      });
+    }
   }
   return listings;
 }

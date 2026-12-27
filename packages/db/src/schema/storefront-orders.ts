@@ -34,6 +34,7 @@ import { deliveries, salesOrders } from './sales-documents.js';
 import { salesReturns } from './sales-returns.js';
 import { storefrontCoupons } from './storefront-coupons.js';
 import { tenants } from './tenants.js';
+import { units } from './units.js';
 import { warehouses } from './warehouses.js';
 
 // Step 27a: the shop's orders. A shopper's request, not an ERP document (system design §14.3):
@@ -407,8 +408,15 @@ export const storefrontOrderLines = pgTable(
     packSize: text('pack_size').notNull(),
     // The listing's first photo then (StorefrontImage: id and alt text)
     image: jsonb('image').$type<StorefrontImage>().notNull(),
-    // In the product's base unit: a listing is priced per base unit ("Per Piece")
+    // In the listing's unit: pieces, or packs when unit_id is set (step 43)
     quantity: integer('quantity').notNull(),
+    // Step 43: the pack that was ordered, and how many base units one held then (a product's pack
+    // may change later). NULL and 1 = the base unit, as on every line before step 43
+    unitId: uuid('unit_id'),
+    factor: numeric('factor', { precision: 19, scale: 6 }).notNull().default('1'),
+    // The two units' names then, for the shop's order page ("2 box (84 Piece)"). Set with unit_id
+    unitName: text('unit_name'),
+    baseUnitName: text('base_unit_name'),
     unitPrice: numeric('unit_price', { precision: 19, scale: 4 }).notNull(),
     lineTotal: numeric('line_total', { precision: 19, scale: 4 }).notNull(),
   },
@@ -434,6 +442,19 @@ export const storefrontOrderLines = pgTable(
       columns: [table.tenantId, table.productId, table.variantId],
       foreignColumns: [productVariants.tenantId, productVariants.productId, productVariants.id],
     }),
+    foreignKey({
+      name: 'storefront_order_lines_unit_fk',
+      columns: [table.tenantId, table.unitId],
+      foreignColumns: [units.tenantId, units.id],
+    }),
+    // A pack has its names; the base unit has none and a factor of 1
+    check(
+      'storefront_order_lines_unit_check',
+      sql`${table.factor} > 0
+        AND (${table.unitId} IS NULL) = (${table.unitName} IS NULL)
+        AND (${table.unitId} IS NULL) = (${table.baseUnitName} IS NULL)
+        AND (${table.unitId} IS NOT NULL OR ${table.factor} = 1)`,
+    ),
     check(
       'storefront_order_lines_position_check',
       sql`${table.position} BETWEEN 1 AND ${sql.raw(String(SHOP_CART_MAX_LINES))}`,
@@ -476,7 +497,8 @@ export const storefrontStockHolds = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }),
   },
   (table) => [
-    // One hold per variant per order: the lines are one per listing, a listing one per variant
+    // One hold per variant per order: a piece line and a pack line of one variant (step 43) are
+    // summed into one hold
     primaryKey({
       name: 'storefront_stock_holds_pkey',
       columns: [table.tenantId, table.orderId, table.variantId],

@@ -1,9 +1,8 @@
 import {
   compareMoney,
-  compareQuantity,
   judgeShopCoupon,
   multiplyMoney,
-  SHOP_CART_MAX_QUANTITY,
+  shopCartStock,
   shopCouponDiscount,
   subtractMoney,
   sumMoney,
@@ -20,16 +19,15 @@ import type { QuoteCoupon } from './coupon-sql.js';
 // A listing as the quote needs it: the card (price, stock) and the photo a cart line draws. The
 // line's photo is the small size (media.ts), the same as the card's, so it is the card's own.
 // Step 27a: and how much is free to sell (on hand minus held, in the base unit), as a decimal string
+// Step 43: and the stock item with how many base units one of the listing takes, because a piece and
+// a pack of one variant are two listings on one stock
 export interface QuotedListing {
   listing: ShopListing;
   image: ShopImage;
   free: string;
-}
-
-// How many whole pieces one order can take of what is free, at most the cart's own 99. A count for the
-// stepper, not stock math: the check below compares the exact decimals
-function maxQuantityOf(free: string): number {
-  return Math.min(Math.max(Math.floor(Number(free)), 0), SHOP_CART_MAX_QUANTITY);
+  variantId: string;
+  // '1.000000' for the base unit, '42.000000' for a box of 42
+  factor: string;
 }
 
 // Step 26f: the cart's prices, the same rules as the shop's mock (apps/shop/src/data/mock/quote.ts,
@@ -51,10 +49,22 @@ export function quoteCart(
   settings: Pick<ShopCheckoutSettings, 'zones' | 'freeDeliveryFrom' | 'minimumOrder'>,
   { coupon: found, today }: QuoteCoupon,
 ): ShopCartQuote {
-  const lines = request.lines.map((line): ShopCartQuoteLine => {
+  // Step 43: the whole cart against each variant's stock, in base units: 1 box + 5 pcs needs 47
+  const counts = shopCartStock(
+    request.lines.map((line) => {
+      const found = listings.get(line.listingId);
+      return found === undefined
+        ? null
+        : { ...found, inStock: found.listing.inStock, quantity: line.quantity };
+    }),
+  );
+  const lines = request.lines.map((line, index): ShopCartQuoteLine => {
     const found = listings.get(line.listingId);
-    if (found === undefined) return { status: 'unavailable', listingId: line.listingId };
-    const { listing, image, free } = found;
+    const count = counts[index];
+    if (found === undefined || count === undefined || count === null) {
+      return { status: 'unavailable', listingId: line.listingId };
+    }
+    const { listing, image } = found;
     const shown = {
       listingId: listing.id,
       slug: listing.slug,
@@ -67,8 +77,8 @@ export function quoteCart(
     // many (27a's decision 6). Fewer is out of stock for this line, because calling it available
     // would let Confirm Order fail on it again and again; maxQuantity says how many there are, so
     // the shopper can lower the count
-    const maxQuantity = maxQuantityOf(free);
-    if (!listing.inStock || compareQuantity(free, String(line.quantity)) < 0) {
+    const { maxQuantity } = count;
+    if (!count.available) {
       return { ...shown, status: 'out_of_stock', maxQuantity };
     }
     return {

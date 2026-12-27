@@ -11,6 +11,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicShop, ShopProduct } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../lib/locale';
+import { perUnitText } from '../lib/unit-text';
 import SaleCountdown from './SaleCountdown.astro';
 
 // CLAUDE.md → Product page, top: the info card (Figma 37:3571, 740×548). Every gap below is
@@ -71,7 +72,7 @@ const button =
       </p>
     )}
   </div>
-  <p class="trim-text mt-4 text-muted">{t('shop.product.perUnit', { unit: product.unitName })}</p>
+  <p class="trim-text mt-4 text-muted">{perUnitText(product, locale)}</p>
 
   <div class="mt-8 grid grid-cols-2 gap-4 lg:flex">
     {/* The page's script handles both: this one puts the product in the cart and opens checkout */}

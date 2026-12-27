@@ -102984,6 +102984,36 @@
                           "type": "string",
                           "minLength": 1
                         },
+                        "pack": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "unitName": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "baseUnitName": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "pattern": "^\\d+(\\.\\d+)?$"
+                                }
+                              },
+                              "required": [
+                                "unitName",
+                                "baseUnitName",
+                                "quantity"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "descriptionHtml": {
                           "type": "string"
                         },
@@ -103023,6 +103053,7 @@
                         "options",
                         "sku",
                         "unitName",
+                        "pack",
                         "descriptionHtml",
                         "seo"
                       ]
@@ -104882,6 +104913,36 @@
                             "minimum": 1,
                             "maximum": 99
                           },
+                          "pack": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "unitName": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "baseUnitName": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "pattern": "^\\d+(\\.\\d+)?$"
+                                  }
+                                },
+                                "required": [
+                                  "unitName",
+                                  "baseUnitName",
+                                  "quantity"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "unitPrice": {
                             "type": "string"
                           },
@@ -104896,6 +104957,7 @@
                           "packSize",
                           "image",
                           "quantity",
+                          "pack",
                           "unitPrice",
                           "lineTotal"
                         ]
@@ -109761,6 +109823,26 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "unitId": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "categoryId": {
                     "type": "string",
                     "format": "uuid",
@@ -109839,6 +109921,43 @@
                         "sku",
                         "name",
                         "salePrice"
+                      ]
+                    },
+                    "pack": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unitId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "unitCode": {
+                              "type": "string"
+                            },
+                            "unitName": {
+                              "type": "string"
+                            },
+                            "factor": {
+                              "type": "string"
+                            },
+                            "baseUnitCode": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "unitId",
+                            "unitCode",
+                            "unitName",
+                            "factor",
+                            "baseUnitCode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "categoryId": {
@@ -110124,6 +110243,7 @@
                     "id",
                     "product",
                     "variant",
+                    "pack",
                     "categoryId",
                     "slug",
                     "name",
@@ -110233,6 +110353,52 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "units": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "factor": {
+                                  "type": "string"
+                                },
+                                "price": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "code",
+                                "name",
+                                "factor",
+                                "price"
+                              ]
+                            }
+                          },
+                          "baseUnitCode": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -110240,7 +110406,9 @@
                           "productId",
                           "name",
                           "sku",
-                          "salePrice"
+                          "salePrice",
+                          "units",
+                          "baseUnitCode"
                         ]
                       }
                     },
@@ -110357,6 +110525,43 @@
                         "salePrice"
                       ]
                     },
+                    "pack": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unitId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "unitCode": {
+                              "type": "string"
+                            },
+                            "unitName": {
+                              "type": "string"
+                            },
+                            "factor": {
+                              "type": "string"
+                            },
+                            "baseUnitCode": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "unitId",
+                            "unitCode",
+                            "unitName",
+                            "factor",
+                            "baseUnitCode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "categoryId": {
                       "type": "string",
                       "format": "uuid",
@@ -110640,6 +110845,7 @@
                     "id",
                     "product",
                     "variant",
+                    "pack",
                     "categoryId",
                     "slug",
                     "name",
@@ -111044,6 +111250,43 @@
                         "salePrice"
                       ]
                     },
+                    "pack": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unitId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "unitCode": {
+                              "type": "string"
+                            },
+                            "unitName": {
+                              "type": "string"
+                            },
+                            "factor": {
+                              "type": "string"
+                            },
+                            "baseUnitCode": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "unitId",
+                            "unitCode",
+                            "unitName",
+                            "factor",
+                            "baseUnitCode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "categoryId": {
                       "type": "string",
                       "format": "uuid",
@@ -111327,6 +111570,7 @@
                     "id",
                     "product",
                     "variant",
+                    "pack",
                     "categoryId",
                     "slug",
                     "name",
@@ -111513,6 +111757,43 @@
                         "salePrice"
                       ]
                     },
+                    "pack": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unitId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "unitCode": {
+                              "type": "string"
+                            },
+                            "unitName": {
+                              "type": "string"
+                            },
+                            "factor": {
+                              "type": "string"
+                            },
+                            "baseUnitCode": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "unitId",
+                            "unitCode",
+                            "unitName",
+                            "factor",
+                            "baseUnitCode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "categoryId": {
                       "type": "string",
                       "format": "uuid",
@@ -111796,6 +112077,7 @@
                     "id",
                     "product",
                     "variant",
+                    "pack",
                     "categoryId",
                     "slug",
                     "name",
@@ -111937,6 +112219,43 @@
                         "salePrice"
                       ]
                     },
+                    "pack": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unitId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "unitCode": {
+                              "type": "string"
+                            },
+                            "unitName": {
+                              "type": "string"
+                            },
+                            "factor": {
+                              "type": "string"
+                            },
+                            "baseUnitCode": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "unitId",
+                            "unitCode",
+                            "unitName",
+                            "factor",
+                            "baseUnitCode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "categoryId": {
                       "type": "string",
                       "format": "uuid",
@@ -112220,6 +112539,7 @@
                     "id",
                     "product",
                     "variant",
+                    "pack",
                     "categoryId",
                     "slug",
                     "name",
@@ -117573,6 +117893,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -117595,6 +117938,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -117889,6 +118233,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -118335,6 +118680,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -118775,6 +119121,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -119221,6 +119568,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -119697,6 +120045,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -120143,6 +120492,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -120522,6 +120872,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -120968,6 +121319,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -121658,6 +122010,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -121680,6 +122055,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -121974,6 +122350,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -122420,6 +122797,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -122860,6 +123238,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -123306,6 +123685,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -123782,6 +124162,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -124228,6 +124609,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -124607,6 +124989,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -125053,6 +125436,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -126013,6 +126397,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -126035,6 +126442,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -126329,6 +126737,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -126775,6 +127184,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -127215,6 +127625,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -127661,6 +128072,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -128137,6 +128549,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -128583,6 +128996,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -128962,6 +129376,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -129408,6 +129823,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -130098,6 +130514,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -130120,6 +130559,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -130414,6 +130854,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -130860,6 +131301,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -131300,6 +131742,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -131746,6 +132189,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -132222,6 +132666,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -132668,6 +133113,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -133047,6 +133493,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -133493,6 +133940,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -134193,6 +134641,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -134215,6 +134686,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -134509,6 +134981,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -134955,6 +135428,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -135395,6 +135869,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -135841,6 +136316,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -136317,6 +136793,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -136763,6 +137240,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -137142,6 +137620,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -137588,6 +138067,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -138290,6 +138770,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -138312,6 +138815,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -138606,6 +139110,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -139052,6 +139557,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -139492,6 +139998,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -139938,6 +140445,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -140414,6 +140922,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -140860,6 +141369,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -141239,6 +141749,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -141685,6 +142196,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -142385,6 +142897,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -142407,6 +142942,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -142701,6 +143237,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -143147,6 +143684,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -143587,6 +144125,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -144033,6 +144572,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -144509,6 +145049,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -144955,6 +145496,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -145334,6 +145876,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -145780,6 +146323,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -146482,6 +147026,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -146504,6 +147071,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -146798,6 +147366,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -147244,6 +147813,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -147684,6 +148254,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -148130,6 +148701,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -148606,6 +149178,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -149052,6 +149625,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -149431,6 +150005,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -149877,6 +150452,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -150567,6 +151143,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -150589,6 +151188,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -150883,6 +151483,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -151329,6 +151930,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -151769,6 +152371,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -152215,6 +152818,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -152691,6 +153295,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -153137,6 +153742,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -153516,6 +154122,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -153962,6 +154569,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -154658,6 +155266,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -154680,6 +155311,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -154974,6 +155606,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -155420,6 +156053,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -155860,6 +156494,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -156306,6 +156941,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -156782,6 +157418,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -157228,6 +157865,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -157607,6 +158245,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -158053,6 +158692,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -158949,6 +159589,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -158971,6 +159634,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -159265,6 +159929,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -159711,6 +160376,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -160151,6 +160817,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -160597,6 +161264,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -161073,6 +161741,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -161519,6 +162188,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -161898,6 +162568,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -162344,6 +163015,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -163046,6 +163718,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -163068,6 +163763,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -163362,6 +164058,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -163808,6 +164505,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -164248,6 +164946,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -164694,6 +165393,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -165170,6 +165870,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -165616,6 +166317,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -165995,6 +166697,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -166441,6 +167144,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -167141,6 +167845,29 @@
                           "unitCode": {
                             "type": "string"
                           },
+                          "packed": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "quantity",
+                                  "unitCode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
@@ -167163,6 +167890,7 @@
                           "variantId",
                           "sku",
                           "unitCode",
+                          "packed",
                           "quantity",
                           "unitPrice",
                           "lineTotal"
@@ -167457,6 +168185,7 @@
                             "product_unit_invalid",
                             "product_unit_is_base",
                             "product_unit_twice",
+                            "product_unit_in_shop",
                             "product_default_unit_invalid",
                             "product_factor_standard",
                             "product_option_name_required",
@@ -167903,6 +168632,7 @@
                             "storefront_category_in_use",
                             "storefront_category_invalid",
                             "storefront_variant_listed",
+                            "storefront_pack_invalid",
                             "storefront_variant_archived",
                             "storefront_listing_needs_photo",
                             "storefront_listing_no_price",
@@ -168343,6 +169073,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -168789,6 +169520,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -169265,6 +169997,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -169711,6 +170444,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -170090,6 +170824,7 @@
                                   "product_unit_invalid",
                                   "product_unit_is_base",
                                   "product_unit_twice",
+                                  "product_unit_in_shop",
                                   "product_default_unit_invalid",
                                   "product_factor_standard",
                                   "product_option_name_required",
@@ -170536,6 +171271,7 @@
                                   "storefront_category_in_use",
                                   "storefront_category_invalid",
                                   "storefront_variant_listed",
+                                  "storefront_pack_invalid",
                                   "storefront_variant_archived",
                                   "storefront_listing_needs_photo",
                                   "storefront_listing_no_price",
@@ -176694,6 +177430,36 @@
                             "minimum": 1,
                             "maximum": 99
                           },
+                          "pack": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "unitName": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "baseUnitName": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "pattern": "^\\d+(\\.\\d+)?$"
+                                  }
+                                },
+                                "required": [
+                                  "unitName",
+                                  "baseUnitName",
+                                  "quantity"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "unitPrice": {
                             "type": "string"
                           },
@@ -176708,6 +177474,7 @@
                           "packSize",
                           "image",
                           "quantity",
+                          "pack",
                           "unitPrice",
                           "lineTotal"
                         ]

@@ -130,7 +130,8 @@ describe('public shop', () => {
 
 describe('product page', () => {
   it('takes a listing with its SKU, unit and description', () => {
-    expect(shopProductSchema.parse(NEEM_PRODUCT)).toEqual(NEEM_PRODUCT);
+    // Step 43: an answer from before packs has none, so it is sold by the base unit
+    expect(shopProductSchema.parse(NEEM_PRODUCT)).toEqual({ ...NEEM_PRODUCT, pack: null });
   });
 
   it('takes a product with no SKU and no description', () => {
@@ -631,6 +632,7 @@ describe('order', () => {
     // Step 29d: an order from before 29d has no slot. Step 34a: an older API says nothing about a call
     expect(shopOrderSchema.parse(order)).toEqual({
       ...order,
+      lines: order.lines.map((line) => ({ ...line, pack: null })),
       deliverySlot: null,
       waitsForCall: false,
     });

@@ -6382,6 +6382,11 @@ export const en = {
       noMatch: 'No product to add matches. Products already in the shop are not listed.',
       // sku · the product's sale price, or sku alone when it has none
       detail: '{{sku}} · {{price}}',
+      // Step 43: the unit the listing sells, when the product has packs
+      sellAs: 'Sell as',
+      sellAsHint: 'Only what is not in the shop yet. A pack shows while a whole one is in stock.',
+      sellAsPack: '{{unit}} ({{quantity}} {{base}})',
+      sellAsPrice: '{{unit}} · {{price}}',
       category: 'Shop category',
       categoryPlaceholder: 'Pick a category',
       noCategories: 'The shop has no categories yet.',
@@ -6425,6 +6430,8 @@ export const en = {
       back: 'Catalog',
       // Under the title: the product in Omnivo the listing sells
       fromProduct: 'Sells {{name}} · {{sku}}',
+      // Step 43: a listing that sells a pack
+      fromPack: 'Sells {{name}} · {{sku}}, by the {{unit}} ({{quantity}} {{base}})',
       publish: 'Show in the shop',
       unpublish: 'Take out of the shop',
       published: '{{name}} is in the shop',
@@ -7163,6 +7170,8 @@ export const en = {
       lineSubline: '{{sku}} · {{packSize}}',
       // quantity = "2 pcs" (the variant's base unit), price = the shop's unit price
       lineQuantity: '{{quantity}} × {{price}}',
+      // Step 43: a pack line's quantity, "2 box (84 pcs)"
+      packQuantity: '{{quantity}} {{unit}} ({{pieces}} {{base}})',
       noPhoto: 'No photo',
       subtotal: 'Subtotal',
       // code = the coupon (27c); "Discount" alone when there is none
@@ -9489,6 +9498,8 @@ export const en = {
     product_unit_invalid: 'Pick an active unit from the list.',
     product_unit_is_base: 'This is the base unit already. Pick a bigger unit for the pack.',
     product_unit_twice: 'This unit is in the list already.',
+    product_unit_in_shop:
+      'The online shop sells the pack you removed. Delete its listing in the Catalog first.',
     product_default_unit_invalid: 'Pick the base unit or one of the packs below.',
     product_factor_standard:
       'This unit converts at a fixed rate, like 1 dozen = 12 pcs. Use that number.',
@@ -10128,6 +10139,7 @@ export const en = {
       'Listings are in this category. Move them to another category first.',
     storefront_category_invalid: 'Pick a shop category from the list.',
     storefront_variant_listed: 'This product is in the shop already. Open its listing instead.',
+    storefront_pack_invalid: 'Pick the piece or one of the product’s packs.',
     storefront_variant_archived: 'This product is archived. Restore it in Products first.',
     storefront_listing_needs_photo: 'Add at least one photo, then show it in the shop.',
     storefront_listing_no_price:

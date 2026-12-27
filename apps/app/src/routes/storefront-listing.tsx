@@ -66,6 +66,7 @@ import {
 } from '../components/storefront-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
+import { packNumber } from '../lib/pack-number';
 import { rowPath } from '../lib/products';
 import { warehousesQuery } from '../lib/queries';
 import {
@@ -236,7 +237,7 @@ function UseProductValue({ onClick, children }: { onClick: () => void; children:
 }
 
 function ListingEditor({ listing }: { listing: StorefrontListing }) {
-  const { t } = useLocale();
+  const { t, format } = useLocale();
   const tenantId = useTenantId();
   const timeZone = useTimeZone();
   const queryClient = useQueryClient();
@@ -343,6 +344,10 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
   const name = watch('name');
   const priceOverride = watch('priceOverride') ?? '';
   const productName = listingNameOf(listing.product.name, [listing.variant.name]);
+  const soldItem = {
+    name: [listing.product.name, listing.variant.name].filter(Boolean).join(' · '),
+    sku: listing.variant.sku,
+  };
   const slug = watch('slug');
   const seoTitle = watch('seoTitle') ?? '';
   const seoDescription = watch('seoDescription') ?? '';
@@ -383,10 +388,14 @@ function ListingEditor({ listing }: { listing: StorefrontListing }) {
               <span className="mb-1.5 flex">
                 <ListingStatusPill status={listing.status} />
               </span>
-              {t('storefront.listing.fromProduct', {
-                name: [listing.product.name, listing.variant.name].filter(Boolean).join(' · '),
-                sku: listing.variant.sku,
-              })}
+              {listing.pack === null
+                ? t('storefront.listing.fromProduct', soldItem)
+                : t('storefront.listing.fromPack', {
+                    ...soldItem,
+                    unit: listing.pack.unitCode,
+                    quantity: packNumber(format, listing.pack.factor),
+                    base: listing.pack.baseUnitCode,
+                  })}
               <ShopLine />
             </>
           }

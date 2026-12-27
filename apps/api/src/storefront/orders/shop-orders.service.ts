@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  addQuantity,
   compareMoney,
   type ErrorCode,
   hasFeature,
@@ -24,6 +25,7 @@ import {
   openSlots,
   slotFull,
   slotKey,
+  toBaseQuantity,
 } from '@omnivo/contracts';
 import {
   storefrontOrderLines,
@@ -441,20 +443,39 @@ export class ShopOrdersService {
           // address is made when the order is shown, so it follows a later move of the storage
           image,
           quantity: line.quantity,
+          // Step 43: a pack line keeps the pack as it was ordered; the product's may change later
+          ...(row.unit_id === null
+            ? {}
+            : {
+                unitId: row.unit_id,
+                factor: row.factor,
+                unitName: row.pack_unit_name,
+                baseUnitName: row.base_unit_name,
+              }),
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
         })),
       );
-      // One hold per line: a listing is one variant (storefront_listings_variant_idx), and a cart
-      // has each listing once. In the base unit, like the stock it is taken from
+      // One hold per variant, in the base unit, like the stock it is taken from. Step 43: a piece
+      // line and a pack line of one variant go into one hold
+      const holds = new Map<string, { productId: string; quantity: string }>();
+      for (const { line, row } of rows) {
+        holds.set(row.variant_id, {
+          productId: row.product_id,
+          quantity: addQuantity(
+            holds.get(row.variant_id)?.quantity ?? '0',
+            toBaseQuantity(String(line.quantity), row.factor, 4),
+          ),
+        });
+      }
       await tx.insert(storefrontStockHolds).values(
-        rows.map(({ line, row }) => ({
+        [...holds].map(([variantId, { productId, quantity }]) => ({
           tenantId: scope.tenantId,
           orderId: order.id,
-          productId: row.product_id,
-          variantId: row.variant_id,
+          productId,
+          variantId,
           warehouseId: scope.warehouseId,
-          quantity: String(line.quantity),
+          quantity,
           expiresAt: until,
         })),
       );

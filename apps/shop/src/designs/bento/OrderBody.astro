@@ -1,11 +1,12 @@
 ---
 import { compareMoney } from '@omnivo/contracts';
-import { formatDateTime, formatNumber } from '@omnivo/i18n';
+import { formatDateTime } from '@omnivo/i18n';
 
 import type { OrderBodyProps } from '../types';
 import { orderTimeline } from '../../lib/order-timeline';
 import { spacedPhone } from '../../lib/phone';
 import { orderSlotText } from '../../lib/slot-text';
+import { lineQuantityText } from '../../lib/unit-text';
 import Parcels from './Parcels.astro';
 import Sheet from './Sheet.astro';
 import Steps from './Steps.astro';
@@ -100,11 +101,8 @@ const heading = 'text-[18px] leading-6 font-extrabold text-ink';
                 {line.name}
               </a>
               <p class="text-[13px] text-muted tabular-nums">
-                {line.packSize !== '' && <span>{line.packSize} · </span>}
-                {t('shop.order.lineQuantity', {
-                  quantity: formatNumber(line.quantity, locale.language),
-                  price: money(line.unitPrice),
-                })}
+                {line.pack === null && line.packSize !== '' && <span>{line.packSize} · </span>}
+                {lineQuantityText(line, locale)}
               </p>
             </div>
             <span class="shrink-0 text-[16px] font-extrabold text-ink tabular-nums">

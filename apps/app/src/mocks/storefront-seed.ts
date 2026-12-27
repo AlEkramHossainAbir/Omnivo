@@ -74,6 +74,8 @@ export interface MockListing {
   id: string;
   productId: string;
   variantId: string;
+  // Step 43: the pack it sells, null = the base unit
+  unitId: string | null;
   categoryId: string;
   slug: string;
   name: string;
@@ -328,7 +330,7 @@ export interface MockStorefront {
   shop: MockShop | null;
   categories: MockCategory[];
   listings: MockListing[];
-  // storefront_kept_listings: a deleted listing's photos and description, by variant id
+  // storefront_kept_listings: a deleted listing's photos and description, by `variant id|unit id`
   keptListings: Map<string, Pick<MockListing, 'images' | 'descriptionSections'>>;
   photos: Map<string, MockPhoto>;
   // Step 26h
@@ -575,6 +577,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       id: crypto.randomUUID(),
       productId: found.product.id,
       variantId: found.variant.id,
+      unitId: null,
       packSize: '',
       altName: null,
       priceOverride: null,

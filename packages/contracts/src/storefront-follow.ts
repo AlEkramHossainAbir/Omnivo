@@ -1,4 +1,4 @@
-import { addMoney, compareMoney } from './money.js';
+import { addMoney, compareMoney, priceInUnit } from './money.js';
 
 // What a shop listing takes from its product when the product is saved. A listing has its own name
 // and may have its own price, so the shop can say something else than the ERP. But a name or price
@@ -53,4 +53,21 @@ export function followProduct(
 export function sameListing(a: ListingOwn, b: ListingOwn): boolean {
   const plain = (price: string | null) => (price === null ? null : addMoney(price, '0'));
   return a.name === b.name && plain(a.priceOverride) === plain(b.priceOverride);
+}
+
+// Step 43: what the product asks for one of a listing's unit: the piece's price, or the pack's own,
+// else the piece's × what the pack holds, as the shop works it out (the API's listing-sql.ts). null:
+// nothing to follow, because no price is set or the pack is gone
+export function priceOfUnit(
+  product: {
+    units: readonly { unitId: string; factor: string; salePrice: string | null }[];
+  },
+  variant: { salePrice: string | null },
+  unitId: string | null,
+): string | null {
+  if (unitId === null) return variant.salePrice;
+  const pack = product.units.find((unit) => unit.unitId === unitId);
+  if (pack === undefined) return null;
+  if (pack.salePrice !== null) return pack.salePrice;
+  return variant.salePrice === null ? null : priceInUnit(variant.salePrice, '1', pack.factor);
 }

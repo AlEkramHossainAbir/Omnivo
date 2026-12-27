@@ -134,7 +134,10 @@ export const storefrontOrderLineSchema = z.object({
   productId: z.uuid(),
   variantId: z.uuid(),
   sku: z.string(),
+  // The unit it was ordered in: the base unit's code, or the pack's (step 43)
   unitCode: z.string(),
+  // Step 43: a pack line's pieces ("2 box (84 pcs)"); null = ordered in the base unit
+  packed: z.object({ quantity: z.string(), unitCode: z.string() }).nullable().default(null),
   quantity: z.number().int().min(1).max(SHOP_CART_MAX_QUANTITY),
   unitPrice: z.string(),
   lineTotal: z.string(),

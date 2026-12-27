@@ -175,6 +175,8 @@ export interface ListingInput {
   // printed under the name ('150ml' when left out; '' = none, so a chip falls back to the variant)
   variantId?: string;
   packSize?: string;
+  // Step 43: the pack it sells, one of the product's; the base unit when left out
+  unitId?: string;
 }
 
 // One listing of the product's first variant (or `variantId`), with two photos and one description section. The
@@ -187,11 +189,11 @@ export async function addListing(
   const published = listing.publishedDaysAgo === undefined ? 0 : listing.publishedDaysAgo;
   const [row] = idRowSchema.parse(
     await sql`
-    INSERT INTO storefront_listings (id, tenant_id, product_id, variant_id, category_id, slug, name,
+    INSERT INTO storefront_listings (id, tenant_id, product_id, variant_id, unit_id, category_id, slug, name,
       pack_size, price_override, sale_kind, sale_value, sale_starts_at, sale_ends_at, images,
       description_sections, seo_title, seo_description, published_at)
     VALUES (gen_random_uuid(), ${tenantId}, ${listing.product.id},
-      ${listing.variantId ?? variantOf(listing.product)}, ${listing.categoryId}, ${listing.slug},
+      ${listing.variantId ?? variantOf(listing.product)}, ${listing.unitId ?? null}, ${listing.categoryId}, ${listing.slug},
       ${listing.name ?? listing.product.name}, ${listing.packSize ?? '150ml'},
       ${listing.priceOverride ?? null}, ${listing.sale?.kind ?? null}, ${listing.sale?.value ?? null},
       ${listing.sale?.startsAt ?? null}, ${listing.sale?.endsAt ?? null},

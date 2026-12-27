@@ -91,6 +91,11 @@ function line(position: number, quantity: number, name: string): OrderLineRow {
     quantity,
     unitPrice: '229.0000',
     lineTotal: (229 * quantity).toFixed(4),
+    // Step 43: sold by the base unit
+    unitId: null,
+    factor: '1.000000',
+    unitName: null,
+    baseUnitName: null,
   };
 }
 

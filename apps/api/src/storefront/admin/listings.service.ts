@@ -6,6 +6,7 @@ import {
   listingNameOf,
   listingPricing,
   ownPrice,
+  plainQuantity,
   SHOP_BADGES,
   slugFromName,
   STOREFRONT_LISTING_SORTS,
@@ -26,7 +27,7 @@ import {
   type UpdateStorefrontListingInput,
 } from '@omnivo/contracts';
 import { storefrontKeptListings, storefrontListings } from '@omnivo/db';
-import { and, eq, type SQL, sql } from 'drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { audit, created, diff } from '../../common/audit/audit.js';
@@ -76,7 +77,14 @@ const rowSchema = z.object({
   variant_id: z.uuid(),
   sku: z.string(),
   option_values: z.array(z.string()),
+  // The product's price for one of the listing's unit: the piece's, or the pack's (step 43)
   sale_price: z.string().nullable(),
+  // Step 43: the pack it sells; NULL and 1 = the base unit
+  unit_id: z.uuid().nullable(),
+  factor: z.string(),
+  pack_code: z.string().nullable(),
+  pack_name: z.string().nullable(),
+  base_code: z.string(),
   // null while the shop has no warehouse
   in_stock: z.boolean().nullable(),
   // The sort's key as Postgres wrote it, for the next cursor (see ORDERS)
@@ -126,13 +134,15 @@ function listingsSql(
   rest: SQL,
 ) {
   // The shop's rule for "in stock" (26f, decision 27): more than nothing in its warehouse, summed
-  // over the batches
+  // over the batches. Step 43: for a pack, a whole one
   const inStock =
     warehouseId === null
       ? sql`NULL::boolean`
-      : sql`(SELECT coalesce(sum(b.quantity), 0) FROM stock_balances b
+      : sql`(SELECT coalesce(sum(b.quantity), 0) > 0
+                    AND (l.unit_id IS NULL OR coalesce(sum(b.quantity), 0) >= pk.factor)
+               FROM stock_balances b
               WHERE b.tenant_id = l.tenant_id AND b.variant_id = l.variant_id
-                AND b.warehouse_id = ${warehouseId}::uuid) > 0`;
+                AND b.warehouse_id = ${warehouseId}::uuid)`;
   return sql`
     SELECT l.id::text, l.slug, l.name, l.pack_size, l.alt_name, l.category_id::text,
            c.name AS category_name,
@@ -144,12 +154,20 @@ function listingsSql(
            ${isoText(sql`l.updated_at`)} AS updated_at, l.version,
            p.id::text AS product_id, p.name AS product_name,
            (p.archived_at IS NOT NULL OR v.archived_at IS NOT NULL) AS archived,
-           v.id::text AS variant_id, v.sku, v.option_values, v.sale_price::text,
+           v.id::text AS variant_id, v.sku, v.option_values,
+           CASE WHEN l.unit_id IS NULL THEN v.sale_price
+                ELSE coalesce(pk.sale_price, round(v.sale_price * pk.factor, 4)) END::text AS sale_price,
+           l.unit_id::text, coalesce(pk.factor, 1)::text AS factor, pu.code AS pack_code,
+           pu.name AS pack_name, bu.code AS base_code,
            ${inStock} AS in_stock, ${ORDERS[sort].text} AS sort_key
       FROM storefront_listings l
       JOIN storefront_categories c ON c.tenant_id = l.tenant_id AND c.id = l.category_id
       JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
       JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
+      JOIN units bu ON bu.tenant_id = p.tenant_id AND bu.id = p.base_unit_id
+      LEFT JOIN product_units pk
+        ON pk.tenant_id = l.tenant_id AND pk.product_id = l.product_id AND pk.unit_id = l.unit_id
+      LEFT JOIN units pu ON pu.tenant_id = pk.tenant_id AND pu.id = pk.unit_id
      WHERE l.tenant_id = ${getTenantId()}::uuid AND ${where}
      ${rest}`;
 }
@@ -162,6 +180,15 @@ function saleOf(row: Row): StorefrontSale | null {
   return row.sale_kind === 'percent'
     ? { kind: 'percent', value: String(Number(row.sale_value)), ...dates }
     : { kind: row.sale_kind, value: row.sale_value, ...dates };
+}
+
+// Step 43: a pack the shop can sell: more than one base unit, and a number of them the base unit's
+// decimals can count (stock never holds 2.5 pcs). `pk` is product_units, `bu` the base unit
+const SELLABLE_PACK = sql`pk.factor > 1 AND pk.factor = round(pk.factor, bu.decimals)`;
+
+// "Box (42 pcs)": the words a new pack listing starts with under its name
+function packText(pack: ListablePack): string {
+  return `${pack.name} (${pack.factor} ${pack.baseUnitCode})`;
 }
 
 // The variant's options in words ("150ml · Neem"); '' for a product with one variant
@@ -223,6 +250,14 @@ export interface ListableVariant {
   productName: string;
   optionValues: string[];
   sku: string;
+}
+
+// Step 43: the pack a new listing sells
+export interface ListablePack {
+  unitId: string;
+  name: string;
+  factor: string;
+  baseUnitCode: string;
 }
 
 // The audit's view of a listing: plain values only. The sale and the photos as short text, so a
@@ -339,7 +374,8 @@ export class StorefrontListingsService {
   }
 
   // Decision 14: "Add to shop"'s search. Active goods (a service has no stock to sell online),
-  // not listed yet, by name or SKU, A to Z. Its own cursor: [name key, variant id]
+  // not listed yet, by name or SKU, A to Z. Its own cursor: [name key, variant id]. Step 43: a
+  // variant is there while its base unit or any of its packs is not in the shop
   candidates(
     q: z.output<typeof storefrontCandidateQuerySchema>,
   ): Promise<{ items: StorefrontCandidate[]; nextCursor: string | null }> {
@@ -349,8 +385,7 @@ export class StorefrontListingsService {
         sql`v.tenant_id = ${tenantId}::uuid`,
         sql`p.type = 'goods'`,
         sql`p.archived_at IS NULL AND v.archived_at IS NULL`,
-        sql`NOT EXISTS (SELECT 1 FROM storefront_listings l
-                         WHERE l.tenant_id = v.tenant_id AND l.variant_id = v.id)`,
+        sql`n.units IS NOT NULL`,
       ];
       if (q.search !== undefined && q.search !== '') {
         const pattern = containsPattern(q.search.normalize('NFC'));
@@ -369,15 +404,43 @@ export class StorefrontListingsService {
             option_values: z.array(z.string()),
             sku: z.string(),
             sale_price: z.string().nullable(),
+            base_code: z.string(),
+            units: z.array(
+              z.object({
+                id: z.uuid().nullable(),
+                code: z.string(),
+                name: z.string(),
+                factor: z.string(),
+                price: z.string().nullable(),
+              }),
+            ),
             sort_key: z.string(),
           }),
         )
         .parse(
           await tx.execute(sql`
             SELECT v.id::text AS variant_id, p.id::text AS product_id, p.name AS product_name,
-                   v.option_values, v.sku, v.sale_price::text, left(lower(p.name), 60) AS sort_key
+                   v.option_values, v.sku, v.sale_price::text, bu.code AS base_code, n.units,
+                   left(lower(p.name), 60) AS sort_key
               FROM product_variants v
               JOIN products p ON p.tenant_id = v.tenant_id AND p.id = v.product_id
+              JOIN units bu ON bu.tenant_id = p.tenant_id AND bu.id = p.base_unit_id
+              CROSS JOIN LATERAL (
+                SELECT jsonb_agg(jsonb_build_object('id', o.id, 'code', o.code, 'name', o.name,
+                                                    'factor', o.factor::text, 'price', o.price::text)
+                                 ORDER BY o.position) AS units
+                  FROM (SELECT NULL::uuid AS id, bu.code, bu.name, 1::numeric AS factor,
+                               v.sale_price AS price, -1 AS position
+                        UNION ALL
+                        SELECT pk.unit_id, u.code, u.name, pk.factor,
+                               coalesce(pk.sale_price, round(v.sale_price * pk.factor, 4)), pk.position
+                          FROM product_units pk
+                          JOIN units u ON u.tenant_id = pk.tenant_id AND u.id = pk.unit_id
+                         WHERE pk.tenant_id = p.tenant_id AND pk.product_id = p.id
+                           AND ${SELLABLE_PACK}) o
+                 WHERE NOT EXISTS (SELECT 1 FROM storefront_listings l
+                                    WHERE l.tenant_id = v.tenant_id AND l.variant_id = v.id
+                                      AND l.unit_id IS NOT DISTINCT FROM o.id)) n
              WHERE ${sql.join(filters, sql` AND `)}
              ORDER BY left(lower(p.name), 60), v.id
              LIMIT ${q.limit + 1}`),
@@ -390,6 +453,8 @@ export class StorefrontListingsService {
           name: [row.product_name, optionsText(row.option_values)].filter(Boolean).join(' · '),
           sku: row.sku,
           salePrice: row.sale_price,
+          units: row.units.map((unit) => ({ ...unit, factor: plainQuantity(unit.factor) })),
+          baseUnitCode: row.base_code,
         })),
         nextCursor: page.nextCursor,
       };
@@ -405,7 +470,9 @@ export class StorefrontListingsService {
         if (!(await this.categories.exists(tx, input.categoryId))) {
           throw fieldError('storefront_category_invalid', 'categoryId', 'Pick a category.');
         }
-        const id = await this.insertDraft(tx, variant, input.categoryId);
+        const pack =
+          input.unitId === null ? null : await this.pack(tx, variant.productId, input.unitId);
+        const id = await this.insertDraft(tx, variant, input.categoryId, pack);
         // It is in the shop already, or a second click's row got there first
         if (id === null) {
           throw fieldError('storefront_variant_listed', 'variantId', 'It is in the shop already.');
@@ -415,7 +482,11 @@ export class StorefrontListingsService {
           action: 'storefront_listing.created',
           entityType: 'storefront_listing',
           entityId: id,
-          changes: created({ ...snapshotOf(listing), variant: variant.sku }),
+          changes: created({
+            ...snapshotOf(listing),
+            variant: variant.sku,
+            ...(pack === null ? {} : { soldAs: packText(pack) }),
+          }),
         });
         return this.toListing(listing, await shopAddressOf(tx, shop.subdomain));
       });
@@ -427,19 +498,24 @@ export class StorefrontListingsService {
   }
 
   // Step 32: one variant into the shop as a draft, for the single add and the bulk one. null = the
-  // variant is listed already. "Do nothing" and not a caught error: a unique violation would end
+  // variant is listed already (in that unit, step 43). "Do nothing" and not a caught error: a unique violation would end
   // the whole transaction, and the bulk add must go on. Only that index is named, so a link
   // (slug) taken in a race is still an error, never a draft that silently was not made
   async insertDraft(
     tx: Transaction,
     variant: ListableVariant,
     categoryId: string,
+    pack: ListablePack | null = null,
   ): Promise<string | null> {
+    const unitId = pack?.unitId ?? null;
     // The product's name and the variant's options, in NFC (26f, decision 34)
     const name = listingNameOf(variant.productName, variant.optionValues);
     const keptRow = and(
       eq(storefrontKeptListings.tenantId, getTenantId()),
       eq(storefrontKeptListings.variantId, variant.id),
+      unitId === null
+        ? isNull(storefrontKeptListings.unitId)
+        : eq(storefrontKeptListings.unitId, unitId),
     );
     // Its photos and description from the last time it was in the shop (remove() keeps them)
     const [kept] = await tx
@@ -455,14 +531,23 @@ export class StorefrontListingsService {
         tenantId: getTenantId(),
         productId: variant.productId,
         variantId: variant.id,
+        unitId,
         categoryId,
-        slug: await this.freeSlug(tx, name, variant.sku),
+        slug: await this.freeSlug(tx, pack === null ? name : `${name} ${pack.name}`, variant.sku),
         name,
+        // The piece's and the pack's cards have one name, so the words under it tell them apart
+        ...(pack === null ? {} : { packSize: packText(pack).slice(0, 40) }),
         images: kept?.images ?? [],
         descriptionSections: kept?.descriptionSections ?? [],
         updatedBy: currentPrincipal().userId,
       })
-      .onConflictDoNothing({ target: [storefrontListings.tenantId, storefrontListings.variantId] })
+      .onConflictDoNothing({
+        target: [
+          storefrontListings.tenantId,
+          storefrontListings.variantId,
+          storefrontListings.unitId,
+        ],
+      })
       .returning({ id: storefrontListings.id });
     if (row === undefined) return null;
     if (kept !== undefined) await tx.delete(storefrontKeptListings).where(keptRow);
@@ -590,10 +675,15 @@ export class StorefrontListingsService {
             tenantId: getTenantId(),
             productId: before.product_id,
             variantId: before.variant_id,
+            unitId: before.unit_id,
             ...kept,
           })
           .onConflictDoUpdate({
-            target: [storefrontKeptListings.tenantId, storefrontKeptListings.variantId],
+            target: [
+              storefrontKeptListings.tenantId,
+              storefrontKeptListings.variantId,
+              storefrontKeptListings.unitId,
+            ],
             set: kept,
           });
       }
@@ -761,6 +851,31 @@ export class StorefrontListingsService {
     };
   }
 
+  // Step 43: one of the product's packs that the shop can sell
+  private async pack(tx: Transaction, productId: string, unitId: string): Promise<ListablePack> {
+    const [row] = z
+      .array(z.object({ name: z.string(), factor: z.string(), base_code: z.string() }))
+      .parse(
+        await tx.execute(sql`
+          SELECT u.name, pk.factor::text, bu.code AS base_code
+            FROM product_units pk
+            JOIN units u ON u.tenant_id = pk.tenant_id AND u.id = pk.unit_id
+            JOIN products p ON p.tenant_id = pk.tenant_id AND p.id = pk.product_id
+            JOIN units bu ON bu.tenant_id = p.tenant_id AND bu.id = p.base_unit_id
+           WHERE pk.tenant_id = ${getTenantId()}::uuid AND pk.product_id = ${productId}::uuid
+             AND pk.unit_id = ${unitId}::uuid AND ${SELLABLE_PACK}`),
+      );
+    if (row === undefined) {
+      throw fieldError('storefront_pack_invalid', 'unitId', 'Pick one of the product’s packs.');
+    }
+    return {
+      unitId,
+      name: row.name,
+      factor: plainQuantity(row.factor),
+      baseUnitCode: row.base_code,
+    };
+  }
+
   // Decision 16: a slug made from the name, or from the SKU when the name has no Latin letter
   // (a Bangla name), else "listing"; then the first of slug, slug-2, slug-3… nobody has. Cut so
   // the number still fits in 100 characters. The unique index has the last word: a race between
@@ -846,6 +961,16 @@ export class StorefrontListingsService {
         name: optionsText(row.option_values),
         salePrice: row.sale_price,
       },
+      pack:
+        row.unit_id === null || row.pack_code === null || row.pack_name === null
+          ? null
+          : {
+              unitId: row.unit_id,
+              unitCode: row.pack_code,
+              unitName: row.pack_name,
+              factor: plainQuantity(row.factor),
+              baseUnitCode: row.base_code,
+            },
       categoryId: row.category_id,
       slug: row.slug,
       name: row.name,

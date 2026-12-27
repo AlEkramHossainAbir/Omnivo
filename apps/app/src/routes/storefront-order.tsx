@@ -72,6 +72,7 @@ import {
 import { StorefrontOffline, useShopMoney } from '../components/storefront-parts';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
+import { packNumber } from '../lib/pack-number';
 import { useCan } from '../lib/permissions';
 import {
   callIsLate,
@@ -266,7 +267,15 @@ function LinesCard({ order }: { order: StorefrontOrder }) {
             </span>
             <span className="col-start-2 text-body-sm text-ink-2 tabular-nums sm:col-start-3 sm:row-start-1 sm:text-right">
               {t('storefront.order.lineQuantity', {
-                quantity: `${format.number(line.quantity)} ${line.unitCode}`,
+                quantity:
+                  line.packed === null
+                    ? `${format.number(line.quantity)} ${line.unitCode}`
+                    : t('storefront.order.packQuantity', {
+                        quantity: format.number(line.quantity),
+                        unit: line.unitCode,
+                        pieces: packNumber(format, line.packed.quantity),
+                        base: line.packed.unitCode,
+                      }),
                 price: money(line.unitPrice),
               })}
             </span>
