@@ -504,26 +504,6 @@ it from this list once it is done.
     ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
   - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
     people, so they go through `escapeHtml` (the layout already does it).
-- **Sell a pack in the shop (added 2026-11-29):** today a shop listing is one variant sold in its base unit only
-  (`storefront_listings_variant_idx`, one listing per variant; order lines priced per base unit), so a product
-  bought and sold by the box (KitKat 2 Finger, 1 box = 42 pcs) can't have a "Box of 42" card in the shop. Build:
-  a listing gets an optional `unit_id` (NULL = the base unit, as today; else one of the product's packs from
-  `product_units`), and the unique key becomes one listing per variant and unit. "Add to shop" gets a "Sell as"
-  select (pcs, box), and its candidates are the (variant, unit) pairs not in the shop yet. The box listing's price
-  is per box: its own price, else the pack price, else the piece price × 42. An order line keeps its unit and
-  factor (`unit_id`, `factor`), and stock is always held, checked and taken out in the base unit (1 box = 42 pcs),
-  so a box sold lowers the pieces and no stock adjustment is ever needed. Existing listings get `unit_id = NULL`;
-  the migration must work with the old code too.
-  **Agreed rule (2026-11-29): a pack shows only while a whole pack is in stock.** With 41 pcs left in the shop's
-  warehouse (5 boxes bought, the rest sold as pieces or boxes), the box listing is not shown in the shop at all
-  (grid, rows, collections, search); only the pieces listing is. It comes back by itself once stock reaches 42
-  again. A shopper can buy at most `floor(stock / 42)` boxes. Every check counts the whole cart in the base unit
-  (1 box + 5 pcs needs 47 pcs), in the quote and again when the order is placed (inside the order's transaction,
-  like the race for the last piece), because the shop's cache can show a box for up to a minute after the stock
-  fell. Points to decide: what the box's own page answers while hidden (page not found, or the page with "Out of
-  stock"), whether a cart that already holds a box keeps it with an out-of-stock line, how a coupon and a sale
-  work on a box line, the words ("Per box (42 pcs)" in place of "Per Piece", "2 box (84 pcs)" on the order page,
-  the tracking page and the courier CSV), and that Packed picks batches for 84 pcs.
 - **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
   different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
   to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
@@ -1325,6 +1305,21 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
   available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
   domain.
+- **Telegram card (Shop settings, since 44a):** `storefront-telegram-card.tsx`, its own lazy chunk after "Your own domain".
+  A pill: neutral "Not connected" (`MinusSignCircle`), `good` "Connected" (`CheckmarkCircle02`) or `warn` "Needs
+  attention" (`Alert02`). No bot: three numbered steps, "Bot token" (`Key01`, a password box, write-only), "Greeting"
+  (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
+  "Disconnect" (secondary, pushed left, `Unlink01`, asks first), "Check connection" (secondary, `Plug01`) and "Save
+  greeting" only with a change.
+- **Inbox (`/storefront/inbox`, `storefront.chat.read`):** after Shop orders in the menu (`BubbleChat`, a `crit` count of the
+  waiting chats). From `lg` a 360px list beside the open chat; on a phone one of them. The list: a search, a Waiting /
+  Mine / Open / Closed segmented control, rows with the name, the time, the last line ("You: …") and the pills. The
+  chat: a card with the name, "Take it" / "Give it back" and "Close" / "Open again" (secondary `sm`), the messages in a
+  `bg` box that scrolls inside, and the reply box ("Send", primary; Enter sends only with a real keyboard). A bubble has
+  radius 10px, 1px border, at most 85% wide: ours right, `brand-soft` with `brand-line`; theirs left, `surface` with
+  `line`. Under ours: Sending… (`Clock01`), Sent (`CheckmarkCircle02`), or the reason in `crit` with "Send again".
+- **Chat states:** Waiting (`brand`, `Clock01`), Answered (`good`, `CheckmarkCircle02`), Closed (neutral,
+  `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`).
 - **Shop couriers (`/storefront/couriers`, `storefront.manage`):** the couriers the shop's parcels go with. Works
   before the shop is set up, with no "Changes show in the shop" line. The page header ("The couriers your parcels go
   with, and the one the Packed dialog books with first") with "View shop" once the shop is set up and "Add courier
@@ -1472,7 +1467,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   this category"). Products already in the shop, or that can't be added, are one sentence under the list. "Add 4
   drafts" (primary) is disabled while a category is missing. The toast has "Open drafts".
 - **Add to shop dialog:** "Add a product to the shop": a `Combobox` of the products not in the shop yet (the server
-  searches; detail "SKU · ৳price"), a shop category select ("Add categories" when there are none), and "Add to shop".
+  searches; detail "SKU · ৳price"), since step 43 a "Sell as" select when the product has a pack not in the shop yet
+  ("carton (500 pcs) · ৳3,000"), a shop category select ("Add categories" when there are none), and "Add to shop".
   It makes a draft and opens its editor, with the toast "Neem face wash 150 ml added as a draft".
 - **Listing editor (`/storefront/listings/$listingId`):** a "Catalog" back link (`ArrowLeft01`), then the page
   header: the listing's name, its status pill above "Sells Neem face wash · NFW-150" and the shop line; on the right
@@ -2524,7 +2520,7 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   12px apart; only when the listing has a `sale_until`), 24px down the name (`sf-title`, `brand`), 24px down the
   size chip (`card`, 1px `muted-line` border, radius 999, padding 8px 12px, 16px/600 `brand`), 36px down the
   price (`sf-price-lg` `price`) with the old price 8px after it (16px/600 `muted`, struck through, bottom
-  aligned), 16px down "Per Piece" (16px/400 `muted`), 32px down two 195×44 buttons 16px apart: Place Order
+  aligned), 16px down "Per Piece" (16px/400 `muted`; a pack "Per Box (42 Piece)"), 32px down two 195×44 buttons 16px apart: Place Order
   (`accent`, `ShoppingBag01`, 8px gap; puts the product in the cart once, never a second time, and opens checkout) and Add to cart (`cream`, `Add01`, 4px gap),
   both 16px/600 `brand`, radius 4. Then 36px down: "Available in stock" (`CheckmarkBadge01`) and 20px below "SKU:
   MD2346" (`ShoppingBag01`), 16px icons, 14px/500 `brand`, 8px gap; out of stock shows an `Alert02` with
@@ -2769,6 +2765,26 @@ was built differently).
   with the variant) and go on the new draft when the variant is added again (`insertDraft()`), which deletes the row.
   Its other fields are not kept. "Take out of the shop" deletes nothing.
 
+## Selling a pack in the shop (step 43, 2026-12-27)
+
+Every design, Classic too. Guide: [docs/step-43-shop-packs.en.md](docs/step-43-shop-packs.en.md) (decisions K1–K6).
+
+- **A listing sells the base unit or one of the product's packs:** `storefront_listings.unit_id` (`NULL` = the base
+  unit), one listing per variant and unit (migration `0129`). "Add to shop" has "Sell as"; the bulk add makes base unit
+  listings only.
+- **Price:** the listing's own, else the pack's, else the piece's × the factor: in SQL (`listing-sql.ts`) and in
+  `priceOfUnit()` (`packages/contracts/src/storefront-follow.ts`). A change is a change to both.
+- **`offered` is not `in_stock`:** a list in the shop (grid, rows, collections, search, chips) filters on `offered`: a
+  pack only while a whole one is free (agreed 2026-11-29). Its own page, a cart line and a saved item don't: they say
+  "Out of stock".
+- **Stock is always in the base unit.** `shopCartStock()` counts the whole cart per variant, in the quote and again in
+  the order's transaction; the hold is one row per variant.
+- **Documents:** the order line copies the pack (`unit_id`, `factor`, the names). The sales order says 1 box, the challan
+  42 pcs, the invoice whole boxes by the box, else the pieces kept at their share of the box's price, to the paisa
+  (`orders/pack-lines.ts`). A pack in the shop can't be taken off its product (409 `product_unit_in_shop`).
+- **The shop's mock has no packs** (the Classic guard's pictures stay as they are); the behaviour is tested in
+  `apps/api/src/storefront/shop-packs.int.spec.ts`, the words in `apps/shop/src/lib/unit-text.spec.ts`.
+
 ## Checking Cash on Delivery orders (step 34, 34a built 2026-12-13)
 
 Guide: [docs/step-34-cod-check.en.md](docs/step-34-cod-check.en.md) (decisions S1–S11, and what 34b and 34c are).
@@ -3012,6 +3028,30 @@ Guide: [docs/step-39-steadfast-phone-check.en.md](docs/step-39-steadfast-phone-c
   the GET only reads, `storefront.order.read`). The check runs inside the request like "Test connection", the answer is
   kept 24 hours in Redis (the phone hashed in the key), 30 checks an hour per workspace. No phone, password or number
   in a log or the audit row. `COURIER_MODE=fake` uses `FakePhoneHistory` (by the phone's last three digits).
+
+## Chat inbox (step 44a, 2026-12-27)
+
+A customer writes to the shop's Telegram bot, a member answers from Shop → Inbox. No AI yet. Guide:
+[docs/step-44a-chat-inbox.en.md](docs/step-44a-chat-inbox.en.md) (decisions C1–C17). Next: 44b the AI and the order on
+Telegram, 44c WhatsApp (the official Cloud API only), 44d a product from a photo, voice and the plan's limit.
+
+- **Two folders:** `apps/api/src/chat/` knows Telegram and not our tables (`ChatAdapter`, `TelegramAdapter`, `FakeChat`);
+  `apps/api/src/storefront/chat/` knows our tables and not Telegram. `CHAT_MODE` is `fake` outside production and `live`
+  in it (fake is refused in production). The demo and production need two bots: the last `setWebhook` wins.
+- **Tables** `chat_channels`, `chat_conversations`, `chat_messages` (migrations `0130`–`0131`, RLS, `workspace_purge`). One
+  connected bot per workspace, and one workspace per bot. The token is sealed with `CREDENTIALS_KEY`, write-only, and part
+  of every Telegram address, so no address is ever logged. A disconnected bot keeps its row and chats.
+- **In:** `POST /public/v1/chat/telegram/:id` checks the secret header, saves the message in the request and answers 200;
+  a body is never refused for its shape. Private chats only. The order of messages is our `id`, never Telegram's time.
+- **Out:** the worker's `chat` queue (`send.handler.ts`), one send at a time per chat. `later` (nothing went out) is tried
+  again; `unsure` (the answer was lost) never by itself, a person presses Send again. Every message has its own job, and a
+  job gives up only for its own message. A member's failed answer puts the chat back in Waiting.
+- **Permissions** `storefront.chat.read` and `storefront.chat.reply` (the card: `storefront.manage`). The plan's flag closes
+  only connecting a bot. Payloads, bells and audit rows never hold a customer's words.
+- **App:** `/storefront/inbox` (the list) is the parent route of `/$conversationId`. Its address parameter is `chats`,
+  because `view` and `show` are other lists' (`useSearch({ strict: false })` joins the names of all routes). Polled:
+  3 s the open chat, 10 s the list, 30 s the menu's count.
+- **Not checked yet:** the real Telegram (the guide's § 12 has the list for the demo).
 
 ## Sharing a product (since 2026-12-13)
 

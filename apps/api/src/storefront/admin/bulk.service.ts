@@ -56,7 +56,9 @@ export class StorefrontBulkService {
               FROM storefront_listings l
               JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
              WHERE l.tenant_id = ${getTenantId()}::uuid AND ${idIn(sql`l.product_id`, ids)}
-               AND v.archived_at IS NULL
+               -- Step 43: a bulk add makes base unit listings, so the column counts those. A product
+               -- whose only listing is a pack can still be added
+               AND v.archived_at IS NULL AND l.unit_id IS NULL
              GROUP BY l.product_id`),
         );
       return rows.map((row) => ({
@@ -102,7 +104,7 @@ export class StorefrontBulkService {
                        count(l.id) AS listed_variants
                   FROM product_variants v
                   LEFT JOIN storefront_listings l
-                    ON l.tenant_id = v.tenant_id AND l.variant_id = v.id
+                    ON l.tenant_id = v.tenant_id AND l.variant_id = v.id AND l.unit_id IS NULL
                  WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id) n
               -- At most one row: the partial unique index
               LEFT JOIN storefront_categories linked
@@ -226,7 +228,8 @@ export class StorefrontBulkService {
            WHERE v.tenant_id = ${getTenantId()}::uuid AND ${idIn(sql`p.id`, productIds)}
              AND p.type = 'goods' AND p.archived_at IS NULL AND v.archived_at IS NULL
              AND NOT EXISTS (SELECT 1 FROM storefront_listings l
-                              WHERE l.tenant_id = v.tenant_id AND l.variant_id = v.id)
+                              WHERE l.tenant_id = v.tenant_id AND l.variant_id = v.id
+                                AND l.unit_id IS NULL)
            ORDER BY lower(p.name), p.id, v.position, v.id
            LIMIT ${MAX_BULK_VARIANTS + 1}`),
       );
@@ -243,7 +246,8 @@ export class StorefrontBulkService {
     const [row] = z.array(z.object({ total: z.coerce.number().int() })).parse(
       await tx.execute(sql`
         SELECT count(*) AS total FROM storefront_listings l
-         WHERE l.tenant_id = ${getTenantId()}::uuid AND ${idIn(sql`l.product_id`, productIds)}`),
+         WHERE l.tenant_id = ${getTenantId()}::uuid AND ${idIn(sql`l.product_id`, productIds)}
+           AND l.unit_id IS NULL`),
     );
     return row?.total ?? 0;
   }

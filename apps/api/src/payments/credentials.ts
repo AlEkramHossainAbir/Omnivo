@@ -21,7 +21,11 @@ const TAG_BYTES = 16;
 // Step 39: a courier account's panel sign-in is sealed with a context of its own
 // ('courier_accounts.panel'), so its box and the keys' box can't be swapped in the row and opened
 export type SealedTable =
-  'storefront_payment_gateways' | 'courier_accounts' | 'courier_accounts.panel' | 'platform_staff';
+  | 'storefront_payment_gateways'
+  | 'courier_accounts'
+  | 'courier_accounts.panel'
+  | 'platform_staff'
+  | 'chat_channels';
 
 // What the seal is tied to, besides the key: the table and the workspace. GCM checks this
 // "additional data" on opening without storing it, so a sealed password copied into another

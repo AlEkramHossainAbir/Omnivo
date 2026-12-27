@@ -180,6 +180,7 @@ export const bn: Messages = {
     storefrontPages: 'শপের পেজ',
     // ধাপ ২৭b: শপের অর্ডার, গ্রুপে প্রথমে (সিদ্ধান্ত ৩৪)
     storefrontOrders: 'শপের অর্ডার',
+    storefrontInbox: 'ইনবক্স',
     // ধাপ ২৭c: ক্যাটালগের পরে, দুটোই শপের দাম নিয়ে (সিদ্ধান্ত ২৯)
     storefrontCoupons: 'শপের কুপন',
     // Step 28a
@@ -5307,6 +5308,113 @@ export const bn: Messages = {
       updated: 'পেমেন্ট গেটওয়ে সেভ হয়েছে',
       loadFailed: 'পেমেন্ট গেটওয়ে আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
     },
+    // Step 44a: the Telegram card on Shop settings
+    telegram: {
+      title: 'Telegram',
+      description: 'কাস্টমার আপনার শপের বটে লেখেন, আর আপনার টিম ইনবক্স থেকে উত্তর দেয়।',
+      statuses: { none: 'যুক্ত নেই', connected: 'যুক্ত আছে', problem: 'দেখা দরকার' },
+      wasConnected:
+        'আগে @{{username}} বটটা যুক্ত ছিল। তার কথোপকথন ইনবক্সে এখনো আছে। আবার যুক্ত করতে তার টোকেন দিন।',
+      steps: {
+        open: 'Telegram খুলে @BotFather-কে লিখুন।',
+        make: '/newbot পাঠান, আর বটের নাম দিন আপনার শপের নামে।',
+        copy: 'যে টোকেনটা দেবে, সেটা কপি করে এখানে বসান।',
+      },
+      token: 'বটের টোকেন',
+      tokenHint: 'এটা যার কাছে থাকে, বট তার হাতে। তাই Omnivo এটা তালাবদ্ধ রাখে, আর কখনো দেখায় না।',
+      greeting: 'শুভেচ্ছা',
+      greetingPlaceholder: 'রহমান ফ্যাশনে স্বাগতম! কী খুঁজছেন, আমাদের বলুন।',
+      greetingHint: 'প্রতিটা নতুন কাস্টমারকে একবার যায়। খালি = কোনো শুভেচ্ছা নেই।',
+      connect: 'বট যুক্ত করুন',
+      connecting: 'যুক্ত হচ্ছে…',
+      connected: '@{{username}} যুক্ত হয়েছে',
+      save: 'শুভেচ্ছা সেভ করুন',
+      saved: 'শুভেচ্ছা সেভ হয়েছে',
+      lastMessage: 'কাস্টমারের শেষ মেসেজ: {{date}}',
+      noMessageYet: 'এখনো কোনো কাস্টমার লেখেননি। পরীক্ষা করতে বটটা খুলে Start চাপুন।',
+      check: 'সংযোগ দেখুন',
+      checking: 'দেখা হচ্ছে…',
+      works: 'বট ঠিকমতো কাজ করছে',
+      disconnect: 'বিচ্ছিন্ন করুন',
+      disconnected: 'বট বিচ্ছিন্ন হয়েছে',
+      disconnectTitle: '@{{username}} বিচ্ছিন্ন করবেন?',
+      disconnectBody:
+        'নতুন মেসেজ আসা বন্ধ হবে, আর কেউ উত্তর দিতে পারবেন না। কথোপকথন ইনবক্সে থাকবে, আর বটটা Telegram-এ থাকবে।',
+      keep: 'বট রাখুন',
+      problems: {
+        rejected:
+          'Telegram টোকেনটা আর নিচ্ছে না। বট বিচ্ছিন্ন করে @BotFather-এর নতুন টোকেন দিয়ে আবার যুক্ত করুন।',
+        unreachable: 'Telegram উত্তর দেয়নি। এক মিনিট পর আবার দেখুন।',
+        webhook_taken:
+          'আরেকটা প্রোগ্রাম এই বটটা নিয়ে নিয়েছে, তাই মেসেজ এখানে আসছে না। বট বিচ্ছিন্ন করে আবার যুক্ত করুন।',
+        webhook_failing:
+          'Telegram এখন Omnivo-তে মেসেজ পৌঁছাতে পারছে না। কয়েক মিনিট পর আবার দেখুন।',
+      },
+      loadFailed: 'Telegram বট লোড হয়নি। আবার চেষ্টা করতে পেজটা রিলোড করুন।',
+    },
+    // Step 44a: the Inbox
+    chat: {
+      title: 'ইনবক্স',
+      description: 'কাস্টমার Telegram-এ আপনার শপকে যা লেখেন',
+      view: 'দেখান',
+      views: { waiting: 'অপেক্ষায়', mine: 'আমার', open: 'খোলা', closed: 'বন্ধ' },
+      searchLabel: 'নাম বা @username',
+      states: {
+        waiting: 'অপেক্ষায়',
+        answered: 'উত্তর দেওয়া হয়েছে',
+        closed: 'বন্ধ',
+        blocked: 'বট ব্লক করেছেন',
+      },
+      kinds: {
+        text: 'মেসেজ',
+        photo: 'ছবি',
+        voice: 'ভয়েস মেসেজ',
+        audio: 'অডিও ফাইল',
+        video: 'ভিডিও',
+        document: 'ফাইল',
+        sticker: 'স্টিকার',
+        location: 'লোকেশন',
+        contact: 'কন্টাক্ট',
+        started: 'চ্যাট খুলেছেন',
+        other: 'এমন কিছু যা Omnivo দেখাতে পারে না',
+      },
+      youSaid: 'আপনি: {{text}}',
+      empty: {
+        waiting: 'কেউ অপেক্ষায় নেই',
+        mine: 'আপনার কাছে কোনো কথোপকথন নেই',
+        open: 'কোনো খোলা কথোপকথন নেই',
+        closed: 'কোনো বন্ধ কথোপকথন নেই',
+      },
+      emptyBody: 'কাস্টমার আপনার শপের Telegram বটে লিখলে কথোপকথন এখানে দেখা যাবে।',
+      noMatchTitle: 'কোনো কথোপকথন মেলেনি',
+      noMatchBody: 'নামের অন্য অংশ লিখে দেখুন, বা অন্য ট্যাবে দেখুন।',
+      showMore: 'আরো দেখান',
+      pickOne: 'পড়তে একটা কথোপকথন বেছে নিন।',
+      loadFailed: 'কথোপকথন লোড হয়নি। Omnivo নিজেই আবার চেষ্টা করছে।',
+      with: '{{name}}-এর সঙ্গে কথোপকথন',
+      messages: 'মেসেজ',
+      older: 'পুরোনো মেসেজ দেখান',
+      nobodyHasIt: 'কারো কাছে নেই',
+      hasIt: '{{name}}-এর কাছে আছে',
+      take: 'আমি নিচ্ছি',
+      giveBack: 'ছেড়ে দিন',
+      close: 'বন্ধ করুন',
+      reopen: 'আবার খুলুন',
+      reply: 'আপনার উত্তর',
+      replyHint: 'Enter চাপলে যাবে। নতুন লাইনের জন্য Shift আর Enter।',
+      send: 'পাঠান',
+      sending: 'পাঠানো হচ্ছে…',
+      sent: 'পাঠানো হয়েছে',
+      sendAgain: 'আবার পাঠান',
+      greeting: 'শুভেচ্ছা',
+      member: 'আপনার টিম',
+      photoFrom: '{{name}}-এর ছবি',
+      photoComing: 'ছবি আসছে…',
+      photoFailed: 'ছবিটা আনা যায়নি',
+      blockedNotice: 'কাস্টমার বটটা ব্লক করেছেন। তিনি আবার লিখলে উত্তর দিতে পারবেন।',
+      offNotice: 'Telegram বট যুক্ত নেই, তাই উত্তর দেওয়া যাচ্ছে না। শপ সেটিংসে গিয়ে যুক্ত করুন।',
+      notFoundTitle: 'কথোপকথনটা খোলা যায়নি',
+    },
     // Step 28a
     domain: {
       title: 'নিজের ডোমেইন',
@@ -5871,6 +5979,10 @@ export const bn: Messages = {
       searching: 'খোঁজা হচ্ছে…',
       noMatch: 'যোগ করার মতো কোনো প্রোডাক্ট মেলেনি। যেগুলো শপে আছে, সেগুলো তালিকায় নেই।',
       detail: '{{sku}} · {{price}}',
+      sellAs: 'কীভাবে বিক্রি হবে',
+      sellAsHint: 'যেগুলো এখনো শপে নেই শুধু সেগুলো। পুরো একটা প্যাক স্টকে থাকলেই প্যাক শপে দেখায়।',
+      sellAsPack: '{{unit}} ({{quantity}} {{base}})',
+      sellAsPrice: '{{unit}} · {{price}}',
       category: 'শপের ক্যাটাগরি',
       categoryPlaceholder: 'একটা ক্যাটাগরি বাছুন',
       noCategories: 'শপে এখনো কোনো ক্যাটাগরি নেই।',
@@ -5910,6 +6022,7 @@ export const bn: Messages = {
     listing: {
       back: 'ক্যাটালগ',
       fromProduct: '{{name}} · {{sku}} বিক্রি করে',
+      fromPack: '{{name}} · {{sku}} বিক্রি করে, প্রতি {{unit}} ({{quantity}} {{base}}) হিসেবে',
       publish: 'শপে দেখান',
       unpublish: 'শপ থেকে সরান',
       published: '{{name}} শপে আছে',
@@ -6543,6 +6656,7 @@ export const bn: Messages = {
       linesTitle: 'পণ্য',
       lineSubline: '{{sku}} · {{packSize}}',
       lineQuantity: '{{quantity}} × {{price}}',
+      packQuantity: '{{quantity}} {{unit}} ({{pieces}} {{base}})',
       noPhoto: 'ছবি নেই',
       subtotal: 'সাবটোটাল',
       discountCode: 'ছাড় ({{code}})',
@@ -7416,6 +7530,11 @@ export const bn: Messages = {
       payout: {
         manage: 'শপের COD টাকা ব্যাংকে আসার কুরিয়ার পেআউট লেখা আর বাতিল করা',
       },
+      // Step 44a
+      chat: {
+        read: 'শপের ইনবক্স পড়া: কাস্টমার কী লিখেছেন, টিম কী উত্তর দিয়েছে',
+        reply: 'ইনবক্স থেকে কাস্টমারকে উত্তর দেওয়া, আর কথোপকথন নেওয়া, বন্ধ করা বা আবার খোলা',
+      },
     },
   },
   invite: {
@@ -7502,6 +7621,7 @@ export const bn: Messages = {
       storefront_payment_gateway: 'শপের পেমেন্ট গেটওয়ে',
       courier_account: 'শপের কুরিয়ার',
       storefront_payout: 'কুরিয়ার পেআউট',
+      chat_channel: 'শপের চ্যাট বট',
       subscription_payment: 'Plan-এর পেমেন্ট',
     },
     columns: {
@@ -7911,6 +8031,12 @@ export const bn: Messages = {
       storefront_payout: {
         created: 'কুরিয়ারের একটা পেআউট লিখেছেন',
         voided: 'কুরিয়ারের একটা পেআউট বাতিল করেছেন',
+      },
+      // Step 44a
+      chat_channel: {
+        connected: 'শপের Telegram বট যুক্ত করেছেন',
+        updated: 'Telegram বটের শুভেচ্ছা বদলেছেন',
+        disconnected: 'শপের Telegram বট বিচ্ছিন্ন করেছেন',
       },
       // Step 24b
       subscription_payment: {
@@ -8529,6 +8655,8 @@ export const bn: Messages = {
         domain_active: 'আপনার শপ এখন {{hostname}}-এ খোলে।',
         domain_failed:
           '{{hostname}} আপনার শপের জন্য কাজ করছে না। কেন, তা দেখতে Shop settings খুলুন।',
+        // Step 44a
+        chat_waiting: '{{name}} আপনার শপে লিখেছেন। উত্তর দিতে ইনবক্স খুলুন।',
       },
     },
   },
@@ -8683,6 +8811,8 @@ export const bn: Messages = {
     product_unit_invalid: 'তালিকা থেকে একটা চালু ইউনিট বাছুন।',
     product_unit_is_base: 'এটা তো মূল ইউনিট। প্যাকের জন্য বড় একটা ইউনিট বাছুন।',
     product_unit_twice: 'এই ইউনিটটা তালিকায় আগেই আছে।',
+    product_unit_in_shop:
+      'যে প্যাকটা বাদ দিয়েছেন সেটা অনলাইন শপে বিক্রি হচ্ছে। আগে Catalog থেকে সেই listing মুছুন।',
     product_default_unit_invalid: 'মূল ইউনিট বা নিচের কোনো প্যাক বাছুন।',
     product_factor_standard: 'এই ইউনিটের মাপ নির্দিষ্ট, যেমন ১ ডজন = ১২ পিস। সেই সংখ্যাটাই দিন।',
     product_option_name_required: 'অপশনের নাম দিন, যেমন Size বা Colour।',
@@ -9293,6 +9423,7 @@ export const bn: Messages = {
     storefront_category_in_use: 'এই ক্যাটাগরিতে লিস্টিং আছে। আগে সেগুলো অন্য ক্যাটাগরিতে সরান।',
     storefront_category_invalid: 'তালিকা থেকে শপের একটা ক্যাটাগরি বাছুন।',
     storefront_variant_listed: 'এই প্রোডাক্ট আগে থেকেই শপে আছে। এর লিস্টিংটা খুলুন।',
+    storefront_pack_invalid: 'পিস বা প্রোডাক্টের কোনো একটা প্যাক বাছুন।',
     storefront_variant_archived: 'এই প্রোডাক্ট আর্কাইভ করা। আগে Products থেকে ফিরিয়ে আনুন।',
     storefront_listing_needs_photo: 'অন্তত একটা ছবি দিন, তারপর শপে দেখান।',
     storefront_listing_no_price:
@@ -9343,6 +9474,24 @@ export const bn: Messages = {
     storefront_domain_exists: 'শপের একটা ডোমেইন আগেই আছে। আরেকটা যোগ করতে আগে সেটা সরান।',
     storefront_domain_missing: 'শপের এখন কোনো ডোমেইন নেই। কার্ডটা আবার দেখতে পেজটা রিলোড করুন।',
     storefront_domains_off: 'নিজের ডোমেইন এখানে এখনো চালু নেই।',
+    chat_token_format:
+      'এটা বটের টোকেনের মতো লাগছে না। @BotFather থেকে পুরো লাইনটা কপি করুন, যেমন 123456789:AAE…',
+    chat_token_rejected:
+      'Telegram এই টোকেন চেনে না। @BotFather থেকে আবার কপি করুন, বা সেখানে নতুন একটা বানান।',
+    chat_provider_unreachable: 'Telegram উত্তর দেয়নি। এক মিনিট পর আবার চেষ্টা করুন।',
+    chat_bot_taken:
+      'Omnivo-র আরেকটা শপ এই বট ব্যবহার করছে। এই শপের জন্য @BotFather-এ নতুন একটা বট বানান।',
+    chat_channel_exists: 'একটা বট আগে থেকেই যুক্ত আছে। আরেকটা যুক্ত করতে আগে সেটা বিচ্ছিন্ন করুন।',
+    chat_key_missing:
+      'এখনো চ্যাট বট যুক্ত করা যাচ্ছে না: টোকেন নিরাপদে রাখার চাবি এই Omnivo সার্ভারে নেই।',
+    chat_blocked: 'কাস্টমার বটটা ব্লক করেছেন। তিনি আবার না লেখা পর্যন্ত তাঁর কাছে কিছু পৌঁছাবে না।',
+    chat_channel_off: 'Telegram বট যুক্ত নেই। শপ সেটিংসে গিয়ে যুক্ত করুন।',
+    chat_send_failed: 'পাঠানো যায়নি: কয়েকবার চেষ্টার পরও Telegram নেয়নি।',
+    chat_send_refused: 'Telegram এই মেসেজটা নেয়নি।',
+    chat_send_unsure:
+      'পাঠানোর সময় সংযোগ কেটে গেছে, তাই কাস্টমার হয়তো পেয়ে গেছেন। আবার পাঠালে দুইবার যেতে পারে।',
+    chat_not_failed: 'এই মেসেজটা ব্যর্থ হয়নি। এখন কী অবস্থা দেখতে পেজটা রিলোড করুন।',
+    chat_webhook_token_invalid: 'এই webhook-এর গোপন কোড ঠিক নেই।',
     storefront_collection_empty: 'কালেকশনে অন্তত একটা প্রোডাক্ট দিন।',
     storefront_listing_twice: 'এই প্রোডাক্ট কালেকশনে দুইবার আছে। একটা সরান।',
     storefront_listing_invalid: 'শপের ক্যাটালগ থেকে একটা প্রোডাক্ট বাছুন।',

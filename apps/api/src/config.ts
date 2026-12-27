@@ -73,6 +73,11 @@ const shippingEnvSchema = z.object({
   COURIER_MODE: z.enum(['fake', 'live']).optional(),
 });
 
+// Step 44a: the chat inbox. fake: chat/fake-chat.ts, for development, CI and the tests. live:
+// Telegram's own API. Left out: live in production, fake everywhere else, like COURIER_MODE. Both
+// processes read it: the API connects a bot, and the worker sends the messages
+const chatEnvSchema = z.object({ CHAT_MODE: z.enum(['fake', 'live']).optional() });
+
 // Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15, decisions G3 and
 // G8). Both processes read it, through one function (domainsConfig), so the two never disagree: the
 // API says on the card whether own domains work here and which name the CNAME points at, and the
@@ -109,6 +114,7 @@ const envSchema = sharedEnvSchema
   .extend(storageEnvSchema.shape)
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
+  .extend(chatEnvSchema.shape)
   .extend(domainsEnvSchema.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(3000),
@@ -156,6 +162,7 @@ const workerEnvSchema = sharedEnvSchema
   .extend(storageEnvSchema.shape)
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
+  .extend(chatEnvSchema.shape)
   .extend(domainsEnvSchema.shape)
   .extend({
     // The relay's own database role (omnivo_worker): it may read every tenant's outbox rows, and
@@ -270,6 +277,24 @@ function shippingConfig(
 }
 
 export type ShippingConfig = ReturnType<typeof shippingConfig>;
+
+// Step 44a: the chat's mode, and CREDENTIALS_KEY for the bots' tokens (sealed for 'chat_channels')
+function chatConfig(
+  e: z.output<typeof chatEnvSchema> & { NODE_ENV: string },
+  payments: PaymentsConfig,
+) {
+  const production = e.NODE_ENV === 'production';
+  const mode = e.CHAT_MODE ?? (production ? 'live' : 'fake');
+  // The fake says "sent" and sends nothing: on a live shop every customer would wait for good
+  if (production && mode === 'fake') {
+    throw new Error(
+      'Invalid environment — CHAT_MODE=fake sends nothing for real, so production cannot use it.',
+    );
+  }
+  return { mode, credentialsKey: payments.credentialsKey };
+}
+
+export type ChatConfig = ReturnType<typeof chatConfig>;
 
 // The SMS's mail server (SMS_SMTP_URL above). In development and the tests SMTP_URL is Mailpit, so
 // the SMS go there too. Production must name it: there SMTP_URL may be the real email service, and
@@ -401,6 +426,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the couriers (fake or live) and the same key, for the courier accounts' keys
     shipping: shippingConfig(e, payments),
+    // Step 44a: the chat inbox
+    chat: chatConfig(e, payments),
     // Step 29f: the shops' own domains (the card's words; the API never calls Cloudflare)
     domains: domainsConfig(e),
     // Step 41 (U10): shown on the console's Cleanup page
@@ -472,6 +499,8 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     payments,
     // Step 28a: the worker books the API parcels and polls the ones on their way
     shipping: shippingConfig(e, payments),
+    // Step 44a: the chat inbox
+    chat: chatConfig(e, payments),
     // Step 29f: the shops' own domains: the worker makes and checks them at Cloudflare
     domains: domainsConfig(e),
     // Step 23c: the CDN purge after a release; null = nothing to clear
@@ -500,6 +529,13 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     courierRetry: {
       attempts: 5,
       backoffMs: 60_000,
+    },
+    // Step 44a: a chat message tries again after 5, 10, 20, 40 and 80 seconds, about 2.5 minutes in
+    // all. Long enough for Telegram's "wait" after too many messages; short enough that the member
+    // still has the chat open when it says "not sent"
+    chatRetry: {
+      attempts: 6,
+      backoffMs: 5_000,
     },
     // Published outbox rows are kept this long for debugging ("did the event go out?"), then
     // deleted by an hourly job

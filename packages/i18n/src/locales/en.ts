@@ -210,6 +210,7 @@ export const en = {
     storefrontPages: 'Shop pages',
     // Step 27b: the shop's orders, first in the group (decision 34)
     storefrontOrders: 'Shop orders',
+    storefrontInbox: 'Inbox',
     // Step 27c: after Catalog, both about the shop's prices (decision 29). "Shop" for the phone's
     // nav row, like the others
     storefrontCoupons: 'Shop coupons',
@@ -5745,6 +5746,114 @@ export const en = {
       updated: 'Payment gateway saved',
       loadFailed: "Couldn't load the payment gateway. Refresh the page to try again.",
     },
+    // Step 44a: the Telegram card on Shop settings
+    telegram: {
+      title: 'Telegram',
+      description: 'Customers write to your shop’s bot, and your team answers from the Inbox.',
+      statuses: { none: 'Not connected', connected: 'Connected', problem: 'Needs attention' },
+      wasConnected:
+        'The bot @{{username}} was connected before. Its conversations are still in the Inbox. Paste its token to connect it again.',
+      steps: {
+        open: 'Open Telegram and write to @BotFather.',
+        make: 'Send /newbot and give the bot your shop’s name.',
+        copy: 'Copy the token it gives you and paste it here.',
+      },
+      token: 'Bot token',
+      tokenHint: 'Whoever has it runs the bot, so Omnivo keeps it locked and never shows it again.',
+      greeting: 'Greeting',
+      greetingPlaceholder: 'Welcome to Rahman Fashion! Tell us what you are looking for.',
+      greetingHint: 'Sent once to each new customer. Empty = no greeting.',
+      connect: 'Connect bot',
+      connecting: 'Connecting…',
+      connected: '@{{username}} is connected',
+      save: 'Save greeting',
+      saved: 'Greeting saved',
+      lastMessage: 'Last message from a customer: {{date}}',
+      noMessageYet: 'No customer has written yet. Open the bot and press Start to try it.',
+      check: 'Check connection',
+      checking: 'Checking…',
+      works: 'The bot works',
+      disconnect: 'Disconnect',
+      disconnected: 'The bot is disconnected',
+      disconnectTitle: 'Disconnect @{{username}}?',
+      disconnectBody:
+        'New messages stop coming and nobody can answer. The conversations stay in the Inbox, and the bot stays in Telegram.',
+      keep: 'Keep the bot',
+      problems: {
+        rejected:
+          'Telegram does not take the token any more. Disconnect the bot, then connect it with a new token from @BotFather.',
+        unreachable: 'Telegram did not answer. Check again in a minute.',
+        webhook_taken:
+          'Another program took over this bot, so its messages do not come here. Disconnect the bot, then connect it again.',
+        webhook_failing:
+          'Telegram can’t deliver messages to Omnivo right now. Check again in a few minutes.',
+      },
+      loadFailed: 'The Telegram bot did not load. Reload the page to try again.',
+    },
+    // Step 44a: the Inbox
+    chat: {
+      title: 'Inbox',
+      description: 'What customers write to your shop on Telegram',
+      view: 'Show',
+      views: { waiting: 'Waiting', mine: 'Mine', open: 'Open', closed: 'Closed' },
+      searchLabel: 'Name or @username',
+      states: {
+        waiting: 'Waiting',
+        answered: 'Answered',
+        closed: 'Closed',
+        blocked: 'Blocked the bot',
+      },
+      kinds: {
+        text: 'Message',
+        photo: 'Photo',
+        voice: 'Voice message',
+        audio: 'Audio file',
+        video: 'Video',
+        document: 'File',
+        sticker: 'Sticker',
+        location: 'Location',
+        contact: 'Contact',
+        started: 'Opened the chat',
+        other: 'Something Omnivo can’t show',
+      },
+      youSaid: 'You: {{text}}',
+      empty: {
+        waiting: 'Nobody is waiting',
+        mine: 'You have no conversation',
+        open: 'No open conversation',
+        closed: 'No closed conversation',
+      },
+      emptyBody: 'When a customer writes to your shop’s Telegram bot, the conversation shows here.',
+      noMatchTitle: 'No conversation matches',
+      noMatchBody: 'Try another part of the name, or another tab.',
+      showMore: 'Show more',
+      pickOne: 'Pick a conversation to read it.',
+      loadFailed: 'The conversations did not load. Omnivo tries again by itself.',
+      with: 'Conversation with {{name}}',
+      messages: 'Messages',
+      older: 'Show older messages',
+      nobodyHasIt: 'Nobody has it',
+      hasIt: '{{name}} has it',
+      take: 'Take it',
+      giveBack: 'Give it back',
+      close: 'Close',
+      reopen: 'Open again',
+      reply: 'Your answer',
+      replyHint: 'Enter sends it. Shift and Enter start a new line.',
+      send: 'Send',
+      sending: 'Sending…',
+      sent: 'Sent',
+      sendAgain: 'Send again',
+      greeting: 'Greeting',
+      member: 'Your team',
+      photoFrom: 'Photo from {{name}}',
+      photoComing: 'The photo is coming…',
+      photoFailed: 'The photo could not be loaded',
+      blockedNotice: 'The customer blocked the bot. You can answer again once they write.',
+      offNotice:
+        'The Telegram bot is not connected, so nobody can answer. Connect it in Shop settings.',
+      notFoundTitle: 'This conversation did not open',
+    },
     // Step 29f.6 (G1, G3, G6): Shop settings' "Your own domain" card, storefront.manage. One domain
     // per shop. hostname = www.sunanshop.com; minutes and days come from the contract's constants
     domain: {
@@ -6382,6 +6491,11 @@ export const en = {
       noMatch: 'No product to add matches. Products already in the shop are not listed.',
       // sku · the product's sale price, or sku alone when it has none
       detail: '{{sku}} · {{price}}',
+      // Step 43: the unit the listing sells, when the product has packs
+      sellAs: 'Sell as',
+      sellAsHint: 'Only what is not in the shop yet. A pack shows while a whole one is in stock.',
+      sellAsPack: '{{unit}} ({{quantity}} {{base}})',
+      sellAsPrice: '{{unit}} · {{price}}',
       category: 'Shop category',
       categoryPlaceholder: 'Pick a category',
       noCategories: 'The shop has no categories yet.',
@@ -6425,6 +6539,8 @@ export const en = {
       back: 'Catalog',
       // Under the title: the product in Omnivo the listing sells
       fromProduct: 'Sells {{name}} · {{sku}}',
+      // Step 43: a listing that sells a pack
+      fromPack: 'Sells {{name}} · {{sku}}, by the {{unit}} ({{quantity}} {{base}})',
       publish: 'Show in the shop',
       unpublish: 'Take out of the shop',
       published: '{{name}} is in the shop',
@@ -7163,6 +7279,8 @@ export const en = {
       lineSubline: '{{sku}} · {{packSize}}',
       // quantity = "2 pcs" (the variant's base unit), price = the shop's unit price
       lineQuantity: '{{quantity}} × {{price}}',
+      // Step 43: a pack line's quantity, "2 box (84 pcs)"
+      packQuantity: '{{quantity}} {{unit}} ({{pieces}} {{base}})',
       noPhoto: 'No photo',
       subtotal: 'Subtotal',
       // code = the coupon (27c); "Discount" alone when there is none
@@ -8139,6 +8257,11 @@ export const en = {
       payout: {
         manage: 'Record and void the couriers’ payouts of the shop’s COD money into the bank',
       },
+      // Step 44a
+      chat: {
+        read: 'Read the shop’s Inbox: what customers write, and what the team answered',
+        reply: 'Answer customers from the Inbox, and take, close or open a conversation',
+      },
     },
   },
   invite: {
@@ -8225,6 +8348,7 @@ export const en = {
       storefront_payment_gateway: 'Shop payment gateway',
       courier_account: 'Shop couriers',
       storefront_payout: 'Courier payouts',
+      chat_channel: 'Shop chat bots',
       subscription_payment: 'Plan payments',
     },
     columns: {
@@ -8649,6 +8773,12 @@ export const en = {
       storefront_payout: {
         created: 'Recorded a courier’s payout',
         voided: 'Voided a courier’s payout',
+      },
+      // Step 44a
+      chat_channel: {
+        connected: 'Connected the shop’s Telegram bot',
+        updated: 'Changed the Telegram bot’s greeting',
+        disconnected: 'Disconnected the shop’s Telegram bot',
       },
       // Step 24b
       subscription_payment: {
@@ -9328,6 +9458,8 @@ export const en = {
         // Step 29f: {{hostname}} is the domain as typed ("www.sunanshop.com")
         domain_active: 'Your shop now opens at {{hostname}}.',
         domain_failed: '{{hostname}} is not working for your shop. Open Shop settings to see why.',
+        // Step 44a: {{name}} is what the customer calls themselves on Telegram
+        chat_waiting: '{{name}} wrote to your shop. Open the Inbox to answer.',
       },
     },
   },
@@ -9489,6 +9621,8 @@ export const en = {
     product_unit_invalid: 'Pick an active unit from the list.',
     product_unit_is_base: 'This is the base unit already. Pick a bigger unit for the pack.',
     product_unit_twice: 'This unit is in the list already.',
+    product_unit_in_shop:
+      'The online shop sells the pack you removed. Delete its listing in the Catalog first.',
     product_default_unit_invalid: 'Pick the base unit or one of the packs below.',
     product_factor_standard:
       'This unit converts at a fixed rate, like 1 dozen = 12 pcs. Use that number.',
@@ -10128,6 +10262,7 @@ export const en = {
       'Listings are in this category. Move them to another category first.',
     storefront_category_invalid: 'Pick a shop category from the list.',
     storefront_variant_listed: 'This product is in the shop already. Open its listing instead.',
+    storefront_pack_invalid: 'Pick the piece or one of the product’s packs.',
     storefront_variant_archived: 'This product is archived. Restore it in Products first.',
     storefront_listing_needs_photo: 'Add at least one photo, then show it in the shop.',
     storefront_listing_no_price:
@@ -10181,6 +10316,24 @@ export const en = {
     storefront_domain_exists: 'The shop has a domain already. Remove it first to add another.',
     storefront_domain_missing: 'The shop has no domain now. Reload the page to see the card again.',
     storefront_domains_off: 'Own domains are not available here yet.',
+    chat_token_format:
+      'This does not look like a bot token. Copy the whole line from @BotFather, like 123456789:AAE…',
+    chat_token_rejected:
+      'Telegram does not know this token. Copy it again from @BotFather, or make a new one there.',
+    chat_provider_unreachable: 'Telegram did not answer. Try again in a minute.',
+    chat_bot_taken:
+      'Another shop on Omnivo uses this bot. Make a new bot in @BotFather for this shop.',
+    chat_channel_exists: 'A bot is connected already. Disconnect it first to connect another.',
+    chat_key_missing:
+      'Chat bots can’t be connected yet: this Omnivo server has no key to keep the token safe.',
+    chat_blocked: 'The customer blocked the bot, so nothing reaches them until they write again.',
+    chat_channel_off: 'The Telegram bot is not connected. Connect it in Shop settings.',
+    chat_send_failed: 'Not sent: Telegram did not take it after several tries.',
+    chat_send_refused: 'Telegram refused this message.',
+    chat_send_unsure:
+      'The connection broke while sending, so the customer may have it already. Sending again may send it twice.',
+    chat_not_failed: 'This message is not a failed one. Reload the page to see where it stands.',
+    chat_webhook_token_invalid: 'This webhook’s secret is not correct.',
     storefront_collection_empty: 'Add at least one product to the collection.',
     storefront_listing_twice: 'This product is in the collection twice. Remove one.',
     storefront_listing_invalid: 'Pick a product from the shop’s catalog.',

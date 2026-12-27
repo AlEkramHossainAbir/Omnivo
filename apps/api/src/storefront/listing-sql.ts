@@ -1,6 +1,7 @@
 import {
   isMoneyAmount,
   listingPricing,
+  plainQuantity,
   SHOP_BADGES,
   SHOP_LISTING_OPTIONS_MAX,
   SHOP_KEY_WORD_START_FROM,
@@ -16,6 +17,7 @@ import {
   type ShopListingOption,
   type ShopListingPage,
   type ShopListingQuery,
+  type ShopPack,
   type ShopSearchMatch,
   type ShopSearchWord,
   type ShopSort,
@@ -50,14 +52,27 @@ function shownListings(shop: ShopScope): SQL {
            l.sale_kind, l.sale_value, l.sale_starts_at, l.sale_ends_at,
            l.product_id, l.variant_id,
            v.sku, v.position AS variant_position, v.option_values,
-           u.name AS unit_name, r.regular, s.on_sale,
+           l.unit_id, k.factor, pu.name AS pack_unit_name,
+           u.name AS base_unit_name, r.regular, s.on_sale,
            CASE WHEN s.on_sale THEN r.regular - o.off ELSE r.regular END AS price,
-           f.free, f.free > 0 AS in_stock
+           -- Step 43: a pack is in stock while a whole one is free. The base unit keeps "more than
+           -- nothing": 0.5 m of a cloth sold by the metre is still something to sell
+           f.free, f.free > 0 AND (l.unit_id IS NULL OR f.free >= k.factor) AS in_stock,
+           l.unit_id IS NULL OR f.free >= k.factor AS offered
       FROM storefront_listings l
       JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
       JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
       JOIN units u ON u.tenant_id = p.tenant_id AND u.id = p.base_unit_id
-      CROSS JOIN LATERAL (SELECT coalesce(l.price_override, v.sale_price) AS regular) r
+      -- Step 43: the pack a listing sells. The foreign key keeps it one of the product's own
+      LEFT JOIN product_units pk
+        ON pk.tenant_id = l.tenant_id AND pk.product_id = l.product_id AND pk.unit_id = l.unit_id
+      LEFT JOIN units pu ON pu.tenant_id = pk.tenant_id AND pu.id = pk.unit_id
+      CROSS JOIN LATERAL (SELECT coalesce(pk.factor, 1) AS factor) k
+      -- A pack's price: the listing's own, else the pack's, else the piece's × what the pack holds
+      -- (to the 4 decimals a price keeps, like priceInUnit)
+      CROSS JOIN LATERAL (
+        SELECT coalesce(l.price_override, pk.sale_price, round(v.sale_price * k.factor, 4)) AS regular
+      ) r
       -- What the sale takes off, and whether it runs now. round(…, 2) is half away from zero,
       -- which for a positive amount is percentOfMoney's half up, to the paisa. The end is
       -- exclusive (decision 11)
@@ -106,7 +121,8 @@ export function isoText(column: SQL): SQL {
 const LISTING_COLUMNS = sql`
   shown.id::text, shown.slug, shown.name, shown.alt_name, shown.pack_size, shown.category_id::text,
   shown.badges,
-  shown.images, shown.sku, shown.unit_name, shown.description_sections, shown.seo_title,
+  shown.images, shown.sku, shown.unit_id::text, shown.factor::text, shown.pack_unit_name,
+  shown.base_unit_name, shown.offered, shown.description_sections, shown.seo_title,
   shown.seo_description, shown.regular::text, shown.sale_kind, shown.sale_value::text,
   ${isoText(sql`shown.sale_starts_at`)} AS sale_starts_at,
   ${isoText(sql`shown.sale_ends_at`)} AS sale_ends_at,
@@ -129,7 +145,14 @@ const listingRowSchema = z.object({
   // At least one: storefront_listings_published_check
   images: storefrontImagesSchema.min(1),
   sku: z.string().nullable(),
-  unit_name: z.string(),
+  // Step 43: the pack it sells and how many base units one holds. NULL and 1 = the base unit
+  unit_id: z.uuid().nullable(),
+  factor: z.string(),
+  pack_unit_name: z.string().nullable(),
+  base_unit_name: z.string(),
+  // Whether the lists show it: a pack only while a whole one is free (agreed 2026-11-29). Its own
+  // page, a cart line and a saved item still read it, as out of stock
+  offered: z.boolean(),
   description_sections: storefrontSectionsSchema,
   seo_title: z.string().nullable(),
   seo_description: z.string().nullable(),
@@ -176,6 +199,17 @@ function saleOf(row: ListingRow): StorefrontSale | null {
     startsAt: row.sale_starts_at,
     endsAt: row.sale_ends_at,
   };
+}
+
+// Step 43: the pack a listing sells, or null for the base unit
+export function packOf(row: ListingRow): ShopPack | null {
+  return row.pack_unit_name === null
+    ? null
+    : {
+        unitName: row.pack_unit_name,
+        baseUnitName: row.base_unit_name,
+        quantity: plainQuantity(row.factor),
+      };
 }
 
 // A card. Only its first photo, small: the card draws one (ProductCard.astro), and a page of 20
@@ -233,7 +267,7 @@ export async function siblingsOf(
         shop,
         sql`, shown.variant_position, shown.option_values`,
         sql`WHERE ${idIn(sql`shown.product_id`, [...new Set(productIds)])}
-            ORDER BY shown.product_id, shown.variant_position, shown.id`,
+            ORDER BY shown.product_id, shown.variant_position, shown.factor, shown.id`,
       ),
     ),
   );
@@ -256,14 +290,16 @@ export function optionsFor(
   siblings: readonly OptionRow[] | undefined,
   shop: ShopScope,
 ): ShopListingOption[] {
-  if (siblings === undefined || siblings.length < 2) return [];
-  const others = siblings
+  // Step 43: a pack with no whole one left is no chip, except on its own page
+  const sizes = (siblings ?? []).filter((row) => row.offered || row.id === card.id);
+  if (sizes.length < 2) return [];
+  const others = sizes
     .filter((row) => row.id !== card.id)
     .slice(0, SHOP_LISTING_OPTIONS_MAX - 1)
     .map((row) => row.id);
   const kept = new Set([card.id, ...others]);
   // filter, not a sort: it keeps the order the query gave
-  return siblings.filter((row) => kept.has(row.id)).map((row) => optionOf(row, shop));
+  return sizes.filter((row) => kept.has(row.id)).map((row) => optionOf(row, shop));
 }
 
 function optionOf(row: OptionRow, shop: ShopScope): ShopListingOption {
@@ -292,6 +328,13 @@ function chipLabel(row: OptionRow): string {
     .map((value) => value.trim())
     .filter((value) => value !== '')
     .join(' / ');
+  // Step 43: a pack with no pack size typed still says what it is ("Box × 42"), so it never has
+  // the same words as the piece's chip
+  const box = packOf(row);
+  if (box !== null) {
+    const name = `${box.unitName} × ${box.quantity}`;
+    return values !== '' ? `${values} · ${name}` : name;
+  }
   return values !== '' ? values : row.name;
 }
 
@@ -314,8 +357,8 @@ export async function cardsWithOptions(
 }
 
 // One face per product among the listings that pass the filters: in stock before out of stock,
-// then on sale before not, then the lowest variant position, then the id (two variants can share a
-// position). The filters run first (inside), so a price filter of ৳100 to ৳500 on a honey sold at
+// then on sale before not, then the lowest variant position, then the piece before its packs, then the
+// id (two variants can share a position). The filters run first (inside), so a price filter of ৳100 to ৳500 on a honey sold at
 // ৳650 (1 kg) and ৳340 (500 g) picks the 500 g listing, and a product with no matching size has no
 // row at all. The sort, the cursor and the limit run after (outside, on the faces), so "Price: low
 // to high" sorts by the price the card shows, and a page of 20 is 20 products.
@@ -328,7 +371,7 @@ function facesOf(shop: ShopScope, filters: SQL): SQL {
              row_number() OVER (
                PARTITION BY shown.product_id
                ORDER BY shown.in_stock DESC, shown.on_sale DESC, shown.variant_position ASC,
-                        shown.id ASC
+                        shown.factor ASC, shown.id ASC
              ) AS face_rank
         FROM (${shownListings(shop)}) shown
        WHERE ${filters}
@@ -484,7 +527,8 @@ export async function listingPage(
   const order = ORDERS[query.sort];
   const after = readCursor(query.cursor, query.sort, query.group);
   const words = searchWords(query.q);
-  const base: SQL[] = [sql`true`];
+  // Step 43: a pack is in no list while no whole one is free. Always there, so `base` is never empty
+  const base: SQL[] = [sql`shown.offered`];
 
   if (query.category !== null) {
     base.push(idIn(sql`shown.category_id`, subtreeIds(query.category, categories)));
@@ -585,7 +629,7 @@ export async function sitemapListings(
   const from = grouped
     ? sql`(SELECT DISTINCT ON (s.product_id) s.*
              FROM (${shown}) s
-            ORDER BY s.product_id, s.variant_position, s.id) shown`
+            ORDER BY s.product_id, s.variant_position, s.factor, s.id) shown`
     : sql`(${shown}) shown`;
   // Newest change first, with the id as a tie-break, so a shop past the cap keeps its newest
   // changes and two calls give the same answer

@@ -92,6 +92,8 @@ export const shopEn = {
     // Before the struck-out price, for a screen reader: <s> alone is not read as "was"
     wasPrice: 'Was {{price}}',
     perUnit: 'Per {{unit}}',
+    // Step 43: a pack listing, "Per Box (42 Piece)"
+    perPack: 'Per {{unit}} ({{quantity}} {{base}})',
     placeOrder: 'Place Order',
     inStock: 'Available in stock',
     outOfStock: 'Out of stock',
@@ -244,6 +246,8 @@ export const shopEn = {
     payment: 'Payment',
     items: 'Items',
     lineQuantity: '{{quantity}} × {{price}}',
+    // Step 43: a line sold by the pack, "2 Box (84 Piece) × ৳750"
+    linePack: '{{quantity}} {{unit}} ({{pieces}} {{base}}) × {{price}}',
     // Step 29d.6: when the shop said it would come (the order's delivery time)
     slot: 'Delivery time',
     subtotal: 'Subtotal',

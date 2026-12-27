@@ -20,6 +20,7 @@ import {
   routes,
   STOREFRONT_PUBLISH_SKIPS,
   type StorefrontBulkPublished,
+  type StorefrontCandidate,
   type StorefrontListingSort,
   type StorefrontListingSummary,
   todayIn,
@@ -44,6 +45,7 @@ import {
   SearchSelect,
   SegmentedControl,
   Select,
+  SelectField,
   type SortingState,
   toast,
 } from '@omnivo/ui';
@@ -66,6 +68,7 @@ import {
 import { ApiRequestError, call } from '../lib/api';
 import { useDraftPhotos } from '../lib/draft-photos';
 import { applyApiError } from '../lib/field-errors';
+import { packNumber } from '../lib/pack-number';
 import { usePlanFeature } from '../lib/plan';
 import {
   type ListingFilter,
@@ -138,7 +141,7 @@ function Thumb({ url }: { url: string | null }) {
 }
 
 function AddDialog({ onDone }: { onDone: () => void }) {
-  const { t } = useLocale();
+  const { t, format } = useLocale();
   const tenantId = useTenantId();
   const navigate = useNavigate();
   const refresh = useStorefrontRefresh();
@@ -147,15 +150,17 @@ function AddDialog({ onDone }: { onDone: () => void }) {
   const settled = useDebounced(search.trim(), 250);
   const candidates = useQuery(storefrontCandidatesQuery(tenantId, settled));
   const categories = useQuery(storefrontCategoriesQuery(tenantId)).data;
-  const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
+  const [picked, setPicked] = useState<StorefrontCandidate | null>(null);
   const {
     control,
     handleSubmit,
+    register,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(createStorefrontListingInputSchema, { error: contractErrorMap }),
-    defaultValues: { variantId: '', categoryId: '' },
+    defaultValues: { variantId: '', unitId: '', categoryId: '' },
   });
 
   const options = useMemo<ComboboxOption[]>(
@@ -183,7 +188,7 @@ function AddDialog({ onDone }: { onDone: () => void }) {
       onDone();
       void navigate({ to: '/storefront/listings/$listingId', params: { listingId: listing.id } });
     } catch (error) {
-      applyApiError(error, ['variantId', 'categoryId'], setError);
+      applyApiError(error, ['variantId', 'unitId', 'categoryId'], setError);
     }
   });
 
@@ -219,12 +224,15 @@ function AddDialog({ onDone }: { onDone: () => void }) {
           {(field) => (
             <Combobox
               {...field}
-              selectedLabel={picked?.value === field.value ? picked.label : null}
+              selectedLabel={picked?.variantId === field.value ? picked.name : null}
               options={options}
               search={search}
               onSearchChange={setSearch}
-              onChange={(value, option) => {
-                setPicked({ value, label: option.label });
+              onChange={(value) => {
+                const candidate = candidates.data?.find((item) => item.variantId === value) ?? null;
+                setPicked(candidate);
+                // The first one not in the shop yet: the piece, or a pack when the piece is there
+                setValue('unitId', candidate?.units[0]?.id ?? '');
                 field.onChange(value);
               }}
               loading={candidates.isFetching}
@@ -237,6 +245,33 @@ function AddDialog({ onDone }: { onDone: () => void }) {
             />
           )}
         </FormField>
+        {/* Step 43: a product with no packs has nothing to choose */}
+        {picked !== null && picked.units.some((unit) => unit.id !== null) && (
+          <SelectField
+            label={t('storefront.add.sellAs')}
+            hint={t('storefront.add.sellAsHint')}
+            icon={PackageIcon}
+            options={picked.units.map((unit) => {
+              const name =
+                unit.id === null
+                  ? unit.code
+                  : t('storefront.add.sellAsPack', {
+                      unit: unit.code,
+                      quantity: packNumber(format, unit.factor),
+                      base: picked.baseUnitCode,
+                    });
+              return {
+                value: unit.id ?? '',
+                label:
+                  unit.price === null
+                    ? name
+                    : t('storefront.add.sellAsPrice', { unit: name, price: money(unit.price) }),
+              };
+            })}
+            error={errors.unitId?.message}
+            {...register('unitId')}
+          />
+        )}
         {categories?.length === 0 ? (
           // A listing needs a category, and the shop has none yet: say where to make one
           <p className="text-body-sm text-ink-2">

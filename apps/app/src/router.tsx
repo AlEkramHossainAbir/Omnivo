@@ -11,6 +11,7 @@ import {
   INVITE_PATH,
   type PayoutStatus,
   RESET_PASSWORD_PATH,
+  type ChatView,
   type StorefrontOrderView,
   VERIFY_EMAIL_PATH,
 } from '@omnivo/contracts';
@@ -1151,6 +1152,35 @@ const storefrontOrdersRoute = createRoute({
   component: lazyRouteComponent(() => import('./routes/storefront-orders'), 'StorefrontOrdersPage'),
 });
 
+// Step 44a: the Inbox. Written here like ORDER_VIEWS above: importing CHAT_VIEWS itself would bring
+// chat.ts's schemas into the first chunk
+const CHAT_VIEW_IDS: readonly ChatView[] = Object.values({
+  waiting: 'waiting',
+  mine: 'mine',
+  open: 'open',
+  closed: 'closed',
+} as const satisfies { [View in ChatView]: View });
+
+// The parent draws the list, and the open chat beside it is its child: the list keeps its search and
+// its place while the person goes from chat to chat
+const storefrontInboxRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/storefront/inbox',
+  // Not `view` (Shop orders) and not `show` (Aging): useSearch({ strict: false }) gives one name one
+  // type over every route, so a shared name would mix two lists' words
+  validateSearch: (search: Record<string, unknown>): { chats?: ChatView } => {
+    const chats = CHAT_VIEW_IDS.find((candidate) => candidate === search.chats);
+    return chats === undefined || chats === 'waiting' ? {} : { chats };
+  },
+  component: lazyRouteComponent(() => import('./routes/storefront-inbox'), 'StorefrontInboxPage'),
+});
+
+const storefrontChatRoute = createRoute({
+  getParentRoute: () => storefrontInboxRoute,
+  path: '/$conversationId',
+  component: lazyRouteComponent(() => import('./routes/storefront-chat'), 'StorefrontChatPage'),
+});
+
 const storefrontOrderRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/storefront/orders/$orderId',
@@ -1470,6 +1500,7 @@ const routeTree = rootRoute.addChildren([
     auditLogRoute,
     storefrontOrdersRoute,
     storefrontOrderRoute,
+    storefrontInboxRoute.addChildren([storefrontChatRoute]),
     storefrontListingsRoute,
     storefrontListingRoute,
     storefrontCouponsRoute,

@@ -1,6 +1,7 @@
 import { approvalRuleRoutes } from './approvals.js';
 import { authRoutes } from './auth.js';
 import { billingPaymentRoutes } from './billing-payments.js';
+import { chatRoutes } from './chat.js';
 import { deviceRoutes } from './devices.js';
 import { documentOutputRoutes } from './document-output.js';
 import type { RouteDef } from './http.js';
@@ -79,6 +80,8 @@ export const PLAN_GATED_ROUTES = {
     storefrontPaymentRoutes.createPaymentGateway,
     shippingRoutes.createCourier,
     shippingRoutes.restoreCourier,
+    // Step 44a: connecting a bot. Reading and answering stay open: a customer is waiting
+    chatRoutes.createTelegram,
   ],
   // The worker also stops sending the schedules while the flag is off (they stay, paused in effect)
   'feature.scheduled_reports': [reportScheduleRoutes.create, reportScheduleRoutes.resume],

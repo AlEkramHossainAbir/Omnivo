@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { chatRoutes } from './chat.js';
 import { approvalRoutes } from './approvals.js';
 import { billRoutes } from './bills.js';
 import { debitNoteRoutes } from './debit-notes.js';
@@ -63,6 +64,7 @@ const FEATURE_GROUPS: Record<PlanFlagKey, Record<string, RouteDef>[]> = {
     storefrontCouponRoutes,
     storefrontPaymentRoutes,
     shippingRoutes,
+    chatRoutes,
   ],
   'feature.scheduled_reports': [reportScheduleRoutes],
 };

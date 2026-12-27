@@ -372,6 +372,7 @@ export function createOrderBook(
           packSize: line.packSize,
           image: line.image,
           quantity: line.quantity,
+          pack: null,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
         });

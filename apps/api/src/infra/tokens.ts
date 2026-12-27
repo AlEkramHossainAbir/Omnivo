@@ -21,6 +21,9 @@ export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');
 // one per provider that books by API
 export const SHIPPING_CONFIG = Symbol('SHIPPING_CONFIG');
 export const COURIERS = Symbol('COURIERS');
+// Step 44a: the chat's part of the config, and the adapters made from it (chat/chat.ts)
+export const CHAT_CONFIG = Symbol('CHAT_CONFIG');
+export const CHATS = Symbol('CHATS');
 // Step 39: the Steadfast panel reader for the phone check (shipping/phone-history.ts). API only
 export const PHONE_HISTORY = Symbol('PHONE_HISTORY');
 

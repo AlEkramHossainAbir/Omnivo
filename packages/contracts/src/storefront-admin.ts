@@ -7,6 +7,7 @@ import { defineRoute } from './http.js';
 import { isMoneyAmount, isZeroMoney, priceSchema } from './money.js';
 import { pageOf, pageQuerySchema } from './pagination.js';
 import { LANGUAGE_CODES } from './preferences.js';
+import { optionalIdSchema } from './stock.js';
 import {
   storefrontImageSchema,
   storefrontImagesSchema,
@@ -650,8 +651,21 @@ export const storefrontListingSchema = z.object({
     sku: z.string(),
     // The variant's options in words ("150ml · Neem"), '' for a product with one variant
     name: z.string(),
+    // For one of the listing's unit: the piece's price, or for a pack (step 43) the pack's own
+    // price, else the piece's price × what the pack holds
     salePrice: z.string().nullable(),
   }),
+  // Step 43: the pack it sells; null = the product's base unit. `factor` = base units in one
+  pack: z
+    .object({
+      unitId: z.uuid(),
+      unitCode: z.string(),
+      unitName: z.string(),
+      factor: z.string(),
+      baseUnitCode: z.string(),
+    })
+    .nullable()
+    .default(null),
   categoryId: z.uuid(),
   slug: z.string(),
   name: z.string(),
@@ -679,9 +693,12 @@ export type StorefrontListing = z.infer<typeof storefrontListingSchema>;
 // name and the variant's options as its name and a free slug made from that name
 export const createStorefrontListingInputSchema = z.object({
   variantId: z.uuid(errorCode('required')),
+  // Step 43: "Sell as". '' or null = the base unit, else one of the product's packs
+  unitId: optionalIdSchema.default(null),
   categoryId: z.uuid(errorCode('required')),
 });
 export type CreateStorefrontListingInput = z.infer<typeof createStorefrontListingInputSchema>;
+export type StorefrontListingAddFormValues = z.input<typeof createStorefrontListingInputSchema>;
 
 // The listing's own price: '' = the variant's sale price (NULL). Zero is not a price a shop lists
 // (the table's storefront_listings_price_check)
@@ -735,7 +752,8 @@ export const updateStorefrontListingInputSchema = withSlug(
 export type UpdateStorefrontListingInput = z.infer<typeof updateStorefrontListingInputSchema>;
 export type StorefrontListingFormValues = z.input<typeof updateStorefrontListingInputSchema>;
 
-// The "Add to shop" box's search: active variants that are not in the shop yet
+// The "Add to shop" box's search: active variants with a unit (the base unit or a pack) that is not
+// in the shop yet
 export const storefrontCandidateQuerySchema = pageQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
 });
@@ -748,6 +766,20 @@ export const storefrontCandidateSchema = z.object({
   name: z.string(),
   sku: z.string(),
   salePrice: z.string().nullable(),
+  // Step 43: what is not in the shop yet, the base unit first (id null), then the packs in the
+  // product's order. `factor` = base units in one, `price` = the product's price for one
+  units: z
+    .array(
+      z.object({
+        id: z.uuid().nullable(),
+        code: z.string(),
+        name: z.string(),
+        factor: z.string(),
+        price: z.string().nullable(),
+      }),
+    )
+    .min(1),
+  baseUnitCode: z.string(),
 });
 export type StorefrontCandidate = z.infer<typeof storefrontCandidateSchema>;
 

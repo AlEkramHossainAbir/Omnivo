@@ -15,10 +15,11 @@ import {
   products,
   productUnits,
   productVariants,
+  storefrontListings,
   taxRates,
   units,
 } from '@omnivo/db';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 
 import { AppError } from '../common/http/app-error.js';
 import { getTenantId } from '../common/tenant/tenant-context.js';
@@ -371,8 +372,10 @@ export async function insertProducts(
   return ids;
 }
 
-// The product's own units again (on an update): delete and insert. Nothing outside the product
-// points at these rows — stock and sales lines (steps 13–17) hold a unit id, not a pack row.
+// The product's own units again (on an update): delete and insert. Stock and sales lines (steps
+// 13–17) hold a unit id, not a pack row. Only a shop listing that sells a pack points at one (step
+// 43): its foreign key is checked at the commit, so a pack written again is fine, and one that is
+// gone is refused here with words
 export async function replaceUnits(
   tx: Transaction,
   productId: string,
@@ -383,6 +386,23 @@ export async function replaceUnits(
     .delete(productUnits)
     .where(and(eq(productUnits.tenantId, tenantId), eq(productUnits.productId, productId)));
   const rows = unitRows(tenantId, productId, input);
+  const listed = await tx
+    .select({ unitId: storefrontListings.unitId })
+    .from(storefrontListings)
+    .where(
+      and(
+        eq(storefrontListings.tenantId, tenantId),
+        eq(storefrontListings.productId, productId),
+        isNotNull(storefrontListings.unitId),
+      ),
+    );
+  if (listed.some(({ unitId }) => !rows.some((row) => row.unitId === unitId))) {
+    throw new AppError(
+      409,
+      'product_unit_in_shop',
+      'The online shop sells one of the removed packs. Delete its shop listing first.',
+    );
+  }
   if (rows.length > 0) await tx.insert(productUnits).values(rows);
 }
 

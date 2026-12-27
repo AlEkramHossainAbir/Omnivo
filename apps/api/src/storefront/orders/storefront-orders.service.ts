@@ -67,6 +67,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import { audit, created } from '../../common/audit/audit.js';
@@ -97,6 +98,7 @@ import {
   shopToday,
   stepInvalid,
 } from './order-moves.js';
+import { baseQuantityOf } from './pack-lines.js';
 import { codAmountOf, erpSlotOf, historyOf, type OrderRow, waitsForCall } from './order-view.js';
 import { newToken, tokenHash } from './order-secrets.js';
 import { ShopCodReceipts } from '../shipping/cod-receipts.js';
@@ -119,6 +121,9 @@ type Query = z.output<typeof storefrontOrderQuerySchema>;
 
 // The pieces in an order, for "3 items" on a phone's card. By the table's name: inside the
 // subquery a bare "id" would be the line's
+// Step 43: the unit a pack line was ordered in, beside its product's base unit (`units`)
+const packUnits = alias(units, 'pack_units');
+
 const itemCount = sql<number>`(
   SELECT coalesce(sum(l.quantity), 0)::int FROM storefront_order_lines l
    WHERE l.tenant_id = storefront_orders.tenant_id AND l.order_id = storefront_orders.id
@@ -533,8 +538,12 @@ export class StorefrontOrdersService {
       return {
         warehouse,
         lines: lines.map(({ line, sku, unitCode, tracking }) => {
-          const quantity = String(line.quantity);
+          const quantity = baseQuantityOf(line);
           const available = stock.get(line.variantId) ?? [];
+          // Step 43: a piece line and a pack line of one variant share its batches, so what the
+          // first one takes is not suggested again
+          const picks = tracking === 'batch' ? fefo(quantity, available) : [];
+          stock.set(line.variantId, afterPicks(available, picks));
           return {
             position: line.position,
             name: line.name,
@@ -544,12 +553,7 @@ export class StorefrontOrdersService {
             quantity,
             tracking,
             batches: available,
-            picks:
-              tracking === 'none'
-                ? [{ batchId: null, quantity, serialNumbers: [] }]
-                : tracking === 'batch'
-                  ? fefo(quantity, available)
-                  : [],
+            picks: tracking === 'none' ? [{ batchId: null, quantity, serialNumbers: [] }] : picks,
           };
         }),
       };
@@ -566,7 +570,8 @@ export class StorefrontOrdersService {
       // Step 28a: the courier first, so a wrong pick is refused before any stock moves
       if (input.courierAccountId !== null) await this.bookableAtPack(tx, input.courierAccountId);
       const salesOrder = await salesOrderOf(tx, order);
-      const orderLines = await orderLinesOf(tx, id);
+      const packed = await this.linesOf(tx, id);
+      const orderLines = packed.map(({ line }) => line);
       const soLines = await salesOrderLinesOf(tx, salesOrder.id);
 
       // Every line of the order once, and only its lines (the contract refused a line twice).
@@ -582,7 +587,7 @@ export class StorefrontOrdersService {
           return;
         }
         const picked = sumQuantity(line.picks.map((pick) => pick.quantity));
-        if (compareQuantity(picked, String(ordered.quantity)) !== 0) {
+        if (compareQuantity(picked, baseQuantityOf(ordered)) !== 0) {
           fieldErrors[`lines.${String(lineIndex)}.picks`] = ['storefront_order_pick_total'];
         }
       });
@@ -593,19 +598,20 @@ export class StorefrontOrdersService {
       }
 
       // The sales order's goods lines are the order's lines in the cart's order (the maker wrote
-      // them so): line i of the order is line number i + 1 of the sales order
+      // them so): line i of the order is line number i + 1 of the sales order. Step 43: always in
+      // the product's base unit, as the picks are, also for a line sold by the pack
       const challanLines = input.lines.flatMap((line, lineIndex) => {
         const index = byPosition.get(line.position) ?? -1;
         const soLine = soLines[index];
-        const ordered = orderLines[index];
-        if (soLine === undefined || soLine.variantId !== ordered?.variantId) {
+        const ordered = packed[index];
+        if (soLine === undefined || soLine.variantId !== ordered?.line.variantId) {
           throw new Error(`Order ${id} line ${String(line.position)} has no sales order line`);
         }
         return line.picks.map((pick, pickIndex) => ({
           at: { line: lineIndex, pick: pickIndex },
           line: {
             variantId: soLine.variantId,
-            unitId: soLine.unitId,
+            unitId: ordered.baseUnitId,
             quantity: pick.quantity,
             batchId: pick.batchId,
             serialNumbers: pick.serialNumbers,
@@ -1189,6 +1195,8 @@ export class StorefrontOrdersService {
         line: storefrontOrderLines,
         sku: productVariants.sku,
         unitCode: units.code,
+        baseUnitId: products.baseUnitId,
+        packCode: packUnits.code,
         tracking: products.tracking,
       })
       .from(storefrontOrderLines)
@@ -1209,6 +1217,13 @@ export class StorefrontOrdersService {
       .innerJoin(
         units,
         and(eq(units.tenantId, products.tenantId), eq(units.id, products.baseUnitId)),
+      )
+      .leftJoin(
+        packUnits,
+        and(
+          eq(packUnits.tenantId, storefrontOrderLines.tenantId),
+          eq(packUnits.id, storefrontOrderLines.unitId),
+        ),
       )
       .where(
         and(eq(storefrontOrderLines.tenantId, tenantId), eq(storefrontOrderLines.orderId, orderId)),
@@ -1384,7 +1399,7 @@ export class StorefrontOrdersService {
       ),
       address: order.address,
       history: historyOf(order),
-      lines: lines.map(({ line, sku, unitCode }) => {
+      lines: lines.map(({ line, sku, unitCode, packCode }) => {
         const image = storefrontImageSchema.parse(line.image);
         return {
           position: line.position,
@@ -1397,7 +1412,8 @@ export class StorefrontOrdersService {
           productId: line.productId,
           variantId: line.variantId,
           sku,
-          unitCode,
+          unitCode: packCode ?? unitCode,
+          packed: packCode === null ? null : { quantity: baseQuantityOf(line), unitCode },
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
@@ -1457,6 +1473,20 @@ export class StorefrontOrdersService {
       updatedAt: order.updatedAt.toISOString(),
     };
   }
+}
+
+// Step 43: the batches with what these picks leave of each, for the next line of the same variant
+function afterPicks(
+  available: StorefrontPackPlan['lines'][number]['batches'],
+  picks: StorefrontPackPlan['lines'][number]['picks'],
+): StorefrontPackPlan['lines'][number]['batches'] {
+  const taken = new Map(picks.map((pick) => [pick.batchId, pick.quantity]));
+  return available
+    .map((batch) => ({
+      ...batch,
+      available: subtractQuantity(batch.available, taken.get(batch.batchId) ?? '0'),
+    }))
+    .filter((batch) => compareQuantity(batch.available, '0') > 0);
 }
 
 // FEFO over the batches: take from the first until the line is full, then the next. A line the

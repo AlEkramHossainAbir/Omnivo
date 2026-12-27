@@ -94,6 +94,11 @@ const DomainCard = lazy(async () => ({
   default: (await import('../components/storefront-domain-card')).DomainCard,
 }));
 
+// Step 44a (C1): the Telegram bot's card, lazy for the same reason
+const TelegramCard = lazy(async () => ({
+  default: (await import('../components/storefront-telegram-card')).TelegramCard,
+}));
+
 // Step 26g: the shop's settings (decision 1). Before the first save there is no shop: the form
 // starts from the workspace's own details and its button says "Set up the shop" (POST). After it,
 // the same form saves with the version (PUT). Beside it, the launch checklist until the shop is
@@ -1059,6 +1064,7 @@ export function StorefrontSettingsPage() {
               {shop !== null && (
                 <Suspense fallback={null}>
                   <DomainCard />
+                  <TelegramCard />
                 </Suspense>
               )}
             </div>

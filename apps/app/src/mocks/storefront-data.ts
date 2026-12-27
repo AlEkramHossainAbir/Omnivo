@@ -11,6 +11,8 @@ import {
   listingPricing,
   MAX_BULK_VARIANTS,
   ownPrice,
+  plainQuantity,
+  priceOfUnit,
   type Product,
   sameListing,
   SHOP_SLOT_DAYS_DEFAULT,
@@ -42,6 +44,7 @@ import {
   type StorefrontSetup,
   storefrontSubdomainSchema,
   type StorefrontUpload,
+  toBaseQuantity,
   type UpdateStorefrontCategoryInput,
   type UpdateStorefrontListingInput,
   type UpdateStorefrontSettingsInput,
@@ -735,11 +738,38 @@ function optionsText(values: readonly string[]): string {
   return values.join(' · ');
 }
 
-function stockOf(data: WorkspaceData, variantId: string): boolean | null {
+// Step 43: the pack a listing sells, or null for the base unit
+function packOf(data: WorkspaceData, listing: MockListing) {
+  if (listing.unitId === null) return null;
+  const { product } = sold(data, listing);
+  const pack = product.units.find((item) => item.unitId === listing.unitId);
+  if (pack === undefined) throw new Error(`The listing ${listing.slug} sells a pack that is gone`);
+  return pack;
+}
+
+function unitOf(data: WorkspaceData, id: string) {
+  const unit = data.catalog.units.find((item) => item.id === id);
+  if (unit === undefined) throw new Error(`Unit ${id} is missing`);
+  return unit;
+}
+
+// What the product asks for one of the listing's unit
+function productPrice(data: WorkspaceData, listing: MockListing): string | null {
+  const { product, variant } = sold(data, listing);
+  return priceOfUnit(product, variant, listing.unitId);
+}
+
+// Something of the base unit, or a whole pack
+function stockOf(data: WorkspaceData, listing: MockListing): boolean | null {
+  const { variantId } = listing;
   const warehouseId = data.storefront.shop?.defaultWarehouseId ?? null;
   if (warehouseId === null) return null;
   const onHand = balancesOf(data.stock).byPlace.get(`${warehouseId}|${variantId}`) ?? '0';
-  return compareQuantity(onHand, '0') > 0;
+  const factor = packOf(data, listing)?.factor;
+  return (
+    compareQuantity(onHand, '0') > 0 &&
+    (factor === undefined || compareQuantity(onHand, toBaseQuantity('1', factor, 4)) >= 0)
+  );
 }
 
 function sold(data: WorkspaceData, listing: MockListing) {
@@ -749,7 +779,7 @@ function sold(data: WorkspaceData, listing: MockListing) {
 }
 
 function regularOf(data: WorkspaceData, listing: MockListing): string | null {
-  return listing.priceOverride ?? sold(data, listing).variant.salePrice;
+  return listing.priceOverride ?? productPrice(data, listing);
 }
 
 function categoryName(data: WorkspaceData, id: string): string {
@@ -771,7 +801,7 @@ export function toSummary(data: WorkspaceData, listing: MockListing): Storefront
     image: first === undefined ? null : viewOf(data, first),
     price: priced?.price ?? null,
     compareAtPrice: priced?.compareAtPrice ?? null,
-    inStock: stockOf(data, listing.variantId),
+    inStock: stockOf(data, listing),
     status: listing.publishedAt === null ? 'draft' : 'published',
     publishedAt: listing.publishedAt,
     version: listing.version,
@@ -783,6 +813,7 @@ function toListing(data: WorkspaceData, listing: MockListing): StorefrontListing
   const shop = data.storefront.shop;
   if (shop === null) throw notSetUp();
   const { product, variant } = sold(data, listing);
+  const pack = packOf(data, listing);
   return {
     id: listing.id,
     product: {
@@ -794,8 +825,18 @@ function toListing(data: WorkspaceData, listing: MockListing): StorefrontListing
       id: variant.id,
       sku: variant.sku,
       name: optionsText(variant.optionValues),
-      salePrice: variant.salePrice,
+      salePrice: productPrice(data, listing),
     },
+    pack:
+      pack === null
+        ? null
+        : {
+            unitId: pack.unitId,
+            unitCode: unitOf(data, pack.unitId).code,
+            unitName: unitOf(data, pack.unitId).name,
+            factor: plainQuantity(pack.factor),
+            baseUnitCode: unitOf(data, product.baseUnitId).code,
+          },
     categoryId: listing.categoryId,
     slug: listing.slug,
     name: listing.name,
@@ -808,7 +849,7 @@ function toListing(data: WorkspaceData, listing: MockListing): StorefrontListing
     descriptionSections: listing.descriptionSections,
     seoTitle: listing.seoTitle,
     seoDescription: listing.seoDescription,
-    inStock: stockOf(data, listing.variantId),
+    inStock: stockOf(data, listing),
     status: listing.publishedAt === null ? 'draft' : 'published',
     publishedAt: listing.publishedAt,
     shopUrl: shopUrl(shop.subdomain, `/p/${listing.slug}`),
@@ -859,20 +900,43 @@ export function listingPage(
   };
 }
 
+// A pack the shop can sell: more than one base unit, a whole number of them (the API's
+// SELLABLE_PACK, for the mock's base units)
+function sellable(factor: string): boolean {
+  return Number(factor) > 1 && Number.isInteger(Number(factor));
+}
+
 // "Add to shop"'s search: active goods not in the shop yet, by name or SKU, A to Z
 export function candidatePage(
   data: WorkspaceData,
   query: CandidateQuery,
 ): { items: StorefrontCandidate[]; nextCursor: string | null } {
   const search = query.search?.normalize('NFC').toLowerCase() ?? '';
-  const listed = new Set(data.storefront.listings.map((listing) => listing.variantId));
+  const listed = new Set(
+    data.storefront.listings.map((listing) => `${listing.variantId}|${listing.unitId ?? ''}`),
+  );
   // Each with its sort key, the API's: the first 60 characters of the product's name, then the id
   const found: { key: string; candidate: StorefrontCandidate }[] = [];
   for (const product of data.catalog.products) {
     if (product.type !== 'goods' || product.archivedAt !== null) continue;
     const named = search === '' || product.name.toLowerCase().includes(search);
     for (const variant of product.variants) {
-      if (variant.archivedAt !== null || listed.has(variant.id)) continue;
+      if (variant.archivedAt !== null) continue;
+      // Step 43: the base unit, then the packs, only what is not in the shop yet
+      const base = unitOf(data, product.baseUnitId);
+      const unitChoices = [
+        { id: null, code: base.code, name: base.name, factor: '1', price: variant.salePrice },
+        ...product.units
+          .filter((pack) => sellable(pack.factor))
+          .map((pack) => ({
+            id: pack.unitId,
+            code: unitOf(data, pack.unitId).code,
+            name: unitOf(data, pack.unitId).name,
+            factor: plainQuantity(pack.factor),
+            price: priceOfUnit(product, variant, pack.unitId),
+          })),
+      ].filter((unit) => !listed.has(`${variant.id}|${unit.id ?? ''}`));
+      if (unitChoices.length === 0) continue;
       if (!named && !variant.sku.toLowerCase().includes(search)) continue;
       found.push({
         key: product.name.toLowerCase().slice(0, 60),
@@ -882,6 +946,8 @@ export function candidatePage(
           name: [product.name, optionsText(variant.optionValues)].filter(Boolean).join(' · '),
           sku: variant.sku,
           salePrice: variant.salePrice,
+          units: unitChoices,
+          baseUnitCode: base.code,
         },
       });
     }
@@ -948,10 +1014,18 @@ export function createListing(
   if (!data.storefront.categories.some((category) => category.id === input.categoryId)) {
     throw fieldProblem('storefront_category_invalid', 'categoryId');
   }
-  if (data.storefront.listings.some((listing) => listing.variantId === input.variantId)) {
+  const pack = found.product.units.find((item) => item.unitId === input.unitId);
+  if (input.unitId !== null && (pack === undefined || !sellable(pack.factor))) {
+    throw fieldProblem('storefront_pack_invalid', 'unitId');
+  }
+  if (
+    data.storefront.listings.some(
+      (listing) => listing.variantId === input.variantId && listing.unitId === input.unitId,
+    )
+  ) {
     throw fieldProblem('storefront_variant_listed', 'variantId');
   }
-  const listing = insertDraft(data, found, input.categoryId);
+  const listing = insertDraft(data, found, input.categoryId, pack ?? null);
   record(
     data,
     'storefront_listing.created',
@@ -967,18 +1041,25 @@ function insertDraft(
   data: WorkspaceData,
   { product, variant }: NonNullable<ReturnType<typeof findVariant>>,
   categoryId: string,
+  pack: { unitId: string; factor: string } | null = null,
 ): MockListing {
   const name = listingNameOf(product.name, variant.optionValues);
-  const kept = data.storefront.keptListings.get(variant.id);
-  data.storefront.keptListings.delete(variant.id);
+  const packUnit = pack === null ? null : unitOf(data, pack.unitId).name;
+  const keptKey = `${variant.id}|${pack?.unitId ?? ''}`;
+  const kept = data.storefront.keptListings.get(keptKey);
+  data.storefront.keptListings.delete(keptKey);
   const listing: MockListing = {
     id: crypto.randomUUID(),
     productId: product.id,
     variantId: variant.id,
+    unitId: pack?.unitId ?? null,
     categoryId,
-    slug: freeSlug(data, name, variant.sku),
+    slug: freeSlug(data, packUnit === null ? name : `${name} ${packUnit}`, variant.sku),
     name,
-    packSize: '',
+    packSize:
+      pack === null || packUnit === null
+        ? ''
+        : `${packUnit} (${plainQuantity(pack.factor)} ${unitOf(data, product.baseUnitId).code})`,
     altName: null,
     priceOverride: null,
     sale: null,
@@ -1002,7 +1083,9 @@ function insertDraft(
 function newVariantsOf(data: WorkspaceData, productId: string) {
   const product = data.catalog.products.find((item) => item.id === productId);
   if (product?.type !== 'goods' || product.archivedAt !== null) return [];
-  const listed = new Set(data.storefront.listings.map((listing) => listing.variantId));
+  const listed = new Set(
+    data.storefront.listings.flatMap((item) => (item.unitId === null ? [item.variantId] : [])),
+  );
   return product.variants
     .filter((variant) => variant.archivedAt === null && !listed.has(variant.id))
     .map((variant) => ({ product, variant }));
@@ -1298,8 +1381,16 @@ export function followProductInShop(data: WorkspaceData, before: Product, after:
     if (was === undefined || is === undefined) return listing;
     const next = followProduct(
       listing,
-      { productName: before.name, optionValues: was.optionValues, salePrice: was.salePrice },
-      { productName: after.name, optionValues: is.optionValues, salePrice: is.salePrice },
+      {
+        productName: before.name,
+        optionValues: was.optionValues,
+        salePrice: priceOfUnit(before, was, listing.unitId),
+      },
+      {
+        productName: after.name,
+        optionValues: is.optionValues,
+        salePrice: priceOfUnit(after, is, listing.unitId),
+      },
     );
     return sameListing(listing, next)
       ? listing
@@ -1308,7 +1399,7 @@ export function followProductInShop(data: WorkspaceData, before: Product, after:
 }
 
 function ownPriceOf(data: WorkspaceData, listing: MockListing, typed: string | null) {
-  const own = ownPrice(typed, sold(data, listing).variant.salePrice);
+  const own = ownPrice(typed, productPrice(data, listing));
   return own === null ? null : money(own);
 }
 
@@ -1317,7 +1408,10 @@ export function removeListing(data: WorkspaceData, id: string, version: number):
   checkVersion(before.version, version);
   const { images, descriptionSections } = before;
   if (images.length > 0 || descriptionSections.length > 0) {
-    data.storefront.keptListings.set(before.variantId, { images, descriptionSections });
+    data.storefront.keptListings.set(`${before.variantId}|${before.unitId ?? ''}`, {
+      images,
+      descriptionSections,
+    });
   }
   data.storefront.listings = data.storefront.listings.filter((listing) => listing.id !== id);
   // Step 26h: it leaves every collection too (storefront_collection_items' FK cascades). The

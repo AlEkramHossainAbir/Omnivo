@@ -32,7 +32,8 @@ function quoted(id: string, name: string, price: string, free = '10.0000'): Quot
     categoryId: '7c1e5d1a-1d1f-4f4e-9b65-3a0f7f1c2a10',
     options: [],
   };
-  return { listing, image, free };
+  // Step 43: its own stock, in pieces
+  return { listing, image, free, variantId: id, factor: '1' };
 }
 
 // What the database gives: numeric(19,4), so every amount has four decimals

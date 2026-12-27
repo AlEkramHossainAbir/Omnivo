@@ -73,6 +73,9 @@ export const PERMISSION_KEYS = [
   // Step 28c (decision 9): the couriers' payouts. Apart from running the shop and from moving its
   // orders: a payout moves the courier's money into the bank, so it is the accountant's
   'storefront.payout.manage',
+  // Step 44a: the chat inbox. read: what customers wrote. reply: answer, take and close
+  'storefront.chat.read',
+  'storefront.chat.reply',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -156,4 +159,6 @@ export const PERMISSION_GROUP_OF = {
   'storefront.order.read': 'storefront',
   'storefront.order.manage': 'storefront',
   'storefront.payout.manage': 'storefront',
+  'storefront.chat.read': 'storefront',
+  'storefront.chat.reply': 'storefront',
 } as const satisfies Record<PermissionKey, PermissionGroup>;

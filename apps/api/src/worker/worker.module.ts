@@ -16,6 +16,8 @@ import { DocumentFileMaker } from '../documents/file-maker.js';
 import type { WorkerConfig } from '../config.js';
 import {
   CONFIG,
+  CHAT_CONFIG,
+  CHATS,
   COURIERS,
   CUSTOM_HOSTNAMES,
   DB,
@@ -71,6 +73,7 @@ import { PasswordResetMail } from '../auth/password-reset-mail.js';
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
 import { StoragePurgeQueue } from '../storage/storage-purge-queue.js';
 import { StorageService } from '../storage/storage.service.js';
+import { createChats } from '../chat/create-chats.js';
 import { createCouriers } from '../shipping/create-couriers.js';
 import { createHostnames } from '../domains/create-hostnames.js';
 import { SMS_MAIL, SMS_SENDER, MailSmsSender } from '../sms/sms-sender.js';
@@ -84,6 +87,9 @@ import { ShopPaymentReceipts } from '../storefront/orders/payment-receipts.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
 import { ShopSalesOrderMaker } from '../storefront/orders/sales-order-maker.js';
 import { ShopOrderMoves } from '../storefront/orders/order-moves.js';
+import { ChatPhotoHandler } from '../storefront/chat/photo.handler.js';
+import { ChatSendHandler } from '../storefront/chat/send.handler.js';
+import { ChatWaitingHandler } from '../storefront/chat/waiting.handler.js';
 import { ShipmentBookingHandler } from '../storefront/shipping/booking.handler.js';
 import { ShopCodReceipts } from '../storefront/shipping/cod-receipts.js';
 import { ShipmentNews } from '../storefront/shipping/shipment-news.js';
@@ -220,6 +226,12 @@ export class WorkerModule implements OnApplicationShutdown {
         { provide: SHIPPING_CONFIG, useValue: config.shipping },
         { provide: COURIERS, useFactory: () => createCouriers(config.shipping) },
         ShipmentBookingHandler,
+        // Step 44a: the chat's three jobs
+        { provide: CHAT_CONFIG, useValue: config.chat },
+        { provide: CHATS, useFactory: () => createChats(config.chat) },
+        ChatSendHandler,
+        ChatWaitingHandler,
+        ChatPhotoHandler,
         ShipmentPoll,
         ShipmentNews,
         ShopOrderMoves,

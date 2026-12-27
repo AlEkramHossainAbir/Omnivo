@@ -81,6 +81,8 @@ const DESCRIPTIONS = {
     "Move the online shop's orders on (packed, shipped, delivered) and cancel them",
   'storefront.payout.manage':
     "Record the couriers' payouts of the shop's cash on delivery money into the bank, and void them",
+  'storefront.chat.read': "Read the shop's chats with its customers",
+  'storefront.chat.reply': "Answer the shop's customers in the chat, and take and close chats",
 } satisfies Record<PermissionKey, string>;
 
 export const PERMISSIONS = PERMISSION_KEYS.map((key) => ({ key, description: DESCRIPTIONS[key] }));

@@ -5,7 +5,7 @@ import { defineRoute } from './http.js';
 
 // ফাইল কী কাজে লাগবে — প্রতিটার নিজের আকার আর ধরনের সীমা। নতুন কাজ (ইনভয়েস PDF, খরচের রসিদ)
 // = এখানে এক লাইন
-export const ATTACHMENT_PURPOSES = ['company_logo', 'storefront_image'] as const;
+export const ATTACHMENT_PURPOSES = ['company_logo', 'storefront_image', 'chat_photo'] as const;
 export type AttachmentPurpose = (typeof ATTACHMENT_PURPOSES)[number];
 
 // Step 26g: the purposes POST /attachments takes. A storefront photo has its own routes
@@ -28,6 +28,11 @@ export const ATTACHMENT_RULES = {
   // makes small WebP files from it, so the shop never sends this size to a shopper
   storefront_image: {
     maxBytes: 8 * 1024 * 1024,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+  },
+  // Step 44a: a photo a customer sent in a chat. The worker saves it; no upload route takes one
+  chat_photo: {
+    maxBytes: 10 * 1024 * 1024,
     contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
   },
 } satisfies Record<AttachmentPurpose, AttachmentRule>;

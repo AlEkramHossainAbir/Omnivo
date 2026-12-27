@@ -6,6 +6,7 @@ import {
 import {
   absMoney,
   compareMoney,
+  multiplyMoney,
   type StorefrontListing,
   type UpdateStorefrontListingInput,
 } from '@omnivo/contracts';
@@ -75,7 +76,12 @@ function ProfitCard({
     // Loading: keeps its place, so the column under it does not jump
     body = <p className="h-[52px]" aria-hidden />;
   } else {
-    const cost = card.data.item.unitCost;
+    // The stock card's cost is per base unit; a pack listing (step 43) costs what its pieces do
+    const pieceCost = card.data.item.unitCost;
+    const cost =
+      pieceCost === null || listing.pack === null
+        ? pieceCost
+        : multiplyMoney(listing.pack.factor, pieceCost);
     const rateId = product.data.taxRateId;
     const rate =
       rates.data.find((candidate) =>

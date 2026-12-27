@@ -14,10 +14,13 @@ import { createWithUser } from '../common/tenant/with-user.js';
 import type { Config } from '../config.js';
 import { StorageService } from '../storage/storage.service.js';
 import { createGateway } from '../payments/create-gateway.js';
+import { createChats } from '../chat/create-chats.js';
 import { createCouriers, createPhoneHistory } from '../shipping/create-couriers.js';
 import {
   AUTH,
   CONFIG,
+  CHAT_CONFIG,
+  CHATS,
   COURIERS,
   DB,
   PAYMENT_GATEWAY,
@@ -73,6 +76,9 @@ export class InfraModule implements OnApplicationShutdown {
         // Step 28a: the couriers, for a webhook and "Test connection" (the worker books and polls)
         { provide: SHIPPING_CONFIG, useValue: config.shipping },
         { provide: COURIERS, useFactory: () => createCouriers(config.shipping) },
+        // Step 44a: the chat adapters: connecting a bot and reading its webhook
+        { provide: CHAT_CONFIG, useValue: config.chat },
+        { provide: CHATS, useFactory: () => createChats(config.chat) },
         // Step 39: the panel reader for the phone check on a shop order
         { provide: PHONE_HISTORY, useFactory: () => createPhoneHistory(config.shipping) },
       ],
@@ -88,6 +94,8 @@ export class InfraModule implements OnApplicationShutdown {
         PAYMENT_GATEWAY,
         SHIPPING_CONFIG,
         COURIERS,
+        CHAT_CONFIG,
+        CHATS,
         PHONE_HISTORY,
       ],
     };

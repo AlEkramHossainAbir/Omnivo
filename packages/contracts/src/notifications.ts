@@ -68,6 +68,8 @@ export const NOTIFICATION_TYPES = [
   'storefront.cod_receipt_failed',
   'storefront.domain_active',
   'storefront.domain_failed',
+  // Step 44a: params { id, name } — a customer waits for an answer in the Inbox
+  'storefront.chat_waiting',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

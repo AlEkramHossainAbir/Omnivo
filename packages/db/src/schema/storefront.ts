@@ -36,13 +36,15 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { baseColumns } from '../base-columns.js';
 import { attachments } from './attachments.js';
-import { productVariants } from './products.js';
+import { productUnits, productVariants } from './products.js';
 import { tenants } from './tenants.js';
+import { units } from './units.js';
 import { warehouses } from './warehouses.js';
 
 // Step 26f: the tenant's online shop (apps/shop), as the ERP keeps it. The shop's pages read it
@@ -374,6 +376,10 @@ export const storefrontListings = pgTable(
     // also lets omnivo_public's policy on products find the listed ones without a join
     productId: uuid('product_id').notNull(),
     variantId: uuid('variant_id').notNull(),
+    // Step 43: the pack it sells ("Box of 42"), one of the product's product_units. NULL = the
+    // product's base unit, as every listing before step 43. The price is per pack then; the stock
+    // stays in the base unit
+    unitId: uuid('unit_id'),
     categoryId: uuid('category_id').notNull(),
     slug: text('slug').notNull(),
     // The name a shopper reads ("Himalaya Neem Face Wash"), not the ERP's ("HIM-NFW-150"). Step
@@ -414,10 +420,12 @@ export const storefrontListings = pgTable(
   },
   (table) => [
     uniqueIndex('storefront_listings_slug_idx').on(table.tenantId, table.slug),
-    // One listing per variant: two pages for one stock item would split its stock between two
-    // carts and its reviews (later) between two pages. Also what omnivo_public's policy on
-    // product_variants looks up
-    uniqueIndex('storefront_listings_variant_idx').on(table.tenantId, table.variantId),
+    // One listing per variant and unit (step 43): the piece once, and each pack once. NULLS NOT
+    // DISTINCT, so two listings of the base unit (NULL) still clash. Also what omnivo_public's
+    // policy on product_variants looks up
+    unique('storefront_listings_variant_unit_key')
+      .on(table.tenantId, table.variantId, table.unitId)
+      .nullsNotDistinct(),
     // The target of the collection items' FK
     uniqueIndex('storefront_listings_tenant_id_idx').on(table.tenantId, table.id),
     // omnivo_public's policy on products
@@ -436,6 +444,15 @@ export const storefrontListings = pgTable(
       name: 'storefront_listings_variant_fk',
       columns: [table.tenantId, table.productId, table.variantId],
       foreignColumns: [productVariants.tenantId, productVariants.productId, productVariants.id],
+    }),
+    // Step 43: the unit is one of THIS product's packs. The migration makes it DEFERRABLE INITIALLY
+    // DEFERRED (drizzle cannot write that): a product's save deletes its product_units and writes
+    // them again, so the check waits for the commit. replaceUnits() refuses to drop a listed pack
+    // before that, with words (product_unit_in_shop)
+    foreignKey({
+      name: 'storefront_listings_product_unit_fk',
+      columns: [table.tenantId, table.productId, table.unitId],
+      foreignColumns: [productUnits.tenantId, productUnits.productId, productUnits.unitId],
     }),
     // A category with listings cannot be deleted either
     foreignKey({
@@ -490,8 +507,9 @@ export const storefrontListings = pgTable(
   ],
 );
 
-// The photos and the description of a deleted listing, kept with the variant it sold. Adding the
-// variant to the shop again puts them on the new draft and deletes the row, so a variant is in one of the two tables
+// The photos and the description of a deleted listing, kept with the variant and the unit it sold.
+// Adding the same variant and unit to the shop again puts them on the new draft and deletes the
+// row, so each pair is in one of the two tables
 export const storefrontKeptListings = pgTable(
   'storefront_kept_listings',
   {
@@ -500,20 +518,29 @@ export const storefrontKeptListings = pgTable(
       .references(() => tenants.id),
     productId: uuid('product_id').notNull(),
     variantId: uuid('variant_id').notNull(),
+    // Step 43: the pack the listing sold, NULL = the base unit
+    unitId: uuid('unit_id'),
     images: jsonb('images').$type<StorefrontImage[]>().notNull(),
     descriptionSections: jsonb('description_sections').$type<StorefrontSection[]>().notNull(),
     createdAt: baseColumns().createdAt,
   },
   (table) => [
-    primaryKey({
-      name: 'storefront_kept_listings_pkey',
-      columns: [table.tenantId, table.variantId],
-    }),
+    // Not a primary key: unit_id may be NULL
+    unique('storefront_kept_listings_variant_unit_key')
+      .on(table.tenantId, table.variantId, table.unitId)
+      .nullsNotDistinct(),
     // Cascade, unlike a listing: what is kept never stops a product from being deleted
     foreignKey({
       name: 'storefront_kept_listings_variant_fk',
       columns: [table.tenantId, table.productId, table.variantId],
       foreignColumns: [productVariants.tenantId, productVariants.productId, productVariants.id],
+    }).onDelete('cascade'),
+    // The unit, not the product's pack: a product's save writes its packs again, and a cascade from
+    // there would empty this table
+    foreignKey({
+      name: 'storefront_kept_listings_unit_fk',
+      columns: [table.tenantId, table.unitId],
+      foreignColumns: [units.tenantId, units.id],
     }).onDelete('cascade'),
     check(
       'storefront_kept_listings_images_check',

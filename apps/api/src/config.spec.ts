@@ -221,6 +221,21 @@ describe('shipping config', () => {
   });
 });
 
+// Step 44a: the chat inbox
+describe('chat config', () => {
+  const production = { NODE_ENV: 'production', STOREFRONT_MEDIA_URL: 'https://files.example.com' };
+
+  it('uses the fake chat outside production and Telegram in production', () => {
+    expect(loadConfig(env({})).chat.mode).toBe('fake');
+    expect(loadConfig(env(production)).chat.mode).toBe('live');
+    expect(loadConfig(env({ CHAT_MODE: 'live' })).chat.mode).toBe('live');
+  });
+
+  it('refuses the fake chat in production', () => {
+    expect(() => loadConfig(env({ ...production, CHAT_MODE: 'fake' }))).toThrow(/CHAT_MODE=fake/);
+  });
+});
+
 // Step 23b: the Admin console is off until its address is set, and its address is an origin
 describe('admin config', () => {
   const key = Buffer.alloc(32, 7).toString('base64');

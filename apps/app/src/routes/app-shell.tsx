@@ -57,7 +57,11 @@ import { featureOn, planBanner, planDay, type PlanView } from '../lib/plan-rules
 import { savePreference } from '../lib/preferences';
 import { logout, switchTenant } from '../lib/session';
 import { useCan } from '../lib/permissions';
-import { storefrontOrderCountQuery, waitingCountQuery } from '../lib/queries';
+import {
+  storefrontChatCountQuery,
+  storefrontOrderCountQuery,
+  waitingCountQuery,
+} from '../lib/queries';
 import { useSession } from '../lib/session-store';
 import { useSyncAge, useSyncSummary } from '../lib/sync-summary';
 import { isTheme } from '../lib/theme';
@@ -461,7 +465,12 @@ export function AppShell({ lock }: { lock: LockAction | undefined }) {
     ...storefrontOrderCountQuery(me?.tenant.id ?? ''),
     enabled: canShopOrders,
   });
-  const counts: BadgeCounts = { approvals: waiting, shopOrders: newOrders };
+  // Step 44a: the customers who wait for an answer in the Inbox, by the same rule
+  const { data: waitingChats = 0 } = useQuery({
+    ...storefrontChatCountQuery(me?.tenant.id ?? ''),
+    enabled: can('storefront.chat.read'),
+  });
+  const counts: BadgeCounts = { approvals: waiting, shopOrders: newOrders, chats: waitingChats };
   // Step 24c: the plan, from this tab's answer or the device's copy (lib/plan.ts). null = nothing
   // known, which locks nothing and shows no banner (C12)
   const plan = usePlanView();

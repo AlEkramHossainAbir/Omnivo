@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { followProduct, type ListedProduct, listingNameOf, ownPrice } from './storefront-follow.js';
+import {
+  followProduct,
+  type ListedProduct,
+  listingNameOf,
+  ownPrice,
+  priceOfUnit,
+} from './storefront-follow.js';
 
 const before: ListedProduct = { productName: 'Neem wash', optionValues: [], salePrice: '299.0000' };
 const after: ListedProduct = { productName: 'Neem face wash', optionValues: [], salePrice: '320' };
@@ -43,5 +49,26 @@ describe('ownPrice', () => {
     expect(ownPrice('280', '299.0000')).toBe('280');
     expect(ownPrice('280', null)).toBe('280');
     expect(ownPrice(null, '299')).toBeNull();
+  });
+});
+
+// Step 43: what a pack listing follows
+describe('priceOfUnit', () => {
+  const product = {
+    units: [
+      { unitId: 'box', factor: '20.000000', salePrice: '900.0000' },
+      { unitId: 'case', factor: '40.000000', salePrice: null },
+    ],
+  };
+
+  it('is the piece’s price, the pack’s own, or the pieces’ together', () => {
+    expect(priceOfUnit(product, { salePrice: '50.0000' }, null)).toBe('50.0000');
+    expect(priceOfUnit(product, { salePrice: '50.0000' }, 'box')).toBe('900.0000');
+    expect(Number(priceOfUnit(product, { salePrice: '50.0000' }, 'case'))).toBe(2000);
+  });
+
+  it('is none without a price, or when the pack is gone', () => {
+    expect(priceOfUnit(product, { salePrice: null }, 'case')).toBeNull();
+    expect(priceOfUnit(product, { salePrice: '50.0000' }, 'dozen')).toBeNull();
   });
 });

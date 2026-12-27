@@ -1,0 +1,167 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { chatConversationPageSchema } from '@omnivo/contracts';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createTestApp, testConfig } from '../../testing/app.js';
+import {
+  startPostgres,
+  startRedis,
+  type TestPostgres,
+  type TestRedis,
+} from '../../testing/containers.js';
+import { bearer, type SignedIn, signUp } from '../../testing/http.js';
+import { tenantIdOf } from '../../testing/storefront.js';
+
+// Step 44a: a chat holds what a customer wrote in private, so no other workspace and no shop page
+// may ever read one
+const DENIED = '42501'; // insufficient_privilege (no grant, or a row RLS refuses)
+const TABLES = ['chat_channels', 'chat_conversations', 'chat_messages'] as const;
+
+let pg: TestPostgres;
+let redis: TestRedis;
+let app: NestFastifyApplication;
+let superuser: postgres.Sql;
+let appRole: postgres.Sql;
+let acme: SignedIn;
+let sunan: SignedIn;
+let acmeId: string;
+let sunanId: string;
+let acmeChat: string;
+let acmeChannel: string;
+
+async function as<T>(
+  role: 'omnivo_app' | 'omnivo_public' | 'omnivo_shop',
+  tenant: string | null,
+  run: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T | { failed: string }> {
+  try {
+    // begin() types its answer as the rows of a query; `run` answers rows already
+    return (await appRole.begin(async (tx) => {
+      if (tenant !== null) await tx`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+      if (role !== 'omnivo_app') await tx.unsafe(`SET LOCAL ROLE ${role}`);
+      return run(tx);
+    })) as T;
+  } catch (error) {
+    if (error instanceof postgres.PostgresError) return { failed: error.code };
+    throw error;
+  }
+}
+
+async function chatRows(tenantId: string, bot: string) {
+  const [channel] = await superuser<{ id: string }[]>`
+    INSERT INTO chat_channels (id, tenant_id, provider, external_id, name, username,
+      token_sealed, key_version, webhook_secret_hash, connected_at)
+    VALUES (gen_random_uuid(), ${tenantId}, 'telegram', ${bot}, 'Bot', ${`bot_${bot}`},
+      decode(repeat('ab', 40), 'hex'), 1, ${bot.padEnd(64, '0')}, now())
+    RETURNING id::text`;
+  if (channel === undefined) throw new Error('no channel');
+  const [chat] = await superuser<{ id: string }[]>`
+    INSERT INTO chat_conversations (id, tenant_id, channel_id, external_chat_id, contact_name,
+      last_message_at, last_message_direction, last_message_kind, last_message_text)
+    VALUES (gen_random_uuid(), ${tenantId}, ${channel.id}, '1', ${`Customer of ${bot}`}, now(),
+      'in', 'text', 'Hello')
+    RETURNING id::text`;
+  if (chat === undefined) throw new Error('no chat');
+  await superuser`
+    INSERT INTO chat_messages (id, tenant_id, conversation_id, direction, author, kind, text,
+      status, external_id, provider_at)
+    VALUES (gen_random_uuid(), ${tenantId}, ${chat.id}, 'in', 'customer', 'text', 'Hello',
+      'received', '1', now())`;
+  return { channel: channel.id, chat: chat.id };
+}
+
+beforeAll(async () => {
+  [pg, redis] = await Promise.all([startPostgres(), startRedis()]);
+  superuser = postgres(pg.superuserUrl, { max: 2, onnotice: () => undefined });
+  appRole = postgres(pg.appUrl, { max: 1 });
+  app = await createTestApp(testConfig({ databaseUrl: pg.appUrl, redisUrl: redis.url }));
+  const make = (workspaceSlug: string, fullName: string) =>
+    signUp(app, {
+      companyName: workspaceSlug,
+      workspaceSlug,
+      fullName,
+      email: `owner@${workspaceSlug}.test`,
+      password: `${workspaceSlug}-secret-2026`,
+    });
+  acme = await make('acme', 'Abdul Karim');
+  sunan = await make('sunan', 'Sadia Sunan');
+  acmeId = await tenantIdOf(superuser, 'acme');
+  sunanId = await tenantIdOf(superuser, 'sunan');
+  ({ chat: acmeChat, channel: acmeChannel } = await chatRows(acmeId, '111'));
+  await chatRows(sunanId, '222');
+}, 180_000);
+
+afterAll(async () => {
+  await Promise.all([superuser.end(), appRole.end()]);
+  await app.close();
+  await Promise.all([pg.container.stop(), redis.container.stop()]);
+});
+
+describe('the tables', () => {
+  it.each(TABLES)('%s shows a workspace its own rows, and none without one', async (table) => {
+    const seen = (tx: postgres.TransactionSql) =>
+      tx<{ tenant: string }[]>`SELECT tenant_id::text AS tenant FROM ${tx(table)}`;
+    expect(await as('omnivo_app', acmeId, seen)).toEqual([{ tenant: acmeId }]);
+    expect(await as('omnivo_app', null, seen)).toEqual([]);
+  });
+
+  it.each(TABLES)('%s is closed to the shop’s two roles', async (table) => {
+    const seen = (tx: postgres.TransactionSql) => tx`SELECT 1 FROM ${tx(table)}`;
+    expect(await as('omnivo_public', acmeId, seen)).toEqual({ failed: DENIED });
+    expect(await as('omnivo_shop', acmeId, seen)).toEqual({ failed: DENIED });
+  });
+
+  it("refuses a row in another workspace's name", async () => {
+    const stolen = await as(
+      'omnivo_app',
+      sunanId,
+      (tx) => tx`
+        INSERT INTO chat_messages (id, tenant_id, conversation_id, direction, author, kind, text,
+          status, external_id, provider_at)
+        VALUES (gen_random_uuid(), ${acmeId}, ${acmeChat}, 'in', 'customer', 'text', 'x',
+          'received', '9', now())`,
+    );
+    expect(stolen).toEqual({ failed: DENIED });
+  });
+
+  it('answers the webhook’s question for one known id only, and only to the API', async () => {
+    const ask = (id: string) => (tx: postgres.TransactionSql) =>
+      tx<{ tenant: string }[]>`
+        SELECT tenant_id::text AS tenant FROM chat_channel_for_webhook(${id}, 'telegram')`;
+    expect(await as('omnivo_app', null, ask(acmeChannel))).toEqual([{ tenant: acmeId }]);
+    expect(await as('omnivo_app', null, ask(acmeChat))).toEqual([]);
+    expect(await as('omnivo_public', null, ask(acmeChannel))).toEqual({ failed: DENIED });
+    expect(await as('omnivo_shop', null, ask(acmeChannel))).toEqual({ failed: DENIED });
+  });
+});
+
+describe('the routes', () => {
+  const get = (url: string, who: SignedIn) =>
+    app.inject({ method: 'GET', url, headers: bearer(who.accessToken) });
+
+  it('lists only the workspace’s own chats', async () => {
+    const list = await get('/storefront/chats?view=open', acme);
+    expect(chatConversationPageSchema.parse(list.json()).items.map(({ id }) => id)).toEqual([
+      acmeChat,
+    ]);
+  });
+
+  it('answers 404 for another workspace’s chat, on every route', async () => {
+    const post = (path: string, payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: `/storefront/chats/${acmeChat}${path}`,
+        headers: bearer(sunan.accessToken),
+        payload,
+      });
+    const answers = await Promise.all([
+      get(`/storefront/chats/${acmeChat}`, sunan),
+      get(`/storefront/chats/${acmeChat}/messages`, sunan),
+      post('/messages', { clientKey: '7f1b9a52-6f0e-4c52-9f8e-1f2f8f6b7c11', text: 'Hi' }),
+      post('/assign', { to: 'me' }),
+      post('/status', { status: 'closed' }),
+    ]);
+    expect(answers.map((res) => res.statusCode)).toEqual([404, 404, 404, 404, 404]);
+  });
+});

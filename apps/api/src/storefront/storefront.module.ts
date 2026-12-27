@@ -45,6 +45,10 @@ import { PublicStorefrontController } from './public-storefront.controller.js';
 import { PublicStorefrontService } from './public-storefront.service.js';
 import { ShopOrderMoves } from './orders/order-moves.js';
 import { ShopCodReceipts } from './shipping/cod-receipts.js';
+import { ChatChannelsService } from './chat/channels.service.js';
+import { ChatController } from './chat/chat.controller.js';
+import { ChatWebhooks } from './chat/chat-webhooks.js';
+import { ChatConversationsService } from './chat/conversations.service.js';
 import { CourierAccountsController } from './shipping/courier-accounts.controller.js';
 import { CourierAccountsService } from './shipping/courier-accounts.service.js';
 import { CourierWebhooks } from './shipping/courier-webhooks.js';
@@ -96,6 +100,8 @@ import { ShopDb } from './shop-db.js';
     StorefrontPaymentsController,
     CourierAccountsController,
     PayoutsController,
+    // Step 44a: the chat inbox, the Telegram card and Telegram's webhook
+    ChatController,
   ],
   providers: [
     ShopDb,
@@ -138,6 +144,9 @@ import { ShopDb } from './shop-db.js';
     ShipmentNews,
     PayoutBooks,
     PayoutsService,
+    ChatChannelsService,
+    ChatConversationsService,
+    ChatWebhooks,
   ],
 })
 export class StorefrontModule {}

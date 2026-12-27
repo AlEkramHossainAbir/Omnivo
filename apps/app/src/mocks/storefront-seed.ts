@@ -37,6 +37,7 @@ import {
   type StorefrontUpload,
 } from '@omnivo/contracts';
 
+import type { MockChat } from './storefront-chat-data';
 import { mockCodCalls, mockShopDesign } from './fixtures';
 import { findVariant } from './stock-data';
 import type { MockPayouts } from './storefront-payout-data';
@@ -74,6 +75,8 @@ export interface MockListing {
   id: string;
   productId: string;
   variantId: string;
+  // Step 43: the pack it sells, null = the base unit
+  unitId: string | null;
   categoryId: string;
   slug: string;
   name: string;
@@ -328,7 +331,7 @@ export interface MockStorefront {
   shop: MockShop | null;
   categories: MockCategory[];
   listings: MockListing[];
-  // storefront_kept_listings: a deleted listing's photos and description, by variant id
+  // storefront_kept_listings: a deleted listing's photos and description, by `variant id|unit id`
   keptListings: Map<string, Pick<MockListing, 'images' | 'descriptionSections'>>;
   photos: Map<string, MockPhoto>;
   // Step 26h
@@ -354,6 +357,8 @@ export interface MockStorefront {
   payouts: MockPayouts;
   // Step 29f.6: the shop's own domain, null until one is added (storefront-domain-data.ts)
   domain: StorefrontDomain | null;
+  // Step 44a: the Telegram bot and its chats (storefront-chat-data.ts)
+  chat: MockChat;
 }
 
 export function emptyStorefront(): MockStorefront {
@@ -379,6 +384,7 @@ export function emptyStorefront(): MockStorefront {
     couriers: [],
     payouts: { items: [], counter: 0 },
     domain: null,
+    chat: { channel: null, conversations: [] },
   };
 }
 
@@ -575,6 +581,7 @@ export function seedStorefront(data: WorkspaceData, garments: boolean): void {
       id: crypto.randomUUID(),
       productId: found.product.id,
       variantId: found.variant.id,
+      unitId: null,
       packSize: '',
       altName: null,
       priceOverride: null,

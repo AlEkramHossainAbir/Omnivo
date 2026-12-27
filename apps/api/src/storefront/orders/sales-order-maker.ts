@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  addMoney,
   compareMoney,
   type CustomerInput,
   productInputSchema,
@@ -27,6 +28,7 @@ import type { Transaction } from '../../common/tenant/with-tenant.js';
 import { ProductsService } from '../../products/products.service.js';
 import { CustomersService } from '../../sales/customers.service.js';
 import { SalesOrdersService } from '../../sales/sales-orders.service.js';
+import { baseQuantityOf, exactLine, livePacks } from './pack-lines.js';
 
 type OrderRow = typeof storefrontOrders.$inferSelect;
 type SettingsRow = typeof storefrontSettings.$inferSelect;
@@ -171,11 +173,15 @@ export class ShopSalesOrderMaker {
   // the product's base unit at the shop's unit price (decision 3). Step 27c: a coupon's discount is
   // spread over these lines as amount discounts, in proportion to each line's total (decision 4),
   // so the sales order's total is still the shop's. The delivery line gets none: a coupon never
-  // takes money off the delivery charge
+  // takes money off the delivery charge. Step 43: a pack line is in its pack, 1 box at ৳750; if the
+  // product's pack changed since the order, in pieces at the same money
   private async goodsLines(tx: Transaction, order: OrderRow): Promise<SalesLineInput[]> {
     const rows = await tx
       .select({
+        productId: storefrontOrderLines.productId,
         variantId: storefrontOrderLines.variantId,
+        packId: storefrontOrderLines.unitId,
+        factor: storefrontOrderLines.factor,
         quantity: storefrontOrderLines.quantity,
         unitPrice: storefrontOrderLines.unitPrice,
         lineTotal: storefrontOrderLines.lineTotal,
@@ -201,17 +207,36 @@ export class ShopSalesOrderMaker {
       order.discount,
       rows.map((row) => row.lineTotal),
     );
-    return rows.map((row, index) => ({
-      variantId: row.variantId,
-      unitId: row.unitId,
-      quantity: String(row.quantity),
-      // null: the product's name and its variant's options, as on any sales order
-      description: null,
-      unitPrice: row.unitPrice,
-      discountType: 'amount',
-      discount: discounts[index] ?? '0',
-      taxRateId: requireRate(row.taxRateId),
-    }));
+    const packs = rows.map((row) => ({ ...row, unitId: row.packId }));
+    const isLive = await livePacks(tx, packs);
+    return rows.map((row, index) => {
+      const discount = discounts[index] ?? '0';
+      const line = {
+        variantId: row.variantId,
+        // null: the product's name and its variant's options, as on any sales order
+        description: null,
+        discountType: 'amount' as const,
+        taxRateId: requireRate(row.taxRateId),
+      };
+      if (row.packId !== null && !isLive({ ...row, unitId: row.packId })) {
+        const quantity = baseQuantityOf(row);
+        const exact = exactLine(row.lineTotal, quantity);
+        return {
+          ...line,
+          unitId: row.unitId,
+          quantity,
+          unitPrice: exact.unitPrice,
+          discount: addMoney(discount, exact.discount),
+        };
+      }
+      return {
+        ...line,
+        unitId: row.packId ?? row.unitId,
+        quantity: String(row.quantity),
+        unitPrice: row.unitPrice,
+        discount,
+      };
+    });
   }
 
   // The delivery charge as one service line (decision 4): the service the shop's settings name,

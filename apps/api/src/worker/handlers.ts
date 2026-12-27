@@ -25,6 +25,9 @@ import { ProvisioningHandler } from '../setup/provisioning.handler.js';
 import { StockAccountsHandler } from '../setup/stock-accounts.handler.js';
 import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
+import { ChatPhotoHandler } from '../storefront/chat/photo.handler.js';
+import { ChatSendHandler } from '../storefront/chat/send.handler.js';
+import { ChatWaitingHandler } from '../storefront/chat/waiting.handler.js';
 import { StorefrontImageHandler } from '../storefront/image.handler.js';
 import { OrderConfirmedHandler } from '../storefront/orders/order-confirmed.handler.js';
 import { ShopOrderEmailHandler } from '../storefront/orders/order-email.handler.js';
@@ -74,6 +77,9 @@ export class EventHandlers {
     reminderEmail: BillingReminderEmailHandler,
     shopOrderEmail: ShopOrderEmailHandler,
     deletionWarning: DeletionWarningEmailHandler,
+    chatSend: ChatSendHandler,
+    chatWaiting: ChatWaitingHandler,
+    chatPhoto: ChatPhotoHandler,
   ) {
     this.byType = {
       'workspace.created': welcome,
@@ -106,6 +112,9 @@ export class EventHandlers {
       'billing.reminder_email': reminderEmail,
       'storefront.order_email': shopOrderEmail,
       'workspace.deletion_warning': deletionWarning,
+      'chat.message_queued': chatSend,
+      'chat.waiting': chatWaiting,
+      'chat.photo_received': chatPhoto,
     };
   }
 

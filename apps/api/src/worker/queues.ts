@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { WorkerConfig } from '../config.js';
 import { CONFIG } from '../infra/tokens.js';
 
-export const QUEUE_NAMES = ['email', 'jobs', 'couriers'] as const;
+export const QUEUE_NAMES = ['email', 'jobs', 'couriers', 'chat'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 // Two queues, so a slow or broken mail server never holds up workspace setup. Each queue gets its
@@ -52,6 +52,11 @@ const QUEUE_OF = {
   // made on the jobs queue
   'storefront.order_email': 'email',
   'workspace.deletion_warning': 'email',
+  // Step 44a: the replies on a queue of their own: a report that takes a minute must not hold up an
+  // answer a customer waits for
+  'chat.message_queued': 'chat',
+  'chat.waiting': 'jobs',
+  'chat.photo_received': 'chat',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.
@@ -121,6 +126,7 @@ export class Queues implements OnApplicationShutdown {
       email: new Queue('email', { connection }),
       jobs: new Queue('jobs', { connection }),
       couriers: new Queue('couriers', { connection }),
+      chat: new Queue('chat', { connection }),
     };
     // As in job-runner.ts: without a listener, every failed reconnect is an "unhandled error"
     // printed by ioredis. The relay already reports the failures that matter.
@@ -134,7 +140,7 @@ export class Queues implements OnApplicationShutdown {
   async publish(rows: readonly OutboxRow[]): Promise<void> {
     for (const name of QUEUE_NAMES) {
       // Step 28a: the couriers' queue has its own tries and pauses (config.ts's courierRetry)
-      const retry = name === 'couriers' ? this.config.courierRetry : this.config.retry;
+      const retry = this.retryOf(name);
       const jobs = rows
         .filter((row) => QUEUE_OF[row.type] === name)
         .map((row) => ({
@@ -161,6 +167,11 @@ export class Queues implements OnApplicationShutdown {
       // One round trip per queue for the whole batch
       if (jobs.length > 0) await this.queues[name].addBulk(jobs);
     }
+  }
+
+  private retryOf(name: QueueName): { attempts: number; backoffMs: number } {
+    if (name === 'couriers') return this.config.courierRetry;
+    return name === 'chat' ? this.config.chatRetry : this.config.retry;
   }
 
   // upsert: every worker process calls this on start. With the same id there is still exactly one

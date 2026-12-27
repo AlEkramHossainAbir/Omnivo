@@ -1,4 +1,4 @@
-import { addMoney, followProduct, type Product, sameListing } from '@omnivo/contracts';
+import { addMoney, followProduct, priceOfUnit, type Product, sameListing } from '@omnivo/contracts';
 import { storefrontListings } from '@omnivo/db';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -24,6 +24,7 @@ export async function followProductInShop(
     .select({
       id: storefrontListings.id,
       variantId: storefrontListings.variantId,
+      unitId: storefrontListings.unitId,
       name: storefrontListings.name,
       priceOverride: storefrontListings.priceOverride,
       images: storefrontListings.images,
@@ -39,8 +40,16 @@ export async function followProductInShop(
     if (was === undefined || is === undefined) continue;
     const next = followProduct(
       listing,
-      { productName: before.name, optionValues: was.optionValues, salePrice: was.salePrice },
-      { productName: after.name, optionValues: is.optionValues, salePrice: is.salePrice },
+      {
+        productName: before.name,
+        optionValues: was.optionValues,
+        salePrice: priceOfUnit(before, was, listing.unitId),
+      },
+      {
+        productName: after.name,
+        optionValues: is.optionValues,
+        salePrice: priceOfUnit(after, is, listing.unitId),
+      },
     );
     if (sameListing(listing, next)) continue;
     await tx
