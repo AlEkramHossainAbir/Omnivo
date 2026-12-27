@@ -435,7 +435,7 @@ describe('the greeting', () => {
       greeting,
       version: channel.version,
     });
-    expect(res.statusCode).toBe(422);
+    expect(res.statusCode).toBe(400);
     expect(res.json<{ fieldErrors: unknown }>().fieldErrors).toEqual({
       greeting: ['chat_greeting_token'],
     });

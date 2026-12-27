@@ -302,6 +302,9 @@ export function toShopOrder(data: WorkspaceData, order: MockShopOrder): Storefro
     codAmount: codAmountOf(order),
     shipments: shipmentsOf(data, order),
     deliverySlot: order.deliverySlot,
+    chatId:
+      data.storefront.chat.conversations.find(({ chat }) => chat.lastOrder?.id === order.id)?.chat
+        .id ?? null,
     codCheck: order.codCheck,
     calledAt: order.calledAt,
     calledBy: order.calledBy,

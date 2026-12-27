@@ -1,4 +1,5 @@
 import type {
+  ChatAssistantInput,
   ChatChannel,
   ChatChannelCard,
   ChatConversation,
@@ -23,6 +24,7 @@ import { checkVersion, record, type WorkspaceData } from './workspace-data';
 // The API's fake (chat/fake-chat.ts) lends its bad days:
 // - a token that starts with 40100000 is one Telegram does not know
 // - a token that starts with 777000 belongs to another shop's bot
+// - a shop that is not open yet can't turn the AI on (step 44b)
 // - "fake: unsure" and "fake: blocked" are replies that go wrong
 
 interface MockConversation {
@@ -75,6 +77,9 @@ function conversation(
       assignedTo: null,
       blocked: false,
       canReply: true,
+      withAssistant: false,
+      handover: null,
+      lastOrder: null,
       lastMessageAt: last.at,
       lastMessage: { direction: 'in', kind: last.kind, text: last.text },
     },
@@ -99,7 +104,7 @@ function firstCustomers(): MockConversation[] {
 // The card
 
 export function chatCardOf(data: WorkspaceData): ChatChannelCard {
-  return { channel: data.storefront.chat.channel };
+  return { channel: data.storefront.chat.channel, assistantAvailable: true };
 }
 
 function botOf(data: WorkspaceData): ChatChannel {
@@ -140,6 +145,7 @@ export function connectBot(data: WorkspaceData, input: ConnectTelegramInput): Ch
     lastUpdateAt: null,
     lastCheckedAt: null,
     problem: null,
+    assistant: { on: false, notes: null },
     version: 0,
   };
   if (first) state.conversations = firstCustomers();
@@ -164,6 +170,59 @@ export function updateBot(data: WorkspaceData, input: UpdateChatChannelInput): C
     greeting: { from: before.greeting, to: input.greeting },
   });
   return setBot(data, { greeting: input.greeting });
+}
+
+// Step 44b. The mock has no AI: turning it on the first time brings one chat it answers, with an
+// order, and one it passed on
+function assistantCustomers(data: WorkspaceData): MockConversation[] {
+  const answered = conversation('Nusrat Jahan', 'nusrat_j', [
+    { kind: 'text', text: 'Do you have the neem face wash?', at: minutesAgo(9) },
+  ]);
+  const text = 'Yes, it is in stock at ৳229. Would you like to order it?';
+  answered.messages.unshift({
+    id: crypto.randomUUID(),
+    direction: 'out',
+    author: 'assistant',
+    authorName: null,
+    kind: 'text',
+    text,
+    photo: null,
+    status: 'sent',
+    error: null,
+    at: minutesAgo(8),
+  });
+  const [order] = data.storefront.orders;
+  Object.assign(answered.chat, {
+    needsReply: false,
+    waitingSince: null,
+    withAssistant: true,
+    lastOrder: order === undefined ? null : { id: order.id, orderNo: order.orderNo },
+    lastMessageAt: minutesAgo(8),
+    lastMessage: { direction: 'out', kind: 'text', text },
+  } satisfies Partial<ChatConversation>);
+  const passedOn = conversation('Imran Kabir', null, [
+    { kind: 'text', text: 'I want to talk to a person', at: minutesAgo(6) },
+  ]);
+  passedOn.chat.handover = 'asked';
+  return [answered, passedOn];
+}
+
+export function updateAssistantOf(data: WorkspaceData, input: ChatAssistantInput): ChatChannel {
+  const before = botOf(data);
+  checkVersion(before.version, input.version);
+  if (input.on && !before.assistant.on) {
+    if (data.storefront.shop?.launchedAt == null) {
+      throw new MockProblem(422, 'chat_assistant_shop_closed');
+    }
+    const { conversations } = data.storefront.chat;
+    if (!conversations.some(({ chat }) => chat.contactName === 'Nusrat Jahan')) {
+      conversations.push(...assistantCustomers(data));
+    }
+  }
+  record(data, 'chat_channel.updated', 'chat_channel', before.id, {
+    assistant: { from: before.assistant.on ? 'on' : 'off', to: input.on ? 'on' : 'off' },
+  });
+  return setBot(data, { assistant: { on: input.on, notes: input.notes } });
 }
 
 export function checkBot(data: WorkspaceData): ChatChannel {
@@ -233,6 +292,8 @@ function answered(found: MockConversation, text: string): void {
     status: 'open',
     needsReply: false,
     waitingSince: null,
+    withAssistant: false,
+    handover: null,
     assignedTo: found.chat.assignedTo ?? { id: OWNER.id, name: OWNER.fullName },
     lastMessageAt: now(),
     lastMessage: { direction: 'out', kind: 'text', text },
@@ -289,6 +350,8 @@ export function resendChat(data: WorkspaceData, id: string, messageId: string): 
 export function assignChat(data: WorkspaceData, id: string, to: 'me' | 'nobody'): ChatConversation {
   const { chat } = find(data, id);
   chat.assignedTo = to === 'me' ? { id: OWNER.id, name: OWNER.fullName } : null;
+  chat.withAssistant =
+    to === 'nobody' && !chat.needsReply && data.storefront.chat.channel?.assistant.on === true;
   return chat;
 }
 
@@ -299,6 +362,13 @@ export function setChatStatus(
 ): ChatConversation {
   const { chat } = find(data, id);
   chat.status = status;
-  if (status === 'closed') Object.assign(chat, { needsReply: false, waitingSince: null });
+  if (status === 'closed') {
+    Object.assign(chat, {
+      needsReply: false,
+      waitingSince: null,
+      withAssistant: false,
+      handover: null,
+    });
+  }
   return chat;
 }

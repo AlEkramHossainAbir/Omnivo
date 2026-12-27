@@ -117802,6 +117802,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -118789,6 +118801,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -118800,6 +118813,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -119691,6 +119706,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -119702,6 +119718,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -120629,6 +120647,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -120640,6 +120659,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -121470,6 +121491,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -121481,6 +121503,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -121800,6 +121824,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -121975,6 +122000,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -122962,6 +122999,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -122973,6 +123011,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -123864,6 +123904,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -123875,6 +123916,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -124802,6 +124845,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -124813,6 +124857,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -125643,6 +125689,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -125654,6 +125701,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -125973,6 +126022,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -126418,6 +126468,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -127405,6 +127467,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -127416,6 +127479,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -128307,6 +128372,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -128318,6 +128384,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -129245,6 +129313,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -129256,6 +129325,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -130086,6 +130157,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -130097,6 +130169,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -130416,6 +130490,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -130591,6 +130666,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -131578,6 +131665,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -131589,6 +131677,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -132480,6 +132570,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -132491,6 +132582,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -133418,6 +133511,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -133429,6 +133523,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -134259,6 +134355,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -134270,6 +134367,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -134589,6 +134688,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -134774,6 +134874,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -135761,6 +135873,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -135772,6 +135885,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -136663,6 +136778,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -136674,6 +136790,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -137601,6 +137719,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -137612,6 +137731,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -138442,6 +138563,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -138453,6 +138575,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -138772,6 +138896,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -138959,6 +139084,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -139946,6 +140083,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -139957,6 +140095,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -140848,6 +140988,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -140859,6 +141000,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -141786,6 +141929,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -141797,6 +141941,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -142627,6 +142773,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -142638,6 +142785,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -142957,6 +143106,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -143142,6 +143292,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -144129,6 +144291,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -144140,6 +144303,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -145031,6 +145196,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -145042,6 +145208,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -145969,6 +146137,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -145980,6 +146149,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -146810,6 +146981,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -146821,6 +146993,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -147140,6 +147314,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -147327,6 +147502,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -148314,6 +148501,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -148325,6 +148513,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -149216,6 +149406,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -149227,6 +149418,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -150154,6 +150347,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -150165,6 +150359,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -150995,6 +151191,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -151006,6 +151203,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -151325,6 +151524,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -151500,6 +151700,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -152487,6 +152699,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -152498,6 +152711,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -153389,6 +153604,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -153400,6 +153616,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -154327,6 +154545,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -154338,6 +154557,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -155168,6 +155389,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -155179,6 +155401,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -155498,6 +155722,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -155679,6 +155904,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -156666,6 +156903,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -156677,6 +156915,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -157568,6 +157808,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -157579,6 +157820,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -158506,6 +158749,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -158517,6 +158761,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -159347,6 +159593,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -159358,6 +159605,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -159677,6 +159926,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -160058,6 +160308,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -161045,6 +161307,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -161056,6 +161319,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -161947,6 +162212,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -161958,6 +162224,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -162885,6 +163153,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -162896,6 +163165,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -163726,6 +163997,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -163737,6 +164009,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -164056,6 +164330,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -164243,6 +164518,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -165230,6 +165517,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -165241,6 +165529,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -166132,6 +166422,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -166143,6 +166434,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -167070,6 +167363,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -167081,6 +167375,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -167911,6 +168207,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -167922,6 +168219,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -168241,6 +168540,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -168426,6 +168726,18 @@
                     "address": {
                       "type": "string"
                     },
+                    "chatId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "history": {
                       "minItems": 2,
                       "type": "array",
@@ -169413,6 +169725,7 @@
                             "courier_history_limit",
                             "chat_token_format",
                             "chat_greeting_token",
+                            "chat_notes_token",
                             "chat_token_rejected",
                             "chat_provider_unreachable",
                             "chat_bot_taken",
@@ -169424,6 +169737,8 @@
                             "chat_send_refused",
                             "chat_send_unsure",
                             "chat_not_failed",
+                            "chat_assistant_off",
+                            "chat_assistant_shop_closed",
                             "chat_webhook_token_invalid",
                             "payout_pick_account",
                             "payout_bank_account_invalid",
@@ -170315,6 +170630,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -170326,6 +170642,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -171253,6 +171571,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -171264,6 +171583,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -172094,6 +172415,7 @@
                                   "courier_history_limit",
                                   "chat_token_format",
                                   "chat_greeting_token",
+                                  "chat_notes_token",
                                   "chat_token_rejected",
                                   "chat_provider_unreachable",
                                   "chat_bot_taken",
@@ -172105,6 +172427,8 @@
                                   "chat_send_refused",
                                   "chat_send_unsure",
                                   "chat_not_failed",
+                                  "chat_assistant_off",
+                                  "chat_assistant_shop_closed",
                                   "chat_webhook_token_invalid",
                                   "payout_pick_account",
                                   "payout_bank_account_invalid",
@@ -172424,6 +172748,7 @@
                     "parcelStatus",
                     "waitsForCall",
                     "address",
+                    "chatId",
                     "history",
                     "lines",
                     "subtotal",
@@ -181634,6 +181959,24 @@
                                 }
                               ]
                             },
+                            "assistant": {
+                              "type": "object",
+                              "properties": {
+                                "on": {
+                                  "type": "boolean"
+                                },
+                                "notes": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "on",
+                                "notes"
+                              ]
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -181651,6 +181994,7 @@
                             "lastUpdateAt",
                             "lastCheckedAt",
                             "problem",
+                            "assistant",
                             "version"
                           ]
                         },
@@ -181658,10 +182002,14 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "assistantAvailable": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "channel"
+                    "channel",
+                    "assistantAvailable"
                   ]
                 }
               }
@@ -181800,6 +182148,24 @@
                         }
                       ]
                     },
+                    "assistant": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "notes"
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -181817,6 +182183,7 @@
                     "lastUpdateAt",
                     "lastCheckedAt",
                     "problem",
+                    "assistant",
                     "version"
                   ]
                 }
@@ -181966,6 +182333,24 @@
                         }
                       ]
                     },
+                    "assistant": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "notes"
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -181983,6 +182368,196 @@
                     "lastUpdateAt",
                     "lastCheckedAt",
                     "problem",
+                    "assistant",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/storefront/chat-channel/{id}/assistant": {
+      "put": {
+        "operationId": "chat.updateAssistant",
+        "tags": [
+          "chat"
+        ],
+        "summary": "Turn the AI on or off, and what it should know about the shop",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requires the `storefront.manage` permission.",
+        "x-permission": "storefront.manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "on",
+                  "notes",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "telegram"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "greeting": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "connected": {
+                      "type": "boolean"
+                    },
+                    "connectedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastUpdateAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastCheckedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "problem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rejected",
+                            "unreachable",
+                            "webhook_taken",
+                            "webhook_failing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assistant": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "notes"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "provider",
+                    "name",
+                    "username",
+                    "greeting",
+                    "connected",
+                    "connectedAt",
+                    "lastUpdateAt",
+                    "lastCheckedAt",
+                    "problem",
+                    "assistant",
                     "version"
                   ]
                 }
@@ -182100,6 +182675,24 @@
                         }
                       ]
                     },
+                    "assistant": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "notes"
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182117,6 +182710,7 @@
                     "lastUpdateAt",
                     "lastCheckedAt",
                     "problem",
+                    "assistant",
                     "version"
                   ]
                 }
@@ -182254,6 +182848,24 @@
                         }
                       ]
                     },
+                    "assistant": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "notes"
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182271,6 +182883,7 @@
                     "lastUpdateAt",
                     "lastCheckedAt",
                     "problem",
+                    "assistant",
                     "version"
                   ]
                 }
@@ -182429,6 +183042,52 @@
                           "canReply": {
                             "type": "boolean"
                           },
+                          "withAssistant": {
+                            "type": "boolean"
+                          },
+                          "handover": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "asked",
+                                  "unsure",
+                                  "order_problem",
+                                  "not_text",
+                                  "limit",
+                                  "off",
+                                  "failed"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastOrder": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "orderNo": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "orderNo"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lastMessageAt": {
                             "type": "string",
                             "format": "date-time",
@@ -182485,6 +183144,9 @@
                           "assignedTo",
                           "blocked",
                           "canReply",
+                          "withAssistant",
+                          "handover",
+                          "lastOrder",
                           "lastMessageAt",
                           "lastMessage"
                         ]
@@ -182659,6 +183321,52 @@
                     "canReply": {
                       "type": "boolean"
                     },
+                    "withAssistant": {
+                      "type": "boolean"
+                    },
+                    "handover": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "asked",
+                            "unsure",
+                            "order_problem",
+                            "not_text",
+                            "limit",
+                            "off",
+                            "failed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "orderNo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "orderNo"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lastMessageAt": {
                       "type": "string",
                       "format": "date-time",
@@ -182715,6 +183423,9 @@
                     "assignedTo",
                     "blocked",
                     "canReply",
+                    "withAssistant",
+                    "handover",
+                    "lastOrder",
                     "lastMessageAt",
                     "lastMessage"
                   ]
@@ -182805,7 +183516,8 @@
                             "enum": [
                               "customer",
                               "member",
-                              "system"
+                              "system",
+                              "assistant"
                             ]
                           },
                           "authorName": {
@@ -183009,7 +183721,8 @@
                       "enum": [
                         "customer",
                         "member",
-                        "system"
+                        "system",
+                        "assistant"
                       ]
                     },
                     "authorName": {
@@ -183186,7 +183899,8 @@
                       "enum": [
                         "customer",
                         "member",
-                        "system"
+                        "system",
+                        "assistant"
                       ]
                     },
                     "authorName": {
@@ -183430,6 +184144,52 @@
                     "canReply": {
                       "type": "boolean"
                     },
+                    "withAssistant": {
+                      "type": "boolean"
+                    },
+                    "handover": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "asked",
+                            "unsure",
+                            "order_problem",
+                            "not_text",
+                            "limit",
+                            "off",
+                            "failed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "orderNo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "orderNo"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lastMessageAt": {
                       "type": "string",
                       "format": "date-time",
@@ -183486,6 +184246,9 @@
                     "assignedTo",
                     "blocked",
                     "canReply",
+                    "withAssistant",
+                    "handover",
+                    "lastOrder",
                     "lastMessageAt",
                     "lastMessage"
                   ]
@@ -183627,6 +184390,52 @@
                     "canReply": {
                       "type": "boolean"
                     },
+                    "withAssistant": {
+                      "type": "boolean"
+                    },
+                    "handover": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "asked",
+                            "unsure",
+                            "order_problem",
+                            "not_text",
+                            "limit",
+                            "off",
+                            "failed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "orderNo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "orderNo"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lastMessageAt": {
                       "type": "string",
                       "format": "date-time",
@@ -183683,6 +184492,9 @@
                     "assignedTo",
                     "blocked",
                     "canReply",
+                    "withAssistant",
+                    "handover",
+                    "lastOrder",
                     "lastMessageAt",
                     "lastMessage"
                   ]

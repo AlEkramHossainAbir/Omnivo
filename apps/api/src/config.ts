@@ -1,4 +1,4 @@
-import { hkdfSync } from 'node:crypto';
+import { hkdfSync, randomBytes } from 'node:crypto';
 
 import { PAYMENT_GATEWAY_MODES, WORKSPACE_CLEANUP_MODES } from '@omnivo/contracts';
 import { z } from 'zod';
@@ -78,6 +78,42 @@ const shippingEnvSchema = z.object({
 // processes read it: the API connects a bot, and the worker sends the messages
 const chatEnvSchema = z.object({ CHAT_MODE: z.enum(['fake', 'live']).optional() });
 
+// Step 44b: the AI that answers a shop's chats. The worker asks it; the API only wants to know
+// whether there is one, for the Telegram card
+const assistantEnvSchema = z.object({
+  // fake: assistant/fake-assistant.ts, which thinks nothing. Left out: live in production, fake
+  // everywhere else, like CHAT_MODE
+  ASSISTANT_MODE: z.enum(['fake', 'live']).optional(),
+  // Anthropic's key. Left out in live: this stack has no AI, and nothing else changes
+  ANTHROPIC_API_KEY: z.string().min(20).optional(),
+  // The exact names only: a typo here must stop the process, not every answer
+  ASSISTANT_MODEL: z
+    .enum(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'])
+    .default('claude-haiku-5-5'),
+});
+export type AssistantModel = z.output<typeof assistantEnvSchema>['ASSISTANT_MODEL'];
+
+// Step 44b: how a shop's address and its photos are written. Only the API needed them until now;
+// the worker places a chat's order with the API's own code
+const shopEnvSchema = z.object({
+  // Step 26f: the domain every shop's address ends with. A shop's subdomain is put before it:
+  // "acme" + "localhost" = acme.localhost (dev), "acme" + "omnivo.shop" = acme.omnivo.shop. One
+  // DNS name, lower case, no port and no dot at either end
+  SHOP_BASE_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/)
+    .default('localhost'),
+  // Step 26f: the public address of the storage's storefront/ folder's parent, as a shopper's
+  // browser reaches it. Left out: the storage's own address and bucket (S3_ENDPOINT/S3_BUCKET),
+  // which is right for MinIO in dev and on staging. Cloudflare R2 serves public files from another
+  // address than its API, so production sets it
+  STOREFRONT_MEDIA_URL: z.url().optional(),
+  // Step 26g: the port in a shop's own address, which the Storefront screens link to ("View
+  // shop"). In dev the shop's server has its own port (apps/shop runs on 4321); behind a proxy the
+  // address has none. Left out: 4321 outside production, none in production
+  SHOP_PUBLIC_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+});
+
 // Step 29f: a shop on its own domain (docs/step-29-storefront-designs.en.md § 15, decisions G3 and
 // G8). Both processes read it, through one function (domainsConfig), so the two never disagree: the
 // API says on the card whether own domains work here and which name the CNAME points at, and the
@@ -115,6 +151,8 @@ const envSchema = sharedEnvSchema
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
   .extend(chatEnvSchema.shape)
+  .extend(assistantEnvSchema.shape)
+  .extend(shopEnvSchema.shape)
   .extend(domainsEnvSchema.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(3000),
@@ -125,22 +163,6 @@ const envSchema = sharedEnvSchema
     // Fastify then takes the client's address from X-Forwarded-For, so the audit log records the
     // person's IP, not the proxy's. Left off, a client could write any IP into that header.
     TRUST_PROXY: z.stringbool().default(false),
-    // Step 26f: the domain every shop's address ends with. A shop's subdomain is put before it:
-    // "acme" + "localhost" = acme.localhost (dev), "acme" + "omnivo.shop" = acme.omnivo.shop. One
-    // DNS name, lower case, no port and no dot at either end
-    SHOP_BASE_DOMAIN: z
-      .string()
-      .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/)
-      .default('localhost'),
-    // Step 26f: the public address of the storage's storefront/ folder's parent, as a shopper's
-    // browser reaches it. Left out: the storage's own address and bucket (S3_ENDPOINT/S3_BUCKET),
-    // which is right for MinIO in dev and on staging. Cloudflare R2 serves public files from another
-    // address than its API, so production sets it
-    STOREFRONT_MEDIA_URL: z.url().optional(),
-    // Step 26g: the port in a shop's own address, which the Storefront screens link to ("View
-    // shop"). In dev the shop's server has its own port (apps/shop runs on 4321); behind a proxy the
-    // address has none. Left out: 4321 outside production, none in production
-    SHOP_PUBLIC_PORT: z.coerce.number().int().min(1).max(65535).optional(),
     // Step 27a: the key the shop's server sends in X-Shop-Key on the order routes (27a's decision
     // 13); the shop's own SHOP_API_KEY has the same value. Long and random, like the JWT secret
     // (openssl rand -base64 32). Left out: the order routes answer 401 to everyone, so a shop with
@@ -163,6 +185,8 @@ const workerEnvSchema = sharedEnvSchema
   .extend(paymentEnvSchema.shape)
   .extend(shippingEnvSchema.shape)
   .extend(chatEnvSchema.shape)
+  .extend(assistantEnvSchema.shape)
+  .extend(shopEnvSchema.shape)
   .extend(domainsEnvSchema.shape)
   .extend({
     // The relay's own database role (omnivo_worker): it may read every tenant's outbox rows, and
@@ -387,7 +411,9 @@ function parseEnv<S extends z.ZodType>(schema: S, env: Record<string, string | u
 // Step 26f: where the shop's photos are, without a "/" at the end (media.ts adds the path). The
 // contract allows http only on this computer (dev MinIO), so a production API with an http address
 // would answer every page with a broken contract; it refuses to start instead, with the reason
-function storefrontMediaUrl(e: z.output<typeof envSchema>): string {
+function storefrontMediaUrl(
+  e: z.output<typeof storageEnvSchema> & z.output<typeof shopEnvSchema> & { NODE_ENV: string },
+): string {
   const url = (
     e.STOREFRONT_MEDIA_URL ?? `${e.S3_ENDPOINT.replace(/\/+$/, '')}/${e.S3_BUCKET}`
   ).replace(/\/+$/, '');
@@ -405,6 +431,39 @@ function storefrontMediaUrl(e: z.output<typeof envSchema>): string {
 // signs everyone out anyway; here it only spoils the codes of the next 10 minutes
 function phoneCodeKey(jwtSecret: string): Buffer {
   return Buffer.from(hkdfSync('sha256', jwtSecret, '', 'omnivo storefront phone code', 32));
+}
+
+// Step 44b: the part of `storefront` both processes read
+function shopConfig(
+  e: z.output<typeof storageEnvSchema> & z.output<typeof shopEnvSchema> & { NODE_ENV: string },
+) {
+  return {
+    baseDomain: e.SHOP_BASE_DOMAIN,
+    mediaUrl: storefrontMediaUrl(e),
+    // Step 26g: how a shop's address starts and ends (storefront/shop-url.ts). https in
+    // production, where the browser would refuse a shop on plain http anyway
+    shopScheme: e.NODE_ENV === 'production' ? 'https' : 'http',
+    shopPort: e.SHOP_PUBLIC_PORT ?? (e.NODE_ENV === 'production' ? null : 4321),
+  };
+}
+
+// Step 44b: the AI's mode, key and model
+function assistantConfig(e: z.output<typeof assistantEnvSchema> & { NODE_ENV: string }) {
+  const production = e.NODE_ENV === 'production';
+  const mode = e.ASSISTANT_MODE ?? (production ? 'live' : 'fake');
+  // The fake repeats what a customer says: on a live shop that would be its answer to everyone
+  if (production && mode === 'fake') {
+    throw new Error(
+      'Invalid environment — ASSISTANT_MODE=fake answers nobody for real, so production cannot use it.',
+    );
+  }
+  return { mode, apiKey: e.ANTHROPIC_API_KEY ?? null, model: e.ASSISTANT_MODEL };
+}
+
+export type AssistantConfig = ReturnType<typeof assistantConfig>;
+
+export function assistantAvailable({ mode, apiKey }: AssistantConfig): boolean {
+  return mode === 'fake' || apiKey !== null;
 }
 
 export function loadConfig(env: Record<string, string | undefined>) {
@@ -428,6 +487,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     shipping: shippingConfig(e, payments),
     // Step 44a: the chat inbox
     chat: chatConfig(e, payments),
+    // Step 44b: whether there is an AI. Only the answer: the API never asks it, so it keeps no key
+    assistantAvailable: assistantAvailable(assistantConfig(e)),
     // Step 29f: the shops' own domains (the card's words; the API never calls Cloudflare)
     domains: domainsConfig(e),
     // Step 41 (U10): shown on the console's Cleanup page
@@ -442,12 +503,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
     },
     // Step 26f: the public shop API (storefront/)
     storefront: {
-      baseDomain: e.SHOP_BASE_DOMAIN,
-      mediaUrl: storefrontMediaUrl(e),
-      // Step 26g: how a shop's address starts and ends (storefront/shop-url.ts). https in
-      // production, where the browser would refuse a shop on plain http anyway
-      shopScheme: e.NODE_ENV === 'production' ? 'https' : 'http',
-      shopPort: e.SHOP_PUBLIC_PORT ?? (e.NODE_ENV === 'production' ? null : 4321),
+      ...shopConfig(e),
       // Step 27a: null = no shop server may call the order routes (STOREFRONT_SHOP_KEY above)
       shopKey: e.STOREFRONT_SHOP_KEY ?? null,
       codeKey: phoneCodeKey(e.JWT_SECRET),
@@ -501,6 +557,17 @@ export function loadWorkerConfig(env: Record<string, string | undefined>) {
     shipping: shippingConfig(e, payments),
     // Step 44a: the chat inbox
     chat: chatConfig(e, payments),
+    // Step 44b: the AI, and what placing a chat's order needs from the API's `storefront`
+    assistant: assistantConfig(e),
+    storefront: {
+      ...shopConfig(e),
+      // Placing a Cash on Delivery order writes a phone code's hash and empties it in the same
+      // transaction. A chat's order never waits for a code, so any key will do: the API's comes
+      // from JWT_SECRET, which the worker must not have
+      codeKey: randomBytes(32),
+    },
+    // How long the AI waits for the customer to finish writing: people send three short lines
+    assistantQuietMs: 3_000,
     // Step 29f: the shops' own domains: the worker makes and checks them at Cloudflare
     domains: domainsConfig(e),
     // Step 23c: the CDN purge after a release; null = nothing to clear

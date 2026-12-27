@@ -242,6 +242,7 @@ const MODULE_OF_LINK: Record<string, string | null> = {
   'Opening balances': 'Accounts',
   'Year-end close': 'Accounts',
   'Shop orders': 'Shop',
+  Inbox: 'Shop',
   'Shop payouts': 'Shop',
   Catalog: 'Shop',
   'Shop coupons': 'Shop',

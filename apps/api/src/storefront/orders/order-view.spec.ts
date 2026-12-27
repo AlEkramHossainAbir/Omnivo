@@ -72,6 +72,7 @@ function order(overrides: Partial<OrderRow> = {}): OrderRow {
     // Step 35a: a guest's order
     shopperId: null,
     shopperAdded: false,
+    chatDraftId: null,
     ...overrides,
   };
 }

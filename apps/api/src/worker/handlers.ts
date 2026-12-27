@@ -25,6 +25,7 @@ import { ProvisioningHandler } from '../setup/provisioning.handler.js';
 import { StockAccountsHandler } from '../setup/stock-accounts.handler.js';
 import { TaxRatesHandler } from '../setup/tax-rates.handler.js';
 import { WelcomeEmailHandler } from '../setup/welcome-email.handler.js';
+import { ChatAssistantHandler } from '../storefront/chat/assistant/assistant.handler.js';
 import { ChatPhotoHandler } from '../storefront/chat/photo.handler.js';
 import { ChatSendHandler } from '../storefront/chat/send.handler.js';
 import { ChatWaitingHandler } from '../storefront/chat/waiting.handler.js';
@@ -80,6 +81,7 @@ export class EventHandlers {
     chatSend: ChatSendHandler,
     chatWaiting: ChatWaitingHandler,
     chatPhoto: ChatPhotoHandler,
+    chatAssistant: ChatAssistantHandler,
   ) {
     this.byType = {
       'workspace.created': welcome,
@@ -115,6 +117,7 @@ export class EventHandlers {
       'chat.message_queued': chatSend,
       'chat.waiting': chatWaiting,
       'chat.photo_received': chatPhoto,
+      'chat.assistant_due': chatAssistant,
     };
   }
 

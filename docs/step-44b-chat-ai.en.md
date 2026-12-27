@@ -4876,7 +4876,8 @@ only in the throwaway copy and is not part of this guide. Run the integration te
 4. **The migrations** only add. The old API runs on beside them.
 5. **During the deploy** the old worker may see a `chat.assistant_due` event it does not know. That is harmless: nobody can
    turn the AI on before the new API runs. Turn it on in the first shop when the deploy is done.
-6. **Write the line about the AI** on Omnivo's privacy page before the first real shop turns it on (N3).
+6. **Read the privacy policy** (`apps/website/src/pages/privacy.astro`, built 2026-12-27) before the first real shop turns the
+   AI on (N3). It still needs the company's legal name and address.
 
 On the demo, with a phone, before production. Read the answers, because no test here can judge them:
 
@@ -4957,3 +4958,12 @@ And in "Chat inbox (step 44a…)" change "No AI yet" and the "Next:" sentence.
 - **Photos and voice (44d):** take the kind out of `NEEDS_A_PERSON` and give the model the picture.
 - **The plan's limit (44d):** `chat_assistant_runs` already counts per shop. The check goes beside the two limits in
   `claim()`, with the hand-over `limit`.
+
+## What was built differently (2026-12-27)
+
+- **The AI's notes refuse a bot token** (`chat_notes_token`), with the same check as the greeting (`TOKEN_INSIDE` in
+  `packages/contracts/src/chat.ts`). The AI could repeat the notes to a customer, and the audit log keeps them.
+- **The Telegram card** was changed by the 44a fixes before this step went in: the disconnect dialog lives in `TelegramCard`,
+  so `AssistantForm` sits beside `ConnectedView` and `saved` also takes `null`.
+- **The website has a privacy policy** at `/privacy`, linked in the footer. It says what goes to Anthropic, and it has a
+  paragraph that a shop can put on its own privacy page.

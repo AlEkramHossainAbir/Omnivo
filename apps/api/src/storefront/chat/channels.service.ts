@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type ChatAssistantInput,
   type ChatChannel,
   type ChatChannelCard,
   type ChatChannelProblem,
@@ -7,7 +8,7 @@ import {
   routes,
   type UpdateChatChannelInput,
 } from '@omnivo/contracts';
-import { chatChannels } from '@omnivo/db';
+import { chatChannels, storefrontSettings } from '@omnivo/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { ChatAdapters } from '../../chat/chat.js';
@@ -30,6 +31,8 @@ function snapshot(row: ChannelRow) {
     provider: row.provider,
     bot: `@${row.username}`,
     greeting: row.greeting,
+    assistant: row.assistantOn ? 'on' : 'off',
+    assistantNotes: row.assistantNotes,
     status: row.disconnectedAt === null ? 'connected' : 'disconnected',
   };
 }
@@ -63,7 +66,10 @@ export class ChatChannelsService {
         .where(eq(chatChannels.tenantId, getTenantId()))
         .orderBy(sql`${chatChannels.disconnectedAt} DESC NULLS FIRST`, desc(chatChannels.id))
         .limit(1);
-      return { channel: row === undefined ? null : toChannel(row) };
+      return {
+        channel: row === undefined ? null : toChannel(row),
+        assistantAvailable: this.config.assistantAvailable,
+      };
     });
   }
 
@@ -136,6 +142,33 @@ export class ChatChannelsService {
     return this.withTenant(async (tx) => {
       const before = await this.lock(tx, id, input.version);
       const after = await this.save(tx, id, { greeting: input.greeting });
+      await audit(tx, {
+        action: 'chat_channel.updated',
+        entityType: 'chat_channel',
+        entityId: id,
+        changes: diff(snapshot(before), snapshot(after)),
+      });
+      return toChannel(after);
+    });
+  }
+
+  // Step 44b. Turning it off, and the notes, always work; only turning it on needs an AI and a shop
+  updateAssistant(id: string, input: ChatAssistantInput): Promise<ChatChannel> {
+    return this.withTenant(async (tx) => {
+      const before = await this.lock(tx, id, input.version);
+      if (input.on && !before.assistantOn) {
+        if (!this.config.assistantAvailable) {
+          throw new AppError(503, 'chat_assistant_off', 'This server has no AI.');
+        }
+        const [shop] = await tx
+          .select({ launchedAt: storefrontSettings.launchedAt })
+          .from(storefrontSettings)
+          .where(eq(storefrontSettings.tenantId, getTenantId()));
+        if (shop?.launchedAt == null) {
+          throw new AppError(422, 'chat_assistant_shop_closed', 'Open the shop first.');
+        }
+      }
+      const after = await this.save(tx, id, { assistantOn: input.on, assistantNotes: input.notes });
       await audit(tx, {
         action: 'chat_channel.updated',
         entityType: 'chat_channel',
@@ -281,6 +314,7 @@ function toChannel(row: ChannelRow): ChatChannel {
     lastUpdateAt: row.lastUpdateAt?.toISOString() ?? null,
     lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
     problem: row.problem,
+    assistant: { on: row.assistantOn, notes: row.assistantNotes },
     version: row.version,
   };
 }

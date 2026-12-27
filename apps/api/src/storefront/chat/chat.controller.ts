@@ -34,6 +34,11 @@ export class ChatController {
     return this.channels.update(params.id, body);
   }
 
+  @Endpoint(routes.chat.updateAssistant)
+  updateAssistant({ params, body }: Input<'updateAssistant'>): Answer<'updateAssistant'> {
+    return this.channels.updateAssistant(params.id, body);
+  }
+
   @Endpoint(routes.chat.checkChannel)
   checkChannel({ params }: Input<'checkChannel'>): Answer<'checkChannel'> {
     return this.channels.check(params.id);

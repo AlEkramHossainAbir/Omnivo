@@ -36,6 +36,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { DocumentNotice } from './document-notice';
+import { AssistantForm } from './storefront-assistant-form';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useTenantId, useTimeZone } from '../lib/workspace';
@@ -328,7 +329,10 @@ export function TelegramCard() {
   // The bot the person asked to disconnect, kept while the dialog is open
   const [leaving, setLeaving] = useState<ChatChannel | null>(null);
   const saved = (next: ChatChannel | null) => {
-    queryClient.setQueryData(chatChannelQuery(tenantId).queryKey, { channel: next });
+    queryClient.setQueryData(
+      chatChannelQuery(tenantId).queryKey,
+      (card) => card && { ...card, channel: next },
+    );
   };
   return (
     <Card>
@@ -350,15 +354,24 @@ export function TelegramCard() {
       )}
       {query.data !== undefined &&
         (channel?.connected === true ? (
-          // key: a saved greeting or a check starts the form again from the new version
-          <ConnectedView
-            key={`${channel.id}-${String(channel.version)}`}
-            channel={channel}
-            onSaved={saved}
-            onDisconnect={() => {
-              setLeaving(channel);
-            }}
-          />
+          <>
+            {/* key: a saved greeting or a check starts the form again from the new version */}
+            <ConnectedView
+              key={`${channel.id}-${String(channel.version)}`}
+              channel={channel}
+              onSaved={saved}
+              onDisconnect={() => {
+                setLeaving(channel);
+              }}
+            />
+            {/* key: only what this form shows. Saving the greeting must not empty half-typed notes */}
+            <AssistantForm
+              key={JSON.stringify([channel.id, channel.assistant])}
+              channel={channel}
+              available={query.data.assistantAvailable}
+              onSaved={saved}
+            />
+          </>
         ) : (
           <ConnectForm before={channel} onSaved={saved} />
         ))}

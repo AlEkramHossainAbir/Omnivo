@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { connectTelegramInputSchema, updateChatChannelInputSchema } from './chat.js';
+import {
+  chatAssistantInputSchema,
+  connectTelegramInputSchema,
+  updateChatChannelInputSchema,
+} from './chat.js';
 
 const TOKEN = '123456789:AAEhBOweik6ad9r_QXMENQjcrGbqCr4K-bc';
 
@@ -26,5 +30,19 @@ describe('the greeting', () => {
     expect(save(text)).toBe(text);
     expect(save('  ')).toBeNull();
     expect(save(null)).toBeNull();
+  });
+});
+
+describe("the AI's notes", () => {
+  it('refuses a bot token in them too', () => {
+    const parsed = chatAssistantInputSchema.safeParse({
+      on: true,
+      notes: `We exchange a size within 3 days. ${TOKEN}`,
+      version: 1,
+    });
+    expect(parsed.error?.issues[0]).toMatchObject({
+      path: ['notes'],
+      message: 'chat_notes_token',
+    });
   });
 });

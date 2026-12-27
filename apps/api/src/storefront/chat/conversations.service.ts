@@ -9,8 +9,17 @@ import {
   type ChatMessagePage,
   type SendChatMessageInput,
 } from '@omnivo/contracts';
-import { attachments, chatChannels, chatConversations, chatMessages, users } from '@omnivo/db';
+import {
+  attachments,
+  chatChannels,
+  chatConversations,
+  chatMessages,
+  chatOrderDrafts,
+  storefrontOrders,
+  users,
+} from '@omnivo/db';
 import { and, asc, desc, eq, getTableColumns, isNull, or, type SQL, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import { containsPattern } from '../../common/db/search.js';
@@ -22,6 +31,7 @@ import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js
 import { WITH_TENANT } from '../../infra/tokens.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { previewOf } from './chat-webhooks.js';
+import { ASSISTANT_OUT } from './send.handler.js';
 
 // The time in ISO and the id. Every time compared here was written from a JavaScript Date, so it has
 // whole milliseconds and the ISO text loses nothing. A now() from Postgres has microseconds, and a
@@ -33,11 +43,25 @@ const conversationColumns = {
   ...getTableColumns(chatConversations),
   provider: chatChannels.provider,
   disconnectedAt: chatChannels.disconnectedAt,
+  assistantOn: chatChannels.assistantOn,
   assignedName: users.fullName,
+  // Step 44b: the newest order the AI placed in this chat, as one value: a join would show a chat
+  // with two orders twice
+  lastOrder: sql<{ id: string; orderNo: string } | null>`(
+    SELECT json_build_object('id', ${storefrontOrders.id}, 'orderNo', ${storefrontOrders.orderNo})
+    FROM ${chatOrderDrafts}
+    JOIN ${storefrontOrders}
+      ON ${storefrontOrders.tenantId} = ${chatOrderDrafts.tenantId}
+      AND ${storefrontOrders.chatDraftId} = ${chatOrderDrafts.id}
+    WHERE ${chatOrderDrafts.tenantId} = ${chatConversations.tenantId}
+      AND ${chatOrderDrafts.conversationId} = ${chatConversations.id}
+    ORDER BY ${chatOrderDrafts.id} DESC
+    LIMIT 1)`,
 };
 type ConversationRow = typeof chatConversations.$inferSelect &
-  Pick<typeof chatChannels.$inferSelect, 'provider' | 'disconnectedAt'> & {
+  Pick<typeof chatChannels.$inferSelect, 'provider' | 'disconnectedAt' | 'assistantOn'> & {
     assignedName: string | null;
+    lastOrder: { id: string; orderNo: string } | null;
   };
 
 const messageColumns = {
@@ -177,6 +201,9 @@ export class ChatConversationsService {
           waitingSince: null,
           // The first person who answers has the chat, until they give it back
           assignedTo: conversation.assignedTo ?? userId,
+          // Step 44b: from here on the AI is quiet, and an answer it is thinking of is dropped
+          ...ASSISTANT_OUT,
+          handover: null,
           lastMessageAt: new Date(),
           lastMessageDirection: 'out',
           lastMessageKind: 'text',
@@ -210,20 +237,30 @@ export class ChatConversationsService {
   }
 
   assign(id: string, to: 'me' | 'nobody'): Promise<ChatConversation> {
-    return this.change(id, { assignedTo: to === 'me' ? currentPrincipal().userId : null });
+    if (to === 'nobody') return this.change(id, { assignedTo: null });
+    // Step 44b: whoever takes a chat the AI was about to answer has to answer it. In SQL, so it is
+    // one statement and a message that comes in now is not lost between a read and a write
+    return this.change(id, {
+      assignedTo: currentPrincipal().userId,
+      needsReply: sql`${chatConversations.needsReply} OR ${chatConversations.assistantDueAt} IS NOT NULL`,
+      waitingSince: sql`coalesce(${chatConversations.waitingSince}, ${chatConversations.assistantDueAt})`,
+      ...ASSISTANT_OUT,
+    });
   }
 
   // Closing answers it: "thanks" needs no reply. The customer's next message opens it again
   setStatus(id: string, status: ChatConversationStatus): Promise<ChatConversation> {
     return this.change(
       id,
-      status === 'closed' ? { status, needsReply: false, waitingSince: null } : { status },
+      status === 'closed'
+        ? { status, needsReply: false, waitingSince: null, ...ASSISTANT_OUT, handover: null }
+        : { status },
     );
   }
 
   private change(
     id: string,
-    values: Partial<typeof chatConversations.$inferInsert>,
+    values: PgUpdateSetSource<typeof chatConversations>,
   ): Promise<ChatConversation> {
     return this.withTenant(async (tx) => {
       await tx
@@ -355,6 +392,13 @@ function toConversation(row: ConversationRow): ChatConversation {
         : { id: row.assignedTo, name: row.assignedName },
     blocked: row.blockedAt !== null,
     canReply: row.blockedAt === null && row.disconnectedAt === null,
+    withAssistant:
+      row.assistantOn &&
+      row.disconnectedAt === null &&
+      !row.needsReply &&
+      (row.assignedTo === null || row.status === 'closed'),
+    handover: row.handover,
+    lastOrder: row.lastOrder,
     lastMessageAt: row.lastMessageAt.toISOString(),
     lastMessage: {
       direction: row.lastMessageDirection,

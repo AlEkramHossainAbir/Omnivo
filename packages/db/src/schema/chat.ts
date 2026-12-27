@@ -1,13 +1,16 @@
 import {
+  CHAT_ASSISTANT_NOTES_MAX,
   CHAT_AUTHORS,
   CHAT_CHANNEL_PROBLEMS,
   CHAT_CONVERSATION_STATUSES,
   CHAT_DIRECTIONS,
   CHAT_GREETING_MAX,
+  CHAT_HANDOVERS,
   CHAT_MESSAGE_KINDS,
   CHAT_MESSAGE_STATUSES,
   CHAT_PHOTO_STATUSES,
   CHAT_PROVIDERS,
+  CHAT_RUN_OUTCOMES,
   CHAT_SEND_ERRORS,
 } from '@omnivo/contracts';
 import { sql } from 'drizzle-orm';
@@ -15,8 +18,12 @@ import {
   boolean,
   check,
   customType,
+  date,
   foreignKey,
   index,
+  integer,
+  jsonb,
+  numeric,
   pgTable,
   smallint,
   text,
@@ -70,6 +77,9 @@ export const chatChannels = pgTable(
     lastUpdateAt: timestamp('last_update_at', { withTimezone: true }),
     lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
     problem: text('problem', { enum: CHAT_CHANNEL_PROBLEMS }),
+    // Step 44b: off until the owner ticks it
+    assistantOn: boolean('assistant_on').notNull().default(false),
+    assistantNotes: text('assistant_notes'),
   },
   (table) => [
     unique('chat_channels_tenant_id_key').on(table.tenantId, table.id),
@@ -88,6 +98,7 @@ export const chatChannels = pgTable(
       sql`${table.provider} IN (${sqlList(CHAT_PROVIDERS)})
         AND (${table.problem} IS NULL OR ${table.problem} IN (${sqlList(CHAT_CHANNEL_PROBLEMS)}))
         AND (${table.greeting} IS NULL OR char_length(${table.greeting}) BETWEEN 1 AND ${sql.raw(String(CHAT_GREETING_MAX))})
+        AND (${table.assistantNotes} IS NULL OR char_length(${table.assistantNotes}) BETWEEN 1 AND ${sql.raw(String(CHAT_ASSISTANT_NOTES_MAX))})
         AND ${table.webhookSecretHash} ~ '^[0-9a-f]{64}$'`,
     ),
     // A connected bot has its token; a disconnected one has none
@@ -123,6 +134,13 @@ export const chatConversations = pgTable(
     // A user's id with no foreign key, like created_by: a person's account can be deleted (31b)
     assignedTo: uuid('assigned_to'),
     blockedAt: timestamp('blocked_at', { withTimezone: true }),
+    // Step 44b: since when the customer waits for the AI. Never together with needs_reply: a chat
+    // waits for the AI or for a person, not for both
+    assistantDueAt: timestamp('assistant_due_at', { withTimezone: true }),
+    // The run that works on it now, and since when. A run writes only while this is its own id
+    assistantRunId: uuid('assistant_run_id'),
+    assistantClaimedAt: timestamp('assistant_claimed_at', { withTimezone: true }),
+    handover: text('handover', { enum: CHAT_HANDOVERS }),
     // A copy of the last message, so the list never reads the messages
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull(),
     lastMessageDirection: text('last_message_direction', { enum: CHAT_DIRECTIONS }).notNull(),
@@ -152,7 +170,14 @@ export const chatConversations = pgTable(
       'chat_conversations_values_check',
       sql`${table.status} IN (${sqlList(CHAT_CONVERSATION_STATUSES)})
         AND ${table.lastMessageDirection} IN (${sqlList(CHAT_DIRECTIONS)})
-        AND ${table.lastMessageKind} IN (${sqlList(CHAT_MESSAGE_KINDS)})`,
+        AND ${table.lastMessageKind} IN (${sqlList(CHAT_MESSAGE_KINDS)})
+        AND (${table.handover} IS NULL OR ${table.handover} IN (${sqlList(CHAT_HANDOVERS)}))`,
+    ),
+    // Step 44b: one waiter at a time, and a run's two columns go together
+    check(
+      'chat_conversations_assistant_check',
+      sql`(${table.assistantDueAt} IS NULL OR (${table.status} = 'open' AND NOT ${table.needsReply}))
+        AND num_nonnulls(${table.assistantRunId}, ${table.assistantClaimedAt}) IN (0, 2)`,
     ),
     // Waiting and its start go together, and a closed chat never waits
     check(
@@ -240,6 +265,85 @@ export const chatMessages = pgTable(
     check(
       'chat_messages_error_check',
       sql`(${table.status} = 'failed') = (${table.error} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Step 44b: the order the AI fills in with the customer. Every value was checked by our code. One
+// open draft per chat; a placed one stays, so the chat's next order starts empty
+export const chatOrderDrafts = pgTable(
+  'chat_order_drafts',
+  {
+    id: baseColumns().id,
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    createdAt: baseColumns().createdAt,
+    updatedAt: baseColumns().updatedAt,
+    conversationId: uuid('conversation_id').notNull(),
+    lines: jsonb('lines').$type<{ listingId: string; quantity: number }[]>().notNull(),
+    name: text('name'),
+    phone: text('phone'),
+    address: text('address'),
+    zoneId: text('zone_id'),
+    slotDate: date('slot_date', { mode: 'string' }),
+    slotId: text('slot_id'),
+    couponCode: text('coupon_code'),
+    // The summary the customer got: its total and its message. A change of the draft empties both
+    shownTotal: numeric('shown_total', { precision: 19, scale: 4 }),
+    shownMessageId: uuid('shown_message_id'),
+    placedAt: timestamp('placed_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('chat_order_drafts_tenant_id_key').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'chat_order_drafts_conversation_fk',
+      columns: [table.tenantId, table.conversationId],
+      foreignColumns: [chatConversations.tenantId, chatConversations.id],
+    }),
+    // A chat's orders, for the Inbox's link
+    index('chat_order_drafts_chat_idx').on(table.tenantId, table.conversationId, table.id),
+    uniqueIndex('chat_order_drafts_open_idx')
+      .on(table.tenantId, table.conversationId)
+      .where(sql`${table.placedAt} IS NULL`),
+    check(
+      'chat_order_drafts_shown_check',
+      sql`num_nonnulls(${table.shownTotal}, ${table.shownMessageId}) IN (0, 2)
+        AND num_nonnulls(${table.slotDate}, ${table.slotId}) IN (0, 2)
+        AND (${table.placedAt} IS NULL OR ${table.shownTotal} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Step 44b: one row per run of the AI, for the limits and the cost. Tokens only, never a text
+export const chatAssistantRuns = pgTable(
+  'chat_assistant_runs',
+  {
+    id: baseColumns().id,
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    createdAt: baseColumns().createdAt,
+    conversationId: uuid('conversation_id').notNull(),
+    model: text('model').notNull(),
+    outcome: text('outcome', { enum: CHAT_RUN_OUTCOMES }).notNull(),
+    // How many times the model was asked
+    steps: integer('steps').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    cacheReadTokens: integer('cache_read_tokens').notNull(),
+    cacheWriteTokens: integer('cache_write_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'chat_assistant_runs_conversation_fk',
+      columns: [table.tenantId, table.conversationId],
+      foreignColumns: [chatConversations.tenantId, chatConversations.id],
+    }),
+    index('chat_assistant_runs_day_idx').on(table.tenantId, table.createdAt),
+    check(
+      'chat_assistant_runs_outcome_check',
+      sql`${table.outcome} IN (${sqlList(CHAT_RUN_OUTCOMES)})`,
     ),
   ],
 );

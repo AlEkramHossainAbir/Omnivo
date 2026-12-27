@@ -99,6 +99,69 @@ test('a closed chat moves to Closed, and a blocked one has no box', async ({ pag
   await expect(page.getByRole('list', { name: 'Closed' }).getByRole('listitem')).toHaveCount(1);
 });
 
+// Step 44b. The mock's first turn-on brings a chat the AI answers and one it passed on
+
+async function turnOn(page: Page): Promise<void> {
+  await connect(page);
+  await card(page).getByRole('checkbox', { name: 'Let the AI answer customers' }).check();
+  await card(page).getByRole('button', { name: 'Save AI settings' }).click();
+  await toastShown(page, 'The AI answers your customers now');
+}
+
+test('the AI is off at first, and its notes survive a saved greeting', async ({ page }) => {
+  await connect(page);
+  const tick = card(page).getByRole('checkbox', { name: 'Let the AI answer customers' });
+  await expect(tick).not.toBeChecked();
+  const notes = card(page).getByRole('textbox', { name: /What the AI should know/ });
+  await notes.fill('We exchange a size within 3 days.');
+  await card(page)
+    .getByRole('textbox', { name: /Greeting/ })
+    .fill('Welcome!');
+  await card(page).getByRole('button', { name: 'Save greeting' }).click();
+  await toastShown(page, 'Greeting saved');
+  await expect(notes).toHaveValue('We exchange a size within 3 days.');
+  // The greeting's save raised the version, and this form sends the new one
+  await tick.check();
+  await card(page).getByRole('button', { name: 'Save AI settings' }).click();
+  await toastShown(page, 'The AI answers your customers now');
+  await expect(tick).toBeChecked();
+  await expect(card(page).getByRole('button', { name: 'Save AI settings' })).toHaveCount(0);
+});
+
+test.describe('with an order placed in the chat', () => {
+  test.use({ shopOrders: true });
+
+  test('a member answers in a chat the AI has, and takes it over', async ({ page }) => {
+    await turnOn(page);
+    await openFromNav(page, 'Inbox');
+    await page.getByRole('radio', { name: 'Open' }).check({ force: true });
+    await page.getByRole('link', { name: /Nusrat Jahan/ }).click();
+    const chat = page.getByRole('region', { name: 'Conversation with Nusrat Jahan' });
+    await expect(chat.getByText('With the AI')).toBeVisible();
+    await expect(chat.getByText(/AI assistant ·/)).toBeVisible();
+    await expect(chat.getByText(/Your answer takes the chat over from the AI/)).toBeVisible();
+    await chat.getByRole('textbox', { name: 'Your answer' }).fill('Hello, this is Sumi.');
+    await chat.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(chat.getByText('Answered')).toBeVisible();
+    await expect(chat.getByText('With the AI')).toHaveCount(0);
+    await expect(chat.getByText(/has it/)).toBeVisible();
+    // The order placed in the chat, and the way back
+    await chat.getByRole('link', { name: /^Order / }).click();
+    await page.getByRole('link', { name: 'A Telegram chat' }).click();
+    await expect(chat).toBeVisible();
+    await expectNoSideScroll(page);
+  });
+});
+
+test('a chat the AI passed on says why', async ({ page }) => {
+  await turnOn(page);
+  await openFromNav(page, 'Inbox');
+  await page.getByRole('link', { name: /Imran Kabir/ }).click();
+  const chat = page.getByRole('region', { name: 'Conversation with Imran Kabir' });
+  await expect(chat.getByText('The customer asked for a person.')).toBeVisible();
+  await expect(chat.getByText('Waiting')).toBeVisible();
+});
+
 test('the bot is disconnected from its card, and the audit log says it in its own words', async ({
   page,
 }) => {
@@ -125,7 +188,7 @@ test('a page opened before a change made elsewhere still disconnects the bot', a
   await expect(dialog).toBeVisible();
   // The other device's save, with this page's own next request to the card
   await page.evaluate(() => {
-    const send = window.fetch;
+    const send = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
       if (!url.includes('/storefront/chat-channel')) return send(input, init);

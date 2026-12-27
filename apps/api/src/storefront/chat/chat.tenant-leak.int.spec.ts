@@ -16,7 +16,14 @@ import { tenantIdOf } from '../../testing/storefront.js';
 // Step 44a: a chat holds what a customer wrote in private, so no other workspace and no shop page
 // may ever read one
 const DENIED = '42501'; // insufficient_privilege (no grant, or a row RLS refuses)
-const TABLES = ['chat_channels', 'chat_conversations', 'chat_messages'] as const;
+const TABLES = [
+  'chat_channels',
+  'chat_conversations',
+  'chat_messages',
+  // Step 44b: a draft holds a name, a phone number and an address
+  'chat_order_drafts',
+  'chat_assistant_runs',
+] as const;
 
 let pg: TestPostgres;
 let redis: TestRedis;
@@ -68,6 +75,13 @@ async function chatRows(tenantId: string, bot: string) {
       status, external_id, provider_at)
     VALUES (gen_random_uuid(), ${tenantId}, ${chat.id}, 'in', 'customer', 'text', 'Hello',
       'received', '1', now())`;
+  await superuser`
+    INSERT INTO chat_order_drafts (id, tenant_id, conversation_id, lines, name)
+    VALUES (gen_random_uuid(), ${tenantId}, ${chat.id}, '[]', ${`Customer of ${bot}`})`;
+  await superuser`
+    INSERT INTO chat_assistant_runs (id, tenant_id, conversation_id, model, outcome, steps,
+      input_tokens, cache_read_tokens, cache_write_tokens, output_tokens)
+    VALUES (gen_random_uuid(), ${tenantId}, ${chat.id}, 'fake', 'answered', 1, 1, 0, 0, 1)`;
   return { channel: channel.id, chat: chat.id };
 }
 
@@ -137,6 +151,17 @@ describe('the tables', () => {
 });
 
 describe('the routes', () => {
+  // Step 44b
+  it('never turns another workspace’s AI on', async () => {
+    const answer = await app.inject({
+      method: 'PUT',
+      url: `/storefront/chat-channel/${acmeChannel}/assistant`,
+      headers: bearer(sunan.accessToken),
+      payload: { on: true, notes: null, version: 1 },
+    });
+    expect(answer.statusCode).toBe(404);
+  });
+
   const get = (url: string, who: SignedIn) =>
     app.inject({ method: 'GET', url, headers: bearer(who.accessToken) });
 

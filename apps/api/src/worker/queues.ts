@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { WorkerConfig } from '../config.js';
 import { CONFIG } from '../infra/tokens.js';
 
-export const QUEUE_NAMES = ['email', 'jobs', 'couriers', 'chat'] as const;
+export const QUEUE_NAMES = ['email', 'jobs', 'couriers', 'chat', 'assistant'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 // Two queues, so a slow or broken mail server never holds up workspace setup. Each queue gets its
@@ -57,6 +57,9 @@ const QUEUE_OF = {
   'chat.message_queued': 'chat',
   'chat.waiting': 'jobs',
   'chat.photo_received': 'chat',
+  // Step 44b: an answer of the AI takes up to 90 seconds. On its own queue, so five slow ones never
+  // hold up a member's reply
+  'chat.assistant_due': 'assistant',
 } satisfies Record<OutboxEventType, QueueName>;
 
 // The hourly maintenance job. Not an outbox event: no request asks for it, a scheduler adds it.
@@ -127,6 +130,7 @@ export class Queues implements OnApplicationShutdown {
       jobs: new Queue('jobs', { connection }),
       couriers: new Queue('couriers', { connection }),
       chat: new Queue('chat', { connection }),
+      assistant: new Queue('assistant', { connection }),
     };
     // As in job-runner.ts: without a listener, every failed reconnect is an "unhandled error"
     // printed by ioredis. The relay already reports the failures that matter.
@@ -171,7 +175,7 @@ export class Queues implements OnApplicationShutdown {
 
   private retryOf(name: QueueName): { attempts: number; backoffMs: number } {
     if (name === 'couriers') return this.config.courierRetry;
-    return name === 'chat' ? this.config.chatRetry : this.config.retry;
+    return name === 'chat' || name === 'assistant' ? this.config.chatRetry : this.config.retry;
   }
 
   // upsert: every worker process calls this on start. With the same id there is still exactly one

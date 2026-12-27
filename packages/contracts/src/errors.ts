@@ -899,6 +899,8 @@ export const ERROR_CODES = [
   'chat_token_format',
   // The other way round: a token typed into the greeting, which every new customer would get
   'chat_greeting_token',
+  // Step 44b: the same in the AI's notes
+  'chat_notes_token',
   'chat_token_rejected',
   'chat_provider_unreachable',
   'chat_bot_taken',
@@ -911,6 +913,9 @@ export const ERROR_CODES = [
   'chat_send_refused',
   'chat_send_unsure',
   'chat_not_failed',
+  // Step 44b: turning the AI on: this server has no key for it, or the shop is not open yet
+  'chat_assistant_off',
+  'chat_assistant_shop_closed',
   // The webhook without its secret, with a wrong one, or for a channel we do not have
   'chat_webhook_token_invalid',
   // Step 28c: the courier's payout. No courier account picked; a bank account that is not an

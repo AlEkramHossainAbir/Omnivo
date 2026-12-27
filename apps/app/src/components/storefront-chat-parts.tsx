@@ -1,4 +1,5 @@
 import {
+  AiChat02Icon,
   BubbleChatDoneIcon,
   CheckmarkCircle02Icon,
   Clock01Icon,
@@ -23,6 +24,15 @@ export function ChatStatePill({ chat }: { chat: ChatConversation }) {
     return (
       <Pill tone="neutral" icon={BubbleChatDoneIcon}>
         {t('storefront.chat.states.closed')}
+      </Pill>
+    );
+  }
+  // Step 44b: before Answered, because the AI may still be writing. withAssistant is false for a
+  // chat that waits for a person, so Waiting never hides behind it
+  if (chat.withAssistant) {
+    return (
+      <Pill tone="neutral" icon={AiChat02Icon}>
+        {t('storefront.chat.states.assistant')}
       </Pill>
     );
   }
