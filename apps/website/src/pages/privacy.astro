@@ -1,0 +1,370 @@
+---
+// Omnivo's privacy policy. It says what the code does today, so a change to what is stored, for how
+// long, or who gets it is a change to this page and to UPDATED too. The numbers come from:
+// - 90 and 7 days (unused workspaces): packages/contracts/src/workspace-cleanup.ts
+// - 7 days of backups: infra/staging/backup.sh
+// - 1 hour, 30 days, 90 days and a year (the shop's cookies): apps/shop/src/server/cookies.ts,
+//   packages/contracts/src/storefront-account.ts, apps/shop/src/server/shop-language.ts
+// - the AI's part: docs/step-44b-chat-ai.en.md (N3) and Anthropic's own pages, linked below
+import '@fontsource-variable/geist';
+import '@fontsource/noto-sans-bengali/400.css';
+import '@fontsource/noto-sans-bengali/500.css';
+import '@fontsource/noto-sans-bengali/600.css';
+import '../styles/site.css';
+
+import { CONTACT_EMAIL } from '../data/contact';
+import { config } from '../server/site';
+
+const UPDATED = '27 December 2026';
+const title = 'Privacy policy · Omnivo';
+const description =
+  'What Omnivo keeps about you, why, who else gets it, how long it stays and how to have it deleted.';
+
+// The same rule as the home page's: a correction shows within 5 minutes
+Astro.response.headers.set('cache-control', 'public, max-age=0, s-maxage=300');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0A0D14" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="logo" href="/" aria-label="Omnivo home">
+          <span class="logo-mark"></span>Omnivo
+        </a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <article class="legal">
+        <h1>Privacy policy</h1>
+        <p class="updated">Last updated {UPDATED}</p>
+
+        <section class="short" aria-labelledby="short">
+          <h2 id="short">In short</h2>
+          <ul>
+            <li>
+              A business’s records belong to that business. We keep them to run Omnivo for it.
+            </li>
+            <li>We do not sell personal data, and we show no ads.</li>
+            <li>
+              A shop can let an AI answer its Telegram chats. What the customer writes there then
+              goes to Anthropic, the company that makes the AI.
+            </li>
+            <li>
+              You can ask us what we keep about you, and ask us to correct or delete it:{' '}
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+            </li>
+          </ul>
+        </section>
+
+        <h2>Who this is for</h2>
+        <p>
+          Omnivo is business software: accounts, stock, sales, a till and an online shop. “We” is
+          Omnivo, at omnivosoft.com. This policy covers our website, the Omnivo app and the online
+          shops and chats that run on Omnivo. It speaks to three groups:
+        </p>
+        <ul>
+          <li>
+            <b>Visitors</b> of omnivosoft.com.
+          </li>
+          <li>
+            <b>Members:</b> people with an Omnivo account who work in a business’s workspace.
+          </li>
+          <li>
+            <b>Customers of a business:</b> people who buy from a shop that runs on Omnivo, write to
+            it, or are written in its books.
+          </li>
+        </ul>
+        <p>
+          For a member’s own account, we decide how the data is used. For a customer’s data, the
+          business decides, and we work for that business. If you bought from a shop, ask the shop
+          first: it knows your order. You can write to us too, and we will pass it on.
+        </p>
+
+        <h2>What we keep</h2>
+        <h3>Visitors of the website</h3>
+        <p>
+          The website sets no cookies of its own and has no ad or analytics scripts. Our server
+          writes a short technical log of each request: the network address (IP), the time, the page
+          and the browser. We use it to find faults and stop abuse, and new lines push out the old
+          ones.
+        </p>
+        <h3>Members</h3>
+        <ul>
+          <li>Your name, email address, language and theme.</li>
+          <li>Your password as a hash, which can’t be turned back into the password.</li>
+          <li>
+            Your sign-ins and devices: when, from which network address and browser, and when a
+            device last synced.
+          </li>
+          <li>
+            A history of changes in the workspace: who did what and when. A business needs it to
+            trust its books.
+          </li>
+          <li>
+            For a paid plan: the plan, the amounts, the receipts and the payment’s transaction
+            number. Card and mobile banking details are typed on SSLCommerz’s page. We never see
+            them.
+          </li>
+        </ul>
+        <h3>Customers of a business</h3>
+        <ul>
+          <li>
+            <b>An order:</b> your name, mobile number, delivery address, what you bought, how you
+            paid, and the courier’s news of the parcel.
+          </li>
+          <li>
+            <b>A shop account,</b> if you make one: your email, name, mobile number, saved
+            addresses, saved items and orders. It belongs to that one shop. There is no password:
+            you get a code by email.
+          </li>
+          <li>
+            <b>A Telegram chat with a shop:</b> your Telegram name, username and chat number, your
+            messages and the photos you send.
+          </li>
+          <li>
+            <b>The business’s books:</b> what it writes about its customers and suppliers, such as
+            contact details, invoices, payments and dues.
+          </li>
+        </ul>
+
+        <h2>Why we use it</h2>
+        <ul>
+          <li>To run the service: sign you in, keep the books, take and deliver an order.</li>
+          <li>
+            To write to you about it: confirmation links, receipts, order news and reminders about a
+            plan.
+          </li>
+          <li>To keep it safe: stop password guessing, find faults and fix them.</li>
+          <li>To meet the law, such as the rules on tax and accounting records.</li>
+        </ul>
+        <p>We do not use it for ads, and we do not build profiles of people to sell.</p>
+
+        <h2 id="ai">The AI that answers a shop’s chat</h2>
+        <p>
+          A shop can turn on an AI assistant for its Telegram bot. It is off until the shop turns it
+          on. The assistant is Claude, made by Anthropic, PBC, a company in the United States. It
+          says that it is an AI assistant.
+        </p>
+        <h3>What goes to Anthropic</h3>
+        <ul>
+          <li>
+            The text of the chat. That includes a name, mobile number or address you type to place
+            an order.
+          </li>
+          <li>
+            What the AI needs to answer: the shop’s products, prices, delivery areas and its own
+            notes.
+          </li>
+        </ul>
+        <h3>What does not</h3>
+        <ul>
+          <li>Your Telegram name and username.</li>
+          <li>Photos, voice messages and files. A person at the shop opens those.</li>
+          <li>The rest of the shop’s books, and other customers’ chats.</li>
+        </ul>
+        <h3>What Anthropic does with it</h3>
+        <p>
+          Anthropic says that it deletes what it gets through its API within 30 days. It may keep a
+          text for up to 2 years when its safety systems flag it, and longer where the law asks for
+          it. It says that it does not train its models on this data by default, and we have not
+          allowed it to. Its own pages:{' '}
+          <a
+            href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
+            rel="noopener"
+          >
+            how long it keeps data
+          </a>{' '}
+          and{' '}
+          <a
+            href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training"
+            rel="noopener"
+          >
+            training
+          </a>
+          .
+        </p>
+        <h3>Your choice</h3>
+        <p>
+          Ask for a person at any time, and the chat goes to the shop’s team. The AI can place a
+          Cash on Delivery order only after it has shown you the full order and you have answered.
+          If you do not want your words to go to an AI, order on the shop’s website, or call the
+          shop.
+        </p>
+
+        <h2>Who else gets data</h2>
+        <p>
+          We share only what each one needs for its job. Some of these companies work outside
+          Bangladesh, so data can leave the country.
+        </p>
+        <ul>
+          <li>
+            <b>Cloudflare</b> carries the traffic between you and our server, and protects it.
+          </li>
+          <li>
+            <b>Resend</b> delivers our emails: the address and the email’s text.
+          </li>
+          <li>
+            <b>SSLCommerz</b> takes online payments: the amount, and the name, contact details and
+            address that go with an order.
+          </li>
+          <li>
+            <b>The shop’s courier</b>, such as Steadfast: the name, mobile number, address and the
+            cash to collect. If the shop has set it up, it can also ask Steadfast how many parcels
+            to a mobile number were delivered or cancelled.
+          </li>
+          <li>
+            <b>Telegram</b> carries the chat, under its own privacy policy.
+          </li>
+          <li>
+            <b>Anthropic</b>, only for a shop that turned the AI on, as written above.
+          </li>
+          <li>
+            <b>The business itself.</b> Its members see its customers’ data, each as far as their
+            role allows.
+          </li>
+          <li>
+            <b>The authorities,</b> when the law makes us.
+          </li>
+        </ul>
+
+        <h2 id="cookies">Cookies and what stays on your device</h2>
+        <ul>
+          <li>
+            <b>The Omnivo app</b> has one cookie that keeps you signed in. It also keeps an
+            encrypted copy of the workspace’s data on the device, so that work goes on without a
+            connection. Revoking a device deletes its copy the next time it connects.
+          </li>
+          <li>
+            <b>A shop</b> uses cookies only to work: your order while you check out (1 hour), the
+            orders placed in this browser (30 days), your sign-in to a shop account (90 days), and
+            your language and delivery area (1 year).
+          </li>
+          <li>Your cart and saved items stay in your browser until you clear them.</li>
+        </ul>
+        <p>None of them follows you to other websites.</p>
+
+        <h2>How long we keep it</h2>
+        <ul>
+          <li>
+            <b>A workspace’s records</b> stay as long as the workspace does. We do not delete them
+            because a plan was not paid.
+          </li>
+          <li>
+            <b>An unused workspace</b> with no accounting records, sales, orders or payments may be
+            deleted after 90 days without use. We email its owners 7 days before.
+          </li>
+          <li>
+            <b>A sign-up whose email was never confirmed</b> may be deleted after 7 days.
+          </li>
+          <li>
+            <b>Orders and invoices</b> stay in the business’s books, because it must be able to show
+            them. Deleting a shop account removes the account, its addresses and its saved items,
+            not the orders.
+          </li>
+          <li>
+            <b>Chats</b> stay with the shop until the shop’s workspace is deleted, or we delete them
+            on request.
+          </li>
+          <li>
+            <b>Backups</b> are kept for 7 days, so deleted data is gone from them after that.
+          </li>
+        </ul>
+
+        <h2>How we protect it</h2>
+        <ul>
+          <li>Traffic between you and Omnivo is encrypted (HTTPS).</li>
+          <li>
+            Each workspace’s data is kept apart in the database, by rules that the database itself
+            enforces.
+          </li>
+          <li>
+            The keys a shop gives us, such as a bot’s token or a store’s password, are encrypted.
+          </li>
+          <li>
+            Our support tools show a workspace’s name, owners, plan and usage counts, not its books.
+            The few people who run the server can reach the database. They do so only to fix a
+            fault, to restore data, or when you or the law ask for it.
+          </li>
+        </ul>
+        <p>
+          No system is perfectly safe. If your data is ever exposed, we will tell the businesses and
+          people it concerns as soon as we know what happened.
+        </p>
+
+        <h2 id="rights">What you can ask for</h2>
+        <ul>
+          <li>A copy of what we keep about you.</li>
+          <li>A correction of what is wrong.</li>
+          <li>The deletion of your account or your data.</li>
+          <li>That we stop using it in a certain way.</li>
+        </ul>
+        <p>
+          Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> from the email address of
+          your account, or name the shop and the order number. We answer within 30 days. Sometimes
+          we must keep a part, such as an invoice the tax law asks for. Then we will say which part
+          and why.
+        </p>
+        <p>
+          In a shop account you can change your details, delete your addresses and delete the
+          account yourself.
+        </p>
+
+        <h2>Children</h2>
+        <p>
+          Omnivo is made for businesses, not for children. We do not knowingly take a child’s data.
+          If you think a child gave us theirs, write to us and we will delete it.
+        </p>
+
+        <h2 id="shops">If you run a shop on Omnivo</h2>
+        <p>
+          Your customers need to know what your shop does with their data, so write a privacy page
+          in Shop → Shop pages. If you turn the AI on, add this to it:
+        </p>
+        <blockquote>
+          Our Telegram chat may be answered by an AI assistant (Claude, by Anthropic, a company in
+          the United States). What you write in the chat, including a name, mobile number or
+          address, is sent to Anthropic to write the answer. You can ask for a person at any time.
+        </blockquote>
+
+        <h2>Changes</h2>
+        <p>
+          When this policy changes, we change the date at the top. If a change matters to you, such
+          as a new company that gets personal data, we also email the owners of the workspaces.
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+          Omnivo · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+        </p>
+      </article>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a class="logo" href="/">
+          <span class="logo-mark"></span>Omnivo
+        </a>
+        <nav aria-label="Footer">
+          <a href={`${config.appUrl}/login`}>Sign in</a>
+          <a href="/privacy" aria-current="page">
+            Privacy policy
+          </a>
+        </nav>
+        <span>© 2026 Omnivo</span>
+      </div>
+    </footer>
+  </body>
+</html>

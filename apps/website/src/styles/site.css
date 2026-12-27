@@ -1277,3 +1277,77 @@ footer nav a:hover {
     transition: none !important;
   }
 }
+
+/* The privacy policy: one readable column, no book behind it */
+.legal {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-block: 56px 72px;
+}
+.legal h1 {
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.legal .updated {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.legal h2 {
+  margin-top: 44px;
+  font-size: 21px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 88px;
+}
+.legal h3 {
+  margin-top: 22px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.legal p,
+.legal ul {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.legal ul {
+  padding-left: 22px;
+  list-style: disc;
+}
+.legal li + li {
+  margin-top: 7px;
+}
+.legal b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.legal a {
+  color: var(--brand);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.legal .short {
+  margin-top: 28px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.legal .short h2 {
+  margin-top: 0;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.legal blockquote {
+  margin: 14px 0 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
