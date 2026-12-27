@@ -1,6 +1,6 @@
 # Step 44b: the AI answers the shop's Telegram chats
 
-Status: agreed 2026-12-27, not built. The owner agreed to N1, N3, N12, N13 and N15. **N2 (the model) is still open:** see
+Status: agreed 2026-12-27, not built. The owner agreed to every decision marked **Owner** in
 § 2. The code below was written and tested in a throwaway copy of the repo (§ 11). It was never
 tried with a real AI model or the real Telegram.
 
@@ -71,7 +71,7 @@ worker, queue "assistant": ChatAssistantHandler
 | # | Decision | Why |
 |---|---|---|
 | N1 | **The AI is off until the shop's owner turns it on**, on the Telegram card. **Owner.** | It speaks in the shop's name and sends customers' words to another company. Nobody should find that on by surprise. |
-| N2 | **The model is Claude Haiku 5.5** (`claude-haiku-5-5`) at the start. `ASSISTANT_MODEL` changes it to Sonnet 5.6 or Opus 5.6 with a restart, when the business grows. **Owner:** asked for a free model on 2026-12-27; Haiku is the cheapest, not free (see “Why not a free model” below), so it still needs a yes. | One or two customers a day cost almost nothing on it. It is weaker at following rules than the other two, but the summary, the total and the order come from our code (N9, N10) with every model. The run table shows how often it passes a chat on. |
+| N2 | **The model is Claude Haiku 5.5** (`claude-haiku-5-5`) at the start. `ASSISTANT_MODEL` changes it to Sonnet 5.6 or Opus 5.6 with a restart, when the business grows. **Owner:** agreed 2026-12-27, with $5 of credit to start. Haiku is the cheapest, not free (see “Why not a free model” below). | One or two customers a day cost almost nothing on it. It is weaker at following rules than the other two, but the summary, the total and the order come from our code (N9, N10) with every model. The run table shows how often it passes a chat on. |
 | N3 | **Customers' messages go to Anthropic**, with the name, phone and address they type. The card says so to the shop's owner. If Opus 5.6 is picked later, Anthropic must be allowed to keep the data for 30 days. **Owner:** Omnivo's own privacy page needs a line about it, and so does the shop's. | An AI can't answer words it does not get. We leave out what it does not need: the Telegram name and username are never sent. |
 | N4 | **Our own loop on the Messages API**, not an agent that Anthropic hosts. | The tools change our database inside our transactions. A hosted agent would also keep each chat's history on their side, and the tests need a fake that runs with no network. |
 | N5 | **The AI has a chat until a member answers or takes it.** "Give it back" gives it to the AI again, from the customer's next message on. | One voice at a time. 44a's `assigned_to` already says who has the chat. |
