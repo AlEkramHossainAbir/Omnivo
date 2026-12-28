@@ -54,6 +54,14 @@ const KIND_ICONS = {
   other: Attachment01Icon,
 } as const satisfies Record<ChatMessageKind, IconSvgElement>;
 
+// Who wrote a message of ours when no member's name is on it. A member who left has none either
+const OUR_NAMES = {
+  system: 'storefront.chat.greeting',
+  assistant: 'storefront.chat.assistant',
+  member: 'storefront.chat.member',
+  customer: 'storefront.chat.member',
+} as const satisfies Record<ChatMessage['author'], string>;
+
 function codeOf(error: unknown): string {
   return error instanceof ApiRequestError ? error.code : 'unknown_error';
 }
@@ -148,10 +156,7 @@ function Bubble({
   const { t, format } = useLocale();
   const timeZone = useTimeZone();
   const ours = message.direction === 'out';
-  const who = ours
-    ? (message.authorName ??
-      t(message.author === 'system' ? 'storefront.chat.greeting' : 'storefront.chat.member'))
-    : name;
+  const who = ours ? (message.authorName ?? t(OUR_NAMES[message.author])) : name;
   return (
     <li className={cn('grid gap-1', ours ? 'justify-items-end' : 'justify-items-start')}>
       <span className="text-caption text-ink-3 tabular-nums">
@@ -234,7 +239,14 @@ function ReplyBox({ chat }: { chat: ChatConversation }) {
         label={t('storefront.chat.reply')}
         rows={2}
         maxLength={CHAT_TEXT_MAX}
-        hint={hasKeyboard() ? t('storefront.chat.replyHint') : undefined}
+        hint={
+          [
+            chat.withAssistant && t('storefront.chat.takesOver'),
+            hasKeyboard() && t('storefront.chat.replyHint'),
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         value={draft.text}
         readOnly={send.isPending}
         onChange={(event) => {
@@ -261,6 +273,7 @@ function ChatHeader({ chat, canAnswer }: { chat: ChatConversation; canAnswer: bo
   const refresh = useChatsRefresh();
   const { chats } = useSearch({ strict: false });
   const myId = useSession((state) => state.me?.user.id);
+  const canReadOrders = useCan()('storefront.order.read');
   const mine = chat.assignedTo !== null && chat.assignedTo.id === myId;
   const refused = (error: unknown) => {
     toast(errorText(codeOf(error)));
@@ -294,11 +307,26 @@ function ChatHeader({ chat, canAnswer }: { chat: ChatConversation; canAnswer: bo
           <span className="flex flex-wrap items-center gap-2 text-label text-ink-3">
             <ChatStatePill chat={chat} />
             {chat.contactUsername !== null && <span>@{chat.contactUsername}</span>}
-            <span>
-              {chat.assignedTo === null
-                ? t('storefront.chat.nobodyHasIt')
-                : t('storefront.chat.hasIt', { name: chat.assignedTo.name })}
-            </span>
+            {/* With the AI the pill has said it */}
+            {!chat.withAssistant && (
+              <span>
+                {chat.assignedTo === null
+                  ? t('storefront.chat.nobodyHasIt')
+                  : t('storefront.chat.hasIt', { name: chat.assignedTo.name })}
+              </span>
+            )}
+            {chat.lastOrder !== null &&
+              (canReadOrders ? (
+                <Link
+                  to="/storefront/orders/$orderId"
+                  params={{ orderId: chat.lastOrder.id }}
+                  className="font-medium text-brand underline-offset-3 hover:underline"
+                >
+                  {t('storefront.chat.order', { number: chat.lastOrder.orderNo })}
+                </Link>
+              ) : (
+                <span>{t('storefront.chat.order', { number: chat.lastOrder.orderNo })}</span>
+              ))}
           </span>
         </div>
         {canAnswer && (
@@ -377,6 +405,13 @@ function OpenChat({ id }: { id: string }) {
       className="flex h-[calc(100dvh-12rem)] min-h-105 flex-col rounded-card border border-line bg-surface shadow-sm"
     >
       <ChatHeader chat={conversation} canAnswer={canAnswer} />
+      {conversation.handover !== null && (
+        <div className="border-b border-line p-4">
+          <DocumentNotice tone="neutral">
+            {t(`storefront.chat.handovers.${conversation.handover}`)}
+          </DocumentNotice>
+        </div>
+      )}
       {/* column-reverse around one list: the browser itself keeps the newest message in sight, and
           the list stays oldest first for a screen reader */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-bg p-4">

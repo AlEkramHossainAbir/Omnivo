@@ -2,6 +2,8 @@ import type { PlanInterval, PublicPlan, PublicPlanCatalog } from '@omnivo/contra
 import { formatMoney } from '@omnivo/i18n/format';
 import { Decimal } from 'decimal.js';
 
+import { CONTACT_EMAIL } from './contact';
+
 // Step 23c: what the pricing section draws, worked out from a release (or a preview's draft). A
 // plain function of the catalog and the app's address, so the unit tests check every rule here
 // and Pricing.astro only puts the strings in place. The website is English: it reads `.en` only.
@@ -52,7 +54,7 @@ export interface PricingView {
 }
 
 // Where "Talk to us" (Enterprise, and any plan with no price) sends the visitor's email
-export const SALES_HREF = 'mailto:alekramhossainabir@gmail.com';
+export const SALES_HREF = `mailto:${CONTACT_EMAIL}`;
 
 // Paisa only when there is some (৳1,500, ৳1,499.50), like the shop's prices
 function taka(value: Decimal): string {

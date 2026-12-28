@@ -15,6 +15,7 @@ import { DocumentFileHandler } from '../documents/file.handler.js';
 import { DocumentFileMaker } from '../documents/file-maker.js';
 import type { WorkerConfig } from '../config.js';
 import {
+  ASSISTANT,
   CONFIG,
   CHAT_CONFIG,
   CHATS,
@@ -73,6 +74,7 @@ import { PasswordResetMail } from '../auth/password-reset-mail.js';
 import { VerificationEmailHandler } from '../auth/verification-email.handler.js';
 import { StoragePurgeQueue } from '../storage/storage-purge-queue.js';
 import { StorageService } from '../storage/storage.service.js';
+import { createAssistant } from '../assistant/create-assistant.js';
 import { createChats } from '../chat/create-chats.js';
 import { createCouriers } from '../shipping/create-couriers.js';
 import { createHostnames } from '../domains/create-hostnames.js';
@@ -86,7 +88,16 @@ import { PaymentPaidHandler } from '../storefront/orders/payment-paid.handler.js
 import { ShopPaymentReceipts } from '../storefront/orders/payment-receipts.js';
 import { PendingOrderSweep } from '../storefront/orders/pending-order-sweep.js';
 import { ShopSalesOrderMaker } from '../storefront/orders/sales-order-maker.js';
+import { PaymentPages } from '../storefront/orders/payment-pages.js';
+import { ShopLimits } from '../storefront/orders/shop-limits.js';
+import { ShopOrdersService } from '../storefront/orders/shop-orders.service.js';
+import { PublicStorefrontService } from '../storefront/public-storefront.service.js';
+import { DesignPreviews } from '../storefront/design-previews.js';
+import { ShopDb } from '../storefront/shop-db.js';
 import { ShopOrderMoves } from '../storefront/orders/order-moves.js';
+import { ChatAssistantHandler } from '../storefront/chat/assistant/assistant.handler.js';
+import { AssistantTools } from '../storefront/chat/assistant/assistant-tools.js';
+import { ChatOrderDrafts } from '../storefront/chat/assistant/order-drafts.js';
 import { ChatPhotoHandler } from '../storefront/chat/photo.handler.js';
 import { ChatSendHandler } from '../storefront/chat/send.handler.js';
 import { ChatWaitingHandler } from '../storefront/chat/waiting.handler.js';
@@ -232,6 +243,18 @@ export class WorkerModule implements OnApplicationShutdown {
         ChatSendHandler,
         ChatWaitingHandler,
         ChatPhotoHandler,
+        // Step 44b: the AI. Its tools are the shop's own reads and the checkout's own "place an
+        // order", so the worker needs those services too, with what they ask for
+        { provide: ASSISTANT, useFactory: () => createAssistant(config.assistant) },
+        ChatAssistantHandler,
+        AssistantTools,
+        ChatOrderDrafts,
+        ShopDb,
+        DesignPreviews,
+        PublicStorefrontService,
+        ShopOrdersService,
+        ShopLimits,
+        PaymentPages,
         ShipmentPoll,
         ShipmentNews,
         ShopOrderMoves,

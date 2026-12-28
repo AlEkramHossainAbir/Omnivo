@@ -42,6 +42,7 @@ import {
   salesOrderLines,
   salesReturns,
   stockBalances,
+  chatOrderDrafts,
   courierAccounts,
   storefrontImages,
   storefrontOrderLines,
@@ -1466,6 +1467,7 @@ export class StorefrontOrdersService {
       shipments,
       deliverySlot: erpSlotOf(order),
       codCheck: order.codCheck,
+      chatId: await chatOf(tx, order),
       calledAt: order.calledAt?.toISOString() ?? null,
       calledBy: await this.callerOf(tx, order),
       phoneHistory: await this.phoneHistoryOf(tx, order),
@@ -1505,4 +1507,14 @@ function fefo(
     left = subtractQuantity(left, take);
   }
   return picks;
+}
+
+// Step 44b: the conversation an order was placed in
+async function chatOf(tx: Transaction, { chatDraftId }: OrderRow): Promise<string | null> {
+  if (chatDraftId === null) return null;
+  const [draft] = await tx
+    .select({ conversationId: chatOrderDrafts.conversationId })
+    .from(chatOrderDrafts)
+    .where(and(eq(chatOrderDrafts.tenantId, getTenantId()), eq(chatOrderDrafts.id, chatDraftId)));
+  return draft?.conversationId ?? null;
 }

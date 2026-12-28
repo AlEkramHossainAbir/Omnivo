@@ -6703,7 +6703,22 @@ On the demo, with two phones, before production:
 - Send a photo, a voice message and a sticker.
 - Block the bot, answer: "blocked". Unblock it and write: the box is back.
 - Revoke the token in @BotFather, then "Check connection": the card says the token does not work.
-- Disconnect, write from the phone (nothing arrives), connect the same bot again: the old chats are there.
+- Disconnect and write from the phone: nothing arrives while the bot is disconnected. Connect the same bot again: the
+  old chats are there, and Telegram now delivers what was written in between (it keeps messages for up to 24 hours).
+  Only what was waiting at the moment of the disconnect is dropped.
+
+### What the first real bot showed (2026-12-27, on the demo)
+
+All of the list above works with the real Telegram, except the greeting, which was not tested: it goes only to a new
+customer, and the only account there had already written. Three things were fixed after it. The code in § 5 and § 9 is
+the first version, before these fixes:
+
+- **Disconnect did nothing on a second device.** The greeting had changed on another device, so the open page held an
+  old version. Its request was refused each time, or the dialog closed by itself when the page read the card again. Now
+  the dialog belongs to the card, and it reads the version when the button is pressed.
+- **A token in the greeting is refused** (`chat_greeting_token`). It was pasted there by mistake. Every new customer
+  would have got it, and the audit log keeps it. A token that was saved like this must be revoked in @BotFather.
+- **The audit log's words:** the bot's row said "How it books: telegram", a courier's label.
 
 ## 13. After this step
 

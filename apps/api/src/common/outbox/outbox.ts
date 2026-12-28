@@ -100,6 +100,8 @@ export const outboxPayloadSchemas = {
   // A customer started to wait (never one event per message of theirs)
   'chat.waiting': z.object({ conversationId: z.uuid() }),
   'chat.photo_received': z.object({ messageId: z.uuid() }),
+  // Step 44b: the AI should answer this chat. Never the text: the worker reads the messages
+  'chat.assistant_due': z.object({ conversationId: z.uuid() }),
 } satisfies Record<OutboxEventType, z.ZodObject>;
 
 export type OutboxPayload<T extends OutboxEventType> = z.output<(typeof outboxPayloadSchemas)[T]>;

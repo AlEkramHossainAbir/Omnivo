@@ -428,6 +428,20 @@ describe('the list', () => {
   });
 });
 
+describe('the greeting', () => {
+  it('refuses a bot token, which every new customer would get', async () => {
+    const greeting = `Welcome!\n\n${tokenOf(BOT)}`;
+    const res = await send('PUT', `/storefront/chat-channel/${channel.id}`, {
+      greeting,
+      version: channel.version,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ fieldErrors: unknown }>().fieldErrors).toEqual({
+      greeting: ['chat_greeting_token'],
+    });
+  });
+});
+
 // Last: it takes the bot away from every test above
 describe('disconnecting', () => {
   it('forgets the token, keeps the chats, and connects the same row again', async () => {

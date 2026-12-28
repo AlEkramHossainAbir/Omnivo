@@ -331,6 +331,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 // Decision 37: what the shopper typed, then the ERP customer the phone found or made
 function ShopperCard({ order }: { order: StorefrontOrder }) {
   const { t, format } = useLocale();
+  const canReadChats = useCan()('storefront.chat.read');
   const others = phoneHistoryOf(order);
   return (
     <Card>
@@ -407,6 +408,22 @@ function ShopperCard({ order }: { order: StorefrontOrder }) {
             </Link>
           )}
         </Fact>
+        {/* Step 44b: placed by the AI in a chat, so what the shopper asked for is one click away */}
+        {order.chatId !== null && (
+          <Fact label={t('storefront.order.from')}>
+            {canReadChats ? (
+              <Link
+                to="/storefront/inbox/$conversationId"
+                params={{ conversationId: order.chatId }}
+                className="font-medium text-brand underline-offset-3 hover:underline"
+              >
+                {t('storefront.order.fromChat')}
+              </Link>
+            ) : (
+              t('storefront.order.fromChat')
+            )}
+          </Fact>
+        )}
       </dl>
     </Card>
   );

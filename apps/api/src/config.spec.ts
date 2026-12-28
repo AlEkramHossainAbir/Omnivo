@@ -236,6 +236,28 @@ describe('chat config', () => {
   });
 });
 
+// Step 44b: a stack with no key has no AI, and says so instead of failing
+describe('assistant config', () => {
+  const production = { NODE_ENV: 'production', STOREFRONT_MEDIA_URL: 'https://files.example.com' };
+  const key = { ANTHROPIC_API_KEY: 'sk-ant-test-key-of-no-use' };
+
+  it('has an AI with the fake, or with a key', () => {
+    expect(loadConfig(env({})).assistantAvailable).toBe(true);
+    expect(loadConfig(env({ ASSISTANT_MODE: 'live' })).assistantAvailable).toBe(false);
+    expect(loadConfig(env(production)).assistantAvailable).toBe(false);
+    expect(loadConfig(env({ ...production, ...key })).assistantAvailable).toBe(true);
+  });
+
+  it('refuses the fake in production, and a model it does not know', () => {
+    expect(() => loadConfig(env({ ...production, ASSISTANT_MODE: 'fake' }))).toThrow(
+      /ASSISTANT_MODE=fake/,
+    );
+    expect(() => loadWorkerConfig(workerEnv({ ASSISTANT_MODEL: 'claude-opus' }))).toThrow(
+      /ASSISTANT_MODEL/,
+    );
+  });
+});
+
 // Step 23b: the Admin console is off until its address is set, and its address is an origin
 describe('admin config', () => {
   const key = Buffer.alloc(32, 7).toString('base64');
@@ -270,7 +292,13 @@ describe('mail config', () => {
 
   it('keeps the SMS on their own server while the emails go to Resend', () => {
     const config = loadWorkerConfig(
-      workerEnv({ NODE_ENV: 'production', SMTP_URL: resend, SMS_SMTP_URL: 'smtp://mail:1025' }),
+      workerEnv({
+        NODE_ENV: 'production',
+        SMTP_URL: resend,
+        SMS_SMTP_URL: 'smtp://mail:1025',
+        // Step 44b: the worker reads the shop's photo address too, and production wants https
+        STOREFRONT_MEDIA_URL: 'https://files.example.com',
+      }),
     );
     expect(config.mail.url).toBe(resend);
     expect(config.sms.mailUrl).toBe('smtp://mail:1025');

@@ -234,6 +234,8 @@ export class ShopOrdersService {
     host: string | undefined,
     client: string,
     request: PublicOrderRequest,
+    // Step 44b: the chat's draft the order comes from
+    { chatDraftId }: { chatDraftId?: string } = {},
   ): Promise<PublicOrderPlaced> {
     // The limits first, before any database work: a script that is over them costs one Redis read
     const wait = await this.limits.orderWait(request.phone, client);
@@ -399,6 +401,7 @@ export class ShopOrdersService {
               }),
           orderTokenHash,
           shopperId: shopper?.id ?? null,
+          chatDraftId: chatDraftId ?? null,
           // Step 27d: an online order waits for its payment, not for a code, so it has none of the
           // five code columns (storefront_orders_pending_check, 27d.2)
           ...(online
@@ -493,7 +496,9 @@ export class ShopOrdersService {
       // Step 34a: no code to wait for, so the order gets its number in this same transaction. The
       // row was written with its code like any other (storefront_orders_pending_check wants a
       // pending Cash on Delivery order whole), and the confirm empties it: that code is never sent
-      const codCheck = settings.codCheck;
+      // Step 44b: a chat has no page to type an SMS code on, so there a member calls instead
+      const codCheck =
+        chatDraftId !== undefined && settings.codCheck === 'sms_code' ? 'call' : settings.codCheck;
       const confirmed =
         online || codCheck === 'sms_code'
           ? null

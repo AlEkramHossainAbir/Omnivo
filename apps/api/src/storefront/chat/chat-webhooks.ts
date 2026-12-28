@@ -159,6 +159,8 @@ async function saveMessage(
 
   // Pressing Start is not a question: the chat shows in Open, and nobody has to answer it
   const asks = kind !== 'started';
+  // Step 44b: the AI, or a person as in 44a
+  const forAssistant = asks && (await assistantTakes(tx, conversation));
   await tx
     .update(chatConversations)
     .set({
@@ -168,17 +170,41 @@ async function saveMessage(
       // Somebody who writes has not blocked us
       blockedAt: null,
       status: 'open',
-      ...(asks ? { needsReply: true, waitingSince: conversation.waitingSince ?? now } : {}),
+      ...(asks && !forAssistant
+        ? { needsReply: true, waitingSince: conversation.waitingSince ?? now }
+        : {}),
+      ...(forAssistant
+        ? // null: a closed chat that opens again starts with the AI, not with who had it last week
+          { assistantDueAt: conversation.assistantDueAt ?? now, assignedTo: null }
+        : {}),
     })
     .where(
       and(eq(chatConversations.tenantId, tenantId), eq(chatConversations.id, conversation.id)),
     );
   // Once per wait, not once per message: five short lines ring the bell once
-  if (asks && !conversation.needsReply) {
+  if (forAssistant) {
+    if (conversation.assistantDueAt === null) {
+      await emit(tx, 'chat.assistant_due', { conversationId: conversation.id });
+    }
+  } else if (asks && !conversation.needsReply) {
     await emit(tx, 'chat.waiting', { conversationId: conversation.id });
   }
   if (kind === 'photo') await emit(tx, 'chat.photo_received', { messageId: message.id });
   if (made !== undefined) await greet(tx, tenantId, channelId, conversation.id);
+}
+
+// Step 44b: the AI answers while its owner has it on, nobody of the team has the chat, and the chat
+// does not wait for one of them
+async function assistantTakes(
+  tx: Transaction,
+  { tenantId, channelId, status, needsReply, assignedTo }: typeof chatConversations.$inferSelect,
+): Promise<boolean> {
+  if (needsReply || (assignedTo !== null && status === 'open')) return false;
+  const [channel] = await tx
+    .select({ on: chatChannels.assistantOn })
+    .from(chatChannels)
+    .where(and(eq(chatChannels.tenantId, tenantId), eq(chatChannels.id, channelId)));
+  return channel?.on === true;
 }
 
 // Once per customer, with their first message. It does not count as an answer

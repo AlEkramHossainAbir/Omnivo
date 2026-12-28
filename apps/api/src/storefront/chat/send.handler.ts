@@ -4,7 +4,7 @@ import { chatChannels, chatConversations, chatMessages } from '@omnivo/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { ChatAdapters, SendAnswer } from '../../chat/chat.js';
-import type { EventHandler, OutboxEvent } from '../../common/outbox/outbox.js';
+import { emit, type EventHandler, type OutboxEvent } from '../../common/outbox/outbox.js';
 import { getTenantId } from '../../common/tenant/tenant-context.js';
 import type { Transaction, WithTenant } from '../../common/tenant/with-tenant.js';
 import type { ChatConfig } from '../../config.js';
@@ -144,7 +144,14 @@ export class ChatSendHandler implements EventHandler<'chat.message_queued'> {
           // Nobody can answer now, so it must not stay in Waiting
           await tx
             .update(chatConversations)
-            .set({ blockedAt: new Date(), needsReply: false, waitingSince: null })
+            .set({
+              blockedAt: new Date(),
+              needsReply: false,
+              waitingSince: null,
+              // Step 44b: nor for the AI
+              ...ASSISTANT_OUT,
+              handover: null,
+            })
             .where(chatIs(conversationId));
           return;
         case 'rejected':
@@ -159,6 +166,13 @@ export class ChatSendHandler implements EventHandler<'chat.message_queued'> {
     });
   }
 }
+
+// Step 44b: the chat does not wait for the AI any more, and a run that works on it loses its claim
+export const ASSISTANT_OUT = {
+  assistantDueAt: null,
+  assistantRunId: null,
+  assistantClaimedAt: null,
+};
 
 function chatIs(conversationId: string) {
   return and(
@@ -215,8 +229,8 @@ async function failQueued(
   );
 }
 
-// A member's answer that did not arrive leaves the customer waiting, so the chat goes back to
-// Waiting. A greeting that did not arrive changes nothing: nobody promised it
+// An answer that did not arrive, a member's or (step 44b) the AI's, leaves the customer waiting, so
+// the chat goes back to Waiting. A greeting that did not arrive changes nothing: nobody promised it
 async function fail(
   tx: Transaction,
   conversationId: string,
@@ -229,9 +243,20 @@ async function fail(
     .set({ status: 'failed', error })
     .where(and(eq(chatMessages.tenantId, getTenantId()), inArray(chatMessages.id, ids)))
     .returning({ author: chatMessages.author });
-  if (error === 'chat_blocked' || !failed.some(({ author }) => author === 'member')) return;
-  await tx
+  const assistant = failed.some(({ author }) => author === 'assistant');
+  if (error === 'chat_blocked') return;
+  if (!assistant && !failed.some(({ author }) => author === 'member')) return;
+  const waiting = await tx
     .update(chatConversations)
-    .set({ status: 'open', needsReply: true, waitingSince: new Date() })
-    .where(and(chatIs(conversationId), eq(chatConversations.needsReply, false)));
+    .set({
+      status: 'open',
+      needsReply: true,
+      waitingSince: new Date(),
+      ...ASSISTANT_OUT,
+      ...(assistant ? { handover: 'failed' as const } : {}),
+    })
+    .where(and(chatIs(conversationId), eq(chatConversations.needsReply, false)))
+    .returning({ id: chatConversations.id });
+  // The member sees their own failed answer. Nobody watches the AI's, so the bell rings
+  if (assistant && waiting.length > 0) await emit(tx, 'chat.waiting', { conversationId });
 }

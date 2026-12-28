@@ -67,6 +67,8 @@ export const OUTBOX_EVENT_TYPES = [
   'chat.message_queued',
   'chat.waiting',
   'chat.photo_received',
+  // Step 44b: a customer's message the AI answers
+  'chat.assistant_due',
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 

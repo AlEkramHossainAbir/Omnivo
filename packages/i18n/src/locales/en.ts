@@ -5790,6 +5790,23 @@ export const en = {
       },
       loadFailed: 'The Telegram bot did not load. Reload the page to try again.',
     },
+    // Step 44b: the AI's part of the Telegram card
+    assistant: {
+      title: 'AI assistant',
+      on: 'Let the AI answer customers',
+      onHint:
+        'It answers from your shop: products, prices, stock and delivery. It takes Cash on Delivery orders after the customer says yes, and passes the rest to your team. It stops in a chat once one of you answers. The messages go to Anthropic, the company behind the AI.',
+      notes: 'What the AI should know',
+      notesPlaceholder: 'We exchange a size within 3 days. Our showroom in Uttara is open 10 to 8.',
+      notesHint:
+        'It knows your products, prices and delivery charges already. Customers can get these words, so write no secrets.',
+      save: 'Save AI settings',
+      saved: 'AI settings saved',
+      turnedOn: 'The AI answers your customers now',
+      turnedOff: 'The AI is off. Your team answers.',
+      notHere: 'The AI assistant is not available here yet. Your team answers from the Inbox.',
+      stopped: 'The AI is not available right now, so every chat waits for your team.',
+    },
     // Step 44a: the Inbox
     chat: {
       title: 'Inbox',
@@ -5800,6 +5817,7 @@ export const en = {
       states: {
         waiting: 'Waiting',
         answered: 'Answered',
+        assistant: 'With the AI',
         closed: 'Closed',
         blocked: 'Blocked the bot',
       },
@@ -5846,6 +5864,19 @@ export const en = {
       sendAgain: 'Send again',
       greeting: 'Greeting',
       member: 'Your team',
+      assistant: 'AI assistant',
+      takesOver: 'Your answer takes the chat over from the AI.',
+      order: 'Order {{number}}',
+      // Why the AI passed the chat on
+      handovers: {
+        asked: 'The customer asked for a person.',
+        unsure: 'The AI did not know the answer, so it passed the chat to you.',
+        order_problem: 'The AI could not place the order. Read the chat and help the customer.',
+        not_text: 'The customer sent something the AI can’t read, like a photo or a voice message.',
+        limit: 'The AI reached today’s limit, so this chat waits for you.',
+        off: 'The AI can’t work right now, so this chat waits for you.',
+        failed: 'The AI’s answer did not go through, so this chat waits for you.',
+      },
       photoFrom: 'Photo from {{name}}',
       photoComing: 'The photo is coming…',
       photoFailed: 'The photo could not be loaded',
@@ -7298,6 +7329,8 @@ export const en = {
       customer: 'Customer in Omnivo',
       // Decision 2: until the sales order is made, no customer is picked
       customerNotYet: 'Found by the phone with the sales order',
+      from: 'Came from',
+      fromChat: 'A Telegram chat',
       // Step 29d.5: the delivery slot, and decision E6's warning
       slot: 'Delivery time',
       slotLate: 'The payment came after this time closed. Call the shopper to agree on a time.',
@@ -8777,7 +8810,7 @@ export const en = {
       // Step 44a
       chat_channel: {
         connected: 'Connected the shop’s Telegram bot',
-        updated: 'Changed the Telegram bot’s greeting',
+        updated: 'Changed the Telegram bot’s settings',
         disconnected: 'Disconnected the shop’s Telegram bot',
       },
       // Step 24b
@@ -9043,6 +9076,10 @@ export const en = {
       // "changed"
       provider: 'How it books',
       courier: 'Courier',
+      // Step 44a: the shop's bot. Its `provider` is shown under chatProvider (audit-log.tsx)
+      chatProvider: 'App',
+      bot: 'Bot',
+      greeting: 'Greeting',
       keys: 'Keys',
       webhookToken: 'Webhook token',
       defaultCourier: 'Books first',
@@ -10318,6 +10355,10 @@ export const en = {
     storefront_domains_off: 'Own domains are not available here yet.',
     chat_token_format:
       'This does not look like a bot token. Copy the whole line from @BotFather, like 123456789:AAE…',
+    chat_greeting_token:
+      'This is a bot token, and every new customer would get it. Remove it from the greeting. To change the token, disconnect the bot and connect it again.',
+    chat_notes_token:
+      'This is a bot token, and the AI could tell it to a customer. Remove it from the notes.',
     chat_token_rejected:
       'Telegram does not know this token. Copy it again from @BotFather, or make a new one there.',
     chat_provider_unreachable: 'Telegram did not answer. Try again in a minute.',
@@ -10332,6 +10373,8 @@ export const en = {
     chat_send_refused: 'Telegram refused this message.',
     chat_send_unsure:
       'The connection broke while sending, so the customer may have it already. Sending again may send it twice.',
+    chat_assistant_off: 'The AI is not available here yet.',
+    chat_assistant_shop_closed: 'Open the shop first. The AI sells only what shoppers can see.',
     chat_not_failed: 'This message is not a failed one. Reload the page to see where it stands.',
     chat_webhook_token_invalid: 'This webhook’s secret is not correct.',
     storefront_collection_empty: 'Add at least one product to the collection.',

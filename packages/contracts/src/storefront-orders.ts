@@ -176,6 +176,8 @@ export type StorefrontOrderPayment = z.infer<typeof storefrontOrderPaymentSchema
 
 export const storefrontOrderSchema = storefrontOrderSummarySchema.extend({
   address: z.string(),
+  // Step 44b: the chat the order was placed in (its conversation's id); null = the shop's checkout
+  chatId: z.uuid().nullable(),
   // When each step happened, oldest first, the shop's timeline's shape (shopOrderSchema.history).
   // Starts with pending at placedAt
   history: z.array(z.object({ status: z.enum(SHOP_ORDER_STATUSES), at: z.iso.datetime() })).min(2),

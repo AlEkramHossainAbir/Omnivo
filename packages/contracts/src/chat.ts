@@ -34,8 +34,8 @@ export type ChatConversationStatus = (typeof CHAT_CONVERSATION_STATUSES)[number]
 export const CHAT_DIRECTIONS = ['in', 'out'] as const;
 export type ChatDirection = (typeof CHAT_DIRECTIONS)[number];
 
-// system: the greeting. 44b adds 'assistant'
-export const CHAT_AUTHORS = ['customer', 'member', 'system'] as const;
+// system: the greeting. assistant (44b): the AI, and the lines our code writes for it
+export const CHAT_AUTHORS = ['customer', 'member', 'system', 'assistant'] as const;
 export type ChatAuthor = (typeof CHAT_AUTHORS)[number];
 
 // started: the customer pressed Start. other: a kind we do not know (a poll, a game)
@@ -76,6 +76,42 @@ export const CHAT_TEXT_MAX = 4000;
 export const CHAT_GREETING_MAX = 500;
 export const CHAT_PREVIEW_MAX = 120;
 
+// Step 44b: why the AI passed a chat to a person. The Inbox shows it above the messages:
+// - asked: the customer asked for a person
+// - unsure: the AI did not know the answer, or its answer named an amount no tool gave it
+// - order_problem: the order could not be placed
+// - not_text: a photo, a voice message or a file, which the AI can't read yet (44d)
+// - limit: the day's limit of this chat or of the shop is used up
+// - off: the AI can't work now (no key on the server, the plan ended, the shop is not open)
+// - failed: the model did not answer after several tries, refused, or its message did not arrive
+export const CHAT_HANDOVERS = [
+  'asked',
+  'unsure',
+  'order_problem',
+  'not_text',
+  'limit',
+  'off',
+  'failed',
+] as const;
+export type ChatHandover = (typeof CHAT_HANDOVERS)[number];
+
+// How one run of the AI ended. dropped: a member answered, or the customer wrote more, meanwhile
+export const CHAT_RUN_OUTCOMES = [
+  'answered',
+  'summary',
+  'ordered',
+  'handed_over',
+  'dropped',
+  'failed',
+] as const;
+export type ChatRunOutcome = (typeof CHAT_RUN_OUTCOMES)[number];
+
+// What the owner tells the AI about the shop ("We exchange a size within 3 days")
+export const CHAT_ASSISTANT_NOTES_MAX = 3000;
+// Runs in the last 24 hours. A safety net against a script or a broken loop, not a price plan (44d)
+export const CHAT_RUNS_PER_CHAT = 60;
+export const CHAT_RUNS_PER_SHOP = 1000;
+
 // ---------------------------------------------------------------------------------------------
 // The channel (the Telegram card on Shop settings)
 
@@ -91,25 +127,37 @@ export const chatChannelSchema = z.object({
   lastUpdateAt: z.iso.datetime().nullable(),
   lastCheckedAt: z.iso.datetime().nullable(),
   problem: z.enum(CHAT_CHANNEL_PROBLEMS).nullable(),
+  // Step 44b
+  assistant: z.object({ on: z.boolean(), notes: z.string().nullable() }),
   version: z.number().int(),
 });
 export type ChatChannel = z.infer<typeof chatChannelSchema>;
 
 // null: this workspace never connected a bot
-export const chatChannelCardSchema = z.object({ channel: chatChannelSchema.nullable() });
+export const chatChannelCardSchema = z.object({
+  channel: chatChannelSchema.nullable(),
+  // Step 44b: false on a server with no AI key. The card then says so and shows no tick box
+  assistantAvailable: z.boolean(),
+});
 export type ChatChannelCard = z.infer<typeof chatChannelCardSchema>;
+
+// "123456789:AA…", as @BotFather writes it. Checked here so a cut copy fails under the box, before
+// any call to Telegram
+export const TELEGRAM_TOKEN_PATTERN = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
+
+// The same shape anywhere in a text
+const TOKEN_INSIDE = /\d{5,16}:[A-Za-z0-9_-]{30,64}/;
 
 // '' from an empty box, and null from another client, are both "no greeting"
 const greetingSchema = z
   .string()
   .trim()
   .max(CHAT_GREETING_MAX, errorCode('too_long'))
+  // The greeting goes to every new customer, and the audit log keeps it for good: a token pasted
+  // into this box (it is the only one a connected bot's card has) would give the bot away
+  .refine((value) => !TOKEN_INSIDE.test(value), errorCode('chat_greeting_token'))
   .transform((value) => (value === '' ? null : value))
   .nullable();
-
-// "123456789:AA…", as @BotFather writes it. Checked here so a cut copy fails under the box, before
-// any call to Telegram
-export const TELEGRAM_TOKEN_PATTERN = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
 
 export const connectTelegramInputSchema = z.object({
   token: z
@@ -126,6 +174,21 @@ export const updateChatChannelInputSchema = z.object({
   version: versionSchema,
 });
 export type UpdateChatChannelInput = z.infer<typeof updateChatChannelInputSchema>;
+
+// Step 44b: the AI's part of the card
+export const chatAssistantInputSchema = z.object({
+  on: z.boolean(),
+  notes: z
+    .string()
+    .trim()
+    .max(CHAT_ASSISTANT_NOTES_MAX, errorCode('too_long'))
+    // The same as the greeting's: the AI may say what the notes say, and the audit log keeps them
+    .refine((value) => !TOKEN_INSIDE.test(value), errorCode('chat_notes_token'))
+    .transform((value) => (value === '' ? null : value))
+    .nullable(),
+  version: versionSchema,
+});
+export type ChatAssistantInput = z.infer<typeof chatAssistantInputSchema>;
 
 export const chatChannelVersionInputSchema = z.object({ version: versionSchema });
 
@@ -148,6 +211,13 @@ export const chatConversationSchema = z.object({
   blocked: z.boolean(),
   // false when blocked or when the bot is disconnected: the page then shows no text box
   canReply: z.boolean(),
+  // Step 44b: the AI answers this chat's next message. false once a member has the chat, or while
+  // it waits for one
+  withAssistant: z.boolean(),
+  // Why the AI passed it on; null when it did not, and again once somebody answered
+  handover: z.enum(CHAT_HANDOVERS).nullable(),
+  // The newest order placed in this chat
+  lastOrder: z.object({ id: z.uuid(), orderNo: z.string() }).nullable(),
   lastMessageAt: z.iso.datetime(),
   lastMessage: z.object({
     direction: z.enum(CHAT_DIRECTIONS),
@@ -246,6 +316,17 @@ export const chatRoutes = {
     status: 200,
     params: idParamsSchema,
     body: updateChatChannelInputSchema,
+    response: chatChannelSchema,
+  }),
+  updateAssistant: defineRoute({
+    method: 'PUT',
+    path: '/storefront/chat-channel/:id/assistant',
+    summary: 'Turn the AI on or off, and what it should know about the shop',
+    auth: 'bearer',
+    permission: 'storefront.manage',
+    status: 200,
+    params: idParamsSchema,
+    body: chatAssistantInputSchema,
     response: chatChannelSchema,
   }),
   checkChannel: defineRoute({

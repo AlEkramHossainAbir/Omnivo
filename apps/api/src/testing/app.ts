@@ -117,6 +117,8 @@ export function testWorkerConfig(urls: {
     courierRetry: { attempts: 2, backoffMs: 50 },
     // Step 44a: more tries than the others, because jobs of one chat wait for each other too
     chatRetry: { attempts: 5, backoffMs: 50 },
+    // Step 44b: the fake AI answers at once
+    assistantQuietMs: 0,
   };
 }
 

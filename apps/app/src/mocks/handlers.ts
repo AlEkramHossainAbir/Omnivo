@@ -235,6 +235,7 @@ import {
   resendChat,
   sendChat,
   setChatStatus,
+  updateAssistantOf,
   updateBot,
   waitingChats,
 } from './storefront-chat-data';
@@ -6422,6 +6423,16 @@ export const handlers = [
       const body = await readBody(routes.chat.updateChannel.body, request);
       await delay();
       return reply(routes.chat.updateChannel, updateBot(data, body));
+    }),
+  ),
+
+  mock(
+    routes.chat.updateAssistant,
+    guarded(async ({ request }) => {
+      const data = shopData();
+      const body = await readBody(routes.chat.updateAssistant.body, request);
+      await delay();
+      return reply(routes.chat.updateAssistant, updateAssistantOf(data, body));
     }),
   ),
 

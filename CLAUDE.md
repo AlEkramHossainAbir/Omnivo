@@ -1311,6 +1311,9 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
   "Disconnect" (secondary, pushed left, `Unlink01`, asks first), "Check connection" (secondary, `Plug01`) and "Save
   greeting" only with a change.
+  Since 44b the AI has a form of its own under it (`storefront-assistant-form.tsx`): "Let the AI answer customers" (a
+  checkbox with its hint), "What the AI should know" (a text area, 3,000) and "Save AI settings" (secondary) only with a
+  change. A server with no AI shows one 13px `ink-3` line.
 - **Inbox (`/storefront/inbox`, `storefront.chat.read`):** after Shop orders in the menu (`BubbleChat`, a `crit` count of the
   waiting chats). From `lg` a 360px list beside the open chat; on a phone one of them. The list: a search, a Waiting /
   Mine / Open / Closed segmented control, rows with the name, the time, the last line ("You: …") and the pills. The
@@ -1318,8 +1321,12 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   `bg` box that scrolls inside, and the reply box ("Send", primary; Enter sends only with a real keyboard). A bubble has
   radius 10px, 1px border, at most 85% wide: ours right, `brand-soft` with `brand-line`; theirs left, `surface` with
   `line`. Under ours: Sending… (`Clock01`), Sent (`CheckmarkCircle02`), or the reason in `crit` with "Send again".
+  Since 44b: the AI's messages are named "AI assistant"; a neutral document notice above the messages says why the AI passed
+  the chat on; "Order W-000123" in the header links to the chat's newest order; the reply box says "Your answer takes the
+  chat over from the AI."
 - **Chat states:** Waiting (`brand`, `Clock01`), Answered (`good`, `CheckmarkCircle02`), Closed (neutral,
-  `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`).
+  `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`),
+  With the AI (neutral, `AiChat02`, in Answered's place).
 - **Shop couriers (`/storefront/couriers`, `storefront.manage`):** the couriers the shop's parcels go with. Works
   before the shop is set up, with no "Changes show in the shop" line. The page header ("The couriers your parcels go
   with, and the one the Packed dialog books with first") with "View shop" once the shop is set up and "Add courier
@@ -3031,9 +3038,9 @@ Guide: [docs/step-39-steadfast-phone-check.en.md](docs/step-39-steadfast-phone-c
 
 ## Chat inbox (step 44a, 2026-12-27)
 
-A customer writes to the shop's Telegram bot, a member answers from Shop → Inbox. No AI yet. Guide:
-[docs/step-44a-chat-inbox.en.md](docs/step-44a-chat-inbox.en.md) (decisions C1–C17). Next: 44b the AI and the order on
-Telegram, 44c WhatsApp (the official Cloud API only), 44d a product from a photo, voice and the plan's limit.
+A customer writes to the shop's Telegram bot, a member answers from Shop → Inbox. Guide:
+[docs/step-44a-chat-inbox.en.md](docs/step-44a-chat-inbox.en.md) (decisions C1–C17). The AI is 44b (below). Next:
+44c WhatsApp (the official Cloud API only), 44d a product from a photo, voice and the plan's limit.
 
 - **Two folders:** `apps/api/src/chat/` knows Telegram and not our tables (`ChatAdapter`, `TelegramAdapter`, `FakeChat`);
   `apps/api/src/storefront/chat/` knows our tables and not Telegram. `CHAT_MODE` is `fake` outside production and `live`
@@ -3051,7 +3058,36 @@ Telegram, 44c WhatsApp (the official Cloud API only), 44d a product from a photo
 - **App:** `/storefront/inbox` (the list) is the parent route of `/$conversationId`. Its address parameter is `chats`,
   because `view` and `show` are other lists' (`useSearch({ strict: false })` joins the names of all routes). Polled:
   3 s the open chat, 10 s the list, 30 s the menu's count.
-- **Not checked yet:** the real Telegram (the guide's § 12 has the list for the demo).
+- **A greeting that holds a bot token is refused** (`chat_greeting_token`): every new customer would get it, and the audit
+  log keeps it.
+- **Checked on the demo with the real Telegram (2026-12-27):** everything in the guide's § 12 but the greeting, which
+  needs a customer who never wrote.
+
+## The AI in the chat (step 44b)
+
+Guide: [docs/step-44b-chat-ai.en.md](docs/step-44b-chat-ai.en.md) (decisions N1–N17).
+
+- **The AI writes sentences; our code does what costs money.** The summary, the total, the order, "your order is placed", the
+  hand-over and "I am the AI assistant" are written by code (`assistant-words.ts`), never by the model.
+- **Two folders:** `apps/api/src/assistant/` knows the model and not our shop; `apps/api/src/storefront/chat/assistant/` the
+  other way round. `ASSISTANT_MODE` is `fake` outside production and `live` in it (fake is refused in production).
+  `ANTHROPIC_API_KEY` left out = no AI, nothing else changes. `ASSISTANT_MODEL` picks one of three.
+- **Who answers:** `assistantTakes()` in `chat-webhooks.ts`. `assistant_due_at` = waits for the AI, `needs_reply` = waits for a
+  person, never both (a check). A member who answers, takes or closes a chat sets `ASSISTANT_OUT`, and the run's answer is
+  thrown away.
+- **A run** is claim → think → finish on the `assistant` queue; the chat is never locked while the model thinks. `STALE_MS`,
+  `RUN_MS` and `chatRetry` belong together.
+- **Tools** are thin lines to the website's own code, as the shopper's database role. A new tool that shows an amount returns it
+  through `factsText()`; `unknownFacts()` stops an amount or a link no tool gave.
+- **An order** needs a summary that was sent, a message after it and the same total; one order per draft
+  (`storefront_orders.chat_draft_id`, unique). Cash on Delivery only; `sms_code` becomes `call`.
+- **The prompt holds nothing that changes by the minute** (the cache); the changing part is the `state`. Inside a run messages
+  are only added.
+- **Never in a log:** a customer's words, and a database error's message (`nameOf()`).
+- **The AI's notes refuse a bot token** (`chat_notes_token`), like the greeting.
+- **The privacy policy** is the website's `/privacy` (`apps/website/src/pages/privacy.astro`). A change to what is kept, for
+  how long, or which company gets it changes that page and its `UPDATED` too. The address it gives is `CONTACT_EMAIL`
+  (`src/data/contact.ts`), which "Talk to us" uses too.
 
 ## Sharing a product (since 2026-12-13)
 

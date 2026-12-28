@@ -33,6 +33,7 @@ import { productVariants } from './products.js';
 import { deliveries, salesOrders } from './sales-documents.js';
 import { salesReturns } from './sales-returns.js';
 import { storefrontCoupons } from './storefront-coupons.js';
+import { chatOrderDrafts } from './chat.js';
 import { tenants } from './tenants.js';
 import { units } from './units.js';
 import { warehouses } from './warehouses.js';
@@ -160,6 +161,9 @@ export const storefrontOrders = pgTable(
     // true: the shopper added it by its number and phone (decision A2), so their account shows it
     // without the name, the phone and the address, as /track does
     shopperAdded: boolean('shopper_added').notNull().default(false),
+    // Step 44b: the chat draft the order was placed from; NULL = the shop's checkout. Unique, so one
+    // draft can never become two orders, whatever crashes in between
+    chatDraftId: uuid('chat_draft_id'),
   },
   (table) => [
     // The target of the lines' and the holds' FKs. A constraint, not a uniqueIndex like the other
@@ -273,6 +277,14 @@ export const storefrontOrders = pgTable(
     index('storefront_orders_shopper_idx')
       .on(table.tenantId, table.shopperId, table.createdAt.desc(), table.id.desc())
       .where(sql`${table.shopperId} IS NOT NULL`),
+    uniqueIndex('storefront_orders_chat_draft_idx')
+      .on(table.tenantId, table.chatDraftId)
+      .where(sql`${table.chatDraftId} IS NOT NULL`),
+    foreignKey({
+      name: 'storefront_orders_chat_draft_fk',
+      columns: [table.tenantId, table.chatDraftId],
+      foreignColumns: [chatOrderDrafts.tenantId, chatOrderDrafts.id],
+    }),
     // Step 34a: only a confirmed Cash on Delivery order has a check, and only the call has a caller.
     // IS NOT DISTINCT FROM, because a CHECK that comes out NULL passes
     check(

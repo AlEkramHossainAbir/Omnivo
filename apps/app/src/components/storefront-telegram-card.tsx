@@ -36,6 +36,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { DocumentNotice } from './document-notice';
+import { AssistantForm } from './storefront-assistant-form';
 import { ApiRequestError, call } from '../lib/api';
 import { applyApiError } from '../lib/field-errors';
 import { useTenantId, useTimeZone } from '../lib/workspace';
@@ -153,13 +154,14 @@ function ConnectForm({
 function ConnectedView({
   channel,
   onSaved,
+  onDisconnect,
 }: {
   channel: ChatChannel;
   onSaved: (channel: ChatChannel) => void;
+  onDisconnect: () => void;
 }) {
   const { t, format } = useLocale();
   const timeZone = useTimeZone();
-  const [asking, setAsking] = useState(false);
   const {
     register,
     handleSubmit,
@@ -184,119 +186,137 @@ function ConnectedView({
       onSaved(next);
     },
   });
-  const disconnect = useMutation({
-    mutationFn: () =>
-      call(routes.chat.disconnectChannel, {
-        params: { id: channel.id },
-        body: { version: channel.version },
-      }),
-    onSuccess: (next) => {
-      setAsking(false);
-      toast(t('storefront.telegram.disconnected'));
-      onSaved(next);
-    },
-  });
   const serverError = errors.root?.server?.message;
   return (
-    <>
-      <form
-        noValidate
-        aria-label={t('storefront.telegram.title')}
-        onSubmit={(event) => void onSubmit(event)}
-      >
-        <div className="grid gap-5 p-5">
-          {channel.problem !== null && (
-            <DocumentNotice tone="warn" icon={Alert02Icon}>
-              {t(`storefront.telegram.problems.${channel.problem}`)}
-            </DocumentNotice>
-          )}
-          {serverError !== undefined && <FormAlert message={serverError} />}
-          {check.error && <FormAlert message={errorCodeOf(check.error)} />}
-          <div className="grid gap-1">
-            <p className="text-body font-medium text-ink">{channel.name}</p>
-            <a
-              href={`https://t.me/${channel.username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-fit items-center gap-1.5 text-body-sm font-medium text-brand underline-offset-3 hover:underline"
-            >
-              {`t.me/${channel.username}`}
-              <HugeiconsIcon icon={LinkSquare02Icon} size={16} strokeWidth={1.5} />
-            </a>
-            <p className="text-label text-ink-3">
-              {channel.lastUpdateAt === null
-                ? t('storefront.telegram.noMessageYet')
-                : t('storefront.telegram.lastMessage', {
-                    date: format.dateTime(new Date(channel.lastUpdateAt), timeZone),
-                  })}
-            </p>
-          </div>
-          <TextAreaField
-            label={t('storefront.telegram.greeting')}
-            optional
-            maxLength={CHAT_GREETING_MAX}
-            placeholder={t('storefront.telegram.greetingPlaceholder')}
-            hint={t('storefront.telegram.greetingHint')}
-            {...register('greeting')}
-            error={errors.greeting?.message}
-          />
+    <form
+      noValidate
+      aria-label={t('storefront.telegram.title')}
+      onSubmit={(event) => void onSubmit(event)}
+    >
+      <div className="grid gap-5 p-5">
+        {channel.problem !== null && (
+          <DocumentNotice tone="warn" icon={Alert02Icon}>
+            {t(`storefront.telegram.problems.${channel.problem}`)}
+          </DocumentNotice>
+        )}
+        {serverError !== undefined && <FormAlert message={serverError} />}
+        {check.error && <FormAlert message={errorCodeOf(check.error)} />}
+        <div className="grid gap-1">
+          <p className="text-body font-medium text-ink">{channel.name}</p>
+          <a
+            href={`https://t.me/${channel.username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-fit items-center gap-1.5 text-body-sm font-medium text-brand underline-offset-3 hover:underline"
+          >
+            {`t.me/${channel.username}`}
+            <HugeiconsIcon icon={LinkSquare02Icon} size={16} strokeWidth={1.5} />
+          </a>
+          <p className="text-label text-ink-3">
+            {channel.lastUpdateAt === null
+              ? t('storefront.telegram.noMessageYet')
+              : t('storefront.telegram.lastMessage', {
+                  date: format.dateTime(new Date(channel.lastUpdateAt), timeZone),
+                })}
+          </p>
         </div>
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+        <TextAreaField
+          label={t('storefront.telegram.greeting')}
+          optional
+          maxLength={CHAT_GREETING_MAX}
+          placeholder={t('storefront.telegram.greetingPlaceholder')}
+          hint={t('storefront.telegram.greetingHint')}
+          {...register('greeting')}
+          error={errors.greeting?.message}
+        />
+      </div>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+        <Button variant="secondary" onClick={onDisconnect}>
+          <HugeiconsIcon icon={Unlink01Icon} size={17} strokeWidth={1.5} />
+          {t('storefront.telegram.disconnect')}
+        </Button>
+        <div className="flex flex-wrap gap-3">
           <Button
             variant="secondary"
+            disabled={check.isPending}
             onClick={() => {
-              disconnect.reset();
-              setAsking(true);
+              check.mutate();
             }}
           >
-            <HugeiconsIcon icon={Unlink01Icon} size={17} strokeWidth={1.5} />
-            {t('storefront.telegram.disconnect')}
+            <HugeiconsIcon icon={Plug01Icon} size={17} strokeWidth={1.5} />
+            {check.isPending ? t('storefront.telegram.checking') : t('storefront.telegram.check')}
           </Button>
-          <div className="flex flex-wrap gap-3">
+          {isDirty && (
+            <Button type="submit" disabled={isSubmitting}>
+              {t('storefront.telegram.save')}
+            </Button>
+          )}
+        </div>
+      </footer>
+    </form>
+  );
+}
+
+// The card's own, not ConnectedView's: that one starts again whenever the card is read again with a
+// change made elsewhere (a greeting saved on another device), and the dialog closed with it
+function DisconnectDialog({
+  channel,
+  onDone,
+  onClose,
+}: {
+  channel: ChatChannel;
+  onDone: (channel: ChatChannel | null) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  const disconnect = useMutation({
+    // The version is read now, not when the page opened. A greeting changed elsewhere is no reason
+    // to keep the bot, and with the page's old version every press would be refused again
+    mutationFn: async () => {
+      const { channel: now } = await call(routes.chat.getChannel);
+      // Disconnected elsewhere already, or another bot since: the card shows what is there
+      if (now?.connected !== true || now.id !== channel.id) return now;
+      return call(routes.chat.disconnectChannel, {
+        params: { id: now.id },
+        body: { version: now.version },
+      });
+    },
+    onSuccess: (next) => {
+      if (next?.connected !== true) toast(t('storefront.telegram.disconnected'));
+      onDone(next);
+    },
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        title={t('storefront.telegram.disconnectTitle', { username: channel.username })}
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">{t('storefront.telegram.keep')}</Button>
+            </DialogClose>
             <Button
-              variant="secondary"
-              disabled={check.isPending}
+              disabled={disconnect.isPending}
               onClick={() => {
-                check.mutate();
+                disconnect.mutate();
               }}
             >
-              <HugeiconsIcon icon={Plug01Icon} size={17} strokeWidth={1.5} />
-              {check.isPending ? t('storefront.telegram.checking') : t('storefront.telegram.check')}
+              {t('storefront.telegram.disconnect')}
             </Button>
-            {isDirty && (
-              <Button type="submit" disabled={isSubmitting}>
-                {t('storefront.telegram.save')}
-              </Button>
-            )}
-          </div>
-        </footer>
-      </form>
-      <Dialog open={asking} onOpenChange={setAsking}>
-        <DialogContent
-          title={t('storefront.telegram.disconnectTitle', { username: channel.username })}
-          footer={
-            <>
-              <DialogClose asChild>
-                <Button variant="secondary">{t('storefront.telegram.keep')}</Button>
-              </DialogClose>
-              <Button
-                disabled={disconnect.isPending}
-                onClick={() => {
-                  disconnect.mutate();
-                }}
-              >
-                {t('storefront.telegram.disconnect')}
-              </Button>
-            </>
-          }
-        >
-          <div className="grid gap-4">
-            <p className="text-body-sm text-ink-2">{t('storefront.telegram.disconnectBody')}</p>
-            {disconnect.error && <FormAlert message={errorCodeOf(disconnect.error)} />}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+          </>
+        }
+      >
+        <div className="grid gap-4">
+          <p className="text-body-sm text-ink-2">{t('storefront.telegram.disconnectBody')}</p>
+          {disconnect.error && <FormAlert message={errorCodeOf(disconnect.error)} />}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -306,8 +326,13 @@ export function TelegramCard() {
   const queryClient = useQueryClient();
   const query = useQuery(chatChannelQuery(tenantId));
   const channel = query.data?.channel ?? null;
-  const saved = (next: ChatChannel) => {
-    queryClient.setQueryData(chatChannelQuery(tenantId).queryKey, { channel: next });
+  // The bot the person asked to disconnect, kept while the dialog is open
+  const [leaving, setLeaving] = useState<ChatChannel | null>(null);
+  const saved = (next: ChatChannel | null) => {
+    queryClient.setQueryData(
+      chatChannelQuery(tenantId).queryKey,
+      (card) => card && { ...card, channel: next },
+    );
   };
   return (
     <Card>
@@ -329,15 +354,39 @@ export function TelegramCard() {
       )}
       {query.data !== undefined &&
         (channel?.connected === true ? (
-          // key: a saved greeting or a check starts the form again from the new version
-          <ConnectedView
-            key={`${channel.id}-${String(channel.version)}`}
-            channel={channel}
-            onSaved={saved}
-          />
+          <>
+            {/* key: a saved greeting or a check starts the form again from the new version */}
+            <ConnectedView
+              key={`${channel.id}-${String(channel.version)}`}
+              channel={channel}
+              onSaved={saved}
+              onDisconnect={() => {
+                setLeaving(channel);
+              }}
+            />
+            {/* key: only what this form shows. Saving the greeting must not empty half-typed notes */}
+            <AssistantForm
+              key={JSON.stringify([channel.id, channel.assistant])}
+              channel={channel}
+              available={query.data.assistantAvailable}
+              onSaved={saved}
+            />
+          </>
         ) : (
           <ConnectForm before={channel} onSaved={saved} />
         ))}
+      {leaving !== null && (
+        <DisconnectDialog
+          channel={leaving}
+          onClose={() => {
+            setLeaving(null);
+          }}
+          onDone={(next) => {
+            setLeaving(null);
+            saved(next);
+          }}
+        />
+      )}
     </Card>
   );
 }
