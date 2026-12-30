@@ -549,6 +549,7 @@ export class StorefrontOrdersService {
             position: line.position,
             name: line.name,
             packSize: line.packSize,
+            originCountry: line.originCountry,
             sku,
             unitCode,
             quantity,
@@ -737,6 +738,7 @@ export class StorefrontOrdersService {
           position: line.position,
           name: line.name,
           packSize: line.packSize,
+          originCountry: line.originCountry,
           sku: line.sku,
           unitCode: line.unitCode,
           quantity: line.quantity,
@@ -1133,6 +1135,7 @@ export class StorefrontOrdersService {
         position: ordered.position,
         name: ordered.name,
         packSize: ordered.packSize,
+        originCountry: ordered.originCountry,
         sku,
         unitCode,
         // What is still out: a challan line of a shipped order has nothing back yet
@@ -1407,6 +1410,7 @@ export class StorefrontOrdersService {
           listingId: line.listingId,
           name: line.name,
           packSize: line.packSize,
+          originCountry: line.originCountry,
           image: ready.has(image.id)
             ? { ...image, url: shopImage(this.mediaUrl, image, 'small').url }
             : null,

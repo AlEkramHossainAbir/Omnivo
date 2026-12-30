@@ -89,6 +89,8 @@ export const shopEn = {
     // is not read out
     saleEnds: 'Sale ends {{date}}',
     size: 'Size',
+    // Step 46: before the country's badge ("India"), for a screen reader
+    madeIn: 'Made in',
     // Before the struck-out price, for a screen reader: <s> alone is not read as "was"
     wasPrice: 'Was {{price}}',
     perUnit: 'Per {{unit}}',

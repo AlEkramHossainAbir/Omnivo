@@ -504,21 +504,6 @@ it from this list once it is done.
     ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
   - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
     people, so they go through `escapeHtml` (the layout already does it).
-- **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
-  different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
-  to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
-  product (not the shop listing, so purchase, stock and the POS can use it too) gets an optional country of origin,
-  an ISO 3166-1 alpha-2 code (`IN`, `TH`, `BD`), never free text. The shop's product card, product page, cart and
-  checkout show it as a small badge ("India", in Bangla "ভারত") next to or under the name, so the name can stay
-  "Pond's Bright Beauty". Empty = no badge, so a shop that sets nothing looks the same as today. It is shared data
-  for every design (Classic and Bento), so the column has a default and the contract field a default (rule:
-  "Shared data for every design"). Points to decide: whether it lives on the product or on each variant (one product
-  with an Indian and a Thai variant, or two products); the country names come from `Intl.DisplayNames` in the
-  shopper's language, so no list of names is kept in `en.ts`/`bn.ts`; the badge's look on Classic's card (where the
-  ribbon and badges already sit on the image box) and on Bento's; no flag emoji (no emoji in the shop) and no flag
-  pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
-  form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
-  nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
 
 - **A shop's own SMS provider (step 34b, agreed 2026-12-13):** a card in Shop settings like Online payment: a provider
   from our fixed list (never a free address), its keys sealed with `CREDENTIALS_KEY`, the sender name, "Test SMS". Free
@@ -3114,6 +3099,23 @@ T1–T7).
 - **Tests:** shop `e2e/chat-button.e2e.ts` in the Playwright projects `chat-button` (Classic, port 4338) and
   `chat-button-bento-phone` (4339), by the mock's `SHOP_MOCK_CHATS=on`. The demo's shop is a mock, so the button is first
   seen on production.
+
+## Country of origin badge (step 46, 2026-12-30)
+
+Every design, Classic too. Guide: [docs/step-46-country-badge.en.md](docs/step-46-country-badge.en.md) (decisions B1–B7).
+
+- **On the product** (`products.origin_country`, an ISO alpha-2 code or `NULL`, migrations `0136`–`0137`), never on a
+  listing: the shop reads it by the join. A shop order's line keeps a copy. The product input leaves it out = keep what is
+  saved (an old tab), `''` = none.
+- **Names** come from `countryName()` in `packages/contracts/src/countries.ts` (`Intl.DisplayNames`); a browser script
+  imports the entry `@omnivo/contracts/countries`, never the main one. No flag, no list of names in `en.ts`/`bn.ts`.
+- **The badge** (`OriginBadge`, its look per design in `apps/shop/src/lib/origin-badge.ts`) is beside the pack size under
+  the name: card, product page, cart, checkout, order page. No country = nothing drawn. A new design draws it too.
+- **Search:** `countriesMatching()` takes a whole word only, never a close one ("চিনি" and China are one letter apart).
+- **A new column of `products` the shop reads needs its own grant** to `omnivo_public`, or every shop's lists fail.
+- **Not built:** the POS, invoices and receipts, the CSV import, a filter by country.
+- **Tests:** API `storefront/origin-country.int.spec.ts`; shop `e2e/origin-badge.e2e.ts` in the Playwright projects
+  `origin-badge` (Classic, port 4340) and `origin-badge-bento-phone` (4342), by the mock's `SHOP_MOCK_COUNTRIES=on`.
 
 ## Sharing a product (since 2026-12-13)
 

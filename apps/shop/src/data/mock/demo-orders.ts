@@ -67,6 +67,7 @@ function demoOrder(input: DemoInput): MockDemoOrder {
       slug: line.slug,
       name: line.name,
       packSize: line.packSize,
+      originCountry: line.originCountry,
       image: line.image,
       quantity: line.quantity,
       pack: null,

@@ -953,6 +953,20 @@
       "when": 1798605196495,
       "tag": "0135_chat-shop-button-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798609073360,
+      "tag": "0136_product-origin-country",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798609075626,
+      "tag": "0137_product-origin-country-grant",
+      "breakpoints": true
     }
   ]
 }

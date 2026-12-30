@@ -128,6 +128,8 @@ export const storefrontOrderLineSchema = z.object({
   listingId: z.uuid(),
   name: z.string(),
   packSize: z.string(),
+  // Step 46: the country when it was ordered
+  originCountry: z.string().nullable().default(null),
   // The listing's photo when the order was placed. null when that photo's file is gone (the
   // listing changed its photos and a later clean-up removed the old one)
   image: storefrontImageViewSchema.nullable(),
@@ -270,6 +272,8 @@ export const storefrontPackPlanSchema = z.object({
       position: z.number().int().min(1).max(SHOP_CART_MAX_LINES),
       name: z.string(),
       packSize: z.string(),
+      // Step 46: the country when it was ordered
+      originCountry: z.string().nullable().default(null),
       sku: z.string(),
       unitCode: z.string(),
       // In the base unit, as on the order
@@ -376,6 +380,8 @@ export const storefrontReturnPlanSchema = z.object({
       position: z.number().int().min(1).max(SHOP_CART_MAX_LINES),
       name: z.string(),
       packSize: z.string(),
+      // Step 46: the country when it was ordered
+      originCountry: z.string().nullable().default(null),
       sku: z.string(),
       unitCode: z.string(),
       // What the challan line took, in the base unit

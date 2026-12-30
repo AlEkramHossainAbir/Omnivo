@@ -53,6 +53,7 @@ export function quoteCart(request: ShopCartQuoteRequest, context: QuoteContext):
       slug: listing.slug,
       name: listing.name,
       packSize: listing.packSize,
+      originCountry: listing.originCountry,
       image,
       quantity: line.quantity,
     };

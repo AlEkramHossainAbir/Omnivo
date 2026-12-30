@@ -88,6 +88,7 @@ function line(position: number, quantity: number, name: string): OrderLineRow {
     slug: name.toLowerCase().replace(/\s+/g, '-'),
     name,
     packSize: '150ml',
+    originCountry: null,
     image: { id: '0193a000-0000-7000-8000-000000000401', alt: name },
     quantity,
     unitPrice: '229.0000',

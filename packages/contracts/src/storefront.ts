@@ -192,6 +192,8 @@ export const shopListingSchema = z.object({
   altName: z.string().min(1).nullable().default(null),
   // The pack size printed under the name ("500ml", "90(±)10gm"): words for people, not a quantity
   packSize: z.string(),
+  // Step 46: where it was made (ISO alpha-2), the badge under the name. null = no badge
+  originCountry: z.string().min(1).nullable().default(null),
   images: z.array(shopImageSchema).min(1),
   price: shopMoneySchema,
   // The price before the sale, struck through on the product page; null when there is no sale
@@ -457,6 +459,8 @@ const quoteLineListingSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   packSize: z.string(),
+  // Step 46: two products of one name are told apart in the cart too
+  originCountry: z.string().min(1).nullable().default(null),
   image: shopImageSchema,
 });
 

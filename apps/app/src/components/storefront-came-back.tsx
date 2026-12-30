@@ -9,6 +9,7 @@ import {
   addQuantity,
   compareQuantity,
   contractErrorMap,
+  countryName,
   isQuantity,
   partlyDeliverStorefrontOrderInputSchema,
   routes,
@@ -329,7 +330,7 @@ function CameBackRow({
   error: string | undefined;
   noSerials: boolean;
 }) {
-  const { t, format, errorText } = useLocale();
+  const { t, language, format, errorText } = useLocale();
   const id = `came-back-${line.deliveryLineId}`;
   const sentQuantity = plainQuantity(line.quantity);
   const decimals = decimalsOf(line.quantity);
@@ -376,6 +377,7 @@ function CameBackRow({
           <span className="text-caption text-ink-3 tabular-nums">
             <span className="font-mono">{line.sku}</span>
             {line.packSize !== '' && ` · ${line.packSize}`}
+            {line.originCountry !== null && ` · ${countryName(line.originCountry, language)}`}
             {` · ${details.join(' · ')}`}
           </span>
         </label>

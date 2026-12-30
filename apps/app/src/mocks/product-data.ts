@@ -219,6 +219,7 @@ function product(
     description: null,
     // The workspace's default VAT rate (step 15a)
     taxRateId: null,
+    originCountry: null,
     baseUnitId: unitId(parts.base),
     salesUnitId: null,
     purchaseUnitId: parts.packs?.[0] ? unitId(parts.packs[0][0]) : null,
@@ -547,6 +548,7 @@ export function saveProduct(
     categoryId: input.categoryId,
     description: input.description,
     taxRateId: input.taxRateId,
+    originCountry: input.originCountry ?? null,
     baseUnitId: input.baseUnitId,
     salesUnitId: input.salesUnitId === input.baseUnitId ? null : input.salesUnitId,
     purchaseUnitId: input.purchaseUnitId === input.baseUnitId ? null : input.purchaseUnitId,

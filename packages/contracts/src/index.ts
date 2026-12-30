@@ -13,6 +13,8 @@ export * from './console-cleanup.js';
 export * from './console-people.js';
 export * from './bills.js';
 export * from './branches.js';
+export * from './countries.js';
+export * from './country-search.js';
 export * from './credit-notes.js';
 export * from './custom-fields.js';
 export * from './customers.js';

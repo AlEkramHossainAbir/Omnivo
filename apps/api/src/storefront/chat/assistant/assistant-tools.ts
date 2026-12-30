@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type ChatHandover,
+  countryName,
   type PublicListingParams,
   SHOP_SEARCH_MAX_LENGTH,
   type ShopListing,
@@ -222,6 +223,8 @@ export class AssistantTools {
       name: item.name,
       otherName: item.altName,
       size: item.packSize,
+      // Step 46: two products may differ only in this
+      madeIn: item.originCountry === null ? null : countryName(item.originCountry, shop.language),
       price: item.price,
       priceBefore: item.compareAtPrice,
       inStock: item.inStock,

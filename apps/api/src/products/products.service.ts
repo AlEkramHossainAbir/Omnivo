@@ -348,6 +348,9 @@ export class ProductsService {
             tracking: input.tracking,
             hasExpiry: input.hasExpiry,
             taxRateId: input.taxRateId,
+            // Step 46: left out by a form from before the field, so it stays what it was
+            originCountry:
+              input.originCountry === undefined ? before.originCountry : input.originCountry,
             options: input.options,
             customFields: checked.customFields,
             version: sql`${products.version} + 1`,
@@ -632,6 +635,7 @@ export class ProductsService {
       tracking: product.tracking,
       // null = the workspace's default rate
       taxRate: rate?.name ?? null,
+      originCountry: product.originCountry,
       variants: product.variants.filter((variant) => variant.archivedAt === null).length,
       packs: packs === '' ? null : packs,
     };

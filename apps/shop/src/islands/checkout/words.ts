@@ -29,6 +29,8 @@ export function checkoutWords(
     ordersOff: preview ? t('shop.preview.ordersOff') : null,
     heading: t('shop.checkout.heading'),
     name: t('shop.checkout.name'),
+    // Step 46: before a line's country, for a screen reader
+    madeIn: t('shop.product.madeIn'),
     phone: t('shop.checkout.phone'),
     address: t('shop.checkout.address'),
     zone: t('shop.checkout.zone'),

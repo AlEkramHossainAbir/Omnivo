@@ -6,6 +6,8 @@ import {
   type ShopCodCheck,
   shopDesignIdOf,
   shopDesignOf,
+  type ShopHome,
+  type ShopListing,
   type ShopSitemap,
 } from '@omnivo/contracts';
 
@@ -22,6 +24,7 @@ import {
   mockCoupons,
   mockSavedSlots,
 } from './checkout';
+import { withMockCountry } from './countries';
 import { mockDemoOrders } from './demo-orders';
 import { mockOpenPreview, mockPreviewDesign } from './design-preview';
 import { mockHomeOf } from './home';
@@ -76,6 +79,22 @@ export function mockSitemap(oneSizePerProduct: boolean): ShopSitemap {
   };
 }
 
+// Step 46: every card of the home page, the grid's and the collections'
+function homeMade(home: ShopHome, made: (listing: ShopListing) => ShopListing): ShopHome {
+  return {
+    ...home,
+    featured: home.featured.map(made),
+    blocks: home.blocks.map((block) =>
+      block.kind === 'collection'
+        ? {
+            ...block,
+            collection: { ...block.collection, listings: block.collection.listings.map(made) },
+          }
+        : block,
+    ),
+  };
+}
+
 // Step 26c: a mock source with its own order book and clock. The shop uses one (mockSource below);
 // a test makes its own, so its orders and its time are its own and no test sees another's orders.
 // Step 26e: `demo` are the orders its book starts with. A test passes them only when it tracks
@@ -83,14 +102,22 @@ export function mockSitemap(oneSizePerProduct: boolean): ShopSitemap {
 // Step 29d.6: `checkout` is what its checkout offers and its order book checks: Classic's by
 // default (no buttons, no times); designedMockSource() gives a Bento shop its own, and a test of a
 // full slot passes slots with a capacity
+// Step 46: `countries` puts a country on some products (countries.ts). In here and not in a wrapper
+// like withMockChats: the search, the quote and the orders read the catalog itself, so a badge added
+// to the answers afterwards would be on the cards and missing from the cart
 export function createMockSource(
   now: () => Date = () => new Date(),
   demo: readonly MockDemoOrder[] = [],
   checkout: MockCheckout = mockCheckoutFor('classic'),
+  countries = false,
 ): ShopSource {
   const orders = createOrderBook(now, demo);
+  const made = <T extends ShopListing>(listing: T): T =>
+    countries ? withMockCountry(listing) : listing;
+  const catalog = mockCatalog.map(made);
+  const browse: BrowseContext = { ...mockBrowseContext, catalog };
   // Step 27c: each quote counts the coupon's orders in this source's own book
-  const context = () => mockQuoteContext(now(), orders.couponUses);
+  const context = () => ({ ...mockQuoteContext(now(), orders.couponUses), catalog });
   // Step 35a: the accounts stand on this source's own orders
   const accounts = createMockAccounts(now, orders, checkout.settings.zones);
   // Step 27a: the /track form's misses, moved here from server/track.ts. The source's own clock, so
@@ -106,14 +133,19 @@ export function createMockSource(
   return {
     shop: () => Promise.resolve(mockShop),
     categories: () => Promise.resolve(mockCategories),
-    home: ({ group }) => Promise.resolve(mockHomeOf(group, mockBrowseContext)),
-    product: (slug) => Promise.resolve(mockProductPage(slug, now())),
+    home: ({ group }) => Promise.resolve(homeMade(mockHomeOf(group, browse), made)),
+    product: (slug) => {
+      const page = mockProductPage(slug, now());
+      return Promise.resolve(
+        page && { product: made(page.product), related: page.related.map(made) },
+      );
+    },
     quote: (request) => Promise.resolve(quoteCart(request, context())),
-    listings: (query) => Promise.resolve(listListings(query, mockBrowseContext)),
+    listings: (query) => Promise.resolve(listListings(query, browse)),
     // Step 29d.7: as the API answers it, the published listings in the order asked. The mock's
     // catalog has only published ones, so an id not in it is the deleted one
     lookup: (ids) =>
-      Promise.resolve(ids.flatMap((id) => mockCatalog.find((listing) => listing.id === id) ?? [])),
+      Promise.resolve(ids.flatMap((id) => catalog.find((listing) => listing.id === id) ?? [])),
 
     // Step 29d.6: the open slots at this moment, marked full by this book's own orders
     checkoutSettings: () =>
@@ -194,13 +226,20 @@ export const mockSource: ShopSource = createMockSource(undefined, mockDemoOrders
 // checkout (Bento's times and buttons), so a Bento server needs one made with Bento's. Unset or
 // empty is the mock's own design, as in withMockDesign
 // Step 34a: `codCheck` is how its Cash on Delivery orders are checked (SHOP_MOCK_COD_CHECK)
+// Step 46: `countries` is SHOP_MOCK_COUNTRIES
 export function designedMockSource(
   design: string | undefined,
   codCheck: ShopCodCheck = 'sms_code',
+  countries = false,
 ): ShopSource {
   const id = design === undefined || design === '' ? mockShop.design.id : shopDesignIdOf(design);
   return withMockDesign(
-    createMockSource(undefined, mockDemoOrders, mockCheckoutFor(id, mockSavedSlots, codCheck)),
+    createMockSource(
+      undefined,
+      mockDemoOrders,
+      mockCheckoutFor(id, mockSavedSlots, codCheck),
+      countries,
+    ),
     design,
   );
 }

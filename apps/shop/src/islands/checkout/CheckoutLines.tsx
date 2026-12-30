@@ -1,11 +1,13 @@
 import { Add01Icon, Alert02Icon, Delete02Icon, MinusSignIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopCartQuoteLine } from '@omnivo/contracts';
+import type { Language } from '@omnivo/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import { MAX_QUANTITY, removeFromCart, setQuantity } from '../../lib/cart';
 import { lineStock, oneLess } from '../../lib/quote';
 import { fill, parseQuantity } from './checkout';
+import { OriginBadge } from './OriginBadge';
 import type { CheckoutWords } from './words';
 
 // Step 26c: the cart's lines on the checkout card (CLAUDE.md → Checkout lines; Figma at y 438).
@@ -26,6 +28,7 @@ interface CheckoutLinesProps {
   // After the order is confirmed: the lines stay on screen behind the dialog, but cannot change
   frozen: boolean;
   words: CheckoutWords;
+  language: Language;
   money: (value: string) => string;
   count: (value: number) => string;
 }
@@ -40,6 +43,7 @@ export function CheckoutLines({
   pricing,
   frozen,
   words,
+  language,
   money,
   count,
 }: CheckoutLinesProps) {
@@ -97,6 +101,16 @@ export function CheckoutLines({
                   >
                     {line.name}
                   </a>
+                  {line.originCountry !== null && (
+                    <p className="flex">
+                      <OriginBadge
+                        country={line.originCountry}
+                        language={language}
+                        label={words.madeIn}
+                        design="classic"
+                      />
+                    </p>
+                  )}
                   {was !== undefined && (
                     <p className="text-sf-small font-medium text-muted">
                       {fill(words.priceChanged, { old: money(was) })}

@@ -418,6 +418,8 @@ export const storefrontOrderLines = pgTable(
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     packSize: text('pack_size').notNull(),
+    // Step 46: the product's country then (ISO alpha-2). NULL = not said, or ordered before step 46
+    originCountry: text('origin_country'),
     // The listing's first photo then (StorefrontImage: id and alt text)
     image: jsonb('image').$type<StorefrontImage>().notNull(),
     // In the listing's unit: pieces, or packs when unit_id is set (step 43)

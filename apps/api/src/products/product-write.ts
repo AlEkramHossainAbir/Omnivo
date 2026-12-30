@@ -320,6 +320,7 @@ export async function insertProducts(
           tracking: input.tracking,
           hasExpiry: input.hasExpiry,
           taxRateId: input.taxRateId,
+          originCountry: input.originCountry ?? null,
           options: input.options,
           customFields,
           createdBy: userId,

@@ -13,6 +13,7 @@ import type { PublicShop, ShopProduct } from '@omnivo/contracts';
 import type { ShopLocale } from '../lib/locale';
 import { shopChats } from '../lib/shop-chats';
 import { perUnitText } from '../lib/unit-text';
+import OriginBadge from './OriginBadge.astro';
 import SaleCountdown from './SaleCountdown.astro';
 
 // CLAUDE.md → Product page, top: the info card (Figma 37:3571, 740×548). Every gap below is
@@ -50,12 +51,19 @@ const button =
       Wash 150ml"); balance would even the two lines out and move "Neem" down */}
   <h1 class="trim-text text-sf-title font-semibold text-wrap lg:max-w-72">{product.name}</h1>
 
-  {product.packSize !== '' && (
-    // Not a button: a listing is one size (see "Not in this step"). The chip only shows it
-    <p class="mt-6 w-fit rounded-full border border-muted-line bg-card px-3 py-2 font-semibold">
-      <span class="sr-only">{t('shop.product.size')}: </span>
-      <span class="trim-text block">{product.packSize}</span>
-    </p>
+  {(product.packSize !== '' || product.originCountry !== null) && (
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      {product.packSize !== '' && (
+        // Not a button: a listing is one size (see "Not in this step"). The chip only shows it
+        <p class="w-fit rounded-full border border-muted-line bg-card px-3 py-2 font-semibold">
+          <span class="sr-only">{t('shop.product.size')}: </span>
+          <span class="trim-text block">{product.packSize}</span>
+        </p>
+      )}
+      {product.originCountry !== null && (
+        <OriginBadge country={product.originCountry} locale={locale} design="classic" />
+      )}
+    </div>
   )}
 
   <div class="mt-9 flex items-end gap-2">

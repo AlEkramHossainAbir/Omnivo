@@ -3,6 +3,7 @@ import { Add01Icon, FavouriteIcon, MinusSignIcon } from '@hugeicons/core-free-ic
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ShopListing, ShopTint } from '@omnivo/contracts';
 
+import OriginBadge from '../../components/OriginBadge.astro';
 import type { ShopLocale } from '../../lib/locale';
 import { BADGE_ICONS, offText } from './marks';
 
@@ -181,8 +182,19 @@ const name = listing.name;
         ))}
       </div>
     )}
-    {options.length === 0 && listing.packSize !== '' && (
-      <p class="mt-1 text-[13px] font-medium text-muted">{listing.packSize}</p>
+    {listing.originCountry === null ? (
+      options.length === 0 &&
+      listing.packSize !== '' && (
+        <p class="mt-1 text-[13px] font-medium text-muted">{listing.packSize}</p>
+      )
+    ) : (
+      // Step 46: with size chips the badge is alone: the chips say the size
+      <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        {options.length === 0 && listing.packSize !== '' && (
+          <span class="text-[13px] font-medium text-muted">{listing.packSize}</span>
+        )}
+        <OriginBadge country={listing.originCountry} locale={locale} design="bento" />
+      </p>
     )}
 
     <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 tabular-nums">

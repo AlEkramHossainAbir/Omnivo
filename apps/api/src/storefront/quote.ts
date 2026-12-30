@@ -70,6 +70,7 @@ export function quoteCart(
       slug: listing.slug,
       name: listing.name,
       packSize: listing.packSize,
+      originCountry: listing.originCountry,
       image,
       quantity: line.quantity,
     };

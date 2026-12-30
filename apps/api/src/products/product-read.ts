@@ -60,6 +60,7 @@ export async function productsOf(tx: Transaction, rows: ProductRow[]): Promise<P
       tracking: row.tracking,
       hasExpiry: row.hasExpiry,
       taxRateId: row.taxRateId,
+      originCountry: row.originCountry,
       options: row.options,
       variants: (variantsOf.get(row.id) ?? []).map((variant) => ({
         id: variant.id,

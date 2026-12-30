@@ -14,6 +14,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { numberLocale } from '@omnivo/i18n';
 
 import type { ShopLocale } from '../../lib/locale';
+import { ORIGIN_BADGE } from '../../lib/origin-badge';
 
 // Step 29c.6: Bento's cart drawer (docs/step-29c-bento-pages.en.md § 3.3). Opened by the cart bar's
 // basket button. A native <dialog> with showModal(), like Classic's (decision 21 of 26b): the focus
@@ -212,7 +213,14 @@ const stepButton =
         </span>
         <div class="flex min-w-0 flex-1 flex-col">
           <a data-name class="line-clamp-2 text-[16px] leading-5 font-bold hover:underline"></a>
-          <p data-pack class="mt-0.5 text-[13px] text-muted"></p>
+          <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p data-pack class="text-[13px] text-muted"></p>
+            {/* Step 46: hidden until the line's product has a country */}
+            <p data-origin hidden class={ORIGIN_BADGE.bento}>
+              <span class="sr-only">{t('shop.product.madeIn')}: </span>
+              <span data-origin-name></span>
+            </p>
+          </div>
           <p
             data-out-of-stock
             hidden
@@ -270,6 +278,7 @@ const stepButton =
 
 <script>
   import type { ShopCartQuoteLine } from '@omnivo/contracts';
+  import { countryName } from '@omnivo/contracts/countries';
   import type { Language } from '@omnivo/i18n';
   import { formatNumber } from '@omnivo/i18n/format';
 
@@ -531,6 +540,9 @@ const stepButton =
       name.href = `/p/${encodeURIComponent(line.slug)}`;
       name.textContent = line.name;
       part(li, '[data-pack]').textContent = line.packSize;
+      part<HTMLElement>(li, '[data-origin]').hidden = line.originCountry === null;
+      part(li, '[data-origin-name]').textContent =
+        line.originCountry === null ? '' : countryName(line.originCountry, this.#language);
       part<HTMLElement>(li, '[data-out-of-stock]').hidden = stock !== 'none' && stock !== 'over';
       part(li, '[data-out-of-stock-text]').textContent =
         stock === 'over' ? max(this.dataset.labelOverStock) : (this.dataset.labelOutOfStock ?? '');

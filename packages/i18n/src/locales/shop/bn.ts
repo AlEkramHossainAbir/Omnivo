@@ -72,6 +72,7 @@ export const shopBn: ShopMessages = {
     showPhoto: '{{count}}টির মধ্যে {{index}} নম্বর ছবি দেখুন',
     saleEnds: 'অফার শেষ হবে {{date}}',
     size: 'সাইজ',
+    madeIn: 'তৈরি',
     wasPrice: 'আগের দাম {{price}}',
     perUnit: 'প্রতি {{unit}}',
     perPack: 'প্রতি {{unit}} ({{quantity}} {{base}})',

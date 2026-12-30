@@ -4,6 +4,7 @@ import {
   SHOP_MOCK_ACCOUNTS,
   SHOP_MOCK_CHATS,
   SHOP_MOCK_COD_CHECK,
+  SHOP_MOCK_COUNTRIES,
   SHOP_MOCK_DESIGN,
   SHOP_MOCK_HERO,
   SHOP_SOURCE,
@@ -46,9 +47,13 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
 // Step 34a: and checking its Cash on Delivery orders as SHOP_MOCK_COD_CHECK says
 // Step 35a: and with the shoppers' accounts on when it was started with SHOP_MOCK_ACCOUNTS=on
 // Step 45: and with a Telegram bot when it was started with SHOP_MOCK_CHATS=on
+// Step 46: and with countries on some products when it was started with SHOP_MOCK_COUNTRIES=on
 const mockSource = withMockChats(
   withMockAccounts(
-    withMockHero(designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK), SHOP_MOCK_HERO),
+    withMockHero(
+      designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK, SHOP_MOCK_COUNTRIES === 'on'),
+      SHOP_MOCK_HERO,
+    ),
     SHOP_MOCK_ACCOUNTS === 'on',
   ),
   SHOP_MOCK_CHATS === 'on',

@@ -33,6 +33,7 @@ import { lineStock, oneLess } from '../../../lib/quote';
 import { discountText, errorText, fill, type PaymentChoice, shortBy, slotValue } from '../checkout';
 import type { ShownLine } from '../CheckoutLines';
 import { SavedAddressSelect } from '../fields';
+import { OriginBadge } from '../OriginBadge';
 import { useCheckout } from '../use-checkout';
 import type { CheckoutChoice, CheckoutWords } from '../words';
 import { withCountryCode } from './phone';
@@ -186,6 +187,7 @@ export default function BentoCheckoutForm({
                 pricing={pricing}
                 frozen={frozen}
                 words={words}
+                language={language}
                 bento={bento}
                 money={money}
                 count={count}
@@ -585,6 +587,7 @@ interface BentoLinesProps {
   pricing: boolean;
   frozen: boolean;
   words: CheckoutWords;
+  language: Language;
   bento: BentoCheckoutWords;
   money: (value: string) => string;
   count: (value: number) => string;
@@ -600,6 +603,7 @@ function BentoLines({
   pricing,
   frozen,
   words,
+  language,
   bento,
   money,
   count,
@@ -652,7 +656,17 @@ function BentoLines({
               >
                 {line.name}
               </a>
-              <p className="mt-0.5 text-[13px] text-muted">{line.packSize}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                {line.packSize}
+                {line.originCountry !== null && (
+                  <OriginBadge
+                    country={line.originCountry}
+                    language={language}
+                    label={words.madeIn}
+                    design="bento"
+                  />
+                )}
+              </p>
               {was !== undefined && (
                 <p className="mt-1 text-[13px] font-medium text-muted">
                   {fill(words.priceChanged, { old: money(was) })}

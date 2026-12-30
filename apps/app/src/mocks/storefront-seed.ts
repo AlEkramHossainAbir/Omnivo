@@ -172,6 +172,8 @@ export interface MockShopOrderLine {
   listingId: string;
   name: string;
   packSize: string;
+  // Step 46: the product's country on that day
+  originCountry: string | null;
   image: StorefrontImage | null;
   productId: string;
   variantId: string;

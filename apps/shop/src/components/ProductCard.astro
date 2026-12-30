@@ -5,6 +5,7 @@ import type { ShopListing } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../lib/locale';
 import ListingMarks from './ListingMarks.astro';
+import OriginBadge from './OriginBadge.astro';
 
 // CLAUDE.md → Storefront → Product card. Since the 2026-12-04 polish one layout for both sizes: a
 // 12px-padded card with the picture in a `canvas` box, and the ribbon and the badges ON that box
@@ -54,8 +55,17 @@ const image = listing.images[0];
         {listing.name}
       </a>
     </h3>
-    {listing.packSize !== '' && (
-      <p class="mt-1 text-sf-meta font-medium text-muted">{listing.packSize}</p>
+    {listing.originCountry === null ? (
+      listing.packSize !== '' && (
+        <p class="mt-1 text-sf-meta font-medium text-muted">{listing.packSize}</p>
+      )
+    ) : (
+      <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        {listing.packSize !== '' && (
+          <span class="text-sf-meta font-medium text-muted">{listing.packSize}</span>
+        )}
+        <OriginBadge country={listing.originCountry} locale={locale} design="classic" />
+      </p>
     )}
     <p class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2 tabular-nums">
       <span class="text-[18px] leading-6 font-bold text-price md:text-[20px] md:font-semibold">
