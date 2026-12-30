@@ -367,7 +367,8 @@ function OpenChat({ id }: { id: string }) {
   const { t, errorText } = useLocale();
   const tenantId = useTenantId();
   const refresh = useChatsRefresh();
-  const canAnswer = useCan()('storefront.chat.reply');
+  const can = useCan();
+  const canAnswer = can('storefront.chat.reply');
   const chat = useQuery(chatQuery(tenantId, id));
   const messages = useInfiniteQuery(chatMessagesQuery(tenantId, id));
   const resend = useMutation({
@@ -450,7 +451,20 @@ function OpenChat({ id }: { id: string }) {
           <ReplyBox chat={conversation} />
         ) : (
           <div className="border-t border-line p-4">
-            <DocumentNotice tone="neutral">
+            <DocumentNotice
+              tone="neutral"
+              action={
+                !conversation.blocked &&
+                can('storefront.manage') && (
+                  <Link
+                    to="/storefront/channels"
+                    className="font-medium text-brand underline-offset-3 hover:underline"
+                  >
+                    {t('storefront.chat.connectChannel')}
+                  </Link>
+                )
+              }
+            >
               {conversation.blocked
                 ? t('storefront.chat.blockedNotice')
                 : t('storefront.chat.offNotice')}

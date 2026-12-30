@@ -80,6 +80,8 @@ export const chatChannels = pgTable(
     // Step 44b: off until the owner ticks it
     assistantOn: boolean('assistant_on').notNull().default(false),
     assistantNotes: text('assistant_notes'),
+    // Step 45: the shop's pages link to this bot. Off until the owner ticks it (T1)
+    shopButton: boolean('shop_button').notNull().default(false),
   },
   (table) => [
     unique('chat_channels_tenant_id_key').on(table.tenantId, table.id),

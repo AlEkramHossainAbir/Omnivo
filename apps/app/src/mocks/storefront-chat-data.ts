@@ -146,6 +146,7 @@ export function connectBot(data: WorkspaceData, input: ConnectTelegramInput): Ch
     lastCheckedAt: null,
     problem: null,
     assistant: { on: false, notes: null },
+    shopButton: false,
     version: 0,
   };
   if (first) state.conversations = firstCustomers();
@@ -163,13 +164,22 @@ export function connectBot(data: WorkspaceData, input: ConnectTelegramInput): Ch
   return channel;
 }
 
+const onOff = (on: boolean) => (on ? 'on' : 'off');
+
 export function updateBot(data: WorkspaceData, input: UpdateChatChannelInput): ChatChannel {
   const before = botOf(data);
   checkVersion(before.version, input.version);
+  // Left out keeps what is saved, as in the API
+  const shopButton = input.shopButton ?? before.shopButton;
   record(data, 'chat_channel.updated', 'chat_channel', before.id, {
-    greeting: { from: before.greeting, to: input.greeting },
+    ...(input.greeting === before.greeting
+      ? {}
+      : { greeting: { from: before.greeting, to: input.greeting } }),
+    ...(shopButton === before.shopButton
+      ? {}
+      : { shopButton: { from: onOff(before.shopButton), to: onOff(shopButton) } }),
   });
-  return setBot(data, { greeting: input.greeting });
+  return setBot(data, { greeting: input.greeting, shopButton });
 }
 
 // Step 44b. The mock has no AI: turning it on the first time brings one chat it answers, with an

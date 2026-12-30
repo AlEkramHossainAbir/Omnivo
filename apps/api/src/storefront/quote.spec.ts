@@ -22,6 +22,7 @@ function quoted(id: string, name: string, price: string, free = '10.0000'): Quot
     name,
     altName: null,
     packSize: '',
+    originCountry: null,
     images: [image],
     price,
     compareAtPrice: null,

@@ -18584,6 +18584,275 @@
                       }
                     ]
                   },
+                  "originCountry": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "AD",
+                              "AE",
+                              "AF",
+                              "AG",
+                              "AI",
+                              "AL",
+                              "AM",
+                              "AO",
+                              "AQ",
+                              "AR",
+                              "AS",
+                              "AT",
+                              "AU",
+                              "AW",
+                              "AX",
+                              "AZ",
+                              "BA",
+                              "BB",
+                              "BD",
+                              "BE",
+                              "BF",
+                              "BG",
+                              "BH",
+                              "BI",
+                              "BJ",
+                              "BL",
+                              "BM",
+                              "BN",
+                              "BO",
+                              "BQ",
+                              "BR",
+                              "BS",
+                              "BT",
+                              "BV",
+                              "BW",
+                              "BY",
+                              "BZ",
+                              "CA",
+                              "CC",
+                              "CD",
+                              "CF",
+                              "CG",
+                              "CH",
+                              "CI",
+                              "CK",
+                              "CL",
+                              "CM",
+                              "CN",
+                              "CO",
+                              "CR",
+                              "CU",
+                              "CV",
+                              "CW",
+                              "CX",
+                              "CY",
+                              "CZ",
+                              "DE",
+                              "DJ",
+                              "DK",
+                              "DM",
+                              "DO",
+                              "DZ",
+                              "EC",
+                              "EE",
+                              "EG",
+                              "EH",
+                              "ER",
+                              "ES",
+                              "ET",
+                              "FI",
+                              "FJ",
+                              "FK",
+                              "FM",
+                              "FO",
+                              "FR",
+                              "GA",
+                              "GB",
+                              "GD",
+                              "GE",
+                              "GF",
+                              "GG",
+                              "GH",
+                              "GI",
+                              "GL",
+                              "GM",
+                              "GN",
+                              "GP",
+                              "GQ",
+                              "GR",
+                              "GS",
+                              "GT",
+                              "GU",
+                              "GW",
+                              "GY",
+                              "HK",
+                              "HM",
+                              "HN",
+                              "HR",
+                              "HT",
+                              "HU",
+                              "ID",
+                              "IE",
+                              "IL",
+                              "IM",
+                              "IN",
+                              "IO",
+                              "IQ",
+                              "IR",
+                              "IS",
+                              "IT",
+                              "JE",
+                              "JM",
+                              "JO",
+                              "JP",
+                              "KE",
+                              "KG",
+                              "KH",
+                              "KI",
+                              "KM",
+                              "KN",
+                              "KP",
+                              "KR",
+                              "KW",
+                              "KY",
+                              "KZ",
+                              "LA",
+                              "LB",
+                              "LC",
+                              "LI",
+                              "LK",
+                              "LR",
+                              "LS",
+                              "LT",
+                              "LU",
+                              "LV",
+                              "LY",
+                              "MA",
+                              "MC",
+                              "MD",
+                              "ME",
+                              "MF",
+                              "MG",
+                              "MH",
+                              "MK",
+                              "ML",
+                              "MM",
+                              "MN",
+                              "MO",
+                              "MP",
+                              "MQ",
+                              "MR",
+                              "MS",
+                              "MT",
+                              "MU",
+                              "MV",
+                              "MW",
+                              "MX",
+                              "MY",
+                              "MZ",
+                              "NA",
+                              "NC",
+                              "NE",
+                              "NF",
+                              "NG",
+                              "NI",
+                              "NL",
+                              "NO",
+                              "NP",
+                              "NR",
+                              "NU",
+                              "NZ",
+                              "OM",
+                              "PA",
+                              "PE",
+                              "PF",
+                              "PG",
+                              "PH",
+                              "PK",
+                              "PL",
+                              "PM",
+                              "PN",
+                              "PR",
+                              "PS",
+                              "PT",
+                              "PW",
+                              "PY",
+                              "QA",
+                              "RE",
+                              "RO",
+                              "RS",
+                              "RU",
+                              "RW",
+                              "SA",
+                              "SB",
+                              "SC",
+                              "SD",
+                              "SE",
+                              "SG",
+                              "SH",
+                              "SI",
+                              "SJ",
+                              "SK",
+                              "SL",
+                              "SM",
+                              "SN",
+                              "SO",
+                              "SR",
+                              "SS",
+                              "ST",
+                              "SV",
+                              "SX",
+                              "SY",
+                              "SZ",
+                              "TC",
+                              "TD",
+                              "TF",
+                              "TG",
+                              "TH",
+                              "TJ",
+                              "TK",
+                              "TL",
+                              "TM",
+                              "TN",
+                              "TO",
+                              "TR",
+                              "TT",
+                              "TV",
+                              "TW",
+                              "TZ",
+                              "UA",
+                              "UG",
+                              "UM",
+                              "US",
+                              "UY",
+                              "UZ",
+                              "VA",
+                              "VC",
+                              "VE",
+                              "VG",
+                              "VI",
+                              "VN",
+                              "VU",
+                              "WF",
+                              "WS",
+                              "YE",
+                              "YT",
+                              "ZA",
+                              "ZM",
+                              "ZW"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "options": {
                     "maxItems": 3,
                     "type": "array",
@@ -18838,6 +19107,13 @@
                         }
                       ]
                     },
+                    "originCountry": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -19002,6 +19278,7 @@
                     "tracking",
                     "hasExpiry",
                     "taxRateId",
+                    "originCountry",
                     "options",
                     "variants",
                     "units",
@@ -19131,6 +19408,13 @@
                         }
                       ]
                     },
+                    "originCountry": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -19295,6 +19579,7 @@
                     "tracking",
                     "hasExpiry",
                     "taxRateId",
+                    "originCountry",
                     "options",
                     "variants",
                     "units",
@@ -19462,6 +19747,275 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "originCountry": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "AD",
+                              "AE",
+                              "AF",
+                              "AG",
+                              "AI",
+                              "AL",
+                              "AM",
+                              "AO",
+                              "AQ",
+                              "AR",
+                              "AS",
+                              "AT",
+                              "AU",
+                              "AW",
+                              "AX",
+                              "AZ",
+                              "BA",
+                              "BB",
+                              "BD",
+                              "BE",
+                              "BF",
+                              "BG",
+                              "BH",
+                              "BI",
+                              "BJ",
+                              "BL",
+                              "BM",
+                              "BN",
+                              "BO",
+                              "BQ",
+                              "BR",
+                              "BS",
+                              "BT",
+                              "BV",
+                              "BW",
+                              "BY",
+                              "BZ",
+                              "CA",
+                              "CC",
+                              "CD",
+                              "CF",
+                              "CG",
+                              "CH",
+                              "CI",
+                              "CK",
+                              "CL",
+                              "CM",
+                              "CN",
+                              "CO",
+                              "CR",
+                              "CU",
+                              "CV",
+                              "CW",
+                              "CX",
+                              "CY",
+                              "CZ",
+                              "DE",
+                              "DJ",
+                              "DK",
+                              "DM",
+                              "DO",
+                              "DZ",
+                              "EC",
+                              "EE",
+                              "EG",
+                              "EH",
+                              "ER",
+                              "ES",
+                              "ET",
+                              "FI",
+                              "FJ",
+                              "FK",
+                              "FM",
+                              "FO",
+                              "FR",
+                              "GA",
+                              "GB",
+                              "GD",
+                              "GE",
+                              "GF",
+                              "GG",
+                              "GH",
+                              "GI",
+                              "GL",
+                              "GM",
+                              "GN",
+                              "GP",
+                              "GQ",
+                              "GR",
+                              "GS",
+                              "GT",
+                              "GU",
+                              "GW",
+                              "GY",
+                              "HK",
+                              "HM",
+                              "HN",
+                              "HR",
+                              "HT",
+                              "HU",
+                              "ID",
+                              "IE",
+                              "IL",
+                              "IM",
+                              "IN",
+                              "IO",
+                              "IQ",
+                              "IR",
+                              "IS",
+                              "IT",
+                              "JE",
+                              "JM",
+                              "JO",
+                              "JP",
+                              "KE",
+                              "KG",
+                              "KH",
+                              "KI",
+                              "KM",
+                              "KN",
+                              "KP",
+                              "KR",
+                              "KW",
+                              "KY",
+                              "KZ",
+                              "LA",
+                              "LB",
+                              "LC",
+                              "LI",
+                              "LK",
+                              "LR",
+                              "LS",
+                              "LT",
+                              "LU",
+                              "LV",
+                              "LY",
+                              "MA",
+                              "MC",
+                              "MD",
+                              "ME",
+                              "MF",
+                              "MG",
+                              "MH",
+                              "MK",
+                              "ML",
+                              "MM",
+                              "MN",
+                              "MO",
+                              "MP",
+                              "MQ",
+                              "MR",
+                              "MS",
+                              "MT",
+                              "MU",
+                              "MV",
+                              "MW",
+                              "MX",
+                              "MY",
+                              "MZ",
+                              "NA",
+                              "NC",
+                              "NE",
+                              "NF",
+                              "NG",
+                              "NI",
+                              "NL",
+                              "NO",
+                              "NP",
+                              "NR",
+                              "NU",
+                              "NZ",
+                              "OM",
+                              "PA",
+                              "PE",
+                              "PF",
+                              "PG",
+                              "PH",
+                              "PK",
+                              "PL",
+                              "PM",
+                              "PN",
+                              "PR",
+                              "PS",
+                              "PT",
+                              "PW",
+                              "PY",
+                              "QA",
+                              "RE",
+                              "RO",
+                              "RS",
+                              "RU",
+                              "RW",
+                              "SA",
+                              "SB",
+                              "SC",
+                              "SD",
+                              "SE",
+                              "SG",
+                              "SH",
+                              "SI",
+                              "SJ",
+                              "SK",
+                              "SL",
+                              "SM",
+                              "SN",
+                              "SO",
+                              "SR",
+                              "SS",
+                              "ST",
+                              "SV",
+                              "SX",
+                              "SY",
+                              "SZ",
+                              "TC",
+                              "TD",
+                              "TF",
+                              "TG",
+                              "TH",
+                              "TJ",
+                              "TK",
+                              "TL",
+                              "TM",
+                              "TN",
+                              "TO",
+                              "TR",
+                              "TT",
+                              "TV",
+                              "TW",
+                              "TZ",
+                              "UA",
+                              "UG",
+                              "UM",
+                              "US",
+                              "UY",
+                              "UZ",
+                              "VA",
+                              "VC",
+                              "VE",
+                              "VG",
+                              "VI",
+                              "VN",
+                              "VU",
+                              "WF",
+                              "WS",
+                              "YE",
+                              "YT",
+                              "ZA",
+                              "ZM",
+                              "ZW"
+                            ]
                           },
                           {
                             "type": "string",
@@ -19734,6 +20288,13 @@
                         }
                       ]
                     },
+                    "originCountry": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -19898,6 +20459,7 @@
                     "tracking",
                     "hasExpiry",
                     "taxRateId",
+                    "originCountry",
                     "options",
                     "variants",
                     "units",
@@ -20093,6 +20655,13 @@
                         }
                       ]
                     },
+                    "originCountry": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -20257,6 +20826,7 @@
                     "tracking",
                     "hasExpiry",
                     "taxRateId",
+                    "originCountry",
                     "options",
                     "variants",
                     "units",
@@ -20408,6 +20978,13 @@
                         }
                       ]
                     },
+                    "originCountry": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -20572,6 +21149,7 @@
                     "tracking",
                     "hasExpiry",
                     "taxRateId",
+                    "originCountry",
                     "options",
                     "variants",
                     "units",
@@ -89551,6 +90129,13 @@
                                           }
                                         ]
                                       },
+                                      "originCountry": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
                                       "options": {
                                         "type": "array",
                                         "items": {
@@ -89715,6 +90300,7 @@
                                       "tracking",
                                       "hasExpiry",
                                       "taxRateId",
+                                      "originCountry",
                                       "options",
                                       "variants",
                                       "units",
@@ -91544,6 +92130,13 @@
                                                     }
                                                   ]
                                                 },
+                                                "originCountry": {
+                                                  "default": null,
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                },
                                                 "options": {
                                                   "type": "array",
                                                   "items": {
@@ -91708,6 +92301,7 @@
                                                 "tracking",
                                                 "hasExpiry",
                                                 "taxRateId",
+                                                "originCountry",
                                                 "options",
                                                 "variants",
                                                 "units",
@@ -100944,6 +101538,29 @@
                     "accounts": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "chats": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "telegram"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "pattern": "^(\\/(?!\\/)|https:\\/\\/)"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "url"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -100962,7 +101579,8 @@
                     "languageSwitch",
                     "preview",
                     "ownDomain",
-                    "accounts"
+                    "accounts",
+                    "chats"
                   ]
                 }
               }
@@ -101347,6 +101965,18 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "images": {
                             "minItems": 1,
                             "type": "array",
@@ -101549,6 +102179,7 @@
                           "name",
                           "altName",
                           "packSize",
+                          "originCountry",
                           "images",
                           "price",
                           "compareAtPrice",
@@ -101713,6 +102344,18 @@
                                         },
                                         "packSize": {
                                           "type": "string"
+                                        },
+                                        "originCountry": {
+                                          "default": null,
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         },
                                         "images": {
                                           "minItems": 1,
@@ -101916,6 +102559,7 @@
                                         "name",
                                         "altName",
                                         "packSize",
+                                        "originCountry",
                                         "images",
                                         "price",
                                         "compareAtPrice",
@@ -102080,6 +102724,18 @@
                                 },
                                 "packSize": {
                                   "type": "string"
+                                },
+                                "originCountry": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "images": {
                                   "minItems": 1,
@@ -102283,6 +102939,7 @@
                                 "name",
                                 "altName",
                                 "packSize",
+                                "originCountry",
                                 "images",
                                 "price",
                                 "compareAtPrice",
@@ -102478,6 +103135,18 @@
                           },
                           "packSize": {
                             "type": "string"
+                          },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "images": {
                             "minItems": 1,
@@ -102681,6 +103350,7 @@
                           "name",
                           "altName",
                           "packSize",
+                          "originCountry",
                           "images",
                           "price",
                           "compareAtPrice",
@@ -102780,6 +103450,18 @@
                         },
                         "packSize": {
                           "type": "string"
+                        },
+                        "originCountry": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "images": {
                           "minItems": 1,
@@ -103050,6 +103732,7 @@
                         "name",
                         "altName",
                         "packSize",
+                        "originCountry",
                         "images",
                         "price",
                         "compareAtPrice",
@@ -103098,6 +103781,18 @@
                           },
                           "packSize": {
                             "type": "string"
+                          },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "images": {
                             "minItems": 1,
@@ -103301,6 +103996,7 @@
                           "name",
                           "altName",
                           "packSize",
+                          "originCountry",
                           "images",
                           "price",
                           "compareAtPrice",
@@ -103415,6 +104111,18 @@
                               "packSize": {
                                 "type": "string"
                               },
+                              "originCountry": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "image": {
                                 "type": "object",
                                 "properties": {
@@ -103459,6 +104167,7 @@
                               "slug",
                               "name",
                               "packSize",
+                              "originCountry",
                               "image",
                               "status",
                               "quantity",
@@ -103485,6 +104194,18 @@
                               },
                               "packSize": {
                                 "type": "string"
+                              },
+                              "originCountry": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
                               "image": {
                                 "type": "object",
@@ -103524,6 +104245,7 @@
                               "slug",
                               "name",
                               "packSize",
+                              "originCountry",
                               "image",
                               "status",
                               "quantity",
@@ -103803,6 +104525,18 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "images": {
                             "minItems": 1,
                             "type": "array",
@@ -104005,6 +104739,7 @@
                           "name",
                           "altName",
                           "packSize",
+                          "originCountry",
                           "images",
                           "price",
                           "compareAtPrice",
@@ -104899,6 +105634,18 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "image": {
                             "type": "object",
                             "properties": {
@@ -104963,6 +105710,7 @@
                           "slug",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "quantity",
                           "pack",
@@ -117866,6 +118614,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -117953,6 +118708,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -122064,6 +122820,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -122151,6 +122914,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -126124,6 +126888,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "sku": {
                             "type": "string"
                           },
@@ -126217,6 +126988,7 @@
                           "position",
                           "name",
                           "packSize",
+                          "originCountry",
                           "sku",
                           "unitCode",
                           "quantity",
@@ -126532,6 +127304,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -126619,6 +127398,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -130730,6 +131510,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -130817,6 +131604,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -134938,6 +135726,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -135025,6 +135820,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -139148,6 +139944,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -139235,6 +140038,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -143356,6 +144160,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -143443,6 +144254,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -147566,6 +148378,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -147653,6 +148472,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -151764,6 +152584,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -151851,6 +152678,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -155968,6 +156796,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -156055,6 +156890,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -160033,6 +160869,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "sku": {
                             "type": "string"
                           },
@@ -160093,6 +160936,7 @@
                           "position",
                           "name",
                           "packSize",
+                          "originCountry",
                           "sku",
                           "unitCode",
                           "quantity",
@@ -160372,6 +161216,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -160459,6 +161310,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -164582,6 +165434,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -164669,6 +165528,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -168790,6 +169650,13 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "image": {
                             "anyOf": [
                               {
@@ -168877,6 +169744,7 @@
                           "listingId",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "productId",
                           "variantId",
@@ -178469,6 +179337,18 @@
                           "packSize": {
                             "type": "string"
                           },
+                          "originCountry": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "image": {
                             "type": "object",
                             "properties": {
@@ -178533,6 +179413,7 @@
                           "slug",
                           "name",
                           "packSize",
+                          "originCountry",
                           "image",
                           "quantity",
                           "pack",
@@ -181977,6 +182858,9 @@
                                 "notes"
                               ]
                             },
+                            "shopButton": {
+                              "type": "boolean"
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -181995,6 +182879,7 @@
                             "lastCheckedAt",
                             "problem",
                             "assistant",
+                            "shopButton",
                             "version"
                           ]
                         },
@@ -182166,6 +183051,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182184,6 +183072,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182239,6 +183128,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "shopButton": {
+                    "type": "boolean"
                   },
                   "version": {
                     "type": "integer",
@@ -182351,6 +183243,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182369,6 +183264,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182540,6 +183436,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182558,6 +183457,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182693,6 +183593,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182711,6 +183614,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182866,6 +183770,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182884,6 +183791,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }

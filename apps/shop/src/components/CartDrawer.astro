@@ -12,6 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { numberLocale } from '@omnivo/i18n';
 
 import type { ShopLocale } from '../lib/locale';
+import { ORIGIN_BADGE } from '../lib/origin-badge';
 
 // CLAUDE.md → Storefront → Cart drawer (not in Figma): from the right, 420px wide (the whole width
 // on a phone), the checkout's lines with a 96×80 picture, the subtotal, and Checkout. One per page,
@@ -174,7 +175,14 @@ const stepper =
               class="shrink-0 font-semibold text-price tabular-nums transition-colors duration-150 group-data-pricing/cart:text-muted"
             ></span>
           </div>
-          <p data-pack class="text-sf-meta font-semibold text-muted"></p>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p data-pack class="text-sf-meta font-semibold text-muted"></p>
+            {/* Step 46: hidden until the line's product has a country */}
+            <p data-origin hidden class={ORIGIN_BADGE.classic}>
+              <span class="sr-only">{t('shop.product.madeIn')}: </span>
+              <span data-origin-name></span>
+            </p>
+          </div>
           <p
             data-out-of-stock
             hidden
@@ -224,6 +232,7 @@ const stepper =
 
 <script>
   import type { ShopCartQuote, ShopCartQuoteLine } from '@omnivo/contracts';
+  import { countryName } from '@omnivo/contracts/countries';
   import type { Language } from '@omnivo/i18n';
 
   import { $cart, MAX_QUANTITY, removeFromCart, setQuantity, type CartLine } from '../lib/cart';
@@ -538,6 +547,9 @@ const stepper =
       name.href = `/p/${encodeURIComponent(line.slug)}`;
       name.textContent = line.name;
       part(li, '[data-pack]').textContent = line.packSize;
+      part<HTMLElement>(li, '[data-origin]').hidden = line.originCountry === null;
+      part(li, '[data-origin-name]').textContent =
+        line.originCountry === null ? '' : countryName(line.originCountry, this.language);
 
       const total = part<HTMLElement>(li, '[data-line-total]');
       total.hidden = !inStock;

@@ -18,6 +18,16 @@ const NO_CHECK_PORT = 4335;
 // shop on a computer and on a Bento shop on a phone. Every other project has the switch off
 const ACCOUNTS_PORT = 4336;
 const BENTO_ACCOUNTS_PORT = 4337;
+// Step 45: the same build with SHOP_MOCK_CHATS=on, for e2e/chat-button.e2e.ts: the same tests on a
+// Classic shop on a computer and on a Bento shop on a phone
+const CHAT_PORT = 4338;
+const BENTO_CHAT_PORT = 4339;
+const CHAT_TEST = 'chat-button.e2e.ts';
+// Step 46: the same build with SHOP_MOCK_COUNTRIES=on, for e2e/origin-badge.e2e.ts, on the same two
+// shops. No phone code, so an order is placed in one page. 4341 is the website's
+const ORIGIN_PORT = 4340;
+const BENTO_ORIGIN_PORT = 4342;
+const ORIGIN_TEST = 'origin-badge.e2e.ts';
 
 export default defineConfig({
   testDir: '.',
@@ -39,12 +49,12 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: ['bento/**', 'cod-check/**', 'accounts/**', HERO_TEST],
+      testIgnore: ['bento/**', 'cod-check/**', 'accounts/**', HERO_TEST, CHAT_TEST, ORIGIN_TEST],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'phone',
-      testIgnore: ['bento/**', 'cod-check/**', 'accounts/**', HERO_TEST],
+      testIgnore: ['bento/**', 'cod-check/**', 'accounts/**', HERO_TEST, CHAT_TEST, ORIGIN_TEST],
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
     },
     // Step 29b.6: a mock shop in the Bento design, at the desktop width
@@ -123,6 +133,44 @@ export default defineConfig({
         ...devices['Pixel 7'],
         viewport: { width: 390, height: 844 },
         baseURL: `http://127.0.0.1:${String(BENTO_ACCOUNTS_PORT)}`,
+      },
+    },
+    // Step 45
+    {
+      name: 'chat-button',
+      testMatch: CHAT_TEST,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: `http://127.0.0.1:${String(CHAT_PORT)}`,
+      },
+    },
+    {
+      name: 'chat-button-bento-phone',
+      testMatch: CHAT_TEST,
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+        baseURL: `http://127.0.0.1:${String(BENTO_CHAT_PORT)}`,
+      },
+    },
+    // Step 46
+    {
+      name: 'origin-badge',
+      testMatch: ORIGIN_TEST,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: `http://127.0.0.1:${String(ORIGIN_PORT)}`,
+      },
+    },
+    {
+      name: 'origin-badge-bento-phone',
+      testMatch: ORIGIN_TEST,
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+        baseURL: `http://127.0.0.1:${String(BENTO_ORIGIN_PORT)}`,
       },
     },
   ],
@@ -208,6 +256,60 @@ export default defineConfig({
         SHOP_MOCK_COD_CHECK: 'none',
       },
       url: `http://127.0.0.1:${String(BENTO_ACCOUNTS_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    // Step 45: no build either
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: String(CHAT_PORT),
+        SHOP_MOCK_CHATS: 'on',
+      },
+      url: `http://127.0.0.1:${String(CHAT_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: String(BENTO_CHAT_PORT),
+        SHOP_MOCK_DESIGN: 'bento',
+        SHOP_MOCK_CHATS: 'on',
+      },
+      url: `http://127.0.0.1:${String(BENTO_CHAT_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    // Step 46: no build either
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: String(ORIGIN_PORT),
+        SHOP_MOCK_COUNTRIES: 'on',
+        SHOP_MOCK_COD_CHECK: 'none',
+      },
+      url: `http://127.0.0.1:${String(ORIGIN_PORT)}`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'node dist/server/entry.mjs',
+      cwd: '..',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: String(BENTO_ORIGIN_PORT),
+        SHOP_MOCK_DESIGN: 'bento',
+        SHOP_MOCK_COUNTRIES: 'on',
+        SHOP_MOCK_COD_CHECK: 'none',
+      },
+      url: `http://127.0.0.1:${String(BENTO_ORIGIN_PORT)}`,
       timeout: 60_000,
       reuseExistingServer: !process.env.CI,
     },

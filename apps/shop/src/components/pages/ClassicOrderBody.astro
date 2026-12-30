@@ -6,6 +6,7 @@ import type { OrderBodyProps } from '../../designs/types';
 import { spacedPhone } from '../../lib/phone';
 import { orderSlotText } from '../../lib/slot-text';
 import { lineQuantityText } from '../../lib/unit-text';
+import OriginBadge from '../OriginBadge.astro';
 import OrderTimeline from '../OrderTimeline.astro';
 import Parcels from '../Parcels.astro';
 
@@ -113,6 +114,11 @@ const heading = 'font-semibold';
                   {line.pack === null && line.packSize !== '' && <span>{line.packSize} · </span>}
                   {lineQuantityText(line, locale)}
                 </p>
+                {line.originCountry !== null && (
+                  <p class="flex">
+                    <OriginBadge country={line.originCountry} locale={locale} design="classic" />
+                  </p>
+                )}
               </div>
               <span class="shrink-0 font-semibold text-price tabular-nums md:text-sf-subtitle">
                 {money(line.lineTotal)}

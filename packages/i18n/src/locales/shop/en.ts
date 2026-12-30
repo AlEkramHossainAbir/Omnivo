@@ -89,6 +89,8 @@ export const shopEn = {
     // is not read out
     saleEnds: 'Sale ends {{date}}',
     size: 'Size',
+    // Step 46: before the country's badge ("India"), for a screen reader
+    madeIn: 'Made in',
     // Before the struck-out price, for a screen reader: <s> alone is not read as "was"
     wasPrice: 'Was {{price}}',
     perUnit: 'Per {{unit}}',
@@ -719,6 +721,10 @@ export const shopEn = {
     weTake: 'We take',
     cod: 'Cash on Delivery',
     payOnline: 'Pay online',
+  },
+  // Step 45: one line per app (CHAT_PROVIDERS), so a new app does not compile without its words
+  chat: {
+    telegram: 'Message us on Telegram',
   },
   footer: {
     pages: 'Shop pages',

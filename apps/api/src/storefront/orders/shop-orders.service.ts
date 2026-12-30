@@ -442,6 +442,7 @@ export class ShopOrdersService {
           slug: line.slug,
           name: line.name,
           packSize: line.packSize,
+          originCountry: line.originCountry,
           // The listing's first photo as the database keeps it (id and alt), not its address: the
           // address is made when the order is shown, so it follows a later move of the storage
           image,

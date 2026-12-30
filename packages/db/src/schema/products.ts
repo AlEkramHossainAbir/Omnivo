@@ -48,6 +48,9 @@ export const products = pgTable(
     // The VAT rate its sales lines start with (step 15a). NULL = the workspace's default rate, so
     // changing the default moves every product that never chose its own.
     taxRateId: uuid('tax_rate_id'),
+    // Step 46: the country it was made in, ISO 3166-1 alpha-2 ("IN"). NULL = not said. The shop shows
+    // it as a badge, so two products may have one name
+    originCountry: text('origin_country'),
     // [{ name: 'Size', values: ['S', 'M'] }], checked with Zod on the way in. JSONB, not a table:
     // it is only ever read and written whole, with its product.
     options: jsonb('options')
@@ -97,6 +100,11 @@ export const products = pgTable(
     check(
       'products_expiry_needs_batch',
       sql`NOT ${table.hasExpiry} OR ${table.tracking} = 'batch'`,
+    ),
+    // The shape only: which codes are countries is the contract's list
+    check(
+      'products_origin_country_check',
+      sql`${table.originCountry} IS NULL OR ${table.originCountry} ~ '^[A-Z]{2}$'`,
     ),
     check('products_options_array', sql`jsonb_typeof(${table.options}) = 'array'`),
     check('products_custom_fields_object', sql`jsonb_typeof(${table.customFields}) = 'object'`),

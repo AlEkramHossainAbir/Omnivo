@@ -24,6 +24,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   cancelStorefrontOrderInputSchema,
   contractErrorMap,
+  countryName,
   type DocumentRef,
   isZeroMoney,
   routes,
@@ -244,7 +245,7 @@ function Thumb({ line }: { line: StorefrontOrderLine }) {
 }
 
 function LinesCard({ order }: { order: StorefrontOrder }) {
-  const { t, format } = useLocale();
+  const { t, language, format } = useLocale();
   const money = useShopMoney();
   return (
     <Card className="overflow-hidden">
@@ -263,6 +264,7 @@ function LinesCard({ order }: { order: StorefrontOrder }) {
               <span className="truncate text-caption text-ink-3">
                 <span className="font-mono">{line.sku}</span>
                 {line.packSize !== '' && ` · ${line.packSize}`}
+                {line.originCountry !== null && ` · ${countryName(line.originCountry, language)}`}
               </span>
             </span>
             <span className="col-start-2 text-body-sm text-ink-2 tabular-nums sm:col-start-3 sm:row-start-1 sm:text-right">

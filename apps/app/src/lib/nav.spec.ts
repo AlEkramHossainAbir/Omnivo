@@ -162,6 +162,7 @@ describe('plan locks', () => {
       '/storefront/categories': 'feature.storefront',
       '/storefront/appearance': 'feature.storefront',
       '/storefront/settings': 'feature.storefront',
+      '/storefront/channels': 'feature.storefront',
       '/storefront/couriers': 'feature.storefront',
       '/reports/schedules': 'feature.scheduled_reports',
       '/approval-rules': 'feature.approvals',

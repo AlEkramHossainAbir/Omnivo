@@ -10,6 +10,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   contractErrorMap,
+  countryName,
   type CourierChoices,
   packStorefrontOrderInputSchema,
   routes,
@@ -116,7 +117,7 @@ function PackLine({
   errors: Errors;
   onChange: (next: PackLineValues) => void;
 }) {
-  const { t, format } = useLocale();
+  const { t, language, format } = useLocale();
   const id = useId();
   const quantityText = (value: string) =>
     `${format.number(value, decimalsOf(value))} ${planned.unitCode}`;
@@ -184,6 +185,7 @@ function PackLine({
           <span className="truncate text-caption text-ink-3">
             <span className="font-mono">{planned.sku}</span>
             {planned.packSize !== '' && ` · ${planned.packSize}`}
+            {planned.originCountry !== null && ` · ${countryName(planned.originCountry, language)}`}
           </span>
         </span>
         <span className="shrink-0 text-label text-ink-2 tabular-nums">

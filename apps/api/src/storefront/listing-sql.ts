@@ -1,4 +1,5 @@
 import {
+  countriesMatching,
   isMoneyAmount,
   listingPricing,
   plainQuantity,
@@ -46,7 +47,8 @@ import type { ShopScope } from './shop-db.js';
 function shownListings(shop: ShopScope): SQL {
   const now = sql`${shop.now.toISOString()}::timestamptz`;
   return sql`
-    SELECT l.id, l.slug, l.name, l.alt_name, l.search_key, l.pack_size, l.category_id, l.badges, l.images,
+    SELECT l.id, l.slug, l.name, l.alt_name, l.search_key, l.pack_size, p.origin_country,
+           l.category_id, l.badges, l.images,
            l.published_at, l.updated_at,
            l.description_sections, l.seo_title, l.seo_description,
            l.sale_kind, l.sale_value, l.sale_starts_at, l.sale_ends_at,
@@ -119,7 +121,8 @@ export function isoText(column: SQL): SQL {
 
 // The columns every read selects from the subquery, as text where Postgres would send its own types
 const LISTING_COLUMNS = sql`
-  shown.id::text, shown.slug, shown.name, shown.alt_name, shown.pack_size, shown.category_id::text,
+  shown.id::text, shown.slug, shown.name, shown.alt_name, shown.pack_size,
+  shown.origin_country, shown.category_id::text,
   shown.badges,
   shown.images, shown.sku, shown.unit_id::text, shown.factor::text, shown.pack_unit_name,
   shown.base_unit_name, shown.offered, shown.description_sections, shown.seo_title,
@@ -140,6 +143,7 @@ const listingRowSchema = z.object({
   // Step 29b (alt_names): NULL = none. Never '' (storefront_listings_alt_name_check: 1 to 80)
   alt_name: z.string().min(1).nullable(),
   pack_size: z.string(),
+  origin_country: z.string().nullable(),
   category_id: z.uuid(),
   badges: z.array(z.enum(SHOP_BADGES)),
   // At least one: storefront_listings_published_check
@@ -228,6 +232,7 @@ export function listingWith(row: ListingRow, shop: ShopScope, images: ShopImage[
     // box only to such a shop, so a Classic shop's column stays NULL
     altName: row.alt_name,
     packSize: row.pack_size,
+    originCountry: row.origin_country,
     images,
     ...listingPricing(row.regular, saleOf(row), shop.now),
     badges: row.badges,
@@ -497,6 +502,16 @@ function wordCondition(
     idIn(sql`shown.category_id`, categoriesMatching(word, categories, match)),
   ];
   if (word.key !== '') parts.push(keyCondition(word.key));
+  // Step 46: "indian" and "ভারত" find what was made in India. A whole word in both passes
+  const countries = countriesMatching(word.key);
+  if (countries.length > 0) {
+    parts.push(
+      sql`shown.origin_country IN (${sql.join(
+        countries.map((code) => sql`${code}`),
+        sql`, `,
+      )})`,
+    );
+  }
   // levenshtein_less_equal() (fuzzystrmatch, 0124) stops counting past the limit, so a long name
   // costs little. ::text and ::int: Postgres can't tell a parameter's type in a call by itself
   if (match === 'similar' && word.edits > 0) {

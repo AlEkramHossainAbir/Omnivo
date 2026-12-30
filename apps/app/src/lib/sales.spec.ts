@@ -166,6 +166,7 @@ describe('draftLines', () => {
     type: 'goods',
     categoryId: null,
     description: null,
+    originCountry: null,
     baseUnitId: 'pcs',
     salesUnitId: 'case',
     purchaseUnitId: null,

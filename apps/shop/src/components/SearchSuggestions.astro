@@ -1,5 +1,6 @@
 ---
 import {
+  countryName,
   designHas,
   type PublicShop,
   type ShopListing,
@@ -75,9 +76,17 @@ const row =
                     {listing.altName}
                   </span>
                 )}
-                {(listing.packSize !== '' || !listing.inStock) && (
+                {(listing.packSize !== '' ||
+                  listing.originCountry !== null ||
+                  !listing.inStock) && (
                   <span class="block truncate text-[13px] leading-5 text-muted">
-                    {[listing.packSize, listing.inStock ? '' : t('shop.card.outOfStock')]
+                    {[
+                      listing.packSize,
+                      listing.originCountry === null
+                        ? ''
+                        : countryName(listing.originCountry, locale.language),
+                      listing.inStock ? '' : t('shop.card.outOfStock'),
+                    ]
                       .filter((part) => part !== '')
                       .join(' · ')}
                   </span>

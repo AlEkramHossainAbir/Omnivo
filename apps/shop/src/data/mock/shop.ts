@@ -39,6 +39,8 @@ export const mockShop = {
   ownDomain: null,
   // Step 35a: off, as in a new shop. SHOP_MOCK_ACCOUNTS=on turns them on (withMockAccounts)
   accounts: false,
+  // Step 45: no bot, as in a new shop. SHOP_MOCK_CHATS=on adds one (withMockChats)
+  chats: [],
 } satisfies PublicShop;
 
 const categoryRows = [

@@ -216,6 +216,7 @@ export const en = {
     storefrontCoupons: 'Shop coupons',
     // Step 28a: after Shop settings in the menu, both set the shop up (decision 15)
     storefrontCouriers: 'Shop couriers',
+    storefrontChannels: 'Chat channels',
     // Step 28c (decision 13): after Shop couriers. "Shop" for the phone's nav row, like the others
     storefrontPayouts: 'Shop payouts',
   },
@@ -1895,6 +1896,11 @@ export const en = {
       taxRateHint: 'Keep the default unless this product is taxed at another rate, or is exempt.',
       tracking: 'Tracking',
       hasExpiry: 'Batches have an expiry date',
+      originCountry: 'Country of origin',
+      originCountryHint: 'Shown as a badge in the online shop. Empty shows no badge.',
+      noCountry: 'Not set',
+      searchCountries: 'Search countries',
+      noCountryMatches: 'No country matches',
     },
     types: { goods: 'Goods (kept in stock)', service: 'Service (not stocked)' },
     trackings: { none: 'None', batch: 'Batch or lot', serial: 'Serial number' },
@@ -5746,7 +5752,15 @@ export const en = {
       updated: 'Payment gateway saved',
       loadFailed: "Couldn't load the payment gateway. Refresh the page to try again.",
     },
-    // Step 44a: the Telegram card on Shop settings
+    // The page of the channels a customer can write on; each channel's own words are below
+    chatChannels: {
+      title: 'Chat channels',
+      description:
+        'Where customers can write to your shop. Your team answers them all in the Inbox.',
+      notSetUpTitle: 'Set up the shop first',
+      notSetUpBody: 'Save the shop’s settings, then connect a channel here.',
+    },
+    // Step 44a: the Telegram card on Chat channels
     telegram: {
       title: 'Telegram',
       description: 'Customers write to your shop’s bot, and your team answers from the Inbox.',
@@ -5766,8 +5780,11 @@ export const en = {
       connect: 'Connect bot',
       connecting: 'Connecting…',
       connected: '@{{username}} is connected',
-      save: 'Save greeting',
-      saved: 'Greeting saved',
+      // Step 45: the shop's pages link to the bot
+      shopButton: 'Show a Telegram button in the shop',
+      shopButtonHint: 'In the footer and on every product page. Shows within about a minute.',
+      save: 'Save changes',
+      saved: 'Telegram settings saved',
       lastMessage: 'Last message from a customer: {{date}}',
       noMessageYet: 'No customer has written yet. Open the bot and press Start to try it.',
       check: 'Check connection',
@@ -5841,6 +5858,9 @@ export const en = {
         open: 'No open conversation',
         closed: 'No closed conversation',
       },
+      noChannelTitle: 'No chat channel is connected',
+      noChannelBody: 'Connect your shop’s Telegram bot, and what customers write shows here.',
+      connectChannel: 'Connect a channel',
       emptyBody: 'When a customer writes to your shop’s Telegram bot, the conversation shows here.',
       noMatchTitle: 'No conversation matches',
       noMatchBody: 'Try another part of the name, or another tab.',
@@ -5882,7 +5902,7 @@ export const en = {
       photoFailed: 'The photo could not be loaded',
       blockedNotice: 'The customer blocked the bot. You can answer again once they write.',
       offNotice:
-        'The Telegram bot is not connected, so nobody can answer. Connect it in Shop settings.',
+        'The Telegram bot is not connected, so nobody can answer. Connect it in Chat channels.',
       notFoundTitle: 'This conversation did not open',
     },
     // Step 29f.6 (G1, G3, G6): Shop settings' "Your own domain" card, storefront.manage. One domain
@@ -9080,6 +9100,10 @@ export const en = {
       chatProvider: 'App',
       bot: 'Bot',
       greeting: 'Greeting',
+      // Steps 44b and 45
+      assistant: 'AI answers customers',
+      assistantNotes: 'What the AI knows',
+      shopButton: 'Button in the shop',
       keys: 'Keys',
       webhookToken: 'Webhook token',
       defaultCourier: 'Books first',
@@ -10368,7 +10392,7 @@ export const en = {
     chat_key_missing:
       'Chat bots can’t be connected yet: this Omnivo server has no key to keep the token safe.',
     chat_blocked: 'The customer blocked the bot, so nothing reaches them until they write again.',
-    chat_channel_off: 'The Telegram bot is not connected. Connect it in Shop settings.',
+    chat_channel_off: 'The Telegram bot is not connected. Connect it in Chat channels.',
     chat_send_failed: 'Not sent: Telegram did not take it after several tries.',
     chat_send_refused: 'Telegram refused this message.',
     chat_send_unsure:

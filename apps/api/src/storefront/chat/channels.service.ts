@@ -33,6 +33,7 @@ function snapshot(row: ChannelRow) {
     greeting: row.greeting,
     assistant: row.assistantOn ? 'on' : 'off',
     assistantNotes: row.assistantNotes,
+    shopButton: row.shopButton ? 'on' : 'off',
     status: row.disconnectedAt === null ? 'connected' : 'disconnected',
   };
 }
@@ -45,7 +46,7 @@ function connectProblem(problem: ChatChannelProblem): AppError {
     : new AppError(503, 'chat_provider_unreachable', 'Telegram did not connect the bot.');
 }
 
-// Step 44a: the Telegram card on Shop settings. storefront.manage on every route
+// Step 44a: the Telegram card on Chat channels. storefront.manage on every route
 @Injectable()
 export class ChatChannelsService {
   private readonly logger = new Logger(ChatChannelsService.name);
@@ -141,7 +142,11 @@ export class ChatChannelsService {
   update(id: string, input: UpdateChatChannelInput): Promise<ChatChannel> {
     return this.withTenant(async (tx) => {
       const before = await this.lock(tx, id, input.version);
-      const after = await this.save(tx, id, { greeting: input.greeting });
+      const after = await this.save(tx, id, {
+        greeting: input.greeting,
+        // Left out by an app from before step 45: what is saved stays
+        shopButton: input.shopButton ?? before.shopButton,
+      });
       await audit(tx, {
         action: 'chat_channel.updated',
         entityType: 'chat_channel',
@@ -186,18 +191,22 @@ export class ChatChannelsService {
     const token = openBotToken(this.chat.credentialsKey, row);
     if (token === null) this.logger.error(`The token of chat channel ${id} cannot be opened`);
     let problem: ChatChannelProblem | null = 'rejected';
+    // Step 45: a bot renamed in @BotFather has another t.me address, and the shop links to it
+    let named: Pick<ChannelRow, 'name' | 'username'> | null = null;
     if (token !== null) {
       const bot = await this.chats[row.provider].bot(token);
-      problem =
-        bot.kind === 'problem'
-          ? bot.problem
-          : await this.chats[row.provider].health(token, this.webhookUrl(id));
+      if (bot.kind === 'problem') {
+        problem = bot.problem;
+      } else {
+        named = { name: bot.bot.name, username: bot.bot.username };
+        problem = await this.chats[row.provider].health(token, this.webhookUrl(id));
+      }
     }
     return this.withTenant(async (tx) => {
       const [after] = await tx
         .update(chatChannels)
         // No version bump: a check changes nothing the form holds
-        .set({ lastCheckedAt: new Date(), problem })
+        .set({ lastCheckedAt: new Date(), problem, ...named })
         .where(and(eq(chatChannels.tenantId, getTenantId()), eq(chatChannels.id, id)))
         .returning();
       if (after === undefined) throw notFound('Chat channel');
@@ -315,6 +324,7 @@ function toChannel(row: ChannelRow): ChatChannel {
     lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
     problem: row.problem,
     assistant: { on: row.assistantOn, notes: row.assistantNotes },
+    shopButton: row.shopButton,
     version: row.version,
   };
 }

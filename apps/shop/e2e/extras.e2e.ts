@@ -47,3 +47,12 @@ test('a shop without accounts has no account button and no account page', async 
     expect(response?.status(), path).toBe(404);
   }
 });
+
+// Step 45: the button is off until the owner ticks it
+test('a shop without a bot has no Telegram link', async ({ page }) => {
+  for (const path of ['/', '/p/dano-daily-pushti-milk-1kg']) {
+    await page.goto(path);
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Message us on Telegram' })).toHaveCount(0);
+  }
+});

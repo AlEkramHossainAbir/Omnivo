@@ -30,6 +30,8 @@ export function listing(product: MockProduct): ShopListing {
     // chips here: the grouped answers add them (groups.ts, step 29b.6)
     altName: null,
     packSize: product.packSize,
+    // Step 46: none, so the other suites and the Classic guard see what they saw (withMockCountries)
+    originCountry: null,
     images: [{ url: `/mock/products/${product.photo ?? product.slug}.png`, alt: product.name }],
     price: product.price,
     compareAtPrice: product.compareAtPrice ?? null,

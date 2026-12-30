@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type ChatProvider,
+  countryName,
   DEFAULT_SETTINGS,
   designHas,
   listingQueryFromParams,
@@ -45,6 +47,7 @@ import {
   slotChoicesOf,
 } from '@omnivo/contracts';
 import {
+  chatChannels,
   storefrontBanners,
   storefrontCategories,
   storefrontCollectionItems,
@@ -93,10 +96,30 @@ const RELATED_MAX = 12;
 // The cart's ids are uuids. Anything else is a listing that cannot exist, and must not reach a
 // ::uuid cast (a 500)
 const uuidSchema = z.uuid();
+// Step 45: where a customer writes to the shop's bot. A new provider does not compile without one
+const CHAT_URLS: Record<ChatProvider, (username: string) => string> = {
+  telegram: (username) => `https://t.me/${username}`,
+};
 
 // Step 26f: the eight answers of /public/v1. Every one runs inside ShopDb.read, as omnivo_public in
 // the shop's workspace, and answers in the contract's shapes (storefront.ts), so the shop's pages
 // are the same whether their data comes from the mock or from here.
+// The contract's longest SEO title
+const SEO_TITLE_MAX = 120;
+
+// Step 46: "Pond's Bright Beauty (India)". Two products of one name have two pages, and search
+// engines show one of two pages with the same title. The country is in the shop's own language; the
+// settings are read only for a product that has one
+async function defaultTitle(tx: Transaction, shop: ShopScope, row: ListingRow): Promise<string> {
+  if (row.origin_country === null) return row.name.slice(0, SEO_TITLE_MAX);
+  const [settings] = await tx
+    .select({ language: storefrontSettings.language })
+    .from(storefrontSettings)
+    .where(eq(storefrontSettings.tenantId, shop.tenantId));
+  const country = ` (${countryName(row.origin_country, settings?.language ?? 'en')})`;
+  return `${row.name.slice(0, SEO_TITLE_MAX - country.length)}${country}`;
+}
+
 @Injectable()
 export class PublicStorefrontService {
   private readonly mediaUrl: string;
@@ -141,6 +164,13 @@ export class PublicStorefrontService {
             eq(storefrontDesignSettings.design, designId),
           ),
         );
+      // Step 45: the bots the shop links to. The role reads these columns only, and the table's own
+      // policy (migration 0135) leaves out a bot that is not ticked, disconnected or dead
+      const bots = await tx
+        .select({ provider: chatChannels.provider, username: chatChannels.username })
+        .from(chatChannels)
+        .where(eq(chatChannels.tenantId, shop.tenantId))
+        .orderBy(asc(chatChannels.provider));
       return {
         name: settings.name,
         // The logo's alt text is the shop's name: it is what the logo says
@@ -186,6 +216,11 @@ export class PublicStorefrontService {
         ownDomain: shop.ownDomain,
         // Step 35a: the owner's switch (decision A3)
         accounts: settings.accountsOn,
+        // Step 45: whole addresses, so the shop needs to know no app's address rule
+        chats: bots.map((bot) => ({
+          provider: bot.provider,
+          url: CHAT_URLS[bot.provider](bot.username),
+        })),
       };
     });
   }
@@ -296,7 +331,7 @@ export class PublicStorefrontService {
           // Decision 14: the API decides, so the shop never does. The name is cut to the
           // contract's 120 characters; the tenant's own SEO title is already that short (0063)
           seo: {
-            title: row.seo_title ?? row.name.slice(0, 120),
+            title: row.seo_title ?? (await defaultTitle(tx, shop, row)),
             description: row.seo_description ?? sectionsSummary(row.description_sections),
           },
         },

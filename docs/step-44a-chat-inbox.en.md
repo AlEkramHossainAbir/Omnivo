@@ -6730,3 +6730,16 @@ The rules and the screens are in `CLAUDE.md` ("Chat inbox" and the App UI design
   the tries and the `unsure` rule for free.
 - "A member has the chat" (`assigned_to`) is what tells the AI to be quiet.
 - The AI never writes a price, a stock number or an order. It calls our code for them.
+
+### Moved after this step (2026-12-30)
+
+The Telegram card is not on Shop settings any more. It has its own page, **Shop → Chat channels**
+(`/storefront/channels`, `apps/app/src/routes/storefront-channels.tsx`). More channels come later (WhatsApp in 44c), and
+Shop settings is long already. The Inbox stays one page for all channels. The code in § 9 above shows the old place.
+
+For 44c:
+
+- `GET /storefront/chat-channel` answers one channel. It must answer a list.
+- The AI's notes are on the channel (`chat_channels.assistant_notes`). With two channels the owner would type them twice.
+  Move the notes to the shop, and keep the on/off switch on each channel.
+- The Inbox needs the channel's icon on each chat, and a filter by channel.

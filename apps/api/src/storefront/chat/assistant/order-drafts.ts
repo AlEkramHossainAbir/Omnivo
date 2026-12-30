@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   compareMoney,
+  countryName,
   type ShopCartQuote,
   type ShopCheckoutSettings,
   shopCouponCodeSchema,
@@ -127,7 +128,19 @@ export class ChatOrderDrafts {
     const text = summaryText(shop.language, {
       lines: quote.lines.flatMap((line) =>
         line.status === 'available'
-          ? [{ name: [line.name, line.packSize].filter(Boolean).join(' '), ...pick(line) }]
+          ? [
+              {
+                // Step 46: with the country, or two lines may read the same
+                name: [
+                  line.name,
+                  line.packSize,
+                  line.originCountry && `(${countryName(line.originCountry, shop.language)})`,
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+                ...pick(line),
+              },
+            ]
           : [],
       ),
       discount: quote.discount,

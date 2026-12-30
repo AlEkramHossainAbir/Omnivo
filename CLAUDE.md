@@ -504,21 +504,6 @@ it from this list once it is done.
     ended, choose a plan after you sign in." / "এর plan শেষ হয়ে গেলে সাইন ইন করার পর একটা plan বেছে নিন।"
   - The words live in the template (like the other emails), not in `en.ts`/`bn.ts`. The names are typed by
     people, so they go through `escapeHtml` (the layout already does it).
-- **Country of origin badge in the shop (added 2026-12-08):** nirvorshop sells products with the same name made in
-  different countries (Pond's Bright Beauty from India and from Thailand). Today the only way to tell them apart is
-  to put the country in the name ("Ponds bright beauty indian"), and the shop shows that name as it is. Build: the
-  product (not the shop listing, so purchase, stock and the POS can use it too) gets an optional country of origin,
-  an ISO 3166-1 alpha-2 code (`IN`, `TH`, `BD`), never free text. The shop's product card, product page, cart and
-  checkout show it as a small badge ("India", in Bangla "ভারত") next to or under the name, so the name can stay
-  "Pond's Bright Beauty". Empty = no badge, so a shop that sets nothing looks the same as today. It is shared data
-  for every design (Classic and Bento), so the column has a default and the contract field a default (rule:
-  "Shared data for every design"). Points to decide: whether it lives on the product or on each variant (one product
-  with an Indian and a Thai variant, or two products); the country names come from `Intl.DisplayNames` in the
-  shopper's language, so no list of names is kept in `en.ts`/`bn.ts`; the badge's look on Classic's card (where the
-  ribbon and badges already sit on the image box) and on Bento's; no flag emoji (no emoji in the shop) and no flag
-  pictures unless agreed; whether search finds "indian" or "ভারত" through the country; whether the ERP's product
-  form, the product list and printed documents (invoice line, POS receipt) show it too; and, once added, renaming
-  nirvorshop's products to drop the country from their names (by hand, the listing's slug stays).
 
 - **A shop's own SMS provider (step 34b, agreed 2026-12-13):** a card in Shop settings like Online payment: a provider
   from our fixed list (never a free address), its keys sealed with `CREDENTIALS_KEY`, the sender name, "Test SMS". Free
@@ -1248,7 +1233,7 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   group with Shop payouts alone): Shop orders first (`ShoppingBag01`, with `storefront.order.read`, and a `crit` count of the new
   orders on the right, asked every 30 seconds like the approvals count), then, with `storefront.manage`, Catalog
   (`Store04`), Shop coupons (`CouponPercent`), Shop categories (`FolderLibrary`), Shop appearance (`PaintBoard`),
-  Shop pages (`Files01`), Shop settings (`WebDesign01`), Shop couriers (`ShippingTruck01`), then, with
+  Shop pages (`Files01`), Shop settings (`WebDesign01`), Chat channels (`BubbleChatAdd`), Shop couriers (`ShippingTruck01`), then, with
   `storefront.payout.manage`, Shop payouts (`Bank`, not Money receipts' `MoneyReceive02`: an accountant sees both). The links say "Shop …" because the phone's nav row has no group labels. A page under
   another (a listing, the hero, a collection, a text page) keeps its item marked, because its address starts with
   the item's link. Every page is online only: offline it is the
@@ -1305,12 +1290,17 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
   available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
   domain.
-- **Telegram card (Shop settings, since 44a):** `storefront-telegram-card.tsx`, its own lazy chunk after "Your own domain".
+- **Chat channels (`/storefront/channels`, `storefront.manage`):** where a customer can write to the shop, one card per
+  channel, max 880px. Connecting is here; answering is in the one Inbox for every channel. No card for a channel that
+  does not work yet. Before the shop is set up: "Set up the shop first" with "Go to shop settings". No "View shop" and
+  no "Changes show in the shop" line.
+- **Telegram card (Chat channels, since 2026-12-30; on Shop settings before):** `storefront-telegram-card.tsx`.
   A pill: neutral "Not connected" (`MinusSignCircle`), `good` "Connected" (`CheckmarkCircle02`) or `warn` "Needs
   attention" (`Alert02`). No bot: three numbered steps, "Bot token" (`Key01`, a password box, write-only), "Greeting"
   (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
   "Disconnect" (secondary, pushed left, `Unlink01`, asks first), "Check connection" (secondary, `Plug01`) and "Save
-  greeting" only with a change.
+  changes" only with a change. Since 45 a tick box under the greeting, in the same form: "Show a Telegram button in the
+  shop".
   Since 44b the AI has a form of its own under it (`storefront-assistant-form.tsx`): "Let the AI answer customers" (a
   checkbox with its hint), "What the AI should know" (a text area, 3,000) and "Save AI settings" (secondary) only with a
   change. A server with no AI shows one 13px `ink-3` line.
@@ -1324,6 +1314,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   Since 44b: the AI's messages are named "AI assistant"; a neutral document notice above the messages says why the AI passed
   the chat on; "Order W-000123" in the header links to the chat's newest order; the reply box says "Your answer takes the
   chat over from the AI."
+  With no bot connected, someone with `storefront.manage` gets "No chat channel is connected" in the empty list and a
+  "Connect a channel" link there and on an old chat's notice, both to Chat channels.
 - **Chat states:** Waiting (`brand`, `Clock01`), Answered (`good`, `CheckmarkCircle02`), Closed (neutral,
   `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`),
   With the AI (neutral, `AiChat02`, in Answered's place).
@@ -2532,7 +2524,8 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   both 16px/600 `brand`, radius 4. Then 36px down: "Available in stock" (`CheckmarkBadge01`) and 20px below "SKU:
   MD2346" (`ShoppingBag01`), 16px icons, 14px/500 `brand`, 8px gap; out of stock shows an `Alert02` with
   "Out of stock" in `promo`. A 1px `rule` line 36px below, then 26px down "Hotline:" (`price`) and the number
-  (`brand`) at 16px/600 after a 24px `price` `Call02` icon, 12px apart. Below `lg` the two cards stack, the gallery stays
+  (`brand`) at 16px/600 after a 24px `price` `Call02` icon, 12px apart (since 45, with a
+  ticked bot, a second line 16px down: a 24px `brand` `TelegramIcon` and "Message us on Telegram"). Below `lg` the two cards stack, the gallery stays
   at most 524px wide and centered, and the buttons share the width. The page's `<title>` and
   `<meta name="description">` are the product's `seo`, which the API fills: the tenant's SEO words, or the name and
   the start of the description.
@@ -3089,6 +3082,41 @@ Guide: [docs/step-44b-chat-ai.en.md](docs/step-44b-chat-ai.en.md) (decisions N1�
   how long, or which company gets it changes that page and its `UPDATED` too. The address it gives is `CONTACT_EMAIL`
   (`src/data/contact.ts`), which "Talk to us" uses too.
 
+## Telegram button in the shop (step 45, 2026-12-30)
+
+Every design, Classic too. Guide: [docs/step-45-telegram-button.en.md](docs/step-45-telegram-button.en.md) (decisions
+T1–T7).
+
+- **Off until the owner ticks it** (`chat_channels.shop_button`, migrations `0134`–`0135`): then the footer and the
+  product page link to the bot, as plain links with no script.
+- **`publicShop.chats`** is a list (`{ provider, url }`), so 44c adds a provider, never a field. A provider the running
+  shop does not know is dropped. `CHAT_PROVIDERS` is in `packages/contracts/src/chat-providers.ts`, with no schema in it.
+- **The database hides a dead bot:** `omnivo_public` reads six named columns of `chat_channels` (never the token), only of
+  a ticked, connected bot whose problem is not `rejected` or `webhook_taken`. Select columns by name there: `select()` is
+  refused.
+- **A new design** draws `shopChats()` (`apps/shop/src/lib/shop-chats.ts`) in its footer and on its product page.
+- **"Check connection" saves the bot's name again** (no version change), because the link is made from the username.
+- **Tests:** shop `e2e/chat-button.e2e.ts` in the Playwright projects `chat-button` (Classic, port 4338) and
+  `chat-button-bento-phone` (4339), by the mock's `SHOP_MOCK_CHATS=on`. The demo's shop is a mock, so the button is first
+  seen on production.
+
+## Country of origin badge (step 46, 2026-12-30)
+
+Every design, Classic too. Guide: [docs/step-46-country-badge.en.md](docs/step-46-country-badge.en.md) (decisions B1–B7).
+
+- **On the product** (`products.origin_country`, an ISO alpha-2 code or `NULL`, migrations `0136`–`0137`), never on a
+  listing: the shop reads it by the join. A shop order's line keeps a copy. The product input leaves it out = keep what is
+  saved (an old tab), `''` = none.
+- **Names** come from `countryName()` in `packages/contracts/src/countries.ts` (`Intl.DisplayNames`); a browser script
+  imports the entry `@omnivo/contracts/countries`, never the main one. No flag, no list of names in `en.ts`/`bn.ts`.
+- **The badge** (`OriginBadge`, its look per design in `apps/shop/src/lib/origin-badge.ts`) is beside the pack size under
+  the name: card, product page, cart, checkout, order page. No country = nothing drawn. A new design draws it too.
+- **Search:** `countriesMatching()` takes a whole word only, never a close one ("চিনি" and China are one letter apart).
+- **A new column of `products` the shop reads needs its own grant** to `omnivo_public`, or every shop's lists fail.
+- **Not built:** the POS, invoices and receipts, the CSV import, a filter by country.
+- **Tests:** API `storefront/origin-country.int.spec.ts`; shop `e2e/origin-badge.e2e.ts` in the Playwright projects
+  `origin-badge` (Classic, port 4340) and `origin-badge-bento-phone` (4342), by the mock's `SHOP_MOCK_COUNTRIES=on`.
+
 ## Sharing a product (since 2026-12-13)
 
 Every design, Classic too. The product page gives its layout `share` (`productShare()` in
@@ -3227,7 +3255,7 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   tiles; 2 columns under 1100px, 1 under 640px; a full-picture hero (step 33) is instead a full-width row above the
   grid at its own shape, radius 30px with the tile's 5px lift, and the grid's side then takes the whole width), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
   chips All, Offer, Organic, Seasonal, In stock, Sort; Load More), the promise strip (4 cards from the design settings,
-  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, payment line), and a
+  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, a ticked bot's link, payment line), and a
   fixed cart bar at the bottom (count, subtotal, free-delivery progress, Checkout) once the cart has a line.
 - **Card:** the image box on the top category's tint with the photo `object-contain` and `mix-blend-mode: multiply`,
   the discount pill (`sale`) top left, badges, the wishlist heart top right (shows on hover, always on touch and when

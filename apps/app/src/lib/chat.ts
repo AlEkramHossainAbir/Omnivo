@@ -15,6 +15,15 @@ export function chatsKey(tenantId: string) {
   return ['storefront', tenantId, 'chats'] as const;
 }
 
+// The shop's bot, for its card on Chat channels and the Inbox's "Connect a channel".
+// storefront.manage: ask it only for someone who has that
+export function chatChannelQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ['storefront', tenantId, 'chat-channel'],
+    queryFn: () => call(routes.chat.getChannel),
+  });
+}
+
 export interface ChatFilter {
   view: ChatView;
   search: string;

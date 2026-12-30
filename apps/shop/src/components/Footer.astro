@@ -9,6 +9,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicShop, ShopTextPageSlug } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../lib/locale';
+import { shopChats } from '../lib/shop-chats';
 import Logo from './Logo.astro';
 
 // CLAUDE.md → Storefront → Footer. Desktop (Figma 37:3481): a 16px-round card, the content 440px wide
@@ -23,13 +24,18 @@ const { shop, locale } = Astro.props;
 const { t } = locale;
 const year = new Date().getFullYear();
 
-// Only the networks the shop has filled in; the order is the design's
-const social = [
+// Only the networks the shop has filled in; the order is the design's. Step 45: then the bots the
+// owner ticked, with or without a network before them
+const networks = [
   { url: shop.social.facebook, icon: Facebook01Icon, label: t('shop.footer.facebook') },
   { url: shop.social.instagram, icon: InstagramIcon, label: t('shop.footer.instagram') },
   { url: shop.social.x, icon: NewTwitterIcon, label: t('shop.footer.x') },
   { url: shop.social.linkedin, icon: Linkedin01Icon, label: t('shop.footer.linkedin') },
 ].flatMap((network) => (network.url === null ? [] : [{ ...network, url: network.url }]));
+const social = [
+  ...networks.map((network) => ({ ...network, rel: 'noopener' })),
+  ...shopChats(shop, t).map((chat) => ({ ...chat, rel: 'noopener noreferrer' })),
+];
 
 // Step 26e builds these pages (pages/pages/[slug].astro). Step 26h: only the ones the tenant has
 // written (shop.pages, already in this order), so a footer link never opens "page not found"
@@ -79,7 +85,7 @@ const copyright = t('shop.footer.copyright', { year, shop: shop.name });
                 <li>
                   <a
                     href={network.url}
-                    rel="noopener"
+                    rel={network.rel}
                     target="_blank"
                     aria-label={network.label}
                     class="grid size-10 place-items-center rounded-full bg-cream text-brand transition-[background-color,translate] duration-150 ease-shop hover:-translate-y-0.5 hover:bg-accent"

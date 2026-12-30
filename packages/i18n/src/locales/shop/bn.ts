@@ -72,6 +72,7 @@ export const shopBn: ShopMessages = {
     showPhoto: '{{count}}টির মধ্যে {{index}} নম্বর ছবি দেখুন',
     saleEnds: 'অফার শেষ হবে {{date}}',
     size: 'সাইজ',
+    madeIn: 'তৈরি',
     wasPrice: 'আগের দাম {{price}}',
     perUnit: 'প্রতি {{unit}}',
     perPack: 'প্রতি {{unit}} ({{quantity}} {{base}})',
@@ -597,6 +598,9 @@ export const shopBn: ShopMessages = {
     weTake: 'আমরা নিই',
     cod: 'ক্যাশ অন ডেলিভারি',
     payOnline: 'অনলাইনে পেমেন্ট',
+  },
+  chat: {
+    telegram: 'Telegram-এ লিখুন',
   },
   footer: {
     pages: 'দোকানের পেজ',

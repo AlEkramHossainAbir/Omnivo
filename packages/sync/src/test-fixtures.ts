@@ -46,6 +46,7 @@ export function product(fields: Partial<Product> & Pick<Product, 'name'>): Produ
     type: 'goods',
     categoryId: null,
     description: null,
+    originCountry: null,
     baseUnitId: '01928c4e-0000-7000-8000-000000000001',
     salesUnitId: null,
     purchaseUnitId: null,

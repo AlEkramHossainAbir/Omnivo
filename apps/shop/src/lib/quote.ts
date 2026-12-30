@@ -30,11 +30,13 @@ function isQuoteLine(value: unknown): value is ShopCartQuoteLine {
   if (value.status === 'unavailable') return true;
   if (value.status !== 'available' && value.status !== 'out_of_stock') return false;
 
-  const { slug, name, packSize, image, quantity, maxQuantity } = value;
+  const { slug, name, packSize, originCountry, image, quantity, maxQuantity } = value;
   const shown =
     typeof slug === 'string' &&
     typeof name === 'string' &&
     typeof packSize === 'string' &&
+    // Step 46: null = no badge
+    (originCountry === null || typeof originCountry === 'string') &&
     isRecord(image) &&
     typeof image.url === 'string' &&
     IMAGE_URL.test(image.url) &&

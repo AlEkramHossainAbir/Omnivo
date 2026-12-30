@@ -250,6 +250,7 @@ const MODULE_OF_LINK: Record<string, string | null> = {
   'Shop appearance': 'Shop',
   'Shop pages': 'Shop',
   'Shop settings': 'Shop',
+  'Chat channels': 'Shop',
   'Shop couriers': 'Shop',
   'Trial balance': 'Reports',
   'Profit and loss': 'Reports',

@@ -4,6 +4,7 @@ import {
   Calendar03Icon,
   Delete02Icon,
   FolderLibraryIcon,
+  Globe02Icon,
   GridViewIcon,
   PlusSignIcon,
 } from '@hugeicons/core-free-icons';
@@ -11,6 +12,8 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   contractErrorMap,
+  COUNTRY_CODES,
+  countryName,
   type CustomFieldDefinition,
   customFieldsInputSchema,
   factorSchema,
@@ -126,6 +129,7 @@ function valuesOf(
       hasExpiry: defaults.hasExpiry,
       // '' = the workspace's default rate, which follows the default when it changes
       taxRateId: '',
+      originCountry: '',
       options: [],
       variants: [emptyVariant()],
       units: [],
@@ -145,6 +149,8 @@ function valuesOf(
     tracking: TRACKING_MODES.find((mode) => mode === product.tracking) ?? 'none',
     hasExpiry: product.hasExpiry,
     taxRateId: product.taxRateId ?? '',
+    // A code this app does not know (a newer server) shows as not said
+    originCountry: COUNTRY_CODES.find((code) => code === product.originCountry) ?? '',
     options: product.options,
     variants: product.variants.map((variant) => ({
       id: variant.id,
@@ -183,6 +189,7 @@ function fieldNames(
     'tracking',
     'hasExpiry',
     'taxRateId',
+    'originCountry',
     'variants',
   ];
   values.variants.forEach((_, index) => {
@@ -368,7 +375,7 @@ export function ProductForm({
   defaults: { tracking: TrackingMode; hasExpiry: boolean };
   canManage: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const tenantId = useSession((state) => state.me?.tenant.id) ?? '';
@@ -394,6 +401,16 @@ export function ProductForm({
       ...categoryPickOptions(categories),
     ],
     [categories, t],
+  );
+  // Step 46: by name in the app's language, '' first. Collator: "Åland" sits with the As
+  const countryChoices = useMemo(
+    () => [
+      { value: '', label: t('products.fields.noCountry') },
+      ...COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code, language) })).sort(
+        (a, b) => a.label.localeCompare(b.label, language),
+      ),
+    ],
+    [language, t],
   );
   const optionArray = useFieldArray({ control, name: 'options' });
   const variantArray = useFieldArray({ control, name: 'variants' });
@@ -642,6 +659,27 @@ export function ProductForm({
                 {...register('taxRateId')}
                 error={errors.taxRateId?.message}
               />
+            </div>
+            {/* Step 46: the shop's badge. Half the row, under the category and the VAT rate */}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-4">
+              <FormField
+                control={control}
+                name="originCountry"
+                label={t('products.fields.originCountry')}
+                optional
+                hint={t('products.fields.originCountryHint')}
+              >
+                {(field) => (
+                  <SearchSelect
+                    {...field}
+                    value={field.value ?? ''}
+                    icon={Globe02Icon}
+                    options={countryChoices}
+                    searchPlaceholder={t('products.fields.searchCountries')}
+                    emptyText={t('products.fields.noCountryMatches')}
+                  />
+                )}
+              </FormField>
             </div>
             <TextAreaField
               label={t('products.fields.description')}

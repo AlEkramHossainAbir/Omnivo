@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { COUNTRY_CODES } from './countries.js';
 import { customFieldValuesSchema } from './custom-fields.js';
 import { type ErrorCode, errorCode } from './errors.js';
 import { optionalText, versionSchema } from './fields.js';
@@ -160,6 +161,8 @@ export const productSchema = z.object({
   hasExpiry: z.boolean(),
   // The VAT rate its sales lines start with (step 15a); null = the workspace's default rate
   taxRateId: z.uuid().nullable(),
+  // Step 46: where it was made (ISO alpha-2, "IN"); null = not said. z.string(), like type
+  originCountry: z.string().nullable().default(null),
   // Empty = a simple product
   options: z.array(productOptionSchema),
   variants: z.array(productVariantSchema),
@@ -250,6 +253,13 @@ export const productFieldsSchema = z.object({
   hasExpiry: z.boolean(),
   // null or '' = the workspace's default rate, which follows the default when it changes
   taxRateId: optionalIdSchema,
+  // Step 46: '' or null = not said. Left out (an import, a tab opened before this field) = a new
+  // product has none and a saved one keeps its own: an old form must not wipe what it can't see
+  originCountry: z
+    .union([z.enum(COUNTRY_CODES), z.literal('')])
+    .transform((value) => (value === '' ? null : value))
+    .nullable()
+    .optional(),
   options: z.array(productOptionInputSchema).max(MAX_PRODUCT_OPTIONS),
   variants: z.array(productVariantInputSchema).min(1).max(MAX_VARIANTS),
   units: z.array(productUnitInputSchema).max(MAX_PRODUCT_UNITS),

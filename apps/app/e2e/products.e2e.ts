@@ -213,3 +213,23 @@ test('keeps the workspace VAT rate, or gives a product its own', async ({ page }
   await expect(page.getByText('Pique polo shirt saved')).toBeVisible();
   await expect(rate.locator('option:checked')).toHaveText('VAT 5% · 5%');
 });
+
+// Step 46: picked from a list, never typed, and still there when the product is opened again
+test('says where a product was made, and takes it off again', async ({ page }) => {
+  await newProduct(page);
+  await page.getByLabel('Name').fill('Bright Beauty cream');
+  const country = page.getByLabel('Country of origin (optional)');
+  await country.click();
+  await page.getByRole('combobox', { name: 'Search countries' }).fill('thai');
+  await page.getByRole('listbox').getByRole('option', { name: 'Thailand' }).click();
+  await expect(country).toContainText('Thailand');
+  await page.getByRole('button', { name: 'Add product' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: /^Edit P-/ })).toBeVisible();
+  await expect(country).toContainText('Thailand');
+  await country.click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Not set' }).click();
+  await page.getByRole('button', { name: 'Save product' }).click();
+  await expect(country).toContainText('Not set');
+  await expectNoSideScroll(page);
+});

@@ -1234,6 +1234,16 @@ const storefrontCouriersRoute = createRoute({
   ),
 });
 
+// The shop's chat channels (Telegram; WhatsApp in 44c), storefront.manage. The Inbox answers them
+const storefrontChannelsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/storefront/channels',
+  component: lazyRouteComponent(
+    () => import('./routes/storefront-channels'),
+    'StorefrontChannelsPage',
+  ),
+});
+
 // Step 28c: the couriers' payouts (decision 13), storefront.payout.manage: the sidebar hides them,
 // and the API refuses the reads for anyone else. The list's two filters are search params, so Back
 // from a payout lands on the same list (approved with the mockup). The statuses are written out
@@ -1504,6 +1514,7 @@ const routeTree = rootRoute.addChildren([
     storefrontListingsRoute,
     storefrontListingRoute,
     storefrontCouponsRoute,
+    storefrontChannelsRoute,
     storefrontCouriersRoute,
     storefrontPayoutsRoute,
     newStorefrontPayoutRoute,

@@ -1,5 +1,6 @@
 import {
   compareMoney,
+  countriesMatching,
   SHOP_PAGE_SIZE,
   type ShopCategory,
   type ShopListing,
@@ -142,7 +143,11 @@ function matches(
         skus.get(listing.id) ?? '',
       ].join('\n'),
     );
-    if (!words.every((word) => shopWordFinds(word, text, match))) return false;
+    // Step 46: or the word names the country it was made in, as in the API
+    const finds = (word: ShopSearchWord) =>
+      shopWordFinds(word, text, match) ||
+      countriesMatching(word.key).some((code) => code === listing.originCountry);
+    if (!words.every(finds)) return false;
   }
   return true;
 }

@@ -120,6 +120,7 @@ export function orderOf(
         slug: line.slug,
         name: line.name,
         packSize: line.packSize,
+        originCountry: line.originCountry,
         image: shopImage(mediaUrl, storefrontImageSchema.parse(line.image), 'small'),
         quantity: line.quantity,
         pack:

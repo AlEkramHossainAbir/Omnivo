@@ -174,6 +174,7 @@ export default function CheckoutForm({
               pricing={pricing}
               frozen={frozen}
               words={words}
+              language={language}
               money={money}
               count={count}
             />

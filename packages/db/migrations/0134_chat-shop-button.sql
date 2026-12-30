@@ -1,0 +1,1 @@
+ALTER TABLE "chat_channels" ADD COLUMN "shop_button" boolean DEFAULT false NOT NULL;
