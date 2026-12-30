@@ -48,7 +48,9 @@ test('the country goes with the product to the cart and the checkout', async ({ 
   }
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('[data-origin]:visible')).toHaveText(/India/);
-  await expectNoSideScroll(page);
+  // The drawer itself, not the page: while it is open the page keeps an empty scrollbar gutter
+  // (shop.css), which is 15px on Linux and 0 on a Mac.
+  expect(await drawer.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
 
   await page.goto('/checkout');
   await expect(page.getByRole('main').locator('[data-origin]')).toHaveText(/India/);
