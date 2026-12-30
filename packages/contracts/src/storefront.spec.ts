@@ -102,6 +102,8 @@ describe('public shop', () => {
       preview: false,
       ownDomain: null,
       accounts: false,
+      // Step 45: an API from before it has no bots
+      chats: [],
       // Step 36b: and one without seoDescription has none (the shop's own sentence)
       seoDescription: null,
     });
@@ -111,6 +113,15 @@ describe('public shop', () => {
   it('keeps the owner’s description for search engines', () => {
     const line = 'Original Indian and Thai cosmetics.';
     expect(publicShopSchema.parse({ ...SHOP, seoDescription: line }).seoDescription).toBe(line);
+  });
+
+  // Step 45: one app this shop server does not know must not take the shop down
+  it('drops a chat of an app it does not know, and keeps the others', () => {
+    const telegram = { provider: 'telegram', url: 'https://t.me/nirvorshop_bot' };
+    const chats = [{ provider: 'tiktok', url: 'https://tiktok.com/@x' }, telegram, null, 'x'];
+    expect(publicShopSchema.parse({ ...SHOP, chats }).chats).toEqual([telegram]);
+    const script = [{ provider: 'telegram', url: 'javascript:alert(1)' }];
+    expect(publicShopSchema.safeParse({ ...SHOP, chats: script }).success).toBe(false);
   });
 
   it('keeps the language switch the API turned on', () => {

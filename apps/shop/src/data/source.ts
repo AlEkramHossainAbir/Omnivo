@@ -2,6 +2,7 @@ import {
   SHOP_API_KEY,
   SHOP_API_URL,
   SHOP_MOCK_ACCOUNTS,
+  SHOP_MOCK_CHATS,
   SHOP_MOCK_COD_CHECK,
   SHOP_MOCK_DESIGN,
   SHOP_MOCK_HERO,
@@ -16,6 +17,7 @@ import {
   designedMockSource,
   mockPreviewSource,
   withMockAccounts,
+  withMockChats,
   withMockHero,
 } from './mock/mock-source';
 import type { ShopSource } from './types';
@@ -43,9 +45,13 @@ const cache = createAnswerCache({ freshMs: 30_000, keptMs: 60_000, maxEntries: 1
 // Step 33: with a full-picture hero when the server was started with SHOP_MOCK_HERO=picture
 // Step 34a: and checking its Cash on Delivery orders as SHOP_MOCK_COD_CHECK says
 // Step 35a: and with the shoppers' accounts on when it was started with SHOP_MOCK_ACCOUNTS=on
-const mockSource = withMockAccounts(
-  withMockHero(designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK), SHOP_MOCK_HERO),
-  SHOP_MOCK_ACCOUNTS === 'on',
+// Step 45: and with a Telegram bot when it was started with SHOP_MOCK_CHATS=on
+const mockSource = withMockChats(
+  withMockAccounts(
+    withMockHero(designedMockSource(SHOP_MOCK_DESIGN, SHOP_MOCK_COD_CHECK), SHOP_MOCK_HERO),
+    SHOP_MOCK_ACCOUNTS === 'on',
+  ),
+  SHOP_MOCK_CHATS === 'on',
 );
 
 // Step 29e: `preview` is the design preview token from the browser's cookie (null: none), which

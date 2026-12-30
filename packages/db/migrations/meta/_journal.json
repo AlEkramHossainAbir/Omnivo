@@ -939,6 +939,20 @@
       "when": 1798353022431,
       "tag": "0133_chat-assistant-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798605165046,
+      "tag": "0134_chat-shop-button",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798605196495,
+      "tag": "0135_chat-shop-button-rules",
+      "breakpoints": true
     }
   ]
 }

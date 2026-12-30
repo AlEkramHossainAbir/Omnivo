@@ -11,7 +11,7 @@ import {
   type TestRedis,
 } from '../../testing/containers.js';
 import { bearer, type SignedIn, signUp } from '../../testing/http.js';
-import { tenantIdOf } from '../../testing/storefront.js';
+import { insertedId, launchShop, tenantIdOf } from '../../testing/storefront.js';
 
 // Step 44a: a chat holds what a customer wrote in private, so no other workspace and no shop page
 // may ever read one
@@ -120,8 +120,9 @@ describe('the tables', () => {
     expect(await as('omnivo_app', null, seen)).toEqual([]);
   });
 
+  // `*`, not 1: since step 45 the two roles may read six named columns of chat_channels (below)
   it.each(TABLES)('%s is closed to the shop’s two roles', async (table) => {
-    const seen = (tx: postgres.TransactionSql) => tx`SELECT 1 FROM ${tx(table)}`;
+    const seen = (tx: postgres.TransactionSql) => tx`SELECT * FROM ${tx(table)}`;
     expect(await as('omnivo_public', acmeId, seen)).toEqual({ failed: DENIED });
     expect(await as('omnivo_shop', acmeId, seen)).toEqual({ failed: DENIED });
   });
@@ -147,6 +148,75 @@ describe('the tables', () => {
     expect(await as('omnivo_app', null, ask(acmeChat))).toEqual([]);
     expect(await as('omnivo_public', null, ask(acmeChannel))).toEqual({ failed: DENIED });
     expect(await as('omnivo_shop', null, ask(acmeChannel))).toEqual({ failed: DENIED });
+  });
+});
+
+// Step 45: the shop links to its own bot
+describe('the bot, as the shop reads it', () => {
+  const ROLES = ['omnivo_public', 'omnivo_shop'] as const;
+  const bots = (tx: postgres.TransactionSql) =>
+    tx<{ username: string }[]>`SELECT username FROM chat_channels`;
+  const ACME_BOT = [{ username: 'bot_111' }];
+
+  beforeAll(async () => {
+    // Both owners ticked the button, and only Acme's shop is open
+    await superuser`UPDATE chat_channels SET shop_button = true`;
+    const warehouseId = insertedId(
+      await superuser`SELECT id::text FROM warehouses WHERE tenant_id = ${acmeId} LIMIT 1`,
+    );
+    await launchShop(superuser, { tenantId: acmeId, subdomain: 'acme', name: 'Acme', warehouseId });
+  });
+
+  it('shows an open shop its own bot, and never another workspace’s', async () => {
+    for (const role of ROLES) {
+      expect(await as(role, acmeId, bots)).toEqual(ACME_BOT);
+      expect(await as(role, sunanId, bots)).toEqual([]);
+      expect(await as(role, null, bots)).toEqual([]);
+    }
+  });
+
+  it.each([
+    'token_sealed',
+    'webhook_secret_hash',
+    'greeting',
+    'assistant_notes',
+    'external_id',
+    'name',
+  ])('never shows the shop %s', async (column) => {
+    const read = (tx: postgres.TransactionSql) => tx`SELECT ${tx(column)} FROM chat_channels`;
+    for (const role of ROLES) expect(await as(role, acmeId, read)).toEqual({ failed: DENIED });
+  });
+
+  it('shows no bot that is not ticked, or is dead', async () => {
+    const set = (values: { shop_button?: boolean; problem?: string | null }) =>
+      superuser`UPDATE chat_channels SET ${superuser(values)} WHERE tenant_id = ${acmeId}`;
+    const seen = () => as('omnivo_public', acmeId, bots);
+    await set({ shop_button: false });
+    expect(await seen()).toEqual([]);
+    await set({ shop_button: true });
+    for (const problem of ['rejected', 'webhook_taken']) {
+      await set({ problem });
+      expect(await seen(), problem).toEqual([]);
+    }
+    for (const problem of ['unreachable', 'webhook_failing', null]) {
+      await set({ problem });
+      expect(await seen(), String(problem)).toEqual(ACME_BOT);
+    }
+  });
+
+  it('never lets the shop change it', async () => {
+    const write = (tx: postgres.TransactionSql) => tx`UPDATE chat_channels SET shop_button = false`;
+    for (const role of ROLES) expect(await as(role, acmeId, write)).toEqual({ failed: DENIED });
+  });
+
+  it('never lets another workspace tick it', async () => {
+    const answer = await app.inject({
+      method: 'PUT',
+      url: `/storefront/chat-channel/${acmeChannel}`,
+      headers: bearer(sunan.accessToken),
+      payload: { greeting: null, shopButton: false, version: 1 },
+    });
+    expect(answer.statusCode).toBe(404);
   });
 });
 

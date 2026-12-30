@@ -13,6 +13,7 @@ import {
   type ChatMessage,
   chatMessagePageSchema,
   chatMessageSchema,
+  publicShopSchema,
 } from '@omnivo/contracts';
 import postgres from 'postgres';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,6 +43,7 @@ import {
   type TestStorage,
 } from '../../testing/containers.js';
 import { bearer, logIn, type SignedIn, signUp } from '../../testing/http.js';
+import { insertedId, launchShop, tenantIdOf } from '../../testing/storefront.js';
 import { joinWithoutRoles } from '../../testing/workspace.js';
 
 // Step 44a on the real stack: Postgres, Redis, MinIO, the API and the worker, with the fake chat
@@ -442,6 +444,85 @@ describe('the greeting', () => {
   });
 });
 
+// Step 45: the shop's pages link to the bot, once the owner ticks it
+const shopChats = async () => {
+  const res = await app.inject({
+    method: 'GET',
+    url: '/public/v1/shop',
+    headers: { 'x-shop-host': 'nirvor.localhost:4331' },
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  return publicShopSchema.parse(res.json()).chats;
+};
+
+describe('the button in the shop', () => {
+  const save = async (body: object) => {
+    const res = await send('PUT', `/storefront/chat-channel/${channel.id}`, {
+      greeting: channel.greeting,
+      version: channel.version,
+      ...body,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    channel = chatChannelSchema.parse(res.json());
+  };
+  const link = (username = `fake_${BOT}_bot`) => [
+    { provider: 'telegram', url: `https://t.me/${username}` },
+  ];
+
+  beforeAll(async () => {
+    const tenantId = await tenantIdOf(sql, 'nirvor');
+    const warehouseId = insertedId(
+      await sql`SELECT id::text FROM warehouses WHERE tenant_id = ${tenantId} LIMIT 1`,
+    );
+    await launchShop(sql, { tenantId, subdomain: 'nirvor', name: 'Nirvor Shop', warehouseId });
+  });
+
+  it('is off until the owner ticks it, and the audit log says who did', async () => {
+    expect(channel.shopButton).toBe(false);
+    expect(await shopChats()).toEqual([]);
+    await save({ shopButton: true });
+    expect(await shopChats()).toEqual(link());
+    const audits = await sql`SELECT payload->'changes'->'shopButton' AS change FROM audit_logs
+      WHERE entity_type = 'chat_channel' AND action = 'chat_channel.updated'`;
+    expect(audits).toEqual([{ change: { from: 'off', to: 'on' } }]);
+  });
+
+  it('stays as it was when an older app saves the greeting without it', async () => {
+    await save({ greeting: 'Welcome back!' });
+    expect(channel).toMatchObject({ greeting: 'Welcome back!', shopButton: true });
+    expect(await shopChats()).toEqual(link());
+  });
+
+  it('follows a bot renamed in Telegram after a check', async () => {
+    vi.spyOn(app.get<ChatAdapters>(CHATS).telegram, 'bot').mockResolvedValue({
+      kind: 'bot',
+      bot: { externalId: BOT, username: 'nirvor_new_bot', name: 'Nirvor' },
+    });
+    const res = await send('POST', `/storefront/chat-channel/${channel.id}/check`);
+    // The version stays: a form open in another tab can still be saved
+    expect(chatChannelSchema.parse(res.json())).toMatchObject({
+      username: 'nirvor_new_bot',
+      version: channel.version,
+    });
+    expect(await shopChats()).toEqual(link('nirvor_new_bot'));
+  });
+
+  it('goes while the token is refused, and stays when Telegram only did not answer', async () => {
+    const bot = vi.spyOn(app.get<ChatAdapters>(CHATS).telegram, 'bot');
+    const check = () => send('POST', `/storefront/chat-channel/${channel.id}/check`);
+    bot.mockResolvedValue({ kind: 'problem', problem: 'rejected' });
+    await check();
+    expect(await shopChats()).toEqual([]);
+    bot.mockResolvedValue({ kind: 'problem', problem: 'unreachable' });
+    await check();
+    // The name Telegram last said is kept
+    expect(await shopChats()).toEqual(link('nirvor_new_bot'));
+    bot.mockRestore();
+    await check();
+    expect(await shopChats()).toEqual(link());
+  });
+});
+
 // Last: it takes the bot away from every test above
 describe('disconnecting', () => {
   it('forgets the token, keeps the chats, and connects the same row again', async () => {
@@ -450,6 +531,8 @@ describe('disconnecting', () => {
       version: channel.version,
     });
     expect(chatChannelSchema.parse(res.json()).connected).toBe(false);
+    // Step 45: no dead link in the shop
+    expect(await shopChats()).toEqual([]);
     expect((await update({})).statusCode).toBe(401);
     expect((await find(3001)).canReply).toBe(false);
     expect((await reply(id, 'Hi')).json<{ code: string }>().code).toBe('chat_channel_off');

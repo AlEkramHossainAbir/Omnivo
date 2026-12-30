@@ -87,6 +87,13 @@ export default defineConfig({
         values: ['on', 'off'],
         default: 'off',
       }),
+      // Step 45: 'on' gives the mock shop a Telegram bot, for e2e/chat-button.e2e.ts
+      SHOP_MOCK_CHATS: envField.enum({
+        context: 'server',
+        access: 'secret',
+        values: ['on', 'off'],
+        default: 'off',
+      }),
     },
   },
 });

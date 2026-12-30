@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type ChatProvider,
   DEFAULT_SETTINGS,
   designHas,
   listingQueryFromParams,
@@ -45,6 +46,7 @@ import {
   slotChoicesOf,
 } from '@omnivo/contracts';
 import {
+  chatChannels,
   storefrontBanners,
   storefrontCategories,
   storefrontCollectionItems,
@@ -93,6 +95,10 @@ const RELATED_MAX = 12;
 // The cart's ids are uuids. Anything else is a listing that cannot exist, and must not reach a
 // ::uuid cast (a 500)
 const uuidSchema = z.uuid();
+// Step 45: where a customer writes to the shop's bot. A new provider does not compile without one
+const CHAT_URLS: Record<ChatProvider, (username: string) => string> = {
+  telegram: (username) => `https://t.me/${username}`,
+};
 
 // Step 26f: the eight answers of /public/v1. Every one runs inside ShopDb.read, as omnivo_public in
 // the shop's workspace, and answers in the contract's shapes (storefront.ts), so the shop's pages
@@ -141,6 +147,13 @@ export class PublicStorefrontService {
             eq(storefrontDesignSettings.design, designId),
           ),
         );
+      // Step 45: the bots the shop links to. The role reads these columns only, and the table's own
+      // policy (migration 0135) leaves out a bot that is not ticked, disconnected or dead
+      const bots = await tx
+        .select({ provider: chatChannels.provider, username: chatChannels.username })
+        .from(chatChannels)
+        .where(eq(chatChannels.tenantId, shop.tenantId))
+        .orderBy(asc(chatChannels.provider));
       return {
         name: settings.name,
         // The logo's alt text is the shop's name: it is what the logo says
@@ -186,6 +199,11 @@ export class PublicStorefrontService {
         ownDomain: shop.ownDomain,
         // Step 35a: the owner's switch (decision A3)
         accounts: settings.accountsOn,
+        // Step 45: whole addresses, so the shop needs to know no app's address rule
+        chats: bots.map((bot) => ({
+          provider: bot.provider,
+          url: CHAT_URLS[bot.provider](bot.username),
+        })),
       };
     });
   }

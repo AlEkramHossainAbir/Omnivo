@@ -720,6 +720,10 @@ export const shopEn = {
     cod: 'Cash on Delivery',
     payOnline: 'Pay online',
   },
+  // Step 45: one line per app (CHAT_PROVIDERS), so a new app does not compile without its words
+  chat: {
+    telegram: 'Message us on Telegram',
+  },
   footer: {
     pages: 'Shop pages',
     social: '{{shop}} on social media',

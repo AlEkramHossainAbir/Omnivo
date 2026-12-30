@@ -133,8 +133,8 @@ test('the AI is off at first, and its notes survive a saved greeting', async ({ 
   await card(page)
     .getByRole('textbox', { name: /Greeting/ })
     .fill('Welcome!');
-  await card(page).getByRole('button', { name: 'Save greeting' }).click();
-  await toastShown(page, 'Greeting saved');
+  await card(page).getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Telegram settings saved');
   await expect(notes).toHaveValue('We exchange a size within 3 days.');
   // The greeting's save raised the version, and this form sends the new one
   await tick.check();
@@ -235,9 +235,32 @@ test('a page opened before a change made elsewhere still disconnects the bot', a
   await expect(card(page).getByText('Not connected')).toBeVisible();
 });
 
+// Step 45
+test('the shop button is off at first, and one save keeps it with the greeting', async ({
+  page,
+}) => {
+  await connect(page);
+  const tick = card(page).getByRole('checkbox', { name: 'Show a Telegram button in the shop' });
+  const greeting = card(page).getByRole('textbox', { name: /Greeting/ });
+  await expect(tick).not.toBeChecked();
+  await expect(card(page).getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await greeting.fill('Welcome!');
+  await tick.check();
+  await card(page).getByRole('button', { name: 'Save changes' }).click();
+  await toastShown(page, 'Telegram settings saved');
+  await expect(card(page).getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(tick).toBeChecked();
+  await expect(greeting).toHaveValue('Welcome!');
+
+  await tick.uncheck();
+  await card(page).getByRole('button', { name: 'Save changes' }).click();
+  await expect(card(page).getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(tick).not.toBeChecked();
+});
+
 test('a bot token typed into the greeting is refused', async ({ page }) => {
   await connect(page);
   await card(page).getByLabel('Greeting').fill(`Welcome! ${TOKEN}`);
-  await card(page).getByRole('button', { name: 'Save greeting' }).click();
+  await card(page).getByRole('button', { name: 'Save changes' }).click();
   await expect(card(page).getByText(/This is a bot token/)).toBeVisible();
 });

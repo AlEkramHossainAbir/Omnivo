@@ -22,6 +22,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
@@ -32,8 +33,8 @@ import {
   toast,
 } from '@omnivo/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useId, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 
 import { DocumentNotice } from './document-notice';
 import { AssistantForm } from './storefront-assistant-form';
@@ -157,21 +158,27 @@ function ConnectedView({
 }) {
   const { t, format } = useLocale();
   const timeZone = useTimeZone();
+  const id = useId();
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(updateChatChannelInputSchema, { error: contractErrorMap }),
-    defaultValues: { greeting: channel.greeting ?? '', version: channel.version },
+    defaultValues: {
+      greeting: channel.greeting ?? '',
+      shopButton: channel.shopButton,
+      version: channel.version,
+    },
   });
   const onSubmit = handleSubmit(async (values) => {
     try {
       onSaved(await call(routes.chat.updateChannel, { params: { id: channel.id }, body: values }));
       toast(t('storefront.telegram.saved'));
     } catch (error) {
-      applyApiError(error, ['greeting'], setError);
+      applyApiError(error, ['greeting', 'shopButton'], setError);
     }
   });
   const check = useMutation({
@@ -224,6 +231,30 @@ function ConnectedView({
           {...register('greeting')}
           error={errors.greeting?.message}
         />
+        {/* Step 45 */}
+        <div className="grid gap-1.5">
+          <Controller
+            control={control}
+            name="shopButton"
+            render={({ field }) => (
+              <Checkbox
+                id={id}
+                ref={field.ref}
+                checked={field.value ?? false}
+                onBlur={field.onBlur}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true);
+                }}
+                aria-describedby={`${id}-hint`}
+                label={t('storefront.telegram.shopButton')}
+              />
+            )}
+          />
+          {/* 27px: the checkbox (17) and its gap (10), so the hint starts under the words */}
+          <p id={`${id}-hint`} className="pl-[27px] text-label text-ink-3">
+            {t('storefront.telegram.shopButtonHint')}
+          </p>
+        </div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
         <Button variant="secondary" onClick={onDisconnect}>

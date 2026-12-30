@@ -277,6 +277,18 @@ export function withMockAccounts(source: ShopSource, on: boolean): ShopSource {
   return { ...source, shop: async () => ({ ...(await source.shop()), accounts: true }) };
 }
 
+// Step 45: the same source with a Telegram bot the owner ticked (SHOP_MOCK_CHATS=on)
+export function withMockChats(source: ShopSource, on: boolean): ShopSource {
+  if (!on) return source;
+  return {
+    ...source,
+    shop: async () => ({
+      ...(await source.shop()),
+      chats: [{ provider: 'telegram', url: 'https://t.me/omnivo_mock_bot' }],
+    }),
+  };
+}
+
 // Step 29e: the mock seen through a design preview cookie (data/source.ts), as the API answers one:
 // the token's design, with `preview` true, so every page draws the preview bar and the checkout
 // takes no order. A new source per design, made once: a preview has its own order book, which

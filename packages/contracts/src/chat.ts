@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CHAT_PROVIDERS } from './chat-providers.js';
 import { errorCode } from './errors.js';
 import { versionSchema } from './fields.js';
 import { defineRoute } from './http.js';
@@ -10,10 +11,6 @@ import { pageOf, pageQuerySchema } from './pagination.js';
 
 // ---------------------------------------------------------------------------------------------
 // The lists
-
-// WhatsApp is 44c: one more word here, one more adapter in the API
-export const CHAT_PROVIDERS = ['telegram'] as const;
-export type ChatProvider = (typeof CHAT_PROVIDERS)[number];
 
 // What "Check connection" (or a failed send) found wrong:
 // - rejected: the token does not work any more (revoked in @BotFather)
@@ -129,6 +126,8 @@ export const chatChannelSchema = z.object({
   problem: z.enum(CHAT_CHANNEL_PROBLEMS).nullable(),
   // Step 44b
   assistant: z.object({ on: z.boolean(), notes: z.string().nullable() }),
+  // Step 45: the shop's pages link to this bot
+  shopButton: z.boolean(),
   version: z.number().int(),
 });
 export type ChatChannel = z.infer<typeof chatChannelSchema>;
@@ -171,6 +170,8 @@ export type ConnectTelegramInput = z.infer<typeof connectTelegramInputSchema>;
 
 export const updateChatChannelInputSchema = z.object({
   greeting: greetingSchema,
+  // Step 45. Left out keeps what is saved: an app open since before the deploy does not send it
+  shopButton: z.boolean().optional(),
   version: versionSchema,
 });
 export type UpdateChatChannelInput = z.infer<typeof updateChatChannelInputSchema>;

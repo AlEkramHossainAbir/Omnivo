@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CHAT_PROVIDERS, isChatProvider } from './chat-providers.js';
 import { errorCode } from './errors.js';
 import { defineRoute } from './http.js';
 import { isMoneyAmount } from './money.js';
@@ -52,6 +53,22 @@ export const shopThemeSchema = z.object({
 // before its line runs
 export const SHOP_TEXT_PAGES = ['privacy', 'terms', 'about', 'contact'] as const;
 
+// Step 45: the apps a shopper can write to the shop from. An app this shop server does not know (a
+// newer API) is dropped before the check, never a failed answer, as the badges below
+const shopChatsSchema = z.preprocess(
+  (value) =>
+    Array.isArray(value)
+      ? value.filter(
+          (chat: unknown) =>
+            typeof chat === 'object' &&
+            chat !== null &&
+            'provider' in chat &&
+            isChatProvider(chat.provider),
+        )
+      : value,
+  z.array(z.object({ provider: z.enum(CHAT_PROVIDERS), url: linkSchema })),
+);
+
 export const publicShopSchema = z.object({
   name: z.string().min(1),
   // null: the shop has no logo of its own, so the Omnivo mark is drawn next to its name
@@ -100,6 +117,9 @@ export const publicShopSchema = z.object({
   // Step 35a: the shop offers accounts (the owner's switch). Default false: an API from before 35a
   // has none, and the shop then draws no account button anywhere
   accounts: z.boolean().default(false),
+  // Step 45: the bots the shop links to, with whole addresses ("https://t.me/nirvorshop_bot"). Only
+  // what the owner ticked. Default []: an API from before step 45 has none
+  chats: shopChatsSchema.default([]),
 });
 
 export const shopCategorySchema = z.object({

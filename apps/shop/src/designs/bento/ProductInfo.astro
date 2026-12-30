@@ -12,6 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicShop, ShopProduct } from '@omnivo/contracts';
 
 import type { ShopLocale } from '../../lib/locale';
+import { shopChats } from '../../lib/shop-chats';
 import { perUnitText } from '../../lib/unit-text';
 import SaleTimer from './SaleTimer.astro';
 
@@ -218,4 +219,19 @@ const sizeChip =
       </div>
     </div>
   )}
+
+  {/* Step 45: the hotline card's look, and the whole card is the link */}
+  {shopChats(shop, t).map((chat) => (
+    <a
+      href={chat.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="mt-3 flex items-center gap-3.5 rounded-3xl bg-soft px-5 py-4 font-bold text-ink hover:underline"
+    >
+      <span class="grid size-11 shrink-0 place-items-center rounded-full bg-card text-brand">
+        <HugeiconsIcon icon={chat.icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+      </span>
+      {chat.label}
+    </a>
+  ))}
 </div>

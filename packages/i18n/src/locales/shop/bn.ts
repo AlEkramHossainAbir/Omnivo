@@ -598,6 +598,9 @@ export const shopBn: ShopMessages = {
     cod: 'ক্যাশ অন ডেলিভারি',
     payOnline: 'অনলাইনে পেমেন্ট',
   },
+  chat: {
+    telegram: 'Telegram-এ লিখুন',
+  },
   footer: {
     pages: 'দোকানের পেজ',
     social: 'সোশ্যাল মিডিয়ায় {{shop}}',

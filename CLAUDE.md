@@ -1314,7 +1314,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   attention" (`Alert02`). No bot: three numbered steps, "Bot token" (`Key01`, a password box, write-only), "Greeting"
   (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
   "Disconnect" (secondary, pushed left, `Unlink01`, asks first), "Check connection" (secondary, `Plug01`) and "Save
-  greeting" only with a change.
+  changes" only with a change. Since 45 a tick box under the greeting, in the same form: "Show a Telegram button in the
+  shop".
   Since 44b the AI has a form of its own under it (`storefront-assistant-form.tsx`): "Let the AI answer customers" (a
   checkbox with its hint), "What the AI should know" (a text area, 3,000) and "Save AI settings" (secondary) only with a
   change. A server with no AI shows one 13px `ink-3` line.
@@ -2538,7 +2539,8 @@ phone hero headline is 28px/700 and its line under it 14px/400.
   both 16px/600 `brand`, radius 4. Then 36px down: "Available in stock" (`CheckmarkBadge01`) and 20px below "SKU:
   MD2346" (`ShoppingBag01`), 16px icons, 14px/500 `brand`, 8px gap; out of stock shows an `Alert02` with
   "Out of stock" in `promo`. A 1px `rule` line 36px below, then 26px down "Hotline:" (`price`) and the number
-  (`brand`) at 16px/600 after a 24px `price` `Call02` icon, 12px apart. Below `lg` the two cards stack, the gallery stays
+  (`brand`) at 16px/600 after a 24px `price` `Call02` icon, 12px apart (since 45, with a
+  ticked bot, a second line 16px down: a 24px `brand` `TelegramIcon` and "Message us on Telegram"). Below `lg` the two cards stack, the gallery stays
   at most 524px wide and centered, and the buttons share the width. The page's `<title>` and
   `<meta name="description">` are the product's `seo`, which the API fills: the tenant's SEO words, or the name and
   the start of the description.
@@ -3095,6 +3097,24 @@ Guide: [docs/step-44b-chat-ai.en.md](docs/step-44b-chat-ai.en.md) (decisions N1�
   how long, or which company gets it changes that page and its `UPDATED` too. The address it gives is `CONTACT_EMAIL`
   (`src/data/contact.ts`), which "Talk to us" uses too.
 
+## Telegram button in the shop (step 45, 2026-12-30)
+
+Every design, Classic too. Guide: [docs/step-45-telegram-button.en.md](docs/step-45-telegram-button.en.md) (decisions
+T1–T7).
+
+- **Off until the owner ticks it** (`chat_channels.shop_button`, migrations `0134`–`0135`): then the footer and the
+  product page link to the bot, as plain links with no script.
+- **`publicShop.chats`** is a list (`{ provider, url }`), so 44c adds a provider, never a field. A provider the running
+  shop does not know is dropped. `CHAT_PROVIDERS` is in `packages/contracts/src/chat-providers.ts`, with no schema in it.
+- **The database hides a dead bot:** `omnivo_public` reads six named columns of `chat_channels` (never the token), only of
+  a ticked, connected bot whose problem is not `rejected` or `webhook_taken`. Select columns by name there: `select()` is
+  refused.
+- **A new design** draws `shopChats()` (`apps/shop/src/lib/shop-chats.ts`) in its footer and on its product page.
+- **"Check connection" saves the bot's name again** (no version change), because the link is made from the username.
+- **Tests:** shop `e2e/chat-button.e2e.ts` in the Playwright projects `chat-button` (Classic, port 4338) and
+  `chat-button-bento-phone` (4339), by the mock's `SHOP_MOCK_CHATS=on`. The demo's shop is a mock, so the button is first
+  seen on production.
+
 ## Sharing a product (since 2026-12-13)
 
 Every design, Classic too. The product page gives its layout `share` (`productShare()` in
@@ -3233,7 +3253,7 @@ text at 4.5:1, `cursor: pointer`, visible focus, `prefers-reduced-motion` turns 
   tiles; 2 columns under 1100px, 1 under 640px; a full-picture hero (step 33) is instead a full-width row above the
   grid at its own shape, radius 30px with the tile's 5px lift, and the grid's side then takes the whole width), collection rows (4 cards, arrows, subtitle), "Shop everything" (filter
   chips All, Offer, Organic, Seasonal, In stock, Sort; Load More), the promise strip (4 cards from the design settings,
-  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, payment line), and a
+  else the shop's own facts), a `brand` footer (categories, help pages, address and hotline, a ticked bot's link, payment line), and a
   fixed cart bar at the bottom (count, subtotal, free-delivery progress, Checkout) once the cart has a line.
 - **Card:** the image box on the top category's tint with the photo `object-contain` and `mix-blend-mode: multiply`,
   the discount pill (`sale`) top left, badges, the wishlist heart top right (shows on hover, always on touch and when

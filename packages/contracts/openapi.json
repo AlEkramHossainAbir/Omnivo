@@ -100944,6 +100944,29 @@
                     "accounts": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "chats": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "telegram"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "pattern": "^(\\/(?!\\/)|https:\\/\\/)"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "url"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -100962,7 +100985,8 @@
                     "languageSwitch",
                     "preview",
                     "ownDomain",
-                    "accounts"
+                    "accounts",
+                    "chats"
                   ]
                 }
               }
@@ -181977,6 +182001,9 @@
                                 "notes"
                               ]
                             },
+                            "shopButton": {
+                              "type": "boolean"
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -181995,6 +182022,7 @@
                             "lastCheckedAt",
                             "problem",
                             "assistant",
+                            "shopButton",
                             "version"
                           ]
                         },
@@ -182166,6 +182194,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182184,6 +182215,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182239,6 +182271,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "shopButton": {
+                    "type": "boolean"
                   },
                   "version": {
                     "type": "integer",
@@ -182351,6 +182386,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182369,6 +182407,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182540,6 +182579,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182558,6 +182600,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182693,6 +182736,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182711,6 +182757,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
@@ -182866,6 +182913,9 @@
                         "notes"
                       ]
                     },
+                    "shopButton": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -182884,6 +182934,7 @@
                     "lastCheckedAt",
                     "problem",
                     "assistant",
+                    "shopButton",
                     "version"
                   ]
                 }
