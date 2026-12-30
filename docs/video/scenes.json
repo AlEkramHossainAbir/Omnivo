@@ -1,0 +1,1190 @@
+[
+  {
+    "scene": 1,
+    "image": "images/slides/01-intro.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "Omnivo-তে স্বাগতম। স্টক, কেনা, বেচা, দোকানের কাউন্টার, অনলাইন শপ আর হিসাব, সব এক জায়গায়। চলুন ধাপে ধাপে দেখি, কোথায় কী আছে।",
+    "seconds": 11,
+    "inShortCut": true
+  },
+  {
+    "scene": 2,
+    "image": "images/slides/02-chapter-1.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "প্রথমে দেখব সাইন ইন, আর ব্যবসার প্রাথমিক সেটআপ।",
+    "seconds": 5,
+    "inShortCut": false
+  },
+  {
+    "scene": 3,
+    "image": "images/slides/03-sign-in.png",
+    "type": "click",
+    "cleanImage": "images/clean/03-sign-in.png",
+    "path": [],
+    "target": "Sign in",
+    "marker": {
+      "x": 23.3,
+      "y": 64.2,
+      "w": 24.7,
+      "h": 4.9
+    },
+    "onScreenText": "Sign in",
+    "voiceOver": "ইমেইল আর পাসওয়ার্ড লিখে Sign in বোতামে ক্লিক করুন।",
+    "seconds": 6,
+    "inShortCut": true
+  },
+  {
+    "scene": 4,
+    "image": "images/slides/04-overview.png",
+    "type": "click",
+    "cleanImage": "images/clean/04-overview.png",
+    "path": ["Home", "Overview"],
+    "target": "Stock",
+    "marker": {
+      "x": 2.4,
+      "y": 25.7,
+      "w": 3.7,
+      "h": 6.3
+    },
+    "onScreenText": "The eight modules are on the left",
+    "voiceOver": "এটা Overview। আজকের বিক্রি, লাভ আর ব্যাংকের টাকা এক নজরে। বাঁ পাশে আটটা মডিউল। যেটায় ক্লিক করবেন, পাশে তার মেনু খুলবে।",
+    "seconds": 11,
+    "inShortCut": true
+  },
+  {
+    "scene": 5,
+    "image": "images/slides/05-company-settings.png",
+    "type": "look",
+    "cleanImage": "images/clean/05-company-settings.png",
+    "path": ["Setup", "Settings"],
+    "target": "",
+    "marker": {
+      "x": 59.7,
+      "y": 49.6,
+      "w": 21.4,
+      "h": 4.8
+    },
+    "onScreenText": "Your company name goes on every invoice",
+    "voiceOver": "Setup থেকে Settings-এ যান। কোম্পানির নাম, BIN আর ঠিকানা দিন। এগুলোই আপনার ইনভয়েসে ছাপা হবে।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 6,
+    "image": "images/slides/06-branches.png",
+    "type": "click",
+    "cleanImage": "images/clean/06-branches.png",
+    "path": ["Setup", "Branches"],
+    "target": "Add branch",
+    "marker": {
+      "x": 84.9,
+      "y": 7.5,
+      "w": 8.8,
+      "h": 4.9
+    },
+    "onScreenText": "Add your branches",
+    "voiceOver": "একাধিক শাখা থাকলে Branches-এ গিয়ে Add branch-এ ক্লিক করুন।",
+    "seconds": 6,
+    "inShortCut": false
+  },
+  {
+    "scene": 7,
+    "image": "images/slides/07-team.png",
+    "type": "click",
+    "cleanImage": "images/clean/07-team.png",
+    "path": ["Setup", "Team"],
+    "target": "Invite people",
+    "marker": {
+      "x": 84.6,
+      "y": 7.5,
+      "w": 9.4,
+      "h": 4.9
+    },
+    "onScreenText": "Invite your people",
+    "voiceOver": "কর্মীদের যোগ করতে Team খুলে Invite people-এ ক্লিক করুন। তারা ইমেইলে একটা লিংক পাবেন।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 8,
+    "image": "images/slides/08-roles.png",
+    "type": "click",
+    "cleanImage": "images/clean/08-roles.png",
+    "path": ["Setup", "Roles"],
+    "target": "New role",
+    "marker": {
+      "x": 93.8,
+      "y": 7.5,
+      "w": 7.6,
+      "h": 4.9
+    },
+    "onScreenText": "Decide who can do what",
+    "voiceOver": "কে কী দেখতে বা করতে পারবে, সেটা Roles-এ টিক দিয়ে ঠিক করুন। ক্যাশিয়ার শুধু ক্যাশিয়ারের কাজটুকুই পাবেন।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 9,
+    "image": "images/slides/09-approval-levels.png",
+    "type": "click",
+    "cleanImage": "images/clean/09-approval-levels.png",
+    "path": ["Setup", "Approval levels"],
+    "target": "Add a level",
+    "marker": {
+      "x": 27.9,
+      "y": 52.2,
+      "w": 7.8,
+      "h": 4.2
+    },
+    "onScreenText": "Big amounts wait for approval",
+    "voiceOver": "বড় অঙ্কের কেনাকাটায় অনুমোদন চান? Approval levels-এ Add a level দিয়ে টাকার সীমা আর দায়িত্বের role বেছে নিন।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 10,
+    "image": "images/slides/10-chapter-2.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এবার পণ্য আর স্টক।",
+    "seconds": 4,
+    "inShortCut": false
+  },
+  {
+    "scene": 11,
+    "image": "images/slides/11-products.png",
+    "type": "click",
+    "cleanImage": "images/clean/11-products.png",
+    "path": ["Stock", "Products"],
+    "target": "Add product",
+    "marker": {
+      "x": 93.1,
+      "y": 7.5,
+      "w": 9.1,
+      "h": 4.9
+    },
+    "onScreenText": "All your products",
+    "voiceOver": "Stock থেকে Products-এ যান। সব পণ্যের বিক্রির দাম আর কেনা দাম এখানে। নতুন পণ্যের জন্য Add product-এ ক্লিক করুন।",
+    "seconds": 10,
+    "inShortCut": true
+  },
+  {
+    "scene": 12,
+    "image": "images/slides/12-new-product.png",
+    "type": "click",
+    "cleanImage": "images/clean/12-new-product.png",
+    "path": ["Stock", "Products"],
+    "target": "Add product",
+    "marker": {
+      "x": 85.6,
+      "y": 93.8,
+      "w": 7.5,
+      "h": 4.9
+    },
+    "onScreenText": "Fill the form, then save",
+    "voiceOver": "নাম, SKU, বারকোড আর বিক্রির দাম লিখুন। দরকার হলে ব্যাচ বা সিরিয়াল নম্বরও ট্র্যাক করা যায়। তারপর Add product।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 13,
+    "image": "images/slides/13-product-page.png",
+    "type": "look",
+    "cleanImage": "images/clean/13-product-page.png",
+    "path": ["Stock", "Products"],
+    "target": "Buying price",
+    "marker": {
+      "x": 56,
+      "y": 26,
+      "w": 66.7,
+      "h": 18.4
+    },
+    "onScreenText": "The buying price updates by itself",
+    "voiceOver": "পণ্যের পাতায় Buying price দেখুন। মাল কেনার পর এই গড় দাম নিজে থেকেই বদলায়, হাতে লিখতে হয় না।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 14,
+    "image": "images/slides/14-stock-on-hand.png",
+    "type": "click",
+    "cleanImage": "images/clean/14-stock-on-hand.png",
+    "path": ["Stock", "Stock on hand"],
+    "target": "Himalaya neem face wash 150 ml",
+    "marker": {
+      "x": 35.7,
+      "y": 59.3,
+      "w": 23.4,
+      "h": 2.3
+    },
+    "onScreenText": "What you have, in every warehouse",
+    "voiceOver": "Stock on hand-এ দেখুন কোন পণ্য কত আছে, আর তার মূল্য কত। বিস্তারিত দেখতে পণ্যের নামে ক্লিক করুন।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 15,
+    "image": "images/slides/15-stock-card.png",
+    "type": "look",
+    "cleanImage": "images/clean/15-stock-card.png",
+    "path": ["Stock", "Stock on hand"],
+    "target": "On hand",
+    "marker": {
+      "x": 32.1,
+      "y": 21.6,
+      "w": 18.7,
+      "h": 9.3
+    },
+    "onScreenText": "One product, its full history",
+    "voiceOver": "এটা স্টক কার্ড। হাতে আছে ২১৮ পিস। কোন গুদামে, কোন ব্যাচে, আর কবে মেয়াদ শেষ, সব এখানে।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 16,
+    "image": "images/slides/16-stock-transfer.png",
+    "type": "click",
+    "cleanImage": "images/clean/16-stock-transfer.png",
+    "path": ["Stock", "Transfers"],
+    "target": "Receive transfer",
+    "marker": {
+      "x": 93,
+      "y": 73.4,
+      "w": 9.4,
+      "h": 4.9
+    },
+    "onScreenText": "Move stock between branches",
+    "voiceOver": "এক শাখা থেকে আরেক শাখায় মাল পাঠাতে Transfers। মাল পৌঁছালে গুনে নিয়ে Receive transfer-এ ক্লিক করুন।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 17,
+    "image": "images/slides/17-expiry.png",
+    "type": "look",
+    "cleanImage": "images/clean/17-expiry.png",
+    "path": ["Stock", "Batches and expiry"],
+    "target": "23 days left",
+    "marker": {
+      "x": 76.2,
+      "y": 27.3,
+      "w": 6.4,
+      "h": 2.3
+    },
+    "onScreenText": "See what expires soon",
+    "voiceOver": "Batches and expiry বলে দেয় কোন ব্যাচের মেয়াদ কাছে। এখানে তিনটা ব্যাচের আর তেইশ দিন বাকি।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 18,
+    "image": "images/slides/18-reorder.png",
+    "type": "look",
+    "cleanImage": "images/clean/18-reorder.png",
+    "path": ["Stock", "Reorder"],
+    "target": "Ispahani Mirzapore tea 400 g",
+    "marker": {
+      "x": 34.3,
+      "y": 33.4,
+      "w": 20.5,
+      "h": 2.3
+    },
+    "onScreenText": "Know what to order next",
+    "voiceOver": "কোন পণ্য কমে গেছে, আর কত আনতে হবে, সেই তালিকা Reorder-এ তৈরিই থাকে।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 19,
+    "image": "images/slides/19-chapter-3.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এখন কেনাকাটার পুরো পথ, চাহিদা থেকে টাকা দেওয়া পর্যন্ত।",
+    "seconds": 6,
+    "inShortCut": false
+  },
+  {
+    "scene": 20,
+    "image": "images/slides/20-suppliers.png",
+    "type": "click",
+    "cleanImage": "images/clean/20-suppliers.png",
+    "path": ["Buy", "Suppliers"],
+    "target": "Add supplier",
+    "marker": {
+      "x": 77.2,
+      "y": 93.9,
+      "w": 7.7,
+      "h": 4.9
+    },
+    "onScreenText": "Add a supplier",
+    "voiceOver": "Buy থেকে Suppliers-এ যান। নাম, ঠিকানা আর কত দিনে টাকা দেবেন লিখে Add supplier-এ ক্লিক করুন।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 21,
+    "image": "images/slides/21-requisition.png",
+    "type": "click",
+    "cleanImage": "images/clean/21-requisition.png",
+    "path": ["Buy", "Requisitions"],
+    "target": "Approve",
+    "marker": {
+      "x": 28.5,
+      "y": 83.3,
+      "w": 6.8,
+      "h": 4.2
+    },
+    "onScreenText": "Step 1: the request",
+    "voiceOver": "কর্মী কী লাগবে জানিয়ে requisition পাঠান। আপনি দেখে Approve-এ ক্লিক করুন, অথবা কারণ লিখে ফেরত দিন।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 22,
+    "image": "images/slides/22-purchase-orders.png",
+    "type": "click",
+    "cleanImage": "images/clean/22-purchase-orders.png",
+    "path": ["Buy", "Purchase orders"],
+    "target": "New purchase order",
+    "marker": {
+      "x": 91.4,
+      "y": 7.5,
+      "w": 12.6,
+      "h": 4.9
+    },
+    "onScreenText": "Step 2: the purchase order",
+    "voiceOver": "Purchase orders-এ সব অর্ডার আর তাদের অবস্থা দেখা যায়। নতুন অর্ডার দিতে New purchase order।",
+    "seconds": 9,
+    "inShortCut": true
+  },
+  {
+    "scene": 23,
+    "image": "images/slides/23-purchase-order.png",
+    "type": "click",
+    "cleanImage": "images/clean/23-purchase-order.png",
+    "path": ["Buy", "Purchase orders"],
+    "target": "Receive goods",
+    "marker": {
+      "x": 92.6,
+      "y": 78.7,
+      "w": 10.2,
+      "h": 4.9
+    },
+    "onScreenText": "Step 3: the goods arrive",
+    "voiceOver": "মাল এলে সেই অর্ডার খুলে Receive goods-এ ক্লিক করুন।",
+    "seconds": 6,
+    "inShortCut": true
+  },
+  {
+    "scene": 24,
+    "image": "images/slides/24-goods-receipt.png",
+    "type": "click",
+    "cleanImage": "images/clean/24-goods-receipt.png",
+    "path": ["Buy", "Goods receipts"],
+    "target": "Make bill",
+    "marker": {
+      "x": 93.8,
+      "y": 84.3,
+      "w": 7.7,
+      "h": 4.9
+    },
+    "onScreenText": "Step 4: make the bill",
+    "voiceOver": "মাল বুঝে নেওয়ার সঙ্গে সঙ্গে স্টক আর হিসাব দুটোই আপডেট হয়। এবার Make bill-এ ক্লিক করে সাপ্লায়ারের বিল তুলুন।",
+    "seconds": 10,
+    "inShortCut": true
+  },
+  {
+    "scene": 25,
+    "image": "images/slides/25-bill.png",
+    "type": "click",
+    "cleanImage": "images/clean/25-bill.png",
+    "path": ["Buy", "Supplier bills"],
+    "target": "Pay bill",
+    "marker": {
+      "x": 94.2,
+      "y": 93.9,
+      "w": 6.9,
+      "h": 4.9
+    },
+    "onScreenText": "Step 5: pay the bill",
+    "voiceOver": "টাকা দেওয়ার সময় বিল খুলে Pay bill-এ ক্লিক করুন।",
+    "seconds": 6,
+    "inShortCut": false
+  },
+  {
+    "scene": 26,
+    "image": "images/slides/26-supplier-payment.png",
+    "type": "click",
+    "cleanImage": "images/clean/26-supplier-payment.png",
+    "path": ["Buy", "Supplier payments"],
+    "target": "Print",
+    "marker": {
+      "x": 94.8,
+      "y": 12,
+      "w": 5.8,
+      "h": 4.9
+    },
+    "onScreenText": "The payment voucher",
+    "voiceOver": "কোন ব্যাংক থেকে, কোন বিলের টাকা গেল, সব লেখা থাকে। ভাউচার ছাপাতে Print।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 27,
+    "image": "images/slides/27-approvals.png",
+    "type": "click",
+    "cleanImage": "images/clean/27-approvals.png",
+    "path": ["Buy", "Approvals"],
+    "target": "PO-2026-27-0009",
+    "marker": {
+      "x": 30.8,
+      "y": 19,
+      "w": 13.6,
+      "h": 2.3
+    },
+    "onScreenText": "Everything waiting for you",
+    "voiceOver": "আপনার সিদ্ধান্তের অপেক্ষায় যা আছে, সব Approvals-এ। নম্বরে ক্লিক করে খুলুন, দেখুন, অনুমোদন দিন।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 28,
+    "image": "images/slides/28-chapter-4.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এবার পাইকারি বা বাকিতে বিক্রি।",
+    "seconds": 4,
+    "inShortCut": false
+  },
+  {
+    "scene": 29,
+    "image": "images/slides/29-customers.png",
+    "type": "click",
+    "cleanImage": "images/clean/29-customers.png",
+    "path": ["Sell", "Customers"],
+    "target": "Add customer",
+    "marker": {
+      "x": 92.7,
+      "y": 7.5,
+      "w": 9.9,
+      "h": 4.9
+    },
+    "onScreenText": "Who owes you, and how much",
+    "voiceOver": "Sell থেকে Customers-এ যান। কার কত বাকি, আর বাকির সীমা কত, পাশেই দেখা যায়। নতুন কাস্টমারের জন্য Add customer।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 30,
+    "image": "images/slides/30-quotation.png",
+    "type": "click",
+    "cleanImage": "images/clean/30-quotation.png",
+    "path": ["Sell", "Quotations"],
+    "target": "Make order",
+    "marker": {
+      "x": 93.3,
+      "y": 69.3,
+      "w": 8.7,
+      "h": 4.9
+    },
+    "onScreenText": "Step 1: the quotation",
+    "voiceOver": "আগে দাম জানাতে quotation দিন। কাস্টমার রাজি হলে Make order-এ এক ক্লিকেই সেটা অর্ডার হয়ে যায়।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 31,
+    "image": "images/slides/31-sales-order.png",
+    "type": "click",
+    "cleanImage": "images/clean/31-sales-order.png",
+    "path": ["Sell", "Sales orders"],
+    "target": "New delivery",
+    "marker": {
+      "x": 92.9,
+      "y": 92.9,
+      "w": 9.4,
+      "h": 4.9
+    },
+    "onScreenText": "Step 2: the sales order",
+    "voiceOver": "অর্ডার নিশ্চিত হলে মাল পাঠাতে New delivery-তে ক্লিক করুন।",
+    "seconds": 6,
+    "inShortCut": true
+  },
+  {
+    "scene": 32,
+    "image": "images/slides/32-delivery.png",
+    "type": "click",
+    "cleanImage": "images/clean/32-delivery.png",
+    "path": ["Sell", "Deliveries"],
+    "target": "Make invoice",
+    "marker": {
+      "x": 92.9,
+      "y": 86.5,
+      "w": 9.5,
+      "h": 4.9
+    },
+    "onScreenText": "Step 3: the delivery",
+    "voiceOver": "চালান পোস্ট হলে স্টক কমে যায়। এরপর Make invoice-এ ক্লিক করুন।",
+    "seconds": 7,
+    "inShortCut": true
+  },
+  {
+    "scene": 33,
+    "image": "images/slides/33-invoice.png",
+    "type": "click",
+    "cleanImage": "images/clean/33-invoice.png",
+    "path": ["Sell", "Invoices"],
+    "target": "Send",
+    "marker": {
+      "x": 93.9,
+      "y": 12,
+      "w": 7.5,
+      "h": 4.9
+    },
+    "onScreenText": "Step 4: send the invoice",
+    "voiceOver": "ইনভয়েস তৈরি। Send-এ ক্লিক করে PDF নামান, ইমেইল করুন, বা WhatsApp-এ পাঠান।",
+    "seconds": 7,
+    "inShortCut": true
+  },
+  {
+    "scene": 34,
+    "image": "images/slides/34-money-receipt.png",
+    "type": "click",
+    "cleanImage": "images/clean/34-money-receipt.png",
+    "path": ["Sell", "Money receipts"],
+    "target": "Save receipt",
+    "marker": {
+      "x": 93.9,
+      "y": 89.4,
+      "w": 7.6,
+      "h": 4.9
+    },
+    "onScreenText": "Step 5: take the money",
+    "voiceOver": "টাকা পেলে Money receipts-এ যান। কাস্টমার আর টাকার অঙ্ক দিন, Apply oldest first চাপুন, পুরোনো ইনভয়েস আগে শোধ হবে। তারপর Save receipt।",
+    "seconds": 12,
+    "inShortCut": true
+  },
+  {
+    "scene": 35,
+    "image": "images/slides/35-credit-note.png",
+    "type": "click",
+    "cleanImage": "images/clean/35-credit-note.png",
+    "path": ["Sell", "Credit notes"],
+    "target": "Send",
+    "marker": {
+      "x": 93.9,
+      "y": 12,
+      "w": 7.5,
+      "h": 4.9
+    },
+    "onScreenText": "When goods come back",
+    "voiceOver": "মাল ফেরত এলে credit note দিন। কাস্টমারের বাকি থেকে টাকাটা কমে যায়।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 36,
+    "image": "images/slides/36-chapter-5.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এবার দোকানের কাউন্টার, মানে POS।",
+    "seconds": 4,
+    "inShortCut": false
+  },
+  {
+    "scene": 37,
+    "image": "images/slides/37-pos-open-shift.png",
+    "type": "click",
+    "cleanImage": "images/clean/37-pos-open-shift.png",
+    "path": [],
+    "target": "Open shift",
+    "marker": {
+      "x": 50,
+      "y": 68.8,
+      "w": 32.2,
+      "h": 4.9
+    },
+    "onScreenText": "Count the cash, open the shift",
+    "voiceOver": "দিনের শুরুতে ড্রয়ারের টাকা গুনে লিখুন, তারপর Open shift-এ ক্লিক করুন।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 38,
+    "image": "images/slides/38-pos-screen.png",
+    "type": "click",
+    "cleanImage": "images/clean/38-pos-screen.png",
+    "path": [],
+    "target": "Sprite cold drink 500 ml",
+    "marker": {
+      "x": 7.1,
+      "y": 67.9,
+      "w": 11.2,
+      "h": 12.6
+    },
+    "onScreenText": "Scan or click the product",
+    "voiceOver": "বারকোড স্ক্যান করুন, অথবা পণ্যের ঘরে ক্লিক করুন। পণ্য ডান পাশের কার্টে চলে যাবে।",
+    "seconds": 8,
+    "inShortCut": true
+  },
+  {
+    "scene": 39,
+    "image": "images/slides/39-pos-cart.png",
+    "type": "click",
+    "cleanImage": "images/clean/39-pos-cart.png",
+    "path": [],
+    "target": "Pay ৳1,165",
+    "marker": {
+      "x": 87,
+      "y": 95.7,
+      "w": 23.9,
+      "h": 4.9
+    },
+    "onScreenText": "Then press Pay",
+    "voiceOver": "কার্ট ঠিক থাকলে Pay-তে ক্লিক করুন, অথবা কিবোর্ডে F12 চাপুন।",
+    "seconds": 6,
+    "inShortCut": true
+  },
+  {
+    "scene": 40,
+    "image": "images/slides/40-pos-payment.png",
+    "type": "click",
+    "cleanImage": "images/clean/40-pos-payment.png",
+    "path": [],
+    "target": "Complete sale",
+    "marker": {
+      "x": 59.2,
+      "y": 72.2,
+      "w": 12.2,
+      "h": 4.9
+    },
+    "onScreenText": "Type what the customer gave",
+    "voiceOver": "কাস্টমার কত দিলেন লিখুন। কত ফেরত দিতে হবে, Omnivo নিজেই হিসাব করে। এবার Complete sale।",
+    "seconds": 9,
+    "inShortCut": true
+  },
+  {
+    "scene": 41,
+    "image": "images/slides/41-pos-done.png",
+    "type": "click",
+    "cleanImage": "images/clean/41-pos-done.png",
+    "path": [],
+    "target": "New sale",
+    "marker": {
+      "x": 60.3,
+      "y": 60.1,
+      "w": 9.9,
+      "h": 4.9
+    },
+    "onScreenText": "It works without internet too",
+    "voiceOver": "বিক্রি শেষ। ফেরত দিন ৩৩৫ টাকা। ইন্টারনেট না থাকলেও বিক্রি চলে, লাইন ফিরলে নিজে থেকেই জমা হয়। পরের কাস্টমারের জন্য New sale।",
+    "seconds": 12,
+    "inShortCut": true
+  },
+  {
+    "scene": 42,
+    "image": "images/slides/42-pos-shifts.png",
+    "type": "look",
+    "cleanImage": "images/clean/42-pos-shifts.png",
+    "path": ["Sell", "POS shifts"],
+    "target": "৳20 short",
+    "marker": {
+      "x": 82,
+      "y": 52,
+      "w": 11.1,
+      "h": 7
+    },
+    "onScreenText": "See every cash difference",
+    "voiceOver": "POS shifts-এ মালিক দেখেন কোন শিফটে টাকা মিলেছে, আর কোনটায় মেলেনি। এই শিফটে ২০ টাকা কম।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 43,
+    "image": "images/slides/43-chapter-6.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "একই স্টক দিয়ে চালান নিজের অনলাইন শপ।",
+    "seconds": 5,
+    "inShortCut": false
+  },
+  {
+    "scene": 44,
+    "image": "images/slides/44-shop-settings.png",
+    "type": "look",
+    "cleanImage": "images/clean/44-shop-settings.png",
+    "path": ["Shop", "Shop settings"],
+    "target": "Your team calls",
+    "marker": {
+      "x": 36,
+      "y": 50,
+      "w": 24,
+      "h": 9.9
+    },
+    "onScreenText": "Stop fake orders",
+    "voiceOver": "Shop থেকে Shop settings-এ যান। ডেলিভারি চার্জ আর পেমেন্ট এখানে ঠিক হয়। Your team calls বেছে নিলে ফোনে নিশ্চিত না করে অর্ডার প্যাক করা যায় না।",
+    "seconds": 14,
+    "inShortCut": false
+  },
+  {
+    "scene": 45,
+    "image": "images/slides/45-shop-catalog.png",
+    "type": "click",
+    "cleanImage": "images/clean/45-shop-catalog.png",
+    "path": ["Shop", "Catalog"],
+    "target": "Add to shop",
+    "marker": {
+      "x": 93.1,
+      "y": 10.3,
+      "w": 9,
+      "h": 4.9
+    },
+    "onScreenText": "Put products in the shop",
+    "voiceOver": "Catalog-এ গিয়ে Add to shop-এ ক্লিক করুন। আপনার স্টকের পণ্যই শপে উঠবে, নতুন করে লিখতে হবে না।",
+    "seconds": 9,
+    "inShortCut": true
+  },
+  {
+    "scene": 46,
+    "image": "images/slides/46-shop-listing.png",
+    "type": "look",
+    "cleanImage": "images/clean/46-shop-listing.png",
+    "path": ["Shop", "Catalog"],
+    "target": "Buying price and profit",
+    "marker": {
+      "x": 87.5,
+      "y": 69.6,
+      "w": 20.8,
+      "h": 45.6
+    },
+    "onScreenText": "See the profit before you set a price",
+    "voiceOver": "প্রতিটা পণ্যে ছবি আর অফার দিন। পাশে দেখুন কেনা দাম, আর এই দামে বেচলে কত লাভ।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 47,
+    "image": "images/slides/47-shop-appearance.png",
+    "type": "look",
+    "cleanImage": "images/clean/47-shop-appearance.png",
+    "path": ["Shop", "Shop appearance"],
+    "target": "Brand color",
+    "marker": {
+      "x": 35.3,
+      "y": 82.7,
+      "w": 22.5,
+      "h": 12.8
+    },
+    "onScreenText": "Your logo, your colors",
+    "voiceOver": "Shop appearance থেকে শপের লোগো, রং আর ব্যানার নিজের মতো সাজান।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 48,
+    "image": "images/slides/48-coupons.png",
+    "type": "click",
+    "cleanImage": "images/clean/48-coupons.png",
+    "path": ["Shop", "Shop coupons"],
+    "target": "Add coupon",
+    "marker": {
+      "x": 93.2,
+      "y": 7.5,
+      "w": 9,
+      "h": 4.9
+    },
+    "onScreenText": "Give a discount code",
+    "voiceOver": "ছাড় দিতে চান? Shop coupons-এ Add coupon দিয়ে কোড বানিয়ে ফেলুন।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 49,
+    "image": "images/slides/49-shop-home.png",
+    "type": "click",
+    "cleanImage": "images/clean/49-shop-home.png",
+    "path": [],
+    "target": "Shop now",
+    "marker": {
+      "x": 18.9,
+      "y": 36,
+      "w": 7.9,
+      "h": 6
+    },
+    "onScreenText": "What your customer sees",
+    "voiceOver": "আর এটাই আপনার শপ, কাস্টমার যেভাবে দেখেন।",
+    "seconds": 5,
+    "inShortCut": true
+  },
+  {
+    "scene": 50,
+    "image": "images/slides/50-shop-product.png",
+    "type": "click",
+    "cleanImage": "images/clean/50-shop-product.png",
+    "path": [],
+    "target": "Place Order",
+    "marker": {
+      "x": 52.2,
+      "y": 44,
+      "w": 12.7,
+      "h": 5.1
+    },
+    "onScreenText": "The customer picks a product",
+    "voiceOver": "কাস্টমার পণ্য খুলে Place Order-এ ক্লিক করেন।",
+    "seconds": 5,
+    "inShortCut": false
+  },
+  {
+    "scene": 51,
+    "image": "images/slides/51-shop-checkout.png",
+    "type": "click",
+    "cleanImage": "images/clean/51-shop-checkout.png",
+    "path": [],
+    "target": "Confirm Order",
+    "marker": {
+      "x": 50,
+      "y": 50,
+      "w": 50.5,
+      "h": 7.4
+    },
+    "onScreenText": "And confirms the order",
+    "voiceOver": "নাম, ফোন আর ঠিকানা দিয়ে Confirm Order। অ্যাকাউন্ট খোলার দরকার নেই।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 52,
+    "image": "images/slides/52-shop-orders.png",
+    "type": "click",
+    "cleanImage": "images/clean/52-shop-orders.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "W-000010",
+    "marker": {
+      "x": 26.6,
+      "y": 40.9,
+      "w": 5.1,
+      "h": 2.3
+    },
+    "onScreenText": "The order arrives in Omnivo",
+    "voiceOver": "অর্ডার সঙ্গে সঙ্গে চলে আসে Shop orders-এ। নম্বরে ক্লিক করে অর্ডার খুলুন।",
+    "seconds": 7,
+    "inShortCut": true
+  },
+  {
+    "scene": 53,
+    "image": "images/slides/53-shop-order-call.png",
+    "type": "click",
+    "cleanImage": "images/clean/53-shop-order-call.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "Confirmed by phone",
+    "marker": {
+      "x": 91.4,
+      "y": 12,
+      "w": 12.6,
+      "h": 4.9
+    },
+    "onScreenText": "Step 1: call the customer",
+    "voiceOver": "প্রথমে কাস্টমারকে ফোন করুন। তিনি নিশ্চিত করলে Confirmed by phone-এ ক্লিক করুন।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 54,
+    "image": "images/slides/54-shop-order-pack.png",
+    "type": "click",
+    "cleanImage": "images/clean/54-shop-order-pack.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "Mark packed",
+    "marker": {
+      "x": 92.9,
+      "y": 12,
+      "w": 9.5,
+      "h": 4.9
+    },
+    "onScreenText": "Step 2: pack",
+    "voiceOver": "পণ্য প্যাক করে Mark packed-এ ক্লিক করুন। স্টক নিজে থেকেই কমে যাবে।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 55,
+    "image": "images/slides/55-shop-order-ship.png",
+    "type": "click",
+    "cleanImage": "images/clean/55-shop-order-ship.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "Mark shipped",
+    "marker": {
+      "x": 92.8,
+      "y": 12,
+      "w": 9.8,
+      "h": 4.9
+    },
+    "onScreenText": "Step 3: ship",
+    "voiceOver": "কুরিয়ার পার্সেল নিয়ে গেলে Mark shipped।",
+    "seconds": 5,
+    "inShortCut": false
+  },
+  {
+    "scene": 56,
+    "image": "images/slides/56-shop-order-deliver.png",
+    "type": "click",
+    "cleanImage": "images/clean/56-shop-order-deliver.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "Mark delivered",
+    "marker": {
+      "x": 92.5,
+      "y": 12,
+      "w": 10.3,
+      "h": 4.9
+    },
+    "onScreenText": "Step 4: delivered",
+    "voiceOver": "কাস্টমার হাতে পেলে Mark delivered। ইনভয়েস নিজেই তৈরি হয়ে যায়।",
+    "seconds": 6,
+    "inShortCut": false
+  },
+  {
+    "scene": 57,
+    "image": "images/slides/57-shop-order-done.png",
+    "type": "look",
+    "cleanImage": "images/clean/57-shop-order-done.png",
+    "path": ["Shop", "Shop orders"],
+    "target": "MR-2026-27-0017",
+    "marker": {
+      "x": 44.5,
+      "y": 82.8,
+      "w": 7.6,
+      "h": 2
+    },
+    "onScreenText": "The cash is recorded",
+    "voiceOver": "রাইডার যে টাকা নিয়েছেন, তার money receipt-ও এখানে। কোনো টাকা হিসাবের বাইরে থাকে না।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 58,
+    "image": "images/slides/58-courier-payout.png",
+    "type": "look",
+    "cleanImage": "images/clean/58-courier-payout.png",
+    "path": ["Shop", "Shop payouts"],
+    "target": "Total ৳2,173.00 ৳120.00 ৳2,053.00",
+    "marker": {
+      "x": 60.2,
+      "y": 73.5,
+      "w": 74.9,
+      "h": 5.1
+    },
+    "onScreenText": "The courier pays your bank",
+    "voiceOver": "কুরিয়ার ব্যাংকে টাকা পাঠালে Shop payouts-এ লিখুন। কত তুলেছে, কত চার্জ কেটেছে, আর ব্যাংকে কত এসেছে, পরিষ্কার দেখা যায়।",
+    "seconds": 10,
+    "inShortCut": false
+  },
+  {
+    "scene": 59,
+    "image": "images/slides/59-chapter-7.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এবার হিসাব আর রিপোর্ট। এর বেশির ভাগই Omnivo নিজে লেখে।",
+    "seconds": 6,
+    "inShortCut": false
+  },
+  {
+    "scene": 60,
+    "image": "images/slides/60-chart-of-accounts.png",
+    "type": "look",
+    "cleanImage": "images/clean/60-chart-of-accounts.png",
+    "path": ["Accounts", "Chart of accounts"],
+    "target": "Current assets",
+    "marker": {
+      "x": 34.5,
+      "y": 27.4,
+      "w": 6,
+      "h": 2.3
+    },
+    "onScreenText": "Your accounts are ready",
+    "voiceOver": "Accounts-এ Chart of accounts আগে থেকেই সাজানো। নগদ, ব্যাংক, বিকাশ, সব আলাদা খাতে।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 61,
+    "image": "images/slides/61-journal.png",
+    "type": "click",
+    "cleanImage": "images/clean/61-journal.png",
+    "path": ["Accounts", "Journal"],
+    "target": "New entry",
+    "marker": {
+      "x": 85.2,
+      "y": 7.5,
+      "w": 8.3,
+      "h": 4.9
+    },
+    "onScreenText": "The books write themselves",
+    "voiceOver": "প্রতিটা বিক্রি, কেনা আর পেমেন্টের জাবেদা নিজে থেকেই Journal-এ ওঠে। ভাড়া বা বেতনের মতো খরচ লিখতে New entry।",
+    "seconds": 10,
+    "inShortCut": true
+  },
+  {
+    "scene": 62,
+    "image": "images/slides/62-profit-and-loss.png",
+    "type": "click",
+    "cleanImage": "images/clean/62-profit-and-loss.png",
+    "path": ["Reports", "Profit and loss"],
+    "target": "Export",
+    "marker": {
+      "x": 93.6,
+      "y": 7.5,
+      "w": 8.1,
+      "h": 4.9
+    },
+    "onScreenText": "Are you making a profit?",
+    "voiceOver": "Reports থেকে Profit and loss খুলুন। আয়, খরচ আর নিট লাভ এক পাতায়। Export দিয়ে Excel বা PDF নামান।",
+    "seconds": 10,
+    "inShortCut": true
+  },
+  {
+    "scene": 63,
+    "image": "images/slides/63-balance-sheet.png",
+    "type": "look",
+    "cleanImage": "images/clean/63-balance-sheet.png",
+    "path": ["Reports", "Balance sheet"],
+    "target": "Balanced",
+    "marker": {
+      "x": 94.9,
+      "y": 35.4,
+      "w": 5.5,
+      "h": 2.3
+    },
+    "onScreenText": "The books always balance",
+    "voiceOver": "Balance sheet দেখায় ব্যবসার সম্পদ আর দায়। Balanced লেখা মানে দুই পাশের হিসাব মিলেছে।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 64,
+    "image": "images/slides/64-sales-report.png",
+    "type": "click",
+    "cleanImage": "images/clean/64-sales-report.png",
+    "path": ["Reports", "Sales report"],
+    "target": "Export",
+    "marker": {
+      "x": 93.6,
+      "y": 7.5,
+      "w": 8.1,
+      "h": 4.9
+    },
+    "onScreenText": "Who buys the most?",
+    "voiceOver": "Sales report-এ কাস্টমার, পণ্য বা শাখা ধরে বিক্রি আর লাভ দেখুন।",
+    "seconds": 7,
+    "inShortCut": false
+  },
+  {
+    "scene": 65,
+    "image": "images/slides/65-vat-report.png",
+    "type": "look",
+    "cleanImage": "images/clean/65-vat-report.png",
+    "path": ["Reports", "VAT report"],
+    "target": "Net VAT",
+    "marker": {
+      "x": 85.1,
+      "y": 28.3,
+      "w": 24.9,
+      "h": 11.7
+    },
+    "onScreenText": "Ready for the VAT return",
+    "voiceOver": "VAT report-এ মাসের আদায় করা VAT আর দেওয়া VAT পাশাপাশি। রিটার্ন পূরণ করা সহজ।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 66,
+    "image": "images/slides/66-customer-aging.png",
+    "type": "look",
+    "cleanImage": "images/clean/66-customer-aging.png",
+    "path": ["Reports", "Receivables aging"],
+    "target": "Overdue",
+    "marker": {
+      "x": 50.8,
+      "y": 28.3,
+      "w": 18.7,
+      "h": 11.7
+    },
+    "onScreenText": "Whose payment is late?",
+    "voiceOver": "কার টাকা কত দিন বাকি, Receivables aging-এ দেখুন। Overdue মানে সময় পার হয়ে গেছে।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 67,
+    "image": "images/slides/67-scheduled-reports.png",
+    "type": "look",
+    "cleanImage": "images/clean/67-scheduled-reports.png",
+    "path": ["Reports", "Scheduled emails"],
+    "target": "Sales report",
+    "marker": {
+      "x": 32,
+      "y": 22.5,
+      "w": 10.5,
+      "h": 2.3
+    },
+    "onScreenText": "Reports by email, by themselves",
+    "voiceOver": "রিপোর্ট নিজে থেকেই ইমেইলে চান? Scheduled emails তা-ই করে। এই রিপোর্টটা যায় প্রতি রোববার সকাল আটটায়।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 68,
+    "image": "images/slides/68-chapter-8.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "সবশেষে, নিয়ন্ত্রণ।",
+    "seconds": 3,
+    "inShortCut": false
+  },
+  {
+    "scene": 69,
+    "image": "images/slides/69-audit-log.png",
+    "type": "look",
+    "cleanImage": "images/clean/69-audit-log.png",
+    "path": ["Setup", "Audit log"],
+    "target": "Everything",
+    "marker": {
+      "x": 33.1,
+      "y": 17.5,
+      "w": 15.7,
+      "h": 4.8
+    },
+    "onScreenText": "Who changed what, and when",
+    "voiceOver": "কে, কখন, কী বদলেছেন, Audit log-এ সব লেখা থাকে। উপরের তালিকা থেকে বিষয় বেছে নিন।",
+    "seconds": 9,
+    "inShortCut": false
+  },
+  {
+    "scene": 70,
+    "image": "images/slides/70-billing.png",
+    "type": "click",
+    "cleanImage": "images/clean/70-billing.png",
+    "path": ["Setup", "Plan and billing"],
+    "target": "Choose a plan",
+    "marker": {
+      "x": 92.9,
+      "y": 7.5,
+      "w": 10,
+      "h": 4.9
+    },
+    "onScreenText": "Choose your plan",
+    "voiceOver": "Plan and billing-এ আপনার প্ল্যান আর ব্যবহার দেখুন। প্ল্যান নিতে Choose a plan।",
+    "seconds": 8,
+    "inShortCut": false
+  },
+  {
+    "scene": 71,
+    "image": "images/slides/71-end.png",
+    "type": "card",
+    "onScreenText": null,
+    "voiceOver": "এই হলো Omnivo। কেনা থেকে বেচা, দোকান থেকে হিসাব, সব এক জায়গায়। চৌদ্দ দিন একদম ফ্রি ব্যবহার করে দেখুন। আজই শুরু করুন omnivosoft ডট com-এ।",
+    "seconds": 13,
+    "inShortCut": true
+  }
+]
