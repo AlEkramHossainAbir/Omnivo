@@ -9,7 +9,7 @@ import {
   waitForCopy,
 } from './helpers.js';
 
-// Step 44a: the Telegram card on Shop settings and the Inbox. Connecting a bot in the mock brings
+// Step 44a: the Telegram card on Chat channels and the Inbox. Connecting a bot in the mock brings
 // three waiting customers (mocks/storefront-chat-data.ts)
 
 const TOKEN = '123456789:AAEhBOweik6ad9r_QXMENQjcrGbqCr4K-bc';
@@ -23,7 +23,7 @@ function card(page: Page) {
 async function connect(page: Page): Promise<void> {
   await page.goto('/');
   await waitForCopy(page);
-  await openFromNav(page, 'Shop settings');
+  await openFromNav(page, 'Chat channels');
   await card(page).getByLabel('Bot token').fill(TOKEN);
   await card(page).getByRole('button', { name: 'Connect bot' }).click();
   await toastShown(page, '@rahman_fashion_bot is connected');
@@ -32,7 +32,7 @@ async function connect(page: Page): Promise<void> {
 test('a bad token says what is wrong, and a good one connects the bot', async ({ page }) => {
   await page.goto('/');
   await waitForCopy(page);
-  await openFromNav(page, 'Shop settings');
+  await openFromNav(page, 'Chat channels');
   await expect(card(page).getByText('Not connected')).toBeVisible();
   const token = card(page).getByLabel('Bot token');
   await token.fill('123456789');
@@ -47,6 +47,22 @@ test('a bad token says what is wrong, and a good one connects the bot', async ({
   // The token never comes back
   await expect(card(page).getByLabel('Bot token')).toHaveCount(0);
   await expect(card(page).getByRole('link', { name: 't.me/rahman_fashion_bot' })).toBeVisible();
+});
+
+test('an Inbox with no channel leads to Chat channels, and Shop settings has no card', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await waitForCopy(page);
+  await openFromNav(page, 'Inbox');
+  await expect(page.getByText('No chat channel is connected')).toBeVisible();
+  await page.getByRole('link', { name: 'Connect a channel' }).click();
+  await expect(page.getByRole('heading', { name: 'Chat channels', level: 1 })).toBeVisible();
+  await expect(card(page).getByText('Not connected')).toBeVisible();
+  await expectNoSideScroll(page);
+  await openFromNav(page, 'Shop settings');
+  await expect(page.getByRole('heading', { name: 'Your own domain' })).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
 });
 
 test('a member reads a chat, answers it, and it leaves Waiting', async ({ page }) => {
@@ -173,6 +189,11 @@ test('the bot is disconnected from its card, and the audit log says it in its ow
   await expect(dialog).toHaveCount(0);
   await expect(card(page).getByText('Not connected')).toBeVisible();
   await expect(card(page).getByLabel('Bot token')).toBeVisible();
+  // An old chat has no reply box now, and says where to connect again
+  await openFromNav(page, 'Inbox');
+  await page.getByRole('link', { name: /Farhana Akter/ }).click();
+  await page.getByRole('link', { name: 'Connect a channel' }).click();
+  await expect(card(page).getByText('Not connected')).toBeVisible();
   await openFromNav(page, 'Audit log');
   await expect(page.getByText('Bot: — → @rahman_fashion_bot')).toBeVisible();
   await expect(page.getByText('App: — → telegram')).toBeVisible();

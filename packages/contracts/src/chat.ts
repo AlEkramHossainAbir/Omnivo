@@ -113,7 +113,7 @@ export const CHAT_RUNS_PER_CHAT = 60;
 export const CHAT_RUNS_PER_SHOP = 1000;
 
 // ---------------------------------------------------------------------------------------------
-// The channel (the Telegram card on Shop settings)
+// The channel (the Telegram card on Chat channels)
 
 export const chatChannelSchema = z.object({
   id: z.uuid(),

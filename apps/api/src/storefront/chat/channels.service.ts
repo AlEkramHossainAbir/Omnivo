@@ -45,7 +45,7 @@ function connectProblem(problem: ChatChannelProblem): AppError {
     : new AppError(503, 'chat_provider_unreachable', 'Telegram did not connect the bot.');
 }
 
-// Step 44a: the Telegram card on Shop settings. storefront.manage on every route
+// Step 44a: the Telegram card on Chat channels. storefront.manage on every route
 @Injectable()
 export class ChatChannelsService {
   private readonly logger = new Logger(ChatChannelsService.name);

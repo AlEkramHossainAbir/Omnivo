@@ -1,15 +1,21 @@
-import { InboxIcon, Search01Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
+import {
+  BubbleChatAddIcon,
+  InboxIcon,
+  Search01Icon,
+  UserCheck01Icon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CHAT_VIEWS, type ChatConversation, type ChatView } from '@omnivo/contracts';
 import { useLocale } from '@omnivo/i18n';
 import { Button, cn, EmptyState, Input, PageHeader, Pill, SegmentedControl } from '@omnivo/ui';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { ChatStatePill } from '../components/storefront-chat-parts';
-import { StorefrontOffline } from '../components/storefront-parts';
-import { chatListQuery } from '../lib/chat';
+import { LINK_BUTTON, StorefrontOffline } from '../components/storefront-parts';
+import { chatChannelQuery, chatListQuery } from '../lib/chat';
+import { useCan } from '../lib/permissions';
 import { useDebounced } from '../lib/use-debounced';
 import { useOnline } from '../lib/use-online';
 import { useTenantId, useTimeZone } from '../lib/workspace';
@@ -73,6 +79,12 @@ export function StorefrontInboxPage() {
     enabled: online,
   });
   const chats = list.data?.pages.flatMap((page) => page.items);
+  // An empty Inbox with no bot says how to get one, but only to someone who may connect it: the
+  // read needs storefront.manage, and a member who only answers would get a 403
+  const canConnect = useCan()('storefront.manage');
+  const channel = useQuery({ ...chatChannelQuery(tenantId), enabled: online && canConnect });
+  const noChannel =
+    canConnect && channel.data !== undefined && channel.data.channel?.connected !== true;
   const chatOpen = conversationId !== undefined;
 
   return (
@@ -121,7 +133,18 @@ export function StorefrontInboxPage() {
             )}
             {chats !== undefined && (
               <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-                {chats.length === 0 ? (
+                {chats.length === 0 && settled === '' && noChannel ? (
+                  <EmptyState
+                    icon={BubbleChatAddIcon}
+                    title={t('storefront.chat.noChannelTitle')}
+                    description={t('storefront.chat.noChannelBody')}
+                    action={
+                      <Link to="/storefront/channels" className={LINK_BUTTON}>
+                        {t('storefront.chat.connectChannel')}
+                      </Link>
+                    }
+                  />
+                ) : chats.length === 0 ? (
                   <EmptyState
                     icon={settled === '' ? InboxIcon : Search01Icon}
                     title={

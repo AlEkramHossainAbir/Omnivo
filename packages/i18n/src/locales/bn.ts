@@ -185,6 +185,7 @@ export const bn: Messages = {
     storefrontCoupons: 'শপের কুপন',
     // Step 28a
     storefrontCouriers: 'শপের কুরিয়ার',
+    storefrontChannels: 'চ্যাট চ্যানেল',
     // Step 28c
     storefrontPayouts: 'শপের পেআউট',
   },
@@ -5308,7 +5309,15 @@ export const bn: Messages = {
       updated: 'পেমেন্ট গেটওয়ে সেভ হয়েছে',
       loadFailed: 'পেমেন্ট গেটওয়ে আনা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।',
     },
-    // Step 44a: the Telegram card on Shop settings
+    // The page of the channels a customer can write on; each channel's own words are below
+    chatChannels: {
+      title: 'চ্যাট চ্যানেল',
+      description:
+        'কাস্টমার যেখান থেকে আপনার শপকে লিখতে পারেন। আপনার টিম সবার উত্তর দেয় ইনবক্স থেকে।',
+      notSetUpTitle: 'আগে শপ সেট আপ করুন',
+      notSetUpBody: 'শপের সেটিংস সেভ করুন, তারপর এখানে চ্যানেল যুক্ত করুন।',
+    },
+    // Step 44a: the Telegram card on Chat channels
     telegram: {
       title: 'Telegram',
       description: 'কাস্টমার আপনার শপের বটে লেখেন, আর আপনার টিম ইনবক্স থেকে উত্তর দেয়।',
@@ -5403,6 +5412,10 @@ export const bn: Messages = {
         open: 'কোনো খোলা কথোপকথন নেই',
         closed: 'কোনো বন্ধ কথোপকথন নেই',
       },
+      noChannelTitle: 'কোনো চ্যাট চ্যানেল যুক্ত নেই',
+      noChannelBody:
+        'আপনার শপের Telegram বট যুক্ত করুন, তাহলে কাস্টমার যা লেখেন তা এখানে দেখা যাবে।',
+      connectChannel: 'চ্যানেল যুক্ত করুন',
       emptyBody: 'কাস্টমার আপনার শপের Telegram বটে লিখলে কথোপকথন এখানে দেখা যাবে।',
       noMatchTitle: 'কোনো কথোপকথন মেলেনি',
       noMatchBody: 'নামের অন্য অংশ লিখে দেখুন, বা অন্য ট্যাবে দেখুন।',
@@ -5442,7 +5455,8 @@ export const bn: Messages = {
       photoComing: 'ছবি আসছে…',
       photoFailed: 'ছবিটা আনা যায়নি',
       blockedNotice: 'কাস্টমার বটটা ব্লক করেছেন। তিনি আবার লিখলে উত্তর দিতে পারবেন।',
-      offNotice: 'Telegram বট যুক্ত নেই, তাই উত্তর দেওয়া যাচ্ছে না। শপ সেটিংসে গিয়ে যুক্ত করুন।',
+      offNotice:
+        'Telegram বট যুক্ত নেই, তাই উত্তর দেওয়া যাচ্ছে না। চ্যাট চ্যানেলে গিয়ে যুক্ত করুন।',
       notFoundTitle: 'কথোপকথনটা খোলা যায়নি',
     },
     // Step 28a
@@ -9524,7 +9538,7 @@ export const bn: Messages = {
     chat_key_missing:
       'এখনো চ্যাট বট যুক্ত করা যাচ্ছে না: টোকেন নিরাপদে রাখার চাবি এই Omnivo সার্ভারে নেই।',
     chat_blocked: 'কাস্টমার বটটা ব্লক করেছেন। তিনি আবার না লেখা পর্যন্ত তাঁর কাছে কিছু পৌঁছাবে না।',
-    chat_channel_off: 'Telegram বট যুক্ত নেই। শপ সেটিংসে গিয়ে যুক্ত করুন।',
+    chat_channel_off: 'Telegram বট যুক্ত নেই। চ্যাট চ্যানেলে গিয়ে যুক্ত করুন।',
     chat_send_failed: 'পাঠানো যায়নি: কয়েকবার চেষ্টার পরও Telegram নেয়নি।',
     chat_send_refused: 'Telegram এই মেসেজটা নেয়নি।',
     chat_send_unsure:

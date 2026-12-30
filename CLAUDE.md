@@ -1248,7 +1248,7 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   group with Shop payouts alone): Shop orders first (`ShoppingBag01`, with `storefront.order.read`, and a `crit` count of the new
   orders on the right, asked every 30 seconds like the approvals count), then, with `storefront.manage`, Catalog
   (`Store04`), Shop coupons (`CouponPercent`), Shop categories (`FolderLibrary`), Shop appearance (`PaintBoard`),
-  Shop pages (`Files01`), Shop settings (`WebDesign01`), Shop couriers (`ShippingTruck01`), then, with
+  Shop pages (`Files01`), Shop settings (`WebDesign01`), Chat channels (`BubbleChatAdd`), Shop couriers (`ShippingTruck01`), then, with
   `storefront.payout.manage`, Shop payouts (`Bank`, not Money receipts' `MoneyReceive02`: an accountant sees both). The links say "Shop …" because the phone's nav row has no group labels. A page under
   another (a listing, the hero, a collection, a text page) keeps its item marked, because its address starts with
   the item's link. Every page is online only: offline it is the
@@ -1305,7 +1305,11 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   "Check again" (secondary, pending or failed only). A stack without Cloudflare for SaaS says "Own domains are not
   available here yet…" with no box. A status change reads the storefront answers again, so "View shop" follows the
   domain.
-- **Telegram card (Shop settings, since 44a):** `storefront-telegram-card.tsx`, its own lazy chunk after "Your own domain".
+- **Chat channels (`/storefront/channels`, `storefront.manage`):** where a customer can write to the shop, one card per
+  channel, max 880px. Connecting is here; answering is in the one Inbox for every channel. No card for a channel that
+  does not work yet. Before the shop is set up: "Set up the shop first" with "Go to shop settings". No "View shop" and
+  no "Changes show in the shop" line.
+- **Telegram card (Chat channels, since 2026-12-30; on Shop settings before):** `storefront-telegram-card.tsx`.
   A pill: neutral "Not connected" (`MinusSignCircle`), `good` "Connected" (`CheckmarkCircle02`) or `warn` "Needs
   attention" (`Alert02`). No bot: three numbered steps, "Bot token" (`Key01`, a password box, write-only), "Greeting"
   (optional, 500) and "Connect bot". With one: its name, a `t.me/…` link, the last message's time, the greeting;
@@ -1324,6 +1328,8 @@ is a scaled-down illustration of the real UI, so it may use the mockup's smaller
   Since 44b: the AI's messages are named "AI assistant"; a neutral document notice above the messages says why the AI passed
   the chat on; "Order W-000123" in the header links to the chat's newest order; the reply box says "Your answer takes the
   chat over from the AI."
+  With no bot connected, someone with `storefront.manage` gets "No chat channel is connected" in the empty list and a
+  "Connect a channel" link there and on an old chat's notice, both to Chat channels.
 - **Chat states:** Waiting (`brand`, `Clock01`), Answered (`good`, `CheckmarkCircle02`), Closed (neutral,
   `BubbleChatDone`), Blocked the bot (neutral, `UserBlock01`),
   With the AI (neutral, `AiChat02`, in Answered's place).

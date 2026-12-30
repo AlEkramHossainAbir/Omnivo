@@ -31,24 +31,19 @@ import {
   TextField,
   toast,
 } from '@omnivo/ui';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { DocumentNotice } from './document-notice';
 import { AssistantForm } from './storefront-assistant-form';
 import { ApiRequestError, call } from '../lib/api';
+import { chatChannelQuery } from '../lib/chat';
 import { applyApiError } from '../lib/field-errors';
 import { useTenantId, useTimeZone } from '../lib/workspace';
 
-// Step 44a (C1, C2): the shop's Telegram bot, on Shop settings. A lazy chunk of its own like the
-// "Your own domain" card. The token only goes in: no answer ever brings it back
-function chatChannelQuery(tenantId: string) {
-  return queryOptions({
-    queryKey: ['storefront', tenantId, 'chat-channel'],
-    queryFn: () => call(routes.chat.getChannel),
-  });
-}
+// Step 44a (C1, C2): the shop's Telegram bot, on Chat channels. The token only goes in: no answer
+// ever brings it back
 
 function errorCodeOf(error: unknown): string {
   return error instanceof ApiRequestError ? error.code : 'unknown_error';

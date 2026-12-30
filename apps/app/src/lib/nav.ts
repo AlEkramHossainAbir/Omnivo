@@ -4,6 +4,7 @@ import {
   BankIcon,
   Book02Icon,
   BookOpen02Icon,
+  BubbleChatAddIcon,
   BubbleChatIcon,
   CalendarClockIcon,
   CalendarLock01Icon,
@@ -481,6 +482,15 @@ export const NAV_MODULES = [
             to: '/storefront/settings',
             labelKey: 'nav.storefrontSettings',
             icon: WebDesign01Icon,
+            show: (can) => can('storefront.manage'),
+            feature: 'feature.storefront',
+          },
+          // Beside the settings, not beside the Inbox: connecting is storefront.manage, answering is
+          // storefront.chat.read
+          {
+            to: '/storefront/channels',
+            labelKey: 'nav.storefrontChannels',
+            icon: BubbleChatAddIcon,
             show: (can) => can('storefront.manage'),
             feature: 'feature.storefront',
           },
